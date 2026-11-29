@@ -504,7 +504,7 @@ class Studio(QMainWindow):
         self.load_library()
         body = self.page('library','Бібліотека каталогів','Усі зібрані автомобілі та останні результати роботи')
         view = self.catalogue_selection(body)
-        controls(body,*(button(title,lambda _,mode=mode:self.business_preview(selected(view),mode))
+        controls(body,*(button(title,lambda _,mode=mode:self.upload_catalogues(selected(view),mode))
                         for mode,title in workflow.OPERATIONS.items()))
         controls(body,button('Відкрити каталог',lambda:self.one_selected(view,self.open_detail),primary=True),
                  button('Оптимізувати вибрані',lambda:self.request_optimize(selected(view))),
@@ -537,7 +537,7 @@ class Studio(QMainWindow):
         controls(card,button('Оптимізувати каталог',lambda:self.request_optimize([r['id']]),primary=True),
                  button('Знайти доповнення до CarPot',lambda:self.request_compare([r['id']])),
                  button('До синхронізації',lambda:self.open_sync_for(r['id'])))
-        controls(card,*(button(title,lambda _,mode=mode:self.business_preview([r['id']],mode))
+        controls(card,*(button(title,lambda _,mode=mode:self.upload_catalogues([r['id']],mode))
                         for mode,title in workflow.OPERATIONS.items()))
         controls(card,button('Оновити ціни в Aleto',lambda:self.refresh_prices(r)),
                  button('Експорт CSV',lambda:self.export_catalogue(r['id'])),
@@ -823,12 +823,10 @@ class Studio(QMainWindow):
 
     def sync_page(self):
         self.load_library()
-        body = self.page('sync','Синхронізація з CarPot','Виберіть каталоги в цій таблиці та отримайте фактичний Preview Warehouse Staging')
+        body = self.page('sync','Синхронізація з CarPot','Виберіть каталоги та дію')
         card = panel(body)
-        card.addWidget(label('Перед застосуванням','section'))
         self.auth_status = label('Warehouse Staging · Сесію відкрито' if self.client.connected else 'Warehouse Staging · Потрібен вхід')
         card.addWidget(self.auth_status)
-        card.addWidget(label('Preview показує зміни на сервері. Неоднозначні записи залишаються в Review.'))
         controls(card,button('Увійти до Warehouse Staging',self.login),
                  button('Вийти з Warehouse',lambda:self.task('Вихід із Warehouse…',self.client.logout,
                     lambda _:self.show_page('sync'))))
@@ -840,20 +838,56 @@ class Studio(QMainWindow):
                 view.selectionModel().select(view.model().index(index,0),
                     QItemSelectionModel.SelectionFlag.Select|QItemSelectionModel.SelectionFlag.Rows)
         self.sync_table = view
-        self.sync_scope = combo(['Вибрані каталоги','Усі готові для цієї операції'])
-        self.sync_operation = combo(list(workflow.OPERATIONS.values()))
-        controls(body,self.sync_scope,self.sync_operation,
-                 button('Побудувати Preview',self.request_preview,primary=True))
+        brands = sorted({r['manufacturer'] for r in self.rows.values() if r['manufacturer']})
+        self.sync_scope = combo(['Вибрані каталоги','Усі зібрані каталоги'] +
+                               [f'Марка: {brand}' for brand in brands] +
+                               sorted({f"Модель: {r['manufacturer']} {r['model']}" for r in self.rows.values()}))
+        self.sync_size = label('')
+        def update_scope():
+            self.sync_size.setText(f'Каталогів для завантаження: {len(self.upload_selection())}')
+        self.sync_scope.currentIndexChanged.connect(update_scope)
+        self.sync_table.itemSelectionChanged.connect(update_scope)
+        controls(body,self.sync_scope,self.sync_size)
+        for profile,title in workflow.OPERATIONS.items():
+            controls(body,button(title,lambda _,mode=profile:self.upload_catalogues(self.upload_selection(),mode),
+                                 primary=profile=='prices'))
+        update_scope()
 
-    def request_preview(self):
-        profile = list(workflow.OPERATIONS)[self.sync_operation.currentIndex()]
-        def eligible(row):
-            if profile=='prices':
-                return row['price_ready']
-            return row['status'] in ('completed','partial','limited')
-        ids = (selected(self.sync_table) if not self.sync_scope.currentIndex() else
-               [r['id'] for r in self.rows.values() if eligible(r)])
-        self.business_preview(ids,profile)
+    def upload_selection(self):
+        scope = self.sync_scope.currentText()
+        if not self.sync_scope.currentIndex():
+            return selected(self.sync_table)
+        return [r['id'] for r in self.rows.values() if r['status'] in ('completed','partial','limited')
+                and (self.sync_scope.currentIndex()==1 or scope==f"Марка: {r['manufacturer']}"
+                     or scope==f"Модель: {r['manufacturer']} {r['model']}")]
+
+    def upload_catalogues(self, ids, profile):
+        if not ids or not self.client.connected:
+            self.status.setText('Виберіть зібраний каталог і увійдіть до Warehouse Staging.')
+            return
+        actor = self.client.actor_id
+        self.last_sync_selection = list(ids)
+        def run():
+            from pathlib import Path
+
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder)/'catalogue.sqlite3'
+                local_store.backup_database(collector.DB_PATH,path)
+                with closing(sqlite3.connect(path)) as snapshot, closing(workflow.connect()) as ledger:
+                    snapshot.row_factory = sqlite3.Row
+                    for job in ids:
+                        if profile != 'prices':
+                            workflow.ensure_optimized(snapshot,job)
+                            workflow.prepare_comparison(snapshot,self.client,job,self.notify)
+                    plan, withheld = workflow.preview_jobs(ledger,self.client,ids,profile,self.notify,
+                                                          snapshot=snapshot,automatic=True)
+                    return profile,actor,plan,withheld,{}
+        def done(result):
+            self.preview_plan = result
+            self.applied_report = result[2]
+            self.show_page('result')
+            self.status.setText('Завантаження завершено.')
+        self.task(f'{workflow.OPERATIONS[profile]} · каталогів: {len(ids)}',run,done)
 
     def business_preview(self, ids, profile):
         if not ids:
@@ -922,11 +956,15 @@ class Studio(QMainWindow):
                             'part_types':'Типи','manufacturers':'Марки','models':'Моделі'}.get(entity,entity)
                     rows.append((remote,(remote[:12],kind,values.get('inserted',0),values.get('updated',0),
                                          values.get('unchanged',0),{'applied':'Застосовано','ready':'Готовий','review':'Review'}.get(state,state))))
-        view = table(('Пакет','Дані','Нові','Оновлені','Без змін','Стан'))
+        view = table(('Дані','Нові','Оновлені','Без змін','Стан'))
+        rows = [(key,values[1:]) for key,values in rows]
         body.addWidget(view,1)
         empty = label('Серверних змін для обраної операції немає.')
         body.addWidget(empty)
         fill(view,rows,empty)
+        if done is not None:
+            controls(body,button('Назад до синхронізації',lambda:self.show_page('sync')))
+            return
         issues = [issue for _,_,report,_ in plan for issue in (report.get('issues',[])+report.get('review_issues',[]))]
         if issues:
             review = table(('Запис','Причина Review'))

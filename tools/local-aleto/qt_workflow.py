@@ -15,10 +15,9 @@ from normalization import normalize, rule_key
 from studio_store import now
 
 OPERATIONS = {
-    'prices': 'Передати ціни',
-    'oem': 'Доповнити OEM',
-    'catalogue': 'Доповнити каталог',
-    'all': 'Синхронізувати все',
+    'prices': 'Завантажити ціни',
+    'catalogue': 'Завантажити запчастини',
+    'all': 'Оновити всі дані',
 }
 # Match the component at the start of a title. "Кронштейн фари" is a
 # bracket, even though it mentions a headlight.
@@ -362,7 +361,7 @@ def prepare_comparison(db, client, job_id, notify):
     return result
 
 
-def import_batches(db, job_id, profile):
+def import_batches(db, job_id, profile, *, uploaded=None):
     job = db.execute('SELECT * FROM jobs WHERE id=?',(job_id,)).fetchone()
     optimized = db.execute('SELECT * FROM qt_optimization WHERE job_id=?',(job_id,)).fetchone()
     if not job or job['status'] not in ('completed','partial','limited'):
@@ -409,7 +408,11 @@ def import_batches(db, job_id, profile):
 
     def encode(values):
         output = io.StringIO(newline='')
-        writer = csv.DictWriter(output,fieldnames=collector.CSV_COLUMNS)
+        columns = collector.CSV_COLUMNS
+        if profile == 'prices':
+            # Distinguish prior uploads that did not include usable price associations.
+            columns = sorted(columns)
+        writer = csv.DictWriter(output,fieldnames=columns)
         writer.writeheader()
         writer.writerows(values)
         return output.getvalue().encode('utf-8-sig')
@@ -431,7 +434,10 @@ def import_batches(db, job_id, profile):
         if len(values) > 1500:
             withheld.add(article)
             continue
-        incoming = len(encode(values))-header_size
+        encoded = encode(values)
+        if uploaded and uploaded.get(article) == sha256(encoded).hexdigest():
+            continue
+        incoming = len(encoded)-header_size
         if incoming+header_size>8*1024*1024:
             withheld.add(article)
             continue
@@ -446,15 +452,26 @@ def import_batches(db, job_id, profile):
     return blocks,len(withheld)
 
 
-def preview_jobs(db, client, ids, profile, notify):
+def preview_jobs(db, client, ids, profile, notify, *, snapshot=None, automatic=False):
     if profile not in client.studio_profiles():
         raise ValueError('Warehouse Staging не підтримує цей режим для поточного облікового запису.')
     plan, withheld = [], 0
+    actor = client.actor_id
+    if automatic:
+        with db:
+            db.execute('''CREATE TABLE IF NOT EXISTS studio_sync_articles (
+                job_id INTEGER NOT NULL, actor TEXT NOT NULL, profile TEXT NOT NULL,
+                article TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(job_id,actor,profile,article))''')
     for job_id in ids:
-        bundles, review = import_batches(db,job_id,profile)
+        uploaded = dict(db.execute('SELECT article,digest FROM studio_sync_articles WHERE job_id=? AND actor=? AND profile=?',
+                                   (job_id,actor,profile))) if automatic else None
+        bundles, review = import_batches(snapshot if snapshot is not None else db,job_id,profile,uploaded=uploaded)
         withheld += review
-        for payload in bundles:
-            digest = sha256(f'{profile}:{client.actor_id}:'.encode()+payload).hexdigest()
+        for index,payload in enumerate(bundles,1):
+            if not client.connected or client.actor_id != actor:
+                raise ValueError('Сесію Warehouse змінено. Увійдіть і повторіть завантаження.')
+            notify(f'Передаємо пакет {index} із {len(bundles)}')
+            digest = sha256(f'{profile}:{actor}:'.encode()+payload).hexdigest()
             with db:
                 db.execute('INSERT OR IGNORE INTO studio_sync(job_id,batch_hash,payload,updated_at) VALUES (?,?,?,?)',
                            (job_id,digest,payload,now()))
@@ -466,8 +483,25 @@ def preview_jobs(db, client, ids, profile, notify):
             current = price_sync.wait(client,remote_id,client.catalogue_job(remote_id),notify)
             if current.get('format') != 'studio-'+profile:
                 raise ValueError('Формат збереженого імпорту не відповідає режиму.')
-            if current['status'] != 'applied':
+            if automatic:
+                current = price_sync.apply_verified(client,remote_id,current,notify)
+            elif current['status'] != 'applied':
                 current = price_sync.wait(client,remote_id,client.preview_catalogue(remote_id),notify)
             price_sync.update(db,record['id'],current['status'],report=current['report'])
+            if automatic and current['status']=='applied':
+                exclusions = {tuple(pair) for pair in current['report'].get('excluded_offers',[])}
+                reader = csv.DictReader(io.StringIO(payload.decode('utf-8-sig'),newline=''))
+                articles = defaultdict(list)
+                for row in reader:
+                    if (row['source'],row['source_article']) not in exclusions:
+                        articles[row['source_article']].append(row)
+                with db:
+                    for article,rows in articles.items():
+                        stream = io.StringIO(newline='')
+                        writer = csv.DictWriter(stream,fieldnames=reader.fieldnames)
+                        writer.writeheader();writer.writerows(rows)
+                        fingerprint = sha256(stream.getvalue().encode('utf-8-sig')).hexdigest()
+                        db.execute('INSERT OR REPLACE INTO studio_sync_articles VALUES (?,?,?,?,?)',
+                                   (job_id,actor,profile,article,fingerprint))
             plan.append((record['id'],remote_id,current['report'],current['status']))
     return plan,withheld

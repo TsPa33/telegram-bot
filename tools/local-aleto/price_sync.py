@@ -80,9 +80,15 @@ def wait(client, job_id, result, notify, *, stopped=lambda:False):
         status = operation.get('status')
         if status not in ('queued', 'running'):
             if status in ('error', 'cancelled', 'failed'):
-                raise ValueError(operation.get('error') or 'Серверна операція не завершена')
+                error = ValueError(operation.get('error') or 'Серверна операція не завершена')
+                error.code = (operation.get('progress') or {}).get('http_status')
+                raise error
             return result
-        notify(f'Warehouse · {operation.get("kind")} · {status}')
+        progress = operation.get('progress') or {}
+        total = progress.get('total') or 0
+        done = progress.get('done') or 0
+        action = 'Зберігаємо перевірені записи' if progress.get('phase') == 'writing' else 'Перевіряємо дані'
+        notify(f'{action} · {done} із {total} · {100*done//total}%' if total else action)
         time.sleep(1)
         result = client.catalogue_job(job_id)
     raise ValueError('Очікування сервера завершилося. Повторіть операцію для відновлення.')
@@ -146,3 +152,21 @@ def apply(db, client, reviewed, notify, *, stopped=lambda:False):
         if remote['status'] != 'applied' or remote['report'].get('committed') is not True:
             raise ValueError('Сервер не підтвердив застосування')
         update(db, batch_id, 'applied', report=remote['report'])
+
+def apply_verified(client, job_id, current, notify):
+    """Start a durable server operation and resume it after a stale request."""
+    for attempt in range(3):
+        if current['status'] == 'applied':
+            if current['report'].get('committed') is not True:
+                raise ValueError('Сервер не підтвердив завантаження')
+            return current
+        try:
+            result = wait(client,job_id,client.preview_catalogue(
+                job_id,verified_only=True,auto_apply=True),notify)
+            if result['status'] not in ('applied','review'):
+                raise ValueError('Сервер не підтвердив завершення завантаження')
+            return result
+        except ValueError as error:
+            if getattr(error,'code',None) != 409 or attempt == 2:
+                raise
+            current = client.catalogue_job(job_id)

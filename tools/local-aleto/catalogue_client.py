@@ -27,7 +27,9 @@ def http_error(error, operation):
         detail = raw.decode('utf-8','replace')
     if not isinstance(detail,str):
         detail = json.dumps(detail,ensure_ascii=False) if detail else ''
-    return ValueError(f'{operation} · HTTP {error.code}' + (f' · {detail.strip()}' if detail.strip() else ''))
+    failure = ValueError(f'{operation} · HTTP {error.code}' + (f' · {detail.strip()}' if detail.strip() else ''))
+    failure.code = error.code
+    return failure
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -159,9 +161,10 @@ class CatalogueClient:
             raise ValueError('Warehouse не підтвердив обраний режим. Застосування заблоковано.')
         return result
 
-    def preview_catalogue(self, job_id, *, verified_only=False):
+    def preview_catalogue(self, job_id, *, verified_only=False, auto_apply=False):
         return self._catalogue_write(self._job_endpoint(job_id) + '/preview',
-                                     data={'resolutions': {}, **({'verified_only':True} if verified_only else {})})
+                                     data={'resolutions': {}, **({'verified_only':True} if verified_only else {}),
+                                           **({'auto_apply':True} if auto_apply else {})})
 
     def retry_catalogue_review(self, job_id):
         return self._catalogue_write(self._job_endpoint(job_id)+'/retry-review',data={})

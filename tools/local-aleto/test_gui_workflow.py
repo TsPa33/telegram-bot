@@ -55,9 +55,10 @@ class WarehouseFixture:
     def catalogue_job(self, job):
         return dict(self.jobs[job])
 
-    def preview_catalogue(self, job):
+    def preview_catalogue(self, job, *, verified_only=False, auto_apply=False):
+        assert verified_only and auto_apply
         self.jobs[job]['status'] = 'ready'
-        return dict(self.jobs[job])
+        return self.apply_catalogue(job,self.jobs[job]['preview_token'],confirm=True)
 
     def apply_catalogue(self, job, token, *, confirm):
         assert confirm and token == self.jobs[job]['preview_token']
@@ -163,13 +164,7 @@ class GUIWorkflowTest(TestCase):
             self.assertEqual(window.status.text(),status)
             self.assertEqual(selected(window.sync_table),[1])
             capture('06-synchronization')
-            click('Побудувати Preview')
-            wait('result')
-            self.assertEqual(fixture.committed,[])
-            self.assertGreater(len(window.preview_plan[2]),0)
-            capture('07-preview')
-            with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):
-                click('Застосувати всі перевірені записи')
+            click('Завантажити ціни')
             wait('result')
             self.assertTrue(fixture.committed)
             self.assertTrue(window.applied_report[0][2]['committed'])

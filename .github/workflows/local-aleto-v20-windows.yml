@@ -1,7 +1,7 @@
 name: Local Aleto 2.0 Windows
 on:
   push:
-    branches: [feature/carpot-local-aleto-v20]
+    branches: [feature/carpot-local-aleto-v20, feature/carpot-studio-one-click]
     paths:
       - 'tools/local-aleto/**'
       - '.github/workflows/local-aleto-v20-windows.yml'
