@@ -9,6 +9,10 @@ import sys
 from normalization import rule_key
 
 
+def lexical_key(value):
+    return ' '.join(re.sub(r"[^\w]+", " ", rule_key(value)).split())
+
+
 @lru_cache(maxsize=1)
 def vocabulary():
     directory = (Path(sys._MEIPASS)/'canonical-data' if hasattr(sys,'_MEIPASS')
@@ -17,7 +21,7 @@ def vocabulary():
     for filename in ('canonical_rules_v1_5.json','canonical_universal_v2c.json'):
         for record in json.loads((directory/filename).read_text(encoding='utf-8'))['types']:
             for alias in {record['name'],*record.get('aliases',[])}:
-                names[rule_key(alias)].append(record)
+                names[lexical_key(alias)].append(record)
     return names
 
 
@@ -25,6 +29,8 @@ FEATURES = {
     'technology': r'\b(?:led|ксенон|xenon|галоген|halogen|adaptive|адаптивн\w*)\b',
     'engine': r'\b(?:[tbd][1-9]|[bd]\d{4}[a-z]\d{0,3})\b',
     'power': r'\b\d+(?:[.,]\d+)?\s*(?:kw|квт)\b',
+    'dimensions': r'\b\d{2,3}[/xх×]\d{1,2}\s*(?:мм|mm)\b',
+    'documented_options': r'\b(?:bowers\s*&?\s*wilkins|harman\s+kardon|keyless|bsm|із захистом дітей|з підсвічуванням)\b',
     'equipment': r'\b(?:awd|fwd|rwd|hybrid|phev|hev|безпневм\w*|пневм\w*|r-design|inscription|momentum)\b',
 }
 DIRECTIONS = r'\b(?:лів\w*|лев\w*|left|lh|прав\w*|right|rh|передн\w*|front|задн\w*|rear)\b'
@@ -49,7 +55,7 @@ def match(title, record, vehicle):
     phrase = re.sub(DIRECTIONS,' ',phrase)
     for pattern in FEATURES.values():
         phrase = re.sub(pattern,' ',phrase)
-    options = vocabulary().get(rule_key(phrase.strip(' -–,./')), [])
+    options = vocabulary().get(lexical_key(phrase), [])
     matches = {}
     for option in options:
         categories = [rule_key(c) for c in option.get('categories',[option['category']])]

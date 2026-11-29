@@ -118,6 +118,10 @@ def prepare(db):
             payload TEXT NOT NULL, issue TEXT NOT NULL,
             PRIMARY KEY(job_id,article,payload)
         );
+        CREATE TABLE IF NOT EXISTS qt_oracle_reference (
+            job_id INTEGER PRIMARY KEY REFERENCES jobs(id),
+            vehicle_id INTEGER NOT NULL REFERENCES vehicles(id)
+        );
         CREATE TABLE IF NOT EXISTS qt_compare_review (
             job_id INTEGER NOT NULL REFERENCES jobs(id), type_name TEXT NOT NULL,
             PRIMARY KEY(job_id,type_name)
@@ -126,7 +130,7 @@ def prepare(db):
 
 
 def ensure_schema(db):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='qt_compare_review'").fetchone():
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='qt_oracle_reference'").fetchone():
         prepare(db)
 
 

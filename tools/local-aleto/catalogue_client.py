@@ -148,6 +148,23 @@ class CatalogueClient:
             if len(items) == total:
                 return items
 
+    def oracle_types(self, manufacturer, model, modification_id):
+        items, snapshot, total = [], None, None
+        while True:
+            page = self._request('/catalogue/canonical/oracle-types',params={
+                'manufacturer':manufacturer, 'model':model, 'modification_id':modification_id,
+                'offset':len(items), 'limit':100})
+            if snapshot is None:
+                snapshot,total = page['snapshot_sha'],page['total']
+            if snapshot!=page['snapshot_sha'] or total!=page['total']:
+                raise ValueError('Довідник Oracle оновився. Повторіть порівняння.')
+            batch = page['items']
+            if len(items)+len(batch)>total or not batch and len(items)<total:
+                raise ValueError('Неповна сторінка каталогу Oracle')
+            items.extend(batch)
+            if len(items)==total:
+                return items
+
     def login(self, email, password):
         result = self._request('/auth/login', data={'email': email, 'password': password})
         user = result.get('user') or {}

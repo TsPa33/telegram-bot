@@ -563,6 +563,25 @@ class Studio(QMainWindow):
         search.textChanged.connect(lambda _:update(True))
         update()
 
+    def attach_oracle(self, row):
+        model = rule_key(row['model']).split()
+        with closing(workflow.connect()) as db:
+            vehicles = [vehicle for vehicle in db.execute(
+                'SELECT * FROM vehicles WHERE source_modification_id IS NOT NULL ORDER BY model,year,id')
+                if rule_key(vehicle['manufacturer'])==rule_key(row['manufacturer'])
+                and model and rule_key(vehicle['model']).split()[:1]==model[:1]]
+        if not vehicles:
+            self.status.setText('У розділі «Збір» виберіть і збережіть модифікацію CarPot для цієї моделі.')
+            return
+        options = [f"{v['model']} · {v['year'] or '—'} · {v['modification']} · #{v['id']}" for v in vehicles]
+        value,confirmed = QInputDialog.getItem(self,'Модифікація Oracle','Для порівняння назв',
+                                               options,0,False)
+        if confirmed:
+            with closing(workflow.connect()) as db,db:
+                db.execute('INSERT OR REPLACE INTO qt_oracle_reference VALUES (?,?)',
+                           (row['id'],vehicles[options.index(value)]['id']))
+            self.status.setText('Модифікацію для порівняння Oracle збережено.')
+
     def open_sync_for(self, job_id):
         self.show_page('sync')
         view = self.sync_table
@@ -701,12 +720,14 @@ class Studio(QMainWindow):
 
     def compare_page(self):
         body = self.page('compare','Порівняння з CarPot','Точні збіги назви та неоднозначні відповідності для Review')
-        view = table(('Каталог','Нормалізована назва','Пропозиції','Відповідність'))
+        view = table(('Каталог','Нормалізована назва','Пропозиції','Відповідність CarPot','Збіги назв Oracle'))
         view.setColumnWidth(1,275)
-        rows = [(job,(str(job),name,count,state)) for job,report in self.comparison_reports.items()
+        rows = [(job,(str(job),name,count,state,report['oracle_matches'].get(name,0))) for job,report in self.comparison_reports.items()
                 for name,count,state in report['rows']]
         body.addWidget(view,1)
         fill(view,rows)
+        for job,report in self.comparison_reports.items():
+            body.addWidget(label(f"#{job} · {report['oracle_status']}"))
         controls(body,button('Перейти до Preview',lambda:self.show_page('sync'),primary=True))
 
     def optimize_page(self):
