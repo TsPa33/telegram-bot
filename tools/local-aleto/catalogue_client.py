@@ -18,6 +18,10 @@ SESSION_ACCOUNT = 'staging-session'
 SESSION_NAMES = {'warehouse_session','warehouse_csrf'}
 
 
+class UnpublishedCatalogue(ValueError):
+    pass
+
+
 def http_error(error, operation):
     raw = error.read(MAX_RESPONSE + 1)
     try:
@@ -184,7 +188,7 @@ class CatalogueClient:
             page = self._request('/catalogue/canonical/candidates',
                                  params={**params, 'offset':len(items), 'limit':50, 'published_only':'true'})
             if not page.get('published') or not page.get('snapshot_sha'):
-                raise ValueError('Опублікований каталог для порівняння недоступний')
+                raise UnpublishedCatalogue('Опублікований каталог для порівняння недоступний')
             if snapshot is None:
                 snapshot, total = page['snapshot_sha'], page['total']
             if page['snapshot_sha'] != snapshot or page['total'] != total:

@@ -361,7 +361,7 @@ def prepare_comparison(db, client, job_id, notify):
     return result
 
 
-def import_batches(db, job_id, profile, *, uploaded=None):
+def import_batches(db, job_id, profile, *, uploaded=None, require_comparison=True):
     job = db.execute('SELECT * FROM jobs WHERE id=?',(job_id,)).fetchone()
     optimized = db.execute('SELECT * FROM qt_optimization WHERE job_id=?',(job_id,)).fetchone()
     if not job or job['status'] not in ('completed','partial','limited'):
@@ -383,7 +383,7 @@ def import_batches(db, job_id, profile, *, uploaded=None):
     else:
         if not optimized or optimized['input_revision'] != revision(db,job_id):
             raise ValueError('Спочатку оптимізуйте завершений каталог.')
-        if profile != 'oem' and not optimized['compared_at']:
+        if require_comparison and profile != 'oem' and not optimized['compared_at']:
             raise ValueError('Спочатку порівняйте каталог із CarPot.')
         ambiguous = {row[0] for row in db.execute('SELECT type_name FROM qt_compare_review WHERE job_id=?',(job_id,))}
         rows = db.execute('SELECT article,payload,issue FROM qt_review WHERE job_id=? ORDER BY article,payload',(job_id,))
@@ -465,7 +465,7 @@ def preview_jobs(db, client, ids, profile, notify, *, snapshot=None, automatic=F
     for job_id in ids:
         uploaded = dict(db.execute('SELECT article,digest FROM studio_sync_articles WHERE job_id=? AND actor=? AND profile=?',
                                    (job_id,actor,profile))) if automatic else None
-        bundles, review = import_batches(snapshot if snapshot is not None else db,job_id,profile,uploaded=uploaded)
+        bundles, review = import_batches(snapshot if snapshot is not None else db,job_id,profile,uploaded=uploaded,require_comparison=not automatic)
         withheld += review
         for index,payload in enumerate(bundles,1):
             if not client.connected or client.actor_id != actor:

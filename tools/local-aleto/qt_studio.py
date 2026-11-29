@@ -331,6 +331,7 @@ class Studio(QMainWindow):
         self.task_busy = False
         self.preview_plan = None
         self.last_sync_selection = []
+        self.sync_backup = None
         self.pages = {}
         self.nav = {}
         self.vin_candidate = None
@@ -844,12 +845,26 @@ class Studio(QMainWindow):
                                sorted({f"Модель: {r['manufacturer']} {r['model']}" for r in self.rows.values()}))
         self.sync_size = label('')
         def update_scope():
-            self.sync_size.setText(f'Каталогів для завантаження: {len(self.upload_selection())}')
+            self.sync_size.setText(
+                f'{self.sync_backup.name} · усі зібрані каталоги з копії' if self.sync_backup
+                else f'Каталогів для завантаження: {len(self.upload_selection())}')
         self.sync_scope.currentIndexChanged.connect(update_scope)
         self.sync_table.itemSelectionChanged.connect(update_scope)
+        def choose_backup():
+            path,_ = QFileDialog.getOpenFileName(self,'Резервна копія Catalogue Studio',
+                                                 filter='SQLite (*.sqlite3 *.sqlite *.db)')
+            if path:
+                from pathlib import Path
+                self.sync_backup = Path(path)
+                update_scope()
+        def clear_backup():
+            self.sync_backup = None
+            update_scope()
         controls(body,self.sync_scope,self.sync_size)
+        controls(body,button('Вибрати резервну копію SQLite',choose_backup),
+                 button('Працювати з локальними каталогами',clear_backup))
         for profile,title in workflow.OPERATIONS.items():
-            controls(body,button(title,lambda _,mode=profile:self.upload_catalogues(self.upload_selection(),mode),
+            controls(body,button(title,lambda _,mode=profile:self.upload_catalogues(self.upload_selection(),mode,backup=self.sync_backup),
                                  primary=profile=='prices'))
         update_scope()
 
@@ -861,8 +876,8 @@ class Studio(QMainWindow):
                 and (self.sync_scope.currentIndex()==1 or scope==f"Марка: {r['manufacturer']}"
                      or scope==f"Модель: {r['manufacturer']} {r['model']}")]
 
-    def upload_catalogues(self, ids, profile):
-        if not ids or not self.client.connected:
+    def upload_catalogues(self, ids, profile, *, backup=None):
+        if (not ids and backup is None) or not self.client.connected:
             self.status.setText('Виберіть зібраний каталог і увійдіть до Warehouse Staging.')
             return
         actor = self.client.actor_id
@@ -870,18 +885,47 @@ class Studio(QMainWindow):
         def run():
             from pathlib import Path
 
-            with tempfile.TemporaryDirectory() as folder:
+            from catalogue_client import UnpublishedCatalogue
+
+            with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
                 path = Path(folder)/'catalogue.sqlite3'
-                local_store.backup_database(collector.DB_PATH,path)
-                with closing(sqlite3.connect(path)) as snapshot, closing(workflow.connect()) as ledger:
-                    snapshot.row_factory = sqlite3.Row
-                    for job in ids:
-                        if profile != 'prices':
-                            workflow.ensure_optimized(snapshot,job)
+                local_store.backup_database(backup or collector.DB_PATH,path)
+                snapshot = stack.enter_context(closing(sqlite3.connect(path)))
+                snapshot.row_factory = sqlite3.Row
+                chosen = ids
+                if backup is None:
+                    ledger = stack.enter_context(closing(workflow.connect()))
+                else:
+                    snapshot.execute('PRAGMA trusted_schema=OFF')
+                    from crawl_store import prepare as prepare_crawl
+
+                    schema = snapshot.execute("SELECT name,type,sql FROM sqlite_master WHERE sql IS NOT NULL").fetchall()
+                    tables = {name for name,kind,sql in schema if kind=='table' and sql.upper().startswith('CREATE TABLE')}
+                    if snapshot.execute('PRAGMA user_version').fetchone()[0]!=20 or not {
+                        'jobs','parts','collection_runs','studio_sync','name_rules','vehicles'
+                    } <= tables or any(kind=='trigger' for _,kind,_ in schema):
+                        raise ValueError('Потрібна резервна копія Catalogue Studio 2.0.')
+                    snapshot.execute('DROP VIEW IF EXISTS catalogue_category_links')
+                    snapshot.execute('DROP VIEW IF EXISTS catalogue_records')
+                    prepare_crawl(snapshot)
+                    workflow.ensure_schema(snapshot)
+                    chosen = [r[0] for r in snapshot.execute(
+                        "SELECT id FROM jobs WHERE status IN ('completed','partial','limited') ORDER BY id")]
+                    if not chosen:
+                        raise ValueError('У резервній копії немає зібраних каталогів.')
+                    ledger = snapshot
+                self.notify(f'Каталогів для завантаження: {len(chosen)}')
+                for job in chosen:
+                    if profile != 'prices':
+                        workflow.ensure_optimized(snapshot,job)
+                        try:
                             workflow.prepare_comparison(snapshot,self.client,job,self.notify)
-                    plan, withheld = workflow.preview_jobs(ledger,self.client,ids,profile,self.notify,
-                                                          snapshot=snapshot,automatic=True)
-                    return profile,actor,plan,withheld,{}
+                        except UnpublishedCatalogue:
+                            # Local rules and the server's verified subset still apply.
+                            pass
+                plan, withheld = workflow.preview_jobs(ledger,self.client,chosen,profile,self.notify,
+                                                      snapshot=snapshot,automatic=True)
+                return profile,actor,plan,withheld,{}
         def done(result):
             self.preview_plan = result
             self.applied_report = result[2]
