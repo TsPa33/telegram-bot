@@ -89,7 +89,7 @@ def profile_conflicts(profile, values):
                and value != profile[field] for field, value in actual.items())
 
 
-def managed_rows(db, vehicle, config):
+def managed_rows(db, vehicle, config, *, independent_local=False):
     state = vehicle.dismantling_v3 or {}
     if not enabled() or not (state.get("unified_catalogue") or state.get("master_construction_intake")):
         return None
@@ -97,12 +97,17 @@ def managed_rows(db, vehicle, config):
     from app.services.dismantling_plan_v3 import generator_basis
     from fastapi import HTTPException
     if config.get("conflicts"):
+        if independent_local and not any(conflict["field"] in ("manufacturer", "model", "generation")
+                                         for conflict in config["conflicts"]):
+            return []
         raise HTTPException(409, "Характеристики суперечливі; наявний план збережено")
     if (vehicle.dismantling_v3 or {}).get("inventory_mode") == "virtual_v1":
         raise HTTPException(409, "Доповнення Master для віртуального обліку ще не підтримується")
     try:
         report = preview_for_vehicle(db, vehicle)
         if report.get("status") != "preview":
+            if independent_local:
+                return []
             raise HTTPException(409, "Потрібна звірка джерельного каталогу перед доповненням")
         if profile_conflicts(report["profile"]["profile"], config["values"]):
             raise HTTPException(409, "Характеристики суперечать джерельному каталогу")
@@ -111,6 +116,8 @@ def managed_rows(db, vehicle, config):
             report = {**report, "reference_projection": None}
         return candidate_rows(report, basis=generator_basis(vehicle))
     except (ValueError, KeyError, TypeError):
+        if independent_local:
+            return []
         raise HTTPException(503, "Не вдалося перевірити конструктивний каталог; план збережено") from None
 
 
@@ -161,7 +168,7 @@ def auto_supplement_new_donor(db, vehicle, who):
             if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": LOCK}):
                 raise HTTPException(409, "Catalogue publication lock")
             report = plan.make_preview(db, vehicle, who, PlanPreview(facts=[], universal=True))
-            if any(not any(r.get("kind") == KIND for r in p["item"]["source"])
+            if any(not any(r.get("kind") in (KIND, "local") for r in p["item"]["source"])
                    for p in report["proposals"]):
                 raise HTTPException(409, "Master projection unavailable")
             safe, pending = plan.partial_plan(report, plan.rows_for(db, vehicle))

@@ -45,12 +45,15 @@ def listing(db,v):
     from app.services.unified_catalogue import saved_state
     payload=(saved_state(v) or {}).get('payload') or {}
     source_products={p['product_id']:p for p in payload.get('categories',[])}
+    from app.services.dismantling_source_navigation import display_path, source_navigation
+    navigation = source_navigation(v)
     items=[]
     for r in rows:
+        category, subcategory = display_path(r, navigation)
         p=parts.get(r.part_id)
         source_receipt=source_receipt_eligible(v,r,source_products)
         operational='sold' if p and p.quantity==0 and sales[p.id]>=r.quantity and p.id not in other_decreases else 'received' if r.received_at else 'dismantled' if r.status=='dismantled' else 'not_dismantled'
-        items.append(dict(source_confirmed=not generator_stale and bool(r.plan_v3.get('snapshot',{}).get('source_confirmed')),sources=r.plan_v3.get('snapshot',{}).get('source',[]),id=r.id,name=r.name,position=r.position,category=r.category_name,subcategory=r.subcategory_name,included=r.included,inspection=inspection(r),reason=r.plan_v3.get('reason','' if r.included else 'Збережене виключення legacy'),operational_state=operational,protected=protected(r),part_archived=bool(p and p.archived),selectable=not v.archived and not protected(r) and (bool(r.plan_v3.get('placement_id')) or source_receipt),eligibility=eligibility(r,archived=v.archived or bool(p and p.archived),source_receipt=source_receipt),confirmation_source=r.plan_v3.get('inspection_source') or ('historical_workflow' if inspection(r)=='present' else None),quantity=r.quantity,part_id=r.part_id,applicability='unknown' if generator_stale else r.plan_v3.get('snapshot',{}).get('applicability_status','unknown'),canonical_part_type_id=r.plan_v3.get('canonical_part_type_id'),placement_id=r.plan_v3.get('placement_id'),reference_prices=r.plan_v3.get('snapshot',{}).get('reference_prices',[])))
+        items.append(dict(source_confirmed=not generator_stale and bool(r.plan_v3.get('snapshot',{}).get('source_confirmed')),sources=r.plan_v3.get('snapshot',{}).get('source',[]),id=r.id,name=r.name,position=r.position,category=category,subcategory=subcategory,included=r.included,inspection=inspection(r),reason=r.plan_v3.get('reason','' if r.included else 'Збережене виключення legacy'),operational_state=operational,protected=protected(r),part_archived=bool(p and p.archived),selectable=not v.archived and not protected(r) and (bool(r.plan_v3.get('placement_id')) or source_receipt),eligibility=eligibility(r,archived=v.archived or bool(p and p.archived),source_receipt=source_receipt),confirmation_source=r.plan_v3.get('inspection_source') or ('historical_workflow' if inspection(r)=='present' else None),quantity=r.quantity,part_id=r.part_id,applicability='unknown' if generator_stale else r.plan_v3.get('snapshot',{}).get('applicability_status','unknown'),canonical_part_type_id=r.plan_v3.get('canonical_part_type_id'),placement_id=r.plan_v3.get('placement_id'),reference_prices=r.plan_v3.get('snapshot',{}).get('reference_prices',[])))
     items.sort(key=lambda i:(i['category'],i['subcategory'],i['name'],i['position'],i['id']))
     canonical=db.get(CanonicalState,1);catalogue=db.get(CatalogueState,1);configuration_source=latest(db,v,v.account_id)
     from app.services.dismantling_catalog import scoped_catalogue_digest
@@ -59,6 +62,10 @@ def listing(db,v):
     from app.services.unified_catalogue import row_product_id
     plan_sources = {"master": sum(master_ref(r) is not None for r in rows),
                     "oracle": sum(row_product_id(r) in source_products for r in rows)}
+    local_count = sum(any(ref.get('kind') == 'local' for ref in r.plan_v3.get('snapshot', {}).get('source', []))
+                      or r.source.startswith('local.') for r in rows)
+    if local_count:
+        plan_sources['local'] = local_count
     return dict(plan_sources=plan_sources,master_catalogue_enabled=master_enabled(),generator_stale=generator_stale,generator=v.dismantling_v3.get('generator_status'),configuration_stale=bool(v.dismantling_v3) and (v.dismantling_v3.get('vehicle_basis')!=basis(v) or v.dismantling_v3.get('configuration_source_id')!=(configuration_source.get('id') if configuration_source else None)),catalogue_changed=bool(v.dismantling_v3) and (v.dismantling_v3.get('catalogue_snapshot')!=(canonical.snapshot_sha if canonical else None) or v.dismantling_v3.get('catalogue_revision')!=(catalogue.revision if catalogue else None) or v.dismantling_v3.get('local_catalogue_sha')!=local_sha),items=items,total=len(items),active=bool(v.dismantling_v3),archived=v.archived,etag=state(db,v,rows),revision=v.dismantling_v3.get('revision',0),configuration=v.dismantling_v3.get('configuration'),review_drafts=v.dismantling_v3.get('review_drafts',{}),pending_review=v.dismantling_v3.get('pending_review',[]),pending_count=len(v.dismantling_v3.get('pending_review',[])),catalogue_status=dict(published=bool(canonical and canonical.snapshot_sha),rules_current=bool(canonical and canonical.policy.get('rules_sha')==RULE_FINGERPRINT),fallback_used=not bool(canonical and canonical.snapshot_sha)),counts=dict(in_stock=sum(not p.archived and p.quantity>0 for p in parts.values()),unchecked=sum(i['inspection']=='unchecked' for i in items),dismantled=sum(i['operational_state']=='dismantled' for i in items),possible=sum(i['applicability'] in ('possible','unknown') for i in items),confirmed=sum(i['inspection']=='present' for i in items),excluded=sum(not i['included'] for i in items),received=sum(i['operational_state'] in ('received','sold') for i in items)))
 
 def axes_match(a,b):
@@ -123,8 +130,11 @@ def make_preview(db,v,who,data,*,virtual_base=False):
         candidates=exact or possible
         action='link' if len(exact)==1 or (len(exact_legacy)==1 and len(possible)==1) else 'review' if candidates else 'new'
         target=exact[0].id if len(exact)==1 else exact_legacy[0].id if action=='link' else None
-        if data.universal and not exact and len(source_matches)==1:
-            candidate=next(iter(source_matches.values()))
+        local_matches = {r.id: r for ref in item['source'] if ref.get('kind') == 'local'
+                         for r in legacy_by_ref[(ref['legacy_ref']['source'], ref['legacy_ref']['catalog_key'])]}
+        trusted_matches = source_matches or local_matches
+        if data.universal and not exact and len(trusted_matches)==1:
+            candidate=next(iter(trusted_matches.values()))
             if candidate.plan_v3.get('placement_id') not in (None,pid):action='review';target=None
             else:action='link';target=candidate.id
         saved_skip=v.dismantling_v3.get('skipped',{}).get(pid)
@@ -169,7 +179,7 @@ def make_preview(db,v,who,data,*,virtual_base=False):
     configuration_changes={k:{'previous':old_values.get(k),'proposed':value} for k,value in generated['configuration']['values'].items() if old_values.get(k)!=value}
     from app.services.dismantling_catalog import scoped_catalogue_digest
     local_sha=scoped_catalogue_digest(db,v.account_id,v)
-    report=dict(local_catalogue_sha=local_sha,trial_input=trial_input,configuration_source_id=source_id,catalogue_revision=(db.get(CatalogueState,1).revision if db.get(CatalogueState,1) else None),configuration_changes=configuration_changes,version=VERSION,vehicle_id=v.id,configuration=generated['configuration'],catalogue_snapshot=generated['snapshot_sha'],catalogue_status=dict(published=generated['published'],fallback_used=generated['fallback_used'],generator=generated.get('generator')),proposals=proposals,differences=diffs,retained_historical_ids=retained,counts=dict(proposed=len(proposals),existing=counts['link'],new=counts['new'],review=counts['review'],skipped=counts['skip'],legacy_possible=sum(bool(p['candidates']) for p in proposals),unverified=sum(p['item']['applicability_status']!='confirmed' for p in proposals),with_stock_history=sum(protected(r) for r in existing)),etag=state(db,v,existing),archived=v.archived)
+    report=dict(local_catalogue=generated['local_catalogue'],local_catalogue_sha=local_sha,trial_input=trial_input,configuration_source_id=source_id,catalogue_revision=(db.get(CatalogueState,1).revision if db.get(CatalogueState,1) else None),configuration_changes=configuration_changes,version=VERSION,vehicle_id=v.id,configuration=generated['configuration'],catalogue_snapshot=generated['snapshot_sha'],catalogue_status=dict(published=generated['published'],fallback_used=generated['fallback_used'],generator=generated.get('generator')),proposals=proposals,differences=diffs,retained_historical_ids=retained,counts=dict(proposed=len(proposals),existing=counts['link'],new=counts['new'],review=counts['review'],skipped=counts['skip'],legacy_possible=sum(bool(p['candidates']) for p in proposals),unverified=sum(p['item']['applicability_status']!='confirmed' for p in proposals),with_stock_history=sum(protected(r) for r in existing)),etag=state(db,v,existing),archived=v.archived)
     report['token']=digest([who.actor_id,who.session.token_hash,data.model_dump(mode='json'),report])
     return report
 
@@ -275,6 +285,7 @@ def quick(db,v,who,data):
 
 
 def persist_plan(db,v,who,data,plan,sha,*,partial=False,pending=None):
+    added=[]
     previous_vehicle=snapshot(v);revision=v.dismantling_v3.get('revision',0)+1;existing={r.id:r for r in rows_for(db,v)};counts=Counter();changes=[]
     for proposal in plan['proposals']:
         if proposal['action'] not in ('new','link'):continue
@@ -283,9 +294,19 @@ def persist_plan(db,v,who,data,plan,sha,*,partial=False,pending=None):
             pos=item['installation_position'];position=' '.join({'front':'передня','rear':'задня','left':'ліва','right':'права'}.get(pos[k],'') for k in ('position','side')).strip()
             master_ref=next((ref for ref in item['source'] if ref.get('kind')=='master_construction'),None)
             if master_ref:position=master_ref['position_label']
+            local_ref=next((ref for ref in item['source'] if ref.get('kind')=='local'),None)
+            if local_ref and local_ref.get('position_label'):position=local_ref['position_label']
             r=DismantlingItem(id=sid('donor-plan',v.account_id,v.id,item['id'],str(data.request_key)),account_id=v.account_id,vehicle_id=v.id,source='carpot.v3',catalog_key=sid('plan-source',v.id,item['id'],str(data.request_key)),name=item['name'],position=position,category_key=sid('category',item['category']),category_name=item['category'],subcategory_key=sid('subcategory',item['category'],item['subcategory']),subcategory_name=item['subcategory'],included=True,status='unchecked',quantity=1,plan_v3={})
             db.add(r);counts['created']+=1;before={}
-        else:before=snapshot(r);counts['linked' if not r.plan_v3 else 'updated']+=1
+            added.append(dict(id=r.id, name=r.name, position=r.position, category=r.category_name,
+                              subcategory=r.subcategory_name,
+                              local=any(ref['kind']=='local' for ref in item['source'])))
+        else:
+            if (data.universal and not proposal['manual'] and r.plan_v3.get('placement_id') == item['id']
+                    and digest(r.plan_v3.get('snapshot')) == digest(item)):
+                counts['unchanged'] += 1
+                continue
+            before=snapshot(r);counts['linked' if not r.plan_v3 else 'updated']+=1
         r.plan_v3={**r.plan_v3,'placement_id':item['id'],'canonical_part_type_id':item['canonical_part_type_id'],'inspection':inspection(r),'reason':r.plan_v3.get('reason','' if r.included else 'Збережене виключення legacy'),'snapshot':item,'mapping_reason':proposal['reason'] if proposal['manual'] else r.plan_v3.get('mapping_reason',''),'mapping_decision':proposal['action'] if proposal['manual'] else r.plan_v3.get('mapping_decision'),'revision':revision}
         changes.append((r,before))
     skipped=dict(v.dismantling_v3.get('skipped',{}))
@@ -301,7 +322,12 @@ def persist_plan(db,v,who,data,plan,sha,*,partial=False,pending=None):
         for r,before in changes:record(db,v.account_id,r,'dismantling_v3_bind','Підтверджено зіставлення/оновлення довідника; рішення і склад не змінено',before,flush_before=False)
         record(db,v.account_id,v,'dismantling_v3_save','Явно збережено індивідуальний план без оприбуткування',previous_vehicle,flush_before=False)
     result=dict(saved=True,revision=revision,**counts)
-    if partial:result.update(created=counts['created'],reused=counts['linked']+counts['updated'],pending=len(pending),candidates=plan['counts']['proposed'],received=0)
+    if partial:
+        result.update(created=counts['created'], reused=counts['linked']+counts['updated']+counts['unchanged'],
+                      pending=len(pending), candidates=plan['counts']['proposed'], received=0)
+        if data.universal:
+            result.update(before_total=len(existing), after_total=len(existing)+len(added), added_items=added,
+                          local_catalogue=plan['local_catalogue'])
     return finish(db,v,who,data,sha,result)
 
 def decide(db,v,who,data):
