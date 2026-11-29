@@ -48,6 +48,7 @@ class Planner:
         self.db,self.actor,self.resolutions=db,actor,resolutions
         self.write=write
         self.price_only=price_only
+        self.price_plan=[]
         self.progress=progress or (lambda done,total,phase: None)
         self.pending=defaultdict(list)
         self.entities={e.identity_key:e for e in db.scalars(select(Entity).order_by(Entity.id))}
@@ -185,12 +186,17 @@ class Planner:
                 conflict = True
             observations[date] = value
         if conflict:
+            self.price_plan.append(['conflict',offer.id])
             self.skipped += len(items)
             return
         for date, (uah, usd, url) in sorted(observations.items()):
             if (offer.id, date) in self.prices:
+                self.price_plan.append(['unchanged',offer.id,date.isoformat()])
                 self.bump('prices', 'unchanged')
                 continue
+            self.price_plan.append(['insert',offer.id,date.isoformat(),
+                                    str(uah) if uah is not None else None,
+                                    str(usd) if usd is not None else None,url])
             price = Price(id=stable(digest(['price',offer.id,date.isoformat()])), offer_id=offer.id,
                           observed_at=date, price_uah=uah, price_usd=usd, source_url=url)
             self.stage(price)
@@ -210,6 +216,7 @@ class Planner:
                 src = self.sources.get(source)
                 offer = self.offers.get((src.id, article)) if src else None
                 if offer is None:
+                    self.price_plan.append(['missing',source,article])
                     self.skipped += len(items)
                     continue
                 self.import_prices(offer, items)
@@ -319,7 +326,8 @@ class Planner:
         suggestions=sorted(self.suggestions.values(),key=lambda s: ['manufacturer','model','category','subcategory','part_type'].index(s['kind']))
         return dict(carpot_section_preview=list(self.section_suggestions.values())[:200],carpot_section_total=len(self.section_suggestions),price_changes=self.price_changes,suggestions=suggestions[:200],suggestion_total=len(suggestions),counts={k:{a:c[a] for a in ('inserted','updated','unchanged')} for k,c in self.counts.items()},
                     issues=issues[:200],unresolved_total=len(issues),issues_truncated=len(issues)>200,
-                    skipped_rows=self.skipped,input_rows=len(rows),year_compatibility='unverified',mode='preview',committed=False)
+                    skipped_rows=self.skipped,input_rows=len(rows),year_compatibility='unverified',mode='preview',committed=False,
+                    **({'price_plan_sha256':digest(self.price_plan)} if self.price_only else {}))
 
 
 def locked_job(db,id):
