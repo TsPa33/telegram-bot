@@ -1388,9 +1388,9 @@ class MainWindow:
 
     def _load_catalogues(self):
         with closing(connect_db()) as db, db:
-            self.catalogues = db.execute('SELECT * FROM jobs WHERE vehicle_id IS NULL ORDER BY id DESC').fetchall()
+            self.catalogues = db.execute('SELECT * FROM jobs ORDER BY id DESC').fetchall()
         self.archive_box.configure(values=[
-            f'{row["manufacturer"]} {row["model"]} · #{row["id"]} · {JOB_STATUS.get(row["status"], row["status"])}'
+            f'{row["manufacturer"]} {row["model"]} {row["year"] or ""} · {row["created_at"][:10]} · #{row["id"]} · {JOB_STATUS.get(row["status"], row["status"])}'
             for row in self.catalogues
         ])
         for index, row in enumerate(self.catalogues):
@@ -1402,10 +1402,15 @@ class MainWindow:
         index = self.archive_box.current()
         if self.busy or index < 0:
             return
-        self.vehicle_id = None
+        row = self.catalogues[index]
+        self.vehicle_id = row['vehicle_id']
         self.vehicle_box.set('')
         self.vehicle_details.set('Каталог моделі · сумісність із VIN не підтверджено')
-        row = self.catalogues[index]
+        for i, vehicle in enumerate(self.vehicles):
+            if vehicle['id'] == self.vehicle_id:
+                self.vehicle_box.current(i)
+                self._describe_vehicle(vehicle)
+                break
         self.vin_candidate = self.oracle_candidate = None
         self.job_id = row['id']
         for attr, key in [('brand', 'manufacturer'), ('model', 'model'),
