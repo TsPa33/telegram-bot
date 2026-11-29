@@ -108,3 +108,34 @@ def test_published_comparison_survives_rule_update_and_paginates(platform):
     assert first['total']==second['total']==2
     assert first['snapshot_sha']==second['snapshot_sha']
     assert first['items'][0]['canonical_type_id']!=second['items'][0]['canonical_type_id']
+def test_studio_oracle_comparison_is_paged_and_model_bound(platform, monkeypatch):
+    from app.services.unified_catalogue import CatalogueAdapter
+    from app.services import vin_source_directory as directory
+
+    plan = {'payload': {'kind':'passenger','manufacturer_id':120,'model_id':37773,
+            'source_snapshot_sha':'c'*64,'coverage':'partial','categories':[
+                {'product_id':11,'name_uk':'Амортизатор','kind':'part'},
+                {'product_id':22,'name_uk':'Колодки','kind':'part'},
+                {'product_id':33,'name_uk':'Мастило','kind':'consumable'}]}}
+    monkeypatch.setattr(CatalogueAdapter,'plan',lambda self, car_id, *, global_source:plan)
+    monkeypatch.setattr(directory,'manufacturer_choices',lambda *args,**kwargs:{'items':[{'manufacturer_id':120}]})
+    monkeypatch.setattr(directory,'source_page',lambda *args,**kwargs:
+                        {'items':[{'id':37773,'name':'XC60 II (246)'}]})
+    prefix = '/api/v1/catalogue/canonical/oracle-types?manufacturer=Volvo&modification_id=1&limit=1'
+    first = platform.get(prefix+'&model=XC60%20II%20(246)')
+    second = platform.get(prefix+'&model=XC60%20II%20(246)&offset=1')
+    assert first.status_code==second.status_code==200
+    assert first.json()['items'][0]['id']==11 and second.json()['items'][0]['id']==22
+    assert first.json()['total']==2 and first.json()['fitment_verified'] is False
+    assert platform.get(prefix+'&model=XC90').status_code==409
+
+
+def test_studio_no_oem_label_requires_confirmed_other_characteristics():
+    from types import SimpleNamespace
+    from app.services.price_guidance import evidence_label,OEM_UNCONFIRMED
+
+    part = SimpleNamespace(oem_number='')
+    source = {'quality':'verified_owner','properties':{'oem':'123456'}}
+    assert evidence_label(part,source,[OEM_UNCONFIRMED])=='verified_characteristics_without_oem'
+    assert evidence_label(part,source,[OEM_UNCONFIRMED,'Рік не підтверджено']) is None
+    assert evidence_label(SimpleNamespace(oem_number='654321'),source,[OEM_UNCONFIRMED]) is None
