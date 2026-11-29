@@ -362,7 +362,8 @@ def test_universal_catalogue_combines_saved_oracle_and_scoped_imports(platform, 
             manufacturer_id=120, model_id=13084, car_id=107555, source_snapshot_sha='a' * 64,
             modification={'description': 'XC90 II T6 AWD'}, observed_at='2026-01-01T00:00:00Z',
             coverage='partial', taxonomy_status='unreviewed', categories=[
-                dict(product_id=82, name_source='Тормозной диск', kind='review', article_count=1),
+                dict(product_id=82, name_source='Тормозной диск', category_path=['Тормозная система'],
+                     kind='review', article_count=1),
                 dict(product_id=2, name_source='Стартер', kind='review', article_count=1)])
         unified_catalogue.persist(db, v, {'payload': payload, 'sha256': digest(payload)}, allow_partial=True)
         if not legacy:

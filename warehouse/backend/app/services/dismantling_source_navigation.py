@@ -33,7 +33,8 @@ def source_navigation(vehicle):
     result = {}
     for product in payload.get('categories', []):
         pid = product['product_id']
-        path = product.get('category_path') or []
+        source_path = product.get('category_path') or []
+        path = source_path
         aliases = [product.get('name_source'), product.get('name_uk')]
         reviewed = xc90_paths().get(str(pid)) if pilot else None
         if reviewed and normalized(reviewed[0]) == normalized(product.get('name_source')):
@@ -41,17 +42,18 @@ def source_navigation(vehicle):
             extra = REVIEW.get(pid)
             if extra and normalized(extra[0]) == normalized(reviewed[0]):
                 aliases.extend([extra[1], *extra[2]])
-            if not path or not path[0]:
+            if len(source_path) < 2 or not all(source_path[:2]):
                 path = reviewed[2:]
-        result[f"car:{payload['car_id']}:product:{pid}"] = (path, [a for a in aliases if a])
+        result[f"car:{payload['car_id']}:product:{pid}"] = (path, [a for a in aliases if a], source_path)
     return result
 
 
 def display_path(row, paths):
-    path, _ = paths.get(row.catalog_key, ([], [])) if row.source == 'carpot.catalogue.v1' else ([], [])
+    path, _, raw = paths.get(row.catalog_key, ([], [], [])) if row.source == 'carpot.catalogue.v1' else ([], [], [])
     undefined = ('', None, 'Потребує уточнення')
     category, subcategory = row.category_name, row.subcategory_name
-    if category in undefined and path and path[0]:
+    raw_category_only = raw and category == raw[0] and (len(raw) < 2 or not raw[1]) and subcategory in undefined
+    if (category in undefined or raw_category_only) and path and path[0]:
         category = path[0]
     if subcategory in undefined and len(path) > 1 and path[0] == category and path[1]:
         subcategory = path[1]

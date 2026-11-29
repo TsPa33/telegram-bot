@@ -52,7 +52,7 @@ def reconcile(vehicle, scoped, managed_items, existing):
         if row.source.startswith('local.'):
             existing_local[f"local:{row.source[6:]}:{row.catalog_key}"] = row
         category, subcategory = display_path(row, navigation)
-        _, aliases = navigation.get(row.catalog_key, ([], [])) if row.source == 'carpot.catalogue.v1' else ([], [])
+        _, aliases, _ = navigation.get(row.catalog_key, ([], [], [])) if row.source == 'carpot.catalogue.v1' else ([], [], [])
         install = (row.plan_v3 or {}).get('snapshot', {}).get('installation_position')
         for name in {row.name, *aliases}:
             keys, axes, _ = signature(name, category, subcategory, row.position, vehicle, installation=install)
