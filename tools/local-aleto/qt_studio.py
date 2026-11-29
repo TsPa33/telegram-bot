@@ -12,11 +12,11 @@ from urllib.request import Request, urlopen
 import sys
 import threading
 
-from PySide6.QtCore import QTimer, Qt, QUrl
+from PySide6.QtCore import QRect, QSize, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox,
-    QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
+    QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLayout, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
     QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
@@ -80,11 +80,71 @@ def button(title, callback, *, primary=False):
     return widget
 
 
+class ActionLayout(QLayout):
+    """Wrap action buttons and filters when the viewport is narrow."""
+    def __init__(self):
+        super().__init__()
+        self.items = []
+        self.setContentsMargins(0,0,0,0)
+        self.setSpacing(8)
+
+    def addItem(self, item):
+        self.items.append(item)
+
+    def count(self):
+        return len(self.items)
+
+    def itemAt(self, index):
+        return self.items[index] if 0 <= index < len(self.items) else None
+
+    def takeAt(self, index):
+        return self.items.pop(index) if 0 <= index < len(self.items) else None
+
+    def expandingDirections(self):
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self.arrange(QRect(0,0,width,0),False)
+
+    def minimumSize(self):
+        size = QSize()
+        for item in self.items:
+            size = size.expandedTo(item.minimumSize())
+        return size
+
+    def sizeHint(self):
+        return self.minimumSize()
+
+    def setGeometry(self, rect):
+        super().setGeometry(rect)
+        self.arrange(rect,True)
+
+    def arrange(self, rect, apply):
+        x,y,line = rect.x(),rect.y(),0
+        gap = self.spacing()
+        for item in self.items:
+            if item.isEmpty():
+                continue
+            size = item.sizeHint().expandedTo(item.minimumSize())
+            width = min(rect.width(),size.width())
+            if line and x+width > rect.x()+rect.width():
+                x = rect.x()
+                y += line+gap
+                line = 0
+            if apply:
+                item.setGeometry(QRect(x,y,width,size.height()))
+            x += width+gap
+            line = max(line,size.height())
+        return y+line-rect.y()
+
+
 def controls(layout, *widgets):
-    row = QHBoxLayout()
+    row = ActionLayout()
     for widget in widgets:
         row.addWidget(widget)
-    row.addStretch()
     layout.addLayout(row)
 
 
@@ -261,7 +321,7 @@ class Studio(QMainWindow):
         self.client = client or CatalogueClient(collector.DATA_DIR/'catalogue-cache.sqlite3')
         self.setWindowTitle('CarPot Catalogue Studio 2.0')
         self.resize(1450,900)
-        self.setMinimumSize(980,670)
+        self.setMinimumSize(760,500)
         self.rows = {}
         self.screen = None
         self.detail_id = None
@@ -281,7 +341,7 @@ class Studio(QMainWindow):
         grid.setSpacing(0)
         sidebar = QFrame()
         sidebar.setObjectName('sidebar')
-        sidebar.setFixedWidth(200)
+        sidebar.setFixedWidth(193)
         nav = QVBoxLayout(sidebar)
         nav.setContentsMargins(14,21,14,16)
         nav.addWidget(label('CarPot','brand'))
