@@ -226,7 +226,13 @@ def capabilities(who:Auth):
     return {'platform_admin':platform_admin(who.user)}
 
 
-def store_upload(db,actor,raw,filename):
+@router.get('/admin/studio-profiles')
+def studio_profiles(owner:Admin):
+    from app.config import is_staging
+    return {'studio_profiles':['prices','oem','catalogue','all'] if is_staging() else []}
+
+
+def store_upload(db,actor,raw,filename,price_only=False,profile=None):
     try:rows,format=parse_upload(raw,filename)
     except (ValueError,sqlite3.Error,TypeError) as exc:
         # Persist rejection metadata, not the untrusted body or validation input.
@@ -234,6 +240,20 @@ def store_upload(db,actor,raw,filename):
                 payload_sha256=digest([]),rows=[],format='rejected',status='failed',report={'error':str(exc)[:500]})
         db.add(job);db.commit()
         return JSONResponse(status_code=422,content={'detail':'Файл відхилено: '+str(exc)[:500],'job_id':job.id})
+    if price_only or profile:
+        if format != 'v2-csv' or any(row['source'] != 'aleto' for row in rows):
+            raise HTTPException(422,'Пакет має містити лише рядки Aleto v2')
+        if (price_only or profile == 'prices') and any(not (row['price_uah'] or row['price_usd']) for row in rows):
+            raise HTTPException(422,'Пакет має містити лише цінові рядки Aleto v2')
+        if profile == 'oem' and any(not row['oem'] for row in rows):
+            raise HTTPException(422,'Пакет має містити лише рядки з OEM')
+        format = 'v2-price' if price_only else 'studio-' + profile
+        sha = hashlib.sha256(raw).hexdigest()
+        db.execute(text('SELECT pg_advisory_xact_lock(hashtext(:key))'), {'key': f'aleto-price:{actor.id}:{sha}' if price_only else f'catalogue:{format}:{actor.id}:{sha}'})
+        existing = db.scalar(select(Job).where(Job.actor_id==actor.id, Job.file_sha256==sha,
+                                               Job.format==format, Job.status!='failed').limit(1))
+        if existing:
+            return summary(existing,True)
     if len(json.dumps(rows,ensure_ascii=False).encode())>64*1024*1024:
         raise HTTPException(413,'Перевірені дані перевищують 64 MiB')
     job=Job(actor_id=actor.id,filename=filename,file_sha256=hashlib.sha256(raw).hexdigest(),
@@ -243,7 +263,13 @@ def store_upload(db,actor,raw,filename):
 
 
 @router.post('/admin/jobs',status_code=201)
-async def upload(request:Request,db:DB,owner:Admin):
+async def upload(request:Request,db:DB,owner:Admin,price_only:bool=False,profile:Literal['prices','oem','catalogue','all']|None=None):
+    if price_only and profile:
+        raise HTTPException(422,'Оберіть один режим імпорту')
+    if price_only or profile:
+        from app.config import is_staging
+        if not is_staging():
+            raise HTTPException(403,'Режим Aleto 2.0 доступний у staging')
     # Auth+CSRF+platform role are checked BEFORE reading a bounded binary stream.
     filename=unquote(request.headers.get('X-Catalogue-Filename','catalogue'))
     if not filename or len(filename)>200 or any(ord(c)<32 for c in filename):raise HTTPException(422,'Некоректна назва файла')
@@ -253,7 +279,7 @@ async def upload(request:Request,db:DB,owner:Admin):
     async for chunk in request.stream():
         if len(data)+len(chunk)>MAX_UPLOAD:raise HTTPException(413,'Файл перевищує 16 MiB')
         data.extend(chunk)
-    return await run_in_threadpool(store_upload,db,owner,bytes(data),filename)
+    return await run_in_threadpool(store_upload,db,owner,bytes(data),filename,price_only,profile)
 
 
 @router.get('/admin/jobs')
