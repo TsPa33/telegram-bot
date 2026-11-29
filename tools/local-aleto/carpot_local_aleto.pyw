@@ -1389,6 +1389,12 @@ class MainWindow:
         self.batch_entry=row['id']
         self.start(batch=dict(row))
 
+    def _batch_done(self, blocked):
+        if blocked or not self.batch_active:
+            self._release_batch()
+        else:
+            self.root.after(0,self._batch_next)
+
     def _release_batch(self):
         self.batch_active=False
         self.batch_entry=None
@@ -1434,6 +1440,9 @@ class MainWindow:
         rules=dict(con.execute('SELECT original,canonical FROM name_rules'))
         limits=None
         if mode=='auto':
+            actor=batch_store.pref(con,'auto_actor')
+            if not actor or actor!=self.catalogue_client.actor_id:
+                raise ValueError('Сесію змінено. Погодьте правила автоімпорту для поточного користувача.')
             limits={currency: batch_store.pref(con,'ceiling_'+currency) for currency in ('uah','usd')}
         bundles,skipped=price_sync.batch_rows(con,job_id,lambda row,job:build_export_row(row,job,rules),
                                               CSV_COLUMNS,ceilings=limits)
@@ -1879,10 +1888,7 @@ class MainWindow:
                 elif action == 'price_preview':
                     self._confirm_prices(*payload)
                 elif action == 'batch_done':
-                    if payload or not self.batch_active:
-                        self._release_batch()
-                    else:
-                        self.root.after(0,self._batch_next)
+                    self._batch_done(payload)
                 elif action == 'directory':
                     self._cascade()
                     if self.studio.active=='batch':

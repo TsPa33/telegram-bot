@@ -124,6 +124,7 @@ class BatchPanel:
             self.table.heading(key,text=label)
             self.table.column(key,width=width,minwidth=30,stretch=key in ('catalogue','error'))
         self.table.pack(side='left',fill='both',expand=True)
+        self.table.bind('<Double-1>',self.details)
         scroll=ttk.Scrollbar(table_frame,command=self.table.yview)
         scroll.pack(side='right',fill='y')
         self.table.configure(yscrollcommand=scroll.set)
@@ -224,10 +225,32 @@ class BatchPanel:
         with closing(self.connect()) as db,db:
             db.executemany("DELETE FROM batch_queue WHERE id=? AND status<>'running'",((row,) for row in rows))
 
+    def details(self, _event=None):
+        selected=self.table.selection()
+        if not selected:
+            return
+        with closing(self.connect()) as db:
+            row=db.execute('SELECT * FROM batch_queue WHERE id=?',(selected[0],)).fetchone()
+            if not row:
+                return
+            review=db.execute("SELECT count(*) FROM batch_normalized WHERE job_id=? AND status='review'",
+                              (row['job_id'],)).fetchone()[0]
+        lines=[row['url'],f"Створено: {row['created_at'] or '—'}",
+               f"Початок: {row['started_at'] or '—'}",f"Завершення: {row['finished_at'] or '—'}",
+               f'Записи в Review: {review}']
+        if row['error']:
+            lines.append(row['error'])
+        messagebox.showinfo('Завдання · '+row['model'],'\n'.join(lines),parent=self.page)
+
     def save_mode(self):
         mode=ACTIONS[self.automation.get()]
         caps={}
         if mode=='auto':
+            client=self.owner.catalogue_client
+            if not client.connected or not client.actor_id:
+                self.owner.status.set('Увійдіть до Warehouse перед погодженням правил')
+                return
+            caps['actor']=client.actor_id
             for currency in ('uah','usd'):
                 cap=simpledialog.askstring('Правила цін',f'Максимальна ціна {currency.upper()} для автоімпорту',parent=self.page)
                 if cap is None:
@@ -247,8 +270,10 @@ class BatchPanel:
                 return
         with closing(self.connect()) as db,db:
             batch_store.set_pref(db,'mode',mode)
-            for currency,cap in caps.items():
-                batch_store.set_pref(db,'ceiling_'+currency,cap)
+            for currency in ('uah','usd'):
+                if currency in caps:
+                    batch_store.set_pref(db,'ceiling_'+currency,caps[currency])
+            batch_store.set_pref(db,'auto_actor',caps.get('actor',''))
         self.owner.status.set('Режим збережено')
 
     def poll(self):
@@ -272,6 +297,8 @@ class BatchPanel:
                 for item in self.rows:
                     queued=lookup.get(batch_store.catalogue_key(item['url']))
                     item['queue_state']=queued['status'] if queued else None
+                    if queued and queued['collected_at']:
+                        item['local_state']=queued['status']
                 self.filter()
                 states=[row['status'] for row in rows]
                 self.counts.set(f'Усього {len(rows)} · Завершено {states.count("completed")} · Активні {states.count("running")} · '

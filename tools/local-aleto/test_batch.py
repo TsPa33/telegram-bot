@@ -155,3 +155,42 @@ class BatchTest(TestCase):
         with self.assertRaises(app.SourceError):
             app.batch_read(source,BMW,stop)
         self.assertEqual(source.read.call_count,1)
+
+    def test_automatic_prices_are_bound_to_persisted_operator_consent(self):
+        owner=self.worker(Mock())
+        owner.catalogue_client=SimpleNamespace(connected=True,actor_id='another-user')
+        with closing(app.connect_db()) as db,db:
+            db.execute("""INSERT INTO jobs(id,manufacturer,model,generation,catalogue,status,created_at)
+                          VALUES (1,'BMW','3','',?,'completed','2026-11-29')""",(BMW,))
+            batch_store.set_pref(db,'mode','auto')
+            batch_store.set_pref(db,'auto_actor','approved-user')
+        with closing(app.connect_db()) as db:
+            with self.assertRaisesRegex(ValueError,'поточного користувача'):
+                owner._batch_postprocess(db,1,'completed')
+            self.assertEqual(db.execute('SELECT count(*) FROM studio_sync').fetchone()[0],0)
+
+
+    def test_coordinator_schedules_next_after_each_completed_catalogue(self):
+        with closing(app.connect_db()) as db:
+            batch_store.enqueue(db,self.rows)
+        owner=self.worker(Mock())
+        owner.batch_active=True
+        owner.batch_lock=None
+        owner.batch_entry=None
+        scheduled=[]
+        owner.root=SimpleNamespace(after=lambda delay,callback:scheduled.append(callback))
+        seen=[]
+
+        def complete(*, batch):
+            seen.append(batch['url'])
+            with closing(app.connect_db()) as db,db:
+                self.assertEqual(db.execute("SELECT count(*) FROM batch_queue WHERE status='running'").fetchone()[0],1)
+                batch_store.finish(db,batch['id'],'completed')
+            owner._batch_done(False)
+
+        owner.start=complete
+        owner._batch_next()
+        while scheduled:
+            scheduled.pop(0)()
+        self.assertEqual(seen,[BMW,AUDI])
+        self.assertFalse(owner.batch_active)

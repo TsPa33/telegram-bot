@@ -23,6 +23,7 @@ class CatalogueClient:
     def __init__(self, cache_path=None):
         self.cache_path = cache_path
         self.cookies = CookieJar()
+        self.actor_id = None
         self.opener = build_opener(NoRedirect(), HTTPCookieProcessor(self.cookies))
 
     @property
@@ -44,6 +45,7 @@ class CatalogueClient:
         except HTTPError as error:
             if error.code == 401:
                 self.cookies.clear()
+                self.actor_id = None
                 raise ValueError('Сесія Warehouse недійсна. Увійдіть знову.') from None
             raise ValueError(f'Warehouse Staging відповів HTTP {error.code}') from None
         if len(raw) > MAX_RESPONSE:
@@ -77,6 +79,7 @@ class CatalogueClient:
         except HTTPError as error:
             if error.code == 401:
                 self.cookies.clear()
+                self.actor_id = None
             raise ValueError(f'Імпорт Warehouse: HTTP {error.code}') from None
         if len(result) > MAX_RESPONSE:
             raise ValueError('Відповідь імпорту перевищує ліміт')
@@ -126,9 +129,12 @@ class CatalogueClient:
 
     def login(self, email, password):
         result = self._request('/auth/login', data={'email': email, 'password': password})
-        if not self.connected or result.get('user', {}).get('must_change_password'):
+        user = result.get('user') or {}
+        if not self.connected or user.get('must_change_password'):
             self.cookies.clear()
+            self.actor_id = None
             raise ValueError('Завершіть вхід до Warehouse Staging у браузері')
+        self.actor_id = user.get('id')
 
     def decode(self, vin):
         data = self._request('/vehicles/vin/decode', params={'vin': vin})
