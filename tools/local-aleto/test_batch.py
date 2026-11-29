@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 import aleto_directory
 import batch_store
-from batch_panel import selected_entries
+from batch_store import selected_entries
 from test_local_store import app
 
 BMW='https://aleto.ua/ua/car/bmw-3-g20-19-/'

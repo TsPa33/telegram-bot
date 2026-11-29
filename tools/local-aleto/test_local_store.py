@@ -9,6 +9,11 @@ import local_store
 
 import collector as app
 
+RECORD = {'source_article': 'A1', 'part_name': 'Фара', 'oem': 'КОД', 'price_uah': '100.00',
+          'price_usd': '', 'category': 'Кузов', 'subcategory': 'Оптика', 'condition': '',
+          'source_url': 'https://aleto.ua/part/a1/', 'source_page': 'https://aleto.ua/car/acura-mdx-2021-2023/',
+          'observed_at': '2026-11-27T12:00:00+00:00'}
+
 
 def build_v1(path):
     with closing(sqlite3.connect(path)) as db, db:

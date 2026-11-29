@@ -50,10 +50,14 @@ def prepare(db):
     """)
 
 
-def connect():
-    db = collector.connect_db()
+def ensure_schema(db):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='qt_review'").fetchone():
         prepare(db)
+
+
+def connect():
+    db = collector.connect_db()
+    ensure_schema(db)
     return db
 
 
@@ -106,7 +110,7 @@ def library(db):
 
 
 def classify(record, rules):
-    value = dict(record)
+    value = {**record,'original_category':record['category'],'original_subcategory':record['subcategory']}
     name = value['part_name']
     value['part_name'] = normalize(name, rules)
     key = rule_key(value['part_name'])
@@ -189,8 +193,11 @@ def import_batches(db, job_id, profile):
             continue
         if (profile == 'prices' and not (record['price_uah'] or record['price_usd'])) or (profile == 'oem' and not record['oem']):
             continue
-        row = collector.build_export_row(record,job)
-        row.update(part_name=record['part_name'],side=record['side'],position=record['position'])
+        source = {**record,'category':record.get('original_category',record['category']),
+                  'subcategory':record.get('original_subcategory',record['subcategory'])}
+        row = collector.build_export_row(source,job)
+        row.update(part_name=record['canonical_type'] or record['part_name'],side=record['side'],
+                   position=record['position'],category=record['category'],subcategory=record['subcategory'])
         row['category'] = row['category'] or 'Ринкові пропозиції'
         row['subcategory'] = row['subcategory'] or 'Пропозиції Aleto'
         grouped[article].append(row)
@@ -202,6 +209,8 @@ def import_batches(db, job_id, profile):
         writer.writerows(values)
         return output.getvalue().encode('utf-8-sig')
 
+    header_size = len(encode([]))
+    size = header_size
     blocks, current = [], []
     for article,values in grouped.items():
         if article in withheld:
@@ -217,13 +226,16 @@ def import_batches(db, job_id, profile):
         if len(values) > 1500:
             withheld.add(article)
             continue
-        if current and (len(current)+len(values)>1500 or len(encode(current+values))>8*1024*1024):
-            blocks.append(encode(current))
-            current = []
-        if len(encode(values))>8*1024*1024:
+        incoming = len(encode(values))-header_size
+        if incoming+header_size>8*1024*1024:
             withheld.add(article)
             continue
+        if current and (len(current)+len(values)>1500 or size+incoming>8*1024*1024):
+            blocks.append(encode(current))
+            current = []
+            size = header_size
         current.extend(values)
+        size += incoming
     if current:
         blocks.append(encode(current))
     return blocks,len(withheld)

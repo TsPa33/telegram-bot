@@ -19,9 +19,13 @@ def submit(client, scope, values, expected=201):
 
 def test_studio_price_initial_oem_catalogue_and_combined(platform, monkeypatch):
     entry = row(model='XC60')
-    assert not platform.get('/api/v1/catalogue/admin/studio-profiles').json()['studio_profiles']
+    capabilities = platform.get('/api/v1/catalogue/admin/studio-profiles')
+    assert capabilities.status_code==200,capabilities.text
+    assert not capabilities.json()['studio_profiles']
     submit(platform,'prices',[entry],expected=403)
     monkeypatch.setenv('WAREHOUSE_ENV','staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN','https://testserver')
+    platform.headers['Origin'] = 'https://testserver'
     assert platform.get('/api/v1/catalogue/admin/studio-profiles').json()['studio_profiles']==[
         'prices','oem','catalogue','all']
     with Session(engine()) as db:
@@ -61,6 +65,8 @@ def test_studio_price_initial_oem_catalogue_and_combined(platform, monkeypatch):
 
 def test_studio_oem_conflict_is_preview_only(platform, monkeypatch):
     monkeypatch.setenv('WAREHOUSE_ENV','staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN','https://testserver')
+    platform.headers['Origin'] = 'https://testserver'
     original = row(model='XC60')
     inserted = plan(platform,submit(platform,'all',[original]))
     confirm(platform,inserted)

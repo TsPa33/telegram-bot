@@ -40,6 +40,7 @@ KNOWN_ROUTES = frozenset({
     ('GET', '/api/v1/catalogue/entities'),
     ('GET', '/api/v1/catalogue/admin/entities'),
     ('GET', '/api/v1/catalogue/admin/jobs'),
+    ('GET', '/api/v1/catalogue/admin/studio-profiles'),
     ('GET', '/api/v1/catalogue/admin/overview'),
     ('GET', '/api/v1/catalogue/admin/audit/catalogue-mapping.csv'),
     ('GET', '/api/v1/catalogue/admin/audit/duplicate-review.csv'),

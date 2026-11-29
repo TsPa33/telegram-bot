@@ -4,14 +4,17 @@ from datetime import datetime, timezone
 import json
 import os
 import queue
+import sqlite3
+import tempfile
+import traceback
 import sys
 import threading
 
 from PySide6.QtCore import QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QPalette
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QCompleter, QDialog, QDialogButtonBox,
-    QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox,
+    QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
     QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
@@ -131,6 +134,8 @@ def fill(widget, rows, empty=None):
             item.setData(Qt.ItemDataRole.UserRole, identity)
             widget.setItem(index,col,item)
     widget.setSortingEnabled(True)
+    height = max(130,widget.horizontalHeader().height()+31*len(rows)+22)
+    widget.setMaximumHeight(height if len(rows)<7 else 16777215)
     widget.clearSelection()
     selection = widget.selectionModel()
     from PySide6.QtCore import QItemSelectionModel
@@ -201,6 +206,14 @@ class QtCollector(collector.Collector):
             self.individual_lock.__exit__(None,None,None)
             self.individual_lock = None
 
+    def _batch_postprocess(self, con, job_id, status):
+        mode = batch_store.pref(con,'mode','collect')
+        if mode != 'collect':
+            workflow.ensure_schema(con)
+            workflow.optimize(con,job_id)
+        if mode in ('preview','auto'):
+            super()._batch_postprocess(con,job_id,status)
+
 
 class Studio(QMainWindow):
     NAV = (
@@ -223,6 +236,7 @@ class Studio(QMainWindow):
         self.tasks = queue.Queue()
         self.task_busy = False
         self.preview_plan = None
+        self.last_sync_selection = []
         self.pages = {}
         self.nav = {}
         self.log_lines = []
@@ -339,6 +353,7 @@ class Studio(QMainWindow):
         search = QLineEdit(placeholderText='Пошук за маркою, моделлю, поколінням або роком')
         criteria = combo(['Усі статуси','Оптимізовані','До оптимізації','Готові до Preview','Синхронізовані'])
         make = combo(['Усі марки',*sorted({r['manufacturer'] for r in self.rows.values()},key=str.casefold)])
+        search.setMinimumWidth(290)
         controls(body,search,make,criteria)
         view = table(self.HEADERS)
         view.setColumnWidth(1,130)
@@ -347,6 +362,16 @@ class Studio(QMainWindow):
         empty = label('За цими фільтрами каталогів немає. Змініть фільтри або почніть збір.')
         body.addWidget(empty)
         body.addWidget(view,1)
+        selection_status = label('')
+        body.addWidget(selection_status)
+        def selection_changed():
+            ids = selected(view)
+            if sync:
+                self.last_sync_selection = ids
+            selection_status.setText(f'Каталогів: {view.rowCount()}  ·  Вибрано: {len(ids)}'
+                                     + ('  ·  Прокрутіть таблицю, щоб побачити дати та статуси.'
+                                        if view.horizontalScrollBar().maximum() else ''))
+        view.itemSelectionChanged.connect(selection_changed)
 
         def filter_rows(*_):
             rows = []
@@ -366,6 +391,7 @@ class Studio(QMainWindow):
                                   'Оптимізовано' if r['optimized'] else 'До оптимізації',
                                   sync_status.get(r['synced'],'—'))))
             fill(view,rows,empty)
+            selection_changed()
         search.textChanged.connect(filter_rows)
         make.currentIndexChanged.connect(filter_rows)
         criteria.currentIndexChanged.connect(filter_rows)
@@ -412,8 +438,10 @@ class Studio(QMainWindow):
         card.addWidget(label(f"{r['offers']} пропозицій   ·   {r['articles']} артикулів   ·   {r['oem']} з OEM   ·   {r['prices']} з ціною"))
         controls(card,button('Оптимізувати каталог',lambda:self.request_optimize([r['id']]),primary=True),
                  button('Порівняти з CarPot',lambda:self.request_compare([r['id']])),
-                 button('До синхронізації',lambda:self.show_page('sync')),
-                 button('Джерело Aleto', lambda:self.open_source(r['catalogue'])))
+                 button('До синхронізації',lambda:self.open_sync_for(r['id'])))
+        controls(card,button('Оновити ціни в Aleto',lambda:self.refresh_prices(r)),
+                 button('Експорт CSV',lambda:self.export_catalogue(r['id'])),
+                 button('Джерело Aleto',lambda:self.open_source(r['catalogue'])))
         search = QLineEdit(placeholderText='Пошук за артикулом, назвою або OEM')
         body.addWidget(search)
         view = table(('Артикул','Назва','OEM','UAH','USD','Категорія','Підкатегорія'))
@@ -440,6 +468,37 @@ class Studio(QMainWindow):
         controls(body,back,forward,count)
         search.textChanged.connect(lambda _:update(True))
         update()
+
+    def open_sync_for(self, job_id):
+        self.show_page('sync')
+        view = self.sync_table
+        for index in range(view.rowCount()):
+            if view.item(index,0).data(Qt.ItemDataRole.UserRole) == job_id:
+                view.selectRow(index)
+                break
+
+    def refresh_prices(self, row):
+        if self.parser.busy or self.parser.batch_active:
+            self.status.setText('Збір уже активний. Заплануйте оновлення цін у масовій черзі.')
+            return
+        for name,key in (('brand','manufacturer'),('model','model'),('generation','generation'),
+                         ('year','year'),('catalogue','catalogue')):
+            self.collect_fields[name].setEditText(str(row[key] or ''))
+        self.parser.job_id = row['id']
+        self.parser.vehicle_id = row['vehicle_id']
+        self.parser.vehicles = []
+        if row['vehicle_id'] is not None:
+            with closing(workflow.connect()) as db:
+                self.parser.vehicles = db.execute('SELECT * FROM vehicles WHERE id=?',(row['vehicle_id'],)).fetchall()
+        self.show_page('collect')
+        self.collect_action(lambda:self.parser.single(refresh=True))
+
+    def export_catalogue(self, job_id):
+        destination = QFileDialog.getExistingDirectory(self,'Куди зберегти CSV')
+        if destination:
+            self.task('Формування CSV…',lambda:collector.export_csv(job_id,destination),
+                      lambda result:self.status.setText(
+                          f'CSV-файлів: {len(result[0])} · Записів: {result[1]} · До Review: {result[2]}'))
 
     def open_source(self, url):
         try:
@@ -580,6 +639,7 @@ class Studio(QMainWindow):
         reports.itemSelectionChanged.connect(show_review)
         controls(body,button('Оптимізувати всі',lambda:self.request_optimize(list(self.rows))),
                  button('Порівняти вибрані з CarPot',lambda:self.request_compare(selected(reports)),primary=True),
+                 button('Увійти до Warehouse',self.login),
                  button('Ручні правила',lambda:self.show_page('rules')))
         if reports.rowCount():
             reports.selectRow(0)
@@ -591,7 +651,13 @@ class Studio(QMainWindow):
         card.addWidget(label('Перед застосуванням','section'))
         card.addWidget(label('Preview показує зміни на сервері. Неоднозначні записи залишаються в Review.'))
         controls(card,button('Увійти до Warehouse Staging',self.login))
+        retained = self.last_sync_selection[:]
         view = self.catalogue_selection(body,sync=True)
+        from PySide6.QtCore import QItemSelectionModel
+        for index in range(view.rowCount()):
+            if view.item(index,0).data(Qt.ItemDataRole.UserRole) in retained:
+                view.selectionModel().select(view.model().index(index,0),
+                    QItemSelectionModel.SelectionFlag.Select|QItemSelectionModel.SelectionFlag.Rows)
         self.sync_table = view
         self.sync_scope = combo(['Вибрані каталоги','Усі готові та порівняні каталоги'])
         self.sync_operation = combo(list(workflow.OPERATIONS.values()))
@@ -615,8 +681,11 @@ class Studio(QMainWindow):
         self.preview_plan = None
         def run():
             with closing(workflow.connect()) as db:
+                revisions = {job:workflow.revision(db,job) for job in ids}
                 plan,withheld = workflow.preview_jobs(db,self.client,ids,profile,self.notify)
-                return profile,actor,plan,withheld,{job:workflow.revision(db,job) for job in ids}
+                if any(workflow.revision(db,job)!=rev for job,rev in revisions.items()):
+                    raise ValueError('Локальний каталог оновився. Побудуйте новий Preview.')
+                return profile,actor,plan,withheld,revisions
         self.task('Формування Preview Warehouse…',run,self.preview_done)
 
     def preview_done(self, plan):
@@ -685,7 +754,9 @@ class Studio(QMainWindow):
                 if any(workflow.revision(db,job)!=value for job,value in revisions.items()):
                     raise ValueError('Локальний каталог оновився. Побудуйте новий Preview.')
                 ready = [(local,remote,report) for local,remote,report,state in plan if state=='ready']
-                price_sync.apply(db,self.client,ready,self.notify)
+                def stale():
+                    return any(workflow.revision(db,job)!=value for job,value in revisions.items())
+                price_sync.apply(db,self.client,ready,self.notify,stopped=stale)
                 results = []
                 for local,remote,_,state in plan:
                     if state in ('ready','applied'):
@@ -781,6 +852,7 @@ class Studio(QMainWindow):
             entries = batch_store.directory(db)
             mode = batch_store.pref(db,'mode','collect')
             order = batch_store.pref(db,'sort','selected')
+            updated = batch_store.pref(db,'directory_updated_at')
         self.batch_order = combo(['За абеткою','За порядком вибору','За пріоритетом','Ще не зібрані','Давно не оновлені'])
         order_keys = ('alphabet','selected','priority','new','stale')
         self.batch_order.setCurrentIndex(order_keys.index(order))
@@ -790,6 +862,12 @@ class Studio(QMainWindow):
         self.batch_mode.setCurrentIndex(mode_keys.index(mode))
         self.batch_mode.currentIndexChanged.connect(lambda index:self.select_batch_mode(mode_keys[index]))
         controls(body,self.batch_order,self.batch_mode)
+        body.addWidget(label(f"Довідник Aleto · {len(entries)} каталогів · оновлено {stamp(updated)}",'section'))
+        scope = combo(['Вибрані каталоги','Усі покоління вибраних моделей',
+                       'Усі моделі однієї марки','Усі моделі вибраних марок','Усі виробники'])
+        skip = QCheckBox('Пропускати завершені')
+        skip.setChecked(True)
+        controls(body,scope,skip)
         self.batch_choices = table(('Марка','Модель','Покоління','Роки','Стан'))
         self.batch_choices.setMinimumHeight(155)
         query = QLineEdit(placeholderText='Фільтр довідника за маркою або моделлю')
@@ -804,11 +882,18 @@ class Studio(QMainWindow):
         def enqueue(refresh=False):
             urls = set(selected(self.batch_choices))
             chosen = [item for item in entries if item['url'] in urls]
-            if not chosen:
+            makers = list(dict.fromkeys(row['manufacturer'] for row in chosen))
+            mode = ('entries','model','make','many','all')[scope.currentIndex()]
+            try:
+                targets = batch_store.selected_entries(entries,mode,makers,chosen)
+            except ValueError as error:
+                self.status.setText(str(error))
+                return
+            if not targets:
                 self.status.setText('Виберіть автомобілі в нижній таблиці.')
                 return
             with closing(workflow.connect()) as db:
-                number = batch_store.enqueue(db,chosen,refresh=refresh)
+                number = batch_store.enqueue(db,targets,refresh=refresh,skip_completed=skip.isChecked())
             self.refresh_batch()
             self.status.setText(f'Додано завдань: {number}. Наявні завдання збережено.')
         controls(body,button('Вибрати всі',self.batch_choices.selectAll),button('Скинути',self.batch_choices.clearSelection),
@@ -968,6 +1053,9 @@ class Studio(QMainWindow):
                     self.collect_log.appendPlainText(value)
                 elif event=='job':
                     self.parser.job_id = value
+                elif event=='refresh' and self.screen=='library':
+                    self.load_library()
+                    self.library_refresh()
                 elif event=='busy':
                     self.parser._set_busy(value)
                     if not value:
@@ -1011,8 +1099,28 @@ def application():
 
 
 def main():
-    # Isolated acceptance installs can select a profile through LOCALAPPDATA.
+    from pathlib import Path
     app = application()
-    window = Studio()
-    window.show()
-    app.exec()
+    legacy = collector.DATA_DIR
+    collector.DATA_DIR = Path(os.environ.get('CARPOT_STUDIO_DATA_DIR') or legacy.with_name('LocalAleto-Qt'))
+    collector.DB_PATH = collector.DATA_DIR/'local_aleto.sqlite3'
+    try:
+        if not collector.DB_PATH.exists():
+            previous = next((path for path in (legacy/'local_aleto.sqlite3',
+                legacy.with_name('LocalAleto-v1.1')/'local_aleto.sqlite3',collector.SEED_DB) if path.is_file()),None)
+            if previous:
+                with tempfile.TemporaryDirectory() as directory:
+                    snapshot = Path(directory)/collector.DB_PATH.name
+                    with closing(sqlite3.connect(previous.resolve().as_uri()+'?mode=ro',uri=True)) as old, closing(
+                            sqlite3.connect(snapshot)) as copy:
+                        old.backup(copy)
+                    local_store.install_seed(snapshot,collector.DB_PATH)
+        window = Studio()
+        window.show()
+        app.exec()
+    except Exception:
+        collector.DATA_DIR.mkdir(parents=True,exist_ok=True)
+        error_path = collector.DATA_DIR/'fatal-error.log'
+        error_path.write_text(traceback.format_exc(),encoding='utf-8')
+        QMessageBox.critical(None,'CarPot',f'Програму не запущено. Подробиці: {error_path}')
+        raise

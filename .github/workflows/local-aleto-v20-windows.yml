@@ -45,11 +45,11 @@ jobs:
               Start-Sleep -Seconds 1
               $process.Refresh()
               if ($process.HasExited) { throw "Studio exited with code $($process.ExitCode)" }
-              if (Test-Path (Join-Path $env:LOCALAPPDATA 'CarPot/LocalAleto/fatal-error.log')) {
+              if (Test-Path (Join-Path $env:LOCALAPPDATA 'CarPot/LocalAleto-Qt/fatal-error.log')) {
                 throw 'Studio wrote a fatal startup error'
               }
               if ($process.MainWindowHandle -ne [IntPtr]::Zero -and
-                  (Test-Path (Join-Path $env:LOCALAPPDATA 'CarPot/LocalAleto/local_aleto.sqlite3'))) {
+                  (Test-Path (Join-Path $env:LOCALAPPDATA 'CarPot/LocalAleto-Qt/local_aleto.sqlite3'))) {
                 $visible = $true
                 break
               }
@@ -88,6 +88,8 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 3s
           --health-timeout 3s --health-retries 20
     env:
+      WAREHOUSE_PUBLIC_ORIGIN: https://warehouse-studio.test
+      WAREHOUSE_ALLOWED_HOSTS: testserver
       WAREHOUSE_TEST_DATABASE_URL: postgresql+psycopg://postgres:isolated-ci-fixture@127.0.0.1:5432/warehouse_studio_test
     defaults:
       run:
@@ -98,4 +100,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m pytest -q tests/test_catalogue_studio_profiles.py tests/test_catalogue_v2.py -k "studio or closed_by_default or price_only"
+      - run: python -m pytest -q tests/test_catalogue_studio_profiles.py tests/test_aleto_studio_prices.py tests/test_catalogue_v2.py -k "studio or closed_by_default"

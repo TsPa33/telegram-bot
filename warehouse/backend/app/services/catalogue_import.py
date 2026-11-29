@@ -189,7 +189,7 @@ class Planner:
         if conflict:
             self.price_plan.append(['conflict',offer.id])
             self.skipped += len(items)
-            return
+            return False
         for date, (uah, usd, url) in sorted(observations.items()):
             if (offer.id, date) in self.prices:
                 self.price_plan.append(['unchanged',offer.id,date.isoformat()])
@@ -207,6 +207,7 @@ class Planner:
         if latest > offer.observed_at:
             offer.observed_at = latest
             self.bump('offers','updated')
+        return True
 
     def scoped_offer(self, source, article, items):
         src = self.sources.get(source)
@@ -257,7 +258,8 @@ class Planner:
             self.offers[(src.id,article)] = offer
             self.stage(offer)
             self.bump('offers','inserted')
-        self.import_prices(offer, prices)
+        if not self.import_prices(offer, prices):
+            self.issue(issue_key,'offer',source+':'+article,'Конфлікт ціни або реквізитів пропозиції')
 
     def run(self,rows):
         groups=defaultdict(list)
@@ -296,7 +298,7 @@ class Planner:
             for row in items:
                 date=observation(row['observed_at'])
                 value=(money(row['price_uah']),money(row['price_usd']),row['source_url'])
-                if self.profile != 'catalogue':
+                if self.profile != 'catalogue' and (self.profile != 'all' or any(value[:2])):
                     if date in observations and observations[date]!=value:bad_price=True
                     observations[date]=value
             if len(props)>1 or bad_price:

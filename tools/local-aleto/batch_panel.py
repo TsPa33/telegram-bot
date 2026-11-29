@@ -34,24 +34,7 @@ STATES = {
 }
 
 
-def selected_entries(rows, mode, makers, chosen):
-    pairs={(row['manufacturer'],row['model']) for row in chosen}
-    if mode=='all':
-        return rows
-    if mode=='refresh':
-        return [row for row in rows if not makers or row['manufacturer'] in makers]
-    if mode=='many':
-        return [row for maker in makers for row in rows if row['manufacturer']==maker]
-    if mode=='make':
-        if len(makers)!=1:
-            raise ValueError('Виберіть одного виробника')
-        return [row for row in rows if row['manufacturer'] in makers]
-    if mode=='model':
-        return [row for row in rows if (row['manufacturer'],row['model']) in pairs]
-    if mode=='one' and len(chosen)!=1:
-        raise ValueError('Виберіть один рядок каталогу')
-    return chosen
-
+from batch_store import selected_entries
 
 class BatchPanel:
     def __init__(self,page,owner,connect):
