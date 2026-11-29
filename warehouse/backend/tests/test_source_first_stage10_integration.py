@@ -144,11 +144,19 @@ def test_stage10_uses_stage2_single_writer_and_keeps_source_sha(fresh_donor, mon
                    for history in bindings.values())
 
 
-def test_stage11_pinned_review_source_receipt_requires_physical_confirmation(fresh_donor, logged):
+@pytest.mark.parametrize("missing_binding", [False, True])
+def test_stage11_pinned_review_source_receipt_requires_physical_confirmation(fresh_donor, logged, missing_binding):
     """Stage 10 source row is a real, user-receivable prospect, not a v3 placement."""
     vehicle_id, account = fresh_donor
     cache = OfflineSnapshot(source_snapshot(), with_oem=40)
     assert enrich_vehicle(engine(), account, vehicle_id, cache) >= 1
+    if missing_binding:
+        with Session(engine()) as db:
+            vehicle = db.get(Vehicle, vehicle_id)
+            state = dict(vehicle.dismantling_v3)
+            state.pop('catalogue_item_bindings',None)
+            vehicle.dismantling_v3 = state
+            db.commit()
     base = f"/api/v1/vehicles/{vehicle_id}/dismantling-v3"
     plan = logged.get(base)
     assert plan.status_code == 200, plan.text
@@ -156,7 +164,10 @@ def test_stage11_pinned_review_source_receipt_requires_physical_confirmation(fre
     assert len(items) == 50
     assert all(item['selectable'] for item in items)
     row_id = items[0]['id']
+    assert items[0]['eligibility']['receipt']=='Наявність на автомобілі не підтверджена'
     with Session(engine()) as db:
+        if missing_binding:
+            assert 'catalogue_item_bindings' not in db.get(Vehicle,vehicle_id).dismantling_v3
         source_row = db.get(DismantlingItem, row_id)
         assert source_row.source == 'carpot.catalogue.v1'
         assert not source_row.plan_v3.get('placement_id')
@@ -184,6 +195,7 @@ def test_stage11_pinned_review_source_receipt_requires_physical_confirmation(fre
     with Session(engine()) as db:
         row = db.get(DismantlingItem, row_id)
         assert row.part_id and row.received_at
+        assert db.get(Vehicle,vehicle_id).dismantling_v3['catalogue_item_bindings'][row_id]
         assert not row.plan_v3.get('placement_id')
         part = db.get(Part, row.part_id)
         assert part.quantity == 1 and part.vehicle_id == vehicle_id

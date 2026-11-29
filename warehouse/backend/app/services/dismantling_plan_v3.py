@@ -44,6 +44,8 @@ def listing(db,v):
     generator_stale=bool(v.dismantling_v3.get('universal_generator') and v.dismantling_v3.get('generator_basis')!=generator_basis(v))
     from app.services.unified_catalogue import saved_state
     payload=(saved_state(v) or {}).get('payload') or {}
+    from app.services.plan_item_binding import recoverable_bindings
+    recovered=recoverable_bindings(v,rows)
     source_products={p['product_id']:p for p in payload.get('categories',[])}
     from app.services.dismantling_source_navigation import display_path, source_navigation, group_display_categories
     navigation = source_navigation(v)
@@ -51,7 +53,7 @@ def listing(db,v):
     for r in rows:
         category, subcategory = display_path(r, navigation)
         p=parts.get(r.part_id)
-        source_receipt=source_receipt_eligible(v,r,source_products)
+        source_receipt=source_receipt_eligible(v,r,source_products,recovered)
         operational='sold' if p and p.quantity==0 and sales[p.id]>=r.quantity and p.id not in other_decreases else 'received' if r.received_at else 'dismantled' if r.status=='dismantled' else 'not_dismantled'
         items.append(dict(source_confirmed=not generator_stale and bool(r.plan_v3.get('snapshot',{}).get('source_confirmed')),sources=r.plan_v3.get('snapshot',{}).get('source',[]),id=r.id,name=r.name,position=r.position,category=category,subcategory=subcategory,included=r.included,inspection=inspection(r),reason=r.plan_v3.get('reason','' if r.included else 'Збережене виключення legacy'),operational_state=operational,protected=protected(r),part_archived=bool(p and p.archived),selectable=not v.archived and not protected(r) and (bool(r.plan_v3.get('placement_id')) or source_receipt),eligibility=eligibility(r,archived=v.archived or bool(p and p.archived),source_receipt=source_receipt),confirmation_source=r.plan_v3.get('inspection_source') or ('historical_workflow' if inspection(r)=='present' else None),quantity=r.quantity,part_id=r.part_id,applicability='unknown' if generator_stale else r.plan_v3.get('snapshot',{}).get('applicability_status','unknown'),canonical_part_type_id=r.plan_v3.get('canonical_part_type_id'),placement_id=r.plan_v3.get('placement_id'),reference_prices=r.plan_v3.get('snapshot',{}).get('reference_prices',[])))
     if navigation and any(any(ref.get('kind')=='local' for ref in i['sources']) for i in items):

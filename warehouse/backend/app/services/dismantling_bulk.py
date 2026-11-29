@@ -8,12 +8,12 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 from app.services import dismantling_plan_v3 as plan
 from app.services.catalogue_format import digest
-from app.services.plan_item_binding import active_binding
+from app.services.plan_item_binding import KEY, active_binding, recoverable_bindings
 from app.services import unified_catalogue as catalogue
 ACTIONS=('present','absent','not_applicable','unchecked','exclude','restore','dismantled','receipt')
 
 
-def source_receipt_block_reason(vehicle, row, products=None):
+def source_receipt_block_reason(vehicle, row, products=None, recovered=None):
     """Explain the exact existing source-receipt gate without weakening it."""
     if (row.source != 'carpot.catalogue.v1' or row.part_id or row.received_at
             or not row.included or row.status == 'absent' or vehicle.archived
@@ -36,7 +36,7 @@ def source_receipt_block_reason(vehicle, row, products=None):
     product = products.get(product_id)
     if not product or product.get('kind') not in ('part', 'review'):
         return 'Джерельна деталь відсутня або не підтверджена в каталозі'
-    binding = active_binding(vehicle, row.id)
+    binding = active_binding(vehicle, row.id) or (recovered or {}).get(row.id)
     if not binding:
         return 'Відсутня активна прив’язка позиції до каталогу'
     if (
@@ -52,9 +52,9 @@ def source_receipt_block_reason(vehicle, row, products=None):
     return None
 
 
-def source_receipt_eligible(vehicle, row, products=None):
+def source_receipt_eligible(vehicle, row, products=None, recovered=None):
     """Source association is not physical confirmation or verified fitment."""
-    return source_receipt_block_reason(vehicle, row, products) is None
+    return source_receipt_block_reason(vehicle, row, products, recovered) is None
 
 
 def eligibility(row,archived=False,source_receipt=False):
@@ -83,6 +83,7 @@ def eligibility(row,archived=False,source_receipt=False):
 
 def preview(db,v,ids,action,confirm_physical=False):
     rows=plan.rows_for(db,v);by_id={r.id:r for r in rows}
+    recovered=recoverable_bindings(v,rows) if action=='receipt' else {}
     payload=(catalogue.saved_state(v) or {}).get('payload') or {}
     products={p['product_id']:p for p in payload.get('categories',[])}
     if not set(ids)<=by_id.keys():raise HTTPException(404,'Позицію власного плану не знайдено')
@@ -92,10 +93,12 @@ def preview(db,v,ids,action,confirm_physical=False):
     eligible=[];blocked=[];items=[]
     for id in ids:
         r=by_id[id]
-        source_receipt=source_receipt_eligible(v,r,products)
+        source_receipt=source_receipt_eligible(v,r,products,recovered)
         reason=eligibility(r,v.archived or r.part_id in archived,source_receipt)[action]
         if reason == 'Потрібне зіставлення з планом' and r.source == 'carpot.catalogue.v1' and action == 'receipt':
-            reason += ': ' + source_receipt_block_reason(v,r,products)
+            detail = source_receipt_block_reason(v,r,products,recovered)
+            if detail:
+                reason += ': ' + detail
         needs_confirmation=plan.inspection(r)=='unchecked'
         if (action=='receipt' and confirm_physical and needs_confirmation
                 and not plan.protected(r) and r.included and not v.archived
@@ -131,6 +134,13 @@ def execute(db,v,who,data):
         if not set(eligible)<=lines.keys():raise HTTPException(409,'Для нових придатних позицій не підтверджено кількість. Перевірте підсумок знову')
         from app.services.dismantling import receipt
         from app.services.inventory import snapshot,record
+        recovered=recoverable_bindings(v,targets.values())
+        repair={row_id:[recovered[row_id]] for row_id in eligible if row_id in recovered}
+        if repair:
+            before=snapshot(v)
+            v.dismantling_v3={**v.dismantling_v3, KEY:{**v.dismantling_v3.get(KEY,{}),**repair}}
+            record(db,v.account_id,v,'catalogue_item_binding_repair',
+                   'Відновлено точні зв’язки PRD зі збереженим знімком',before)
         updated=0
         for id in eligible:
             line=lines[id];r=targets[id]

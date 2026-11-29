@@ -167,3 +167,22 @@ def test_studio_partial_apply_preserves_review_and_stale_token(platform, monkeyp
     assert plan(platform,retried.json())['report']['input_rows']==2
     with Session(engine()) as db:
         assert db.scalars(select(CatalogueOffer.source_article)).all()==['safe']
+
+
+def test_verified_subset_over_thousand_offers(platform, monkeypatch):
+    from test_catalogue_v2 import finish_operation
+
+    monkeypatch.setenv('WAREHOUSE_ENV','staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN','https://testserver')
+    platform.headers['Origin'] = 'https://testserver'
+    clean = [row(f'bulk-{number}',model='XC90') for number in range(1100)]
+    disputed = [row(f'review-{number}',model='XC90') for number in range(205)]
+    package = submit(platform,'prices',clean+disputed+[{**item,'price_uah':'200.00'} for item in disputed])
+    route = f"/api/v1/catalogue/admin/jobs/{package['id']}/preview"
+    preview = finish_operation(platform,platform.post(route,json={'verified_only':True}),200)
+    assert preview['status']=='ready'
+    assert preview['report']['excluded_rows']==410
+    assert len(preview['report']['excluded_offers'])==205
+    assert counts()['catalogue_offers']==0
+    assert confirm(platform,preview)['status']=='applied'
+    assert counts()['catalogue_offers']==1100

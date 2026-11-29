@@ -28,6 +28,29 @@ def active_binding(vehicle, row_id):
     return history[-1] if history else None
 
 
+def recoverable_bindings(vehicle, rows):
+    """Project missing legacy bindings from an intact saved plan, without writes."""
+    from collections import Counter
+    from app.services.unified_catalogue import checked_plan, saved_state, needs_review, CatalogueUnavailable
+
+    saved = saved_state(vehicle)
+    if not saved or needs_review(vehicle):
+        return {}
+    try:
+        payload = checked_plan(saved)
+    except CatalogueUnavailable:
+        return {}
+    products = {f"car:{payload['car_id']}:product:{item['product_id']}":item
+                for item in payload['categories'] if item.get('kind') in ('review','part')}
+    legacy = [row for row in rows if row.source=='carpot.catalogue.v1'
+              and row.vehicle_id==vehicle.id and row.account_id==vehicle.account_id]
+    counts = Counter(row.catalog_key for row in legacy)
+    existing = (vehicle.dismantling_v3 or {}).get(KEY, {})
+    return {row.id:asdict(PlanItemBinding.from_product(payload,products[row.catalog_key]))
+            for row in legacy if row.catalog_key in products and counts[row.catalog_key]==1
+            and row.id not in existing and not row.part_id and not row.received_at}
+
+
 def update_bindings(vehicle, existing_rows, rows_by_product, previous, payload):
     state = vehicle.dismantling_v3 or {}
     bindings = dict(state.get(KEY, {}))

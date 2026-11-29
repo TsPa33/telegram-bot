@@ -264,16 +264,20 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
     before = snapshot(vehicle)
     existing_rows = db.scalars(select(DismantlingItem).where(
         DismantlingItem.account_id==vehicle.account_id,DismantlingItem.vehicle_id==vehicle.id
-    )).all() if existing else []
+    )).all() if existing or retain_existing_plan else []
     from app.services.plan_item_binding import KEY, update_bindings
 
-    existing_products = {row_product_id(row) for row in existing_rows}
+    existing_products = {row_product_id(row) for row in existing_rows if existing or (
+        row.source=='carpot.catalogue.v1' and row.catalog_key.startswith(f"car:{payload['car_id']}:product:")
+    )}
     # Only exact source rows can acquire a binding. Ambiguous duplicate PRDs
     # retain their existing workflow rows without assigning a new identity.
     rows_by_product = {}
     for row in existing_rows:
         if row.source == 'carpot.catalogue.v1':
             pid = row_product_id(row)
+            if row.catalog_key != f"car:{payload['car_id']}:product:{pid}":
+                continue
             rows_by_product[pid] = row if pid not in rows_by_product else None
     rows_by_product = {pid: row for pid, row in rows_by_product.items() if pid and row is not None}
     for row in payload['categories']:

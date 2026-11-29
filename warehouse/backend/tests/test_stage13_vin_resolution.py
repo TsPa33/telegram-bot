@@ -352,6 +352,10 @@ def test_model_year_boundary_and_units():
     assert year_relation(2020, (2011, 2018)) == "mismatch"
     assert model_relation("Серія 3", "3 (F30)") == "compatible"
     assert model_relation("X3", "X30") == "mismatch"
+    assert model_relation("XC90II", "XC90 2") == "compatible"
+    assert model_relation("XC60 1", "XC60 II (246)") == "mismatch"
+    assert model_relation("A4II", "A4 3") == "unknown"
+    assert model_relation("X3", "X3 M40i") == "unknown"
     assert model_relation("Model II", "Model III") == "mismatch"
     assert model_relation("3 (F30)", "3 (F31)") == "mismatch"
     assert normalized("engine_displacement_l", "1995 см³") == 1.995
