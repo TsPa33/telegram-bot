@@ -759,12 +759,6 @@ class MainWindow:
         Important actions live outside the center pane so they stay reachable
         even at the minimum window size and under Windows display scaling.
         """
-        top = ttk.Frame(self.studio.workflow, style='Dark.TFrame', padding=(18, 10, 18, 7))
-        top.pack(fill='x')
-        ttk.Label(top, text='CarPot  /  Local Aleto', style='Title.TLabel').pack(side='left')
-        tk.Label(top, text='Власна база автомобілів і запчастин', bg=DARK, fg=MUTED,
-                 font=('Segoe UI', 10)).pack(side='right')
-
         garage = ttk.Frame(self.studio.workflow, style='Panel.TFrame', padding=(10, 7))
         garage.pack(fill='x', padx=14, pady=(0, 5))
         ttk.Label(garage, text='Мої автомобілі', style='Header.TLabel').pack(side='left', padx=(0, 8))
@@ -839,8 +833,9 @@ class MainWindow:
         # An empty combo looks like a broken progress/scroll bar on Windows.
         # Display it only when candidates have actually been found.
         self.workflow_hint = tk.StringVar(value='Після вибору каталогу натисніть «Почати парсинг» нижче.')
-        ttk.Label(left, textvariable=self.workflow_hint, style='Help.TLabel',
-                  wraplength=320).pack(anchor='w', pady=(9, 0))
+        self.workflow_hint_label = ttk.Label(left, textvariable=self.workflow_hint, style='Help.TLabel',
+                                             wraplength=320)
+        self.workflow_hint_label.pack(anchor='w', pady=(6, 0))
 
         ttk.Label(right, text='Запчастини вибраного каталогу', style='Header.TLabel').pack(anchor='w')
         self.stats_label = tk.Label(right, textvariable=self.statistics, bg=PANEL, fg=ACCENT,
@@ -1637,7 +1632,7 @@ class MainWindow:
                 elif action == 'candidates':
                     self.candidate_box['values'] = payload
                     if payload:
-                        self.candidate_panel.pack(fill='x', pady=(6, 0))
+                        self.candidate_panel.pack(fill='x', pady=(4, 0), before=self.workflow_hint_label)
                         self.candidate_box.current(0)
                         self.choose_candidate()
                         self._log(f'Знайдено каталогів: {len(payload)}. Перевір вибраний.')

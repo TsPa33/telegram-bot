@@ -88,13 +88,23 @@ class Studio:
         box.pack(fill='both',expand=True,pady=(6,8))
         tk.Label(box,text='Каталоги автомобілів',bg=PANEL,fg=TEXT,
                  font=('Segoe UI Semibold',12)).pack(anchor='w')
-        table=ttk.Treeview(box,columns=('vehicle','count'),show='headings',height=7,style='Dark.Treeview')
-        table.heading('vehicle',text='Автомобіль')
-        table.heading('count',text='Унікальні пропозиції')
-        table.column('count',width=150,anchor='e')
-        table.pack(fill='both',expand=True,pady=(7,0))
-        for make,model,count in data['catalogues']:
-            table.insert('', 'end', values=(f'{make} {model}',count))
+        if not data['catalogues']:
+            tk.Label(box,text='Ще немає зібраних каталогів',bg=PANEL,fg=MUTED).pack(anchor='w',pady=10)
+        else:
+            maximum = max(count for _,_,count in data['catalogues'])
+            style = ttk.Style()
+            style.configure('Studio.Horizontal.TProgressbar', troughcolor='#293746', background=ACCENT,
+                            bordercolor=PANEL, lightcolor=ACCENT, darkcolor=ACCENT)
+            for make,model,count in data['catalogues'][:6]:
+                meter = tk.Frame(box,bg=PANEL)
+                meter.pack(fill='x',pady=(6,0))
+                tk.Label(meter,text=f'{make} {model}',bg=PANEL,fg=TEXT).pack(side='left')
+                tk.Label(meter,text=f'{count:,}'.replace(',',' '),bg=PANEL,fg=ACCENT).pack(side='right')
+                ttk.Progressbar(box,style='Studio.Horizontal.TProgressbar',maximum=maximum,
+                                value=count).pack(fill='x',pady=(2,0))
+            if len(data['catalogues']) > 6:
+                ttk.Button(box,text='Усі збережені каталоги',command=lambda:self.show('workflow'),
+                           style='Quiet.TButton').pack(anchor='w',pady=5)
         ttk.Button(page,text='Відкрити синхронізацію',command=lambda:self.show('sync'),
                    style='Accent.TButton').pack(fill='x')
 

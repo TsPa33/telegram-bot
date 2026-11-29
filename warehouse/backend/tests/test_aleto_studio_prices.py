@@ -50,3 +50,28 @@ def test_studio_price_mode_is_scoped_and_idempotent(platform, monkeypatch, part)
     assert price_upload(platform, [updated, unknown])['status'] == 'applied'
     if inventory_before:
         assert platform.get('/api/v1/parts/' + part['id']).json() == inventory_before
+
+
+def test_stored_warehouse_reference_reads_new_studio_prices(platform, vehicle, monkeypatch):
+    from app.services.price_guidance import utcnow
+    from test_stage3c import item, setup
+
+    original = [item(i) for i in range(3)]
+    part_id = setup(platform, vehicle, original)
+    prior = platform.get(f'/api/v1/parts/{part_id}/price-context').json()
+    monkeypatch.setenv('WAREHOUSE_ENV', 'staging')
+    platform.headers['Origin'] = 'https://warehouse-studio.test'
+    staged = [{**record, 'observed_at': utcnow().isoformat(), 'price_uah': str(400+100*index)}
+              for index, record in enumerate(original)]
+    result = plan(platform, price_upload(platform, staged))
+    assert result['report']['counts']['prices']['inserted'] == 3
+    confirm(platform, result)
+    response = platform.post(f'/api/v1/parts/{part_id}/market-reference', json={'individual': False})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body['price_mode'] == 'stored' and body['fresh_data_fetched'] is False
+    uah = next(group for group in body['references'] if group['currency'] == 'UAH')
+    assert uah['average'] == '500.00' and uah['offer_count'] == 3
+    assert 'aleto.ua' not in response.text
+    after = platform.get(f'/api/v1/parts/{part_id}/price-context').json()
+    assert after['selling_price'] == prior['selling_price']
