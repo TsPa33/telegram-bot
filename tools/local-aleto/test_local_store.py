@@ -1,6 +1,4 @@
 from contextlib import closing
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
 import json
 from pathlib import Path
 import sqlite3
@@ -9,13 +7,7 @@ import unittest
 
 import local_store
 
-loader = SourceFileLoader('aleto_test_app', str(Path(__file__).with_name('carpot_local_aleto.pyw')))
-app = module_from_spec(spec_from_loader(loader.name, loader))
-loader.exec_module(app)
-RECORD = {'source_article': 'A1', 'part_name': 'Фара', 'oem': 'КОД', 'price_uah': '100.00',
-          'price_usd': '', 'category': 'Кузов', 'subcategory': 'Оптика', 'condition': '',
-          'source_url': 'https://aleto.ua/part/a1/', 'source_page': 'https://aleto.ua/car/acura-mdx-2021-2023/',
-          'observed_at': '2026-11-27T12:00:00+00:00'}
+import collector as app
 
 
 def build_v1(path):

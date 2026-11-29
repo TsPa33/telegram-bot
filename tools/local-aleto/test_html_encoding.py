@@ -1,22 +1,14 @@
 """Prevent isolated non-UTF-8 Aleto pages from terminating a catalogue crawl."""
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-from pathlib import Path
 from unittest import TestCase
 
 
-def load_app():
-    p = Path(__file__).with_name('carpot_local_aleto.pyw')
-    loader = SourceFileLoader('carpot_html_encoding_test', str(p))
-    module = module_from_spec(spec_from_loader(loader.name, loader))
-    loader.exec_module(module)
-    return module
+import collector
 
 
 class AletoHtmlEncodingTest(TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = load_app()
+        cls.app = collector
 
     def test_utf8_html_preserves_cyrillic(self):
         raw = '<html><body>Фара Volvo XC90</body></html>'.encode('utf-8')

@@ -91,9 +91,18 @@ class CatalogueClient:
             raise ValueError('Некоректний ID імпорту')
         return '/catalogue/admin/jobs/' + str(job_id)
 
-    def upload_catalogue(self, raw, filename, *, price_only=False):
-        endpoint = '/catalogue/admin/jobs' + ('?price_only=true' if price_only else '')
-        return self._catalogue_write(endpoint, raw=raw, filename=filename)
+    def studio_profiles(self):
+        return self._request('/catalogue/admin/studio-profiles').get('studio_profiles', [])
+
+    def upload_catalogue(self, raw, filename, *, price_only=False, profile=None):
+        if price_only and profile:
+            raise ValueError('Оберіть один режим імпорту')
+        query = {'profile': profile} if profile else {'price_only': 'true'} if price_only else {}
+        endpoint = '/catalogue/admin/jobs' + ('?' + urlencode(query) if query else '')
+        result = self._catalogue_write(endpoint, raw=raw, filename=filename)
+        if profile and result.get('format') != 'studio-' + profile:
+            raise ValueError('Warehouse не підтвердив обраний режим. Застосування заблоковано.')
+        return result
 
     def preview_catalogue(self, job_id):
         return self._catalogue_write(self._job_endpoint(job_id) + '/preview',

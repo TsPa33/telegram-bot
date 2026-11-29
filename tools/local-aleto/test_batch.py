@@ -82,7 +82,7 @@ class BatchTest(TestCase):
                     self.fail('second lock acquired')
 
     def worker(self, fetch):
-        owner=app.MainWindow.__new__(app.MainWindow)
+        owner=app.Collector.__new__(app.Collector)
         owner.busy=False
         owner.stop=threading.Event()
         owner.cancel_requested=False

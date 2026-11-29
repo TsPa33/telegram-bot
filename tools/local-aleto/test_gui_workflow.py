@@ -1,68 +1,176 @@
-"""Windows smoke test for the workflow at the smallest supported window size."""
+"""Functional Windows acceptance, rendered on native Qt with a public XC60 snapshot."""
+from contextlib import closing
+import csv
+import io
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import tkinter as tk
+import time
 from unittest import TestCase, skipUnless
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
+from unittest.mock import patch
+
+try:
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtWidgets import QMessageBox, QPushButton
+except ImportError:
+    QT = False
+else:
+    QT = True
+
+import batch_store
+import collector
+import crawl_store
+import qt_workflow as workflow
 
 
-@skipUnless(os.name == 'nt', 'GUI geometry acceptance on native Windows runner')
+class WarehouseFixture:
+    """Deterministic client transport for the native Windows UI acceptance."""
+    actor_id = 'isolated-test-operator'
+    connected = True
+
+    def __init__(self):
+        self.jobs = {}
+        self.committed = []
+
+    def canonical_catalogue(self, params, notify):
+        assert params['manufacturer']=='Volvo' and params['model']=='XC60'
+        return [{'canonical_type_id':'type','name':'Фара Volvo XC60'}]
+
+    def studio_profiles(self):
+        return list(workflow.OPERATIONS)
+
+    def upload_catalogue(self, raw, filename, *, profile):
+        rows = list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
+        count = len({r['source_article'] for r in rows})
+        assert rows and profile=='prices'
+        assert all(r['manufacturer']=='Volvo' and (r['price_uah'] or r['price_usd']) for r in rows)
+        remote = f'fixture-{len(self.jobs)+1:04d}'
+        self.jobs[remote] = dict(id=remote,format='studio-'+profile,status='uploaded',
+            report={'counts':{'offers':{'inserted':count,'updated':0},
+                              'prices':{'inserted':count,'updated':0}},
+                    'unresolved_total':0,'skipped_rows':0,'committed':False},preview_token='b'*64)
+        return self.jobs[remote]
+
+    def catalogue_job(self, job):
+        return dict(self.jobs[job])
+
+    def preview_catalogue(self, job):
+        self.jobs[job]['status'] = 'ready'
+        return dict(self.jobs[job])
+
+    def apply_catalogue(self, job, token, *, confirm):
+        assert confirm and token == self.jobs[job]['preview_token']
+        self.committed.append(job)
+        self.jobs[job].update(status='applied',report={**self.jobs[job]['report'],'committed':True})
+        return dict(self.jobs[job])
+
+
+ROOT = 'https://aleto.ua/car/volvo-xc60-2018-2023/'
+OTHER = 'https://aleto.ua/ua/car/volvo-xc90-16-/'
+
+
+def seed_xc60():
+    data = json.loads(Path(__file__).with_name('fixtures').joinpath('xc60-public.json').read_text(encoding='utf-8'))
+    with closing(workflow.connect()) as db,db:
+        db.execute("""INSERT INTO jobs(id,manufacturer,model,generation,catalogue,status,created_at)
+                    VALUES (1,'Volvo','XC60','II',?,'completed','2026-11-27T09:35:00Z')""",(ROOT,))
+        db.execute("INSERT INTO pages VALUES (1,?,'done',0)",(ROOT,))
+        crawl_store.save_records(db,1,ROOT,data)
+        db.execute("""INSERT INTO collection_runs(job_id,mode,started_at,finished_at,status,processed)
+                    VALUES (1,'collect','2026-11-27T09:35:00Z','2026-11-27T09:35:04Z','completed',1)""")
+    with closing(workflow.connect()) as db:
+        directory = [dict(manufacturer='Volvo',model='XC90',generation='II',first_year=2016,
+                          last_year=None,url=OTHER),
+                     dict(manufacturer='Volvo',model='XC60',generation='II',first_year=2018,
+                          last_year=2023,url=ROOT)]
+        batch_store.replace_directory(db,directory)
+        batch_store.enqueue(db,directory[:1])
+        batch_store.claim(db,'selected')
+    return len(data)
+
+
+@skipUnless(QT,'PySide6 dependency required for the native GUI acceptance')
 class GUIWorkflowTest(TestCase):
-    def test_actions_are_visible_without_scrolling(self):
-        from unittest.mock import patch
-        source = Path(__file__).with_name('carpot_local_aleto.pyw')
-        loader = SourceFileLoader('local_aleto_gui_test', str(source))
-        app = module_from_spec(spec_from_loader(loader.name, loader))
-        loader.exec_module(app)
-        with TemporaryDirectory() as temporary:
-            with patch.object(app, 'DATA_DIR', Path(temporary)), patch.object(
-                    app, 'DB_PATH', Path(temporary) / 'local_aleto.sqlite3'):
-                root = tk.Tk()
-                try:
-                    root.geometry('980x660+0+0')
-                    gui = app.MainWindow(root)
-                    gui.studio.show("workflow")
-                    root.update()
-                    self.assertFalse(gui.candidate_panel.winfo_ismapped())
-                    for widget in (gui.start_btn, gui.export_btn, gui.upload_btn,
-                                   gui.discover_btn, gui.vehicle_box):
-                        self.assertTrue(widget.winfo_ismapped(), repr(widget))
-                        self.assertGreater(widget.winfo_height(), 15)
-                        self.assertLessEqual(widget.winfo_rooty() + widget.winfo_height(),
-                                             root.winfo_rooty() + root.winfo_height())
-                    gui.events.put(('candidates',
-                                    ['https://aleto.ua/car/polestar-2-2021-/']))
-                    gui._poll()
-                    root.update()
-                    self.assertTrue(gui.candidate_panel.winfo_ismapped())
-                    self.assertEqual(gui.catalogue.get(), 'https://aleto.ua/car/polestar-2-2021-/')
-                    gui.query.set('підшипник')
-                    gui._reset_filters()
-                    self.assertEqual(gui.query.get(), '')
-                    from contextlib import closing
-                    from batch_store import replace_directory
-                    with closing(app.connect_db()) as db:
-                        replace_directory(db,[
-                            {'url':'https://aleto.ua/car/bmw-x5-g05-2019-2023/',
-                             'manufacturer':'BMW','model':'X5','generation':'G05','first_year':2019,'last_year':2023},
-                            {'url':'https://aleto.ua/car/audi-a4-b9-2016-2020/',
-                             'manufacturer':'Audi','model':'A4','generation':'B9','first_year':2016,'last_year':2020},
-                        ])
-                    gui.brand.set('BMW')
-                    gui._cascade()
-                    self.assertEqual(tuple(gui.cascade_boxes['model'][0]['values']), ('X5',))
-                    gui.model.set('X5')
-                    gui._cascade_options(selected='model')
-                    self.assertEqual(tuple(gui.cascade_boxes['generation'][0]['values']), ('G05',))
-                    gui.studio.show('batch')
-                    gui.studio.batch_panel.mode.set('Декілька виробників')
-                    gui.studio.batch_panel.select_all()
-                    gui.studio.batch_panel.add()
-                    gui.studio.batch_panel.poll()
-                    root.update()
-                    self.assertTrue(gui.studio.batch_panel.table.winfo_ismapped())
-                    self.assertEqual(len(gui.studio.batch_panel.table.get_children()), 2)
-                finally:
-                    root.destroy()
+    def test_xc60_library_optimization_comparison_preview_and_apply(self):
+        from qt_studio import Studio, application, selected
+        app = application()
+        fixture = WarehouseFixture()
+        with TemporaryDirectory() as temporary, patch.object(collector,'DATA_DIR',Path(temporary)), patch.object(
+                collector,'DB_PATH',Path(temporary)/'catalogue.sqlite3'):
+            count = seed_xc60()
+            window = Studio(fixture)
+            self.addCleanup(window.close)
+            window.show()
+            app.processEvents()
+            screen = app.primaryScreen().availableGeometry()
+            window.resize(min(1440,screen.width()),min(900,screen.height()))
+            window.move(screen.topLeft()+QPoint(0,0))
+
+            def capture(name):
+                app.processEvents()
+                target = os.getenv('CARPOT_SCREENSHOTS')
+                if target:
+                    folder = Path(target)
+                    folder.mkdir(parents=True,exist_ok=True)
+                    self.assertTrue(window.grab().save(str(folder/f'{name}.png')))
+
+            def click(text):
+                widget = next((b for b in window.pages[window.screen].findChildren(QPushButton) if b.text()==text),None)
+                self.assertIsNotNone(widget,text)
+                self.assertTrue(widget.isEnabled(),text)
+                widget.click()
+                app.processEvents()
+
+            def wait(screen):
+                expires = time.monotonic()+12
+                while time.monotonic()<expires:
+                    app.processEvents()
+                    if not window.task_busy:
+                        break
+                    time.sleep(0.02)
+                self.assertEqual(window.screen,screen,window.status.text())
+
+            capture('01-overview')
+            click('Відкрити бібліотеку')
+            self.assertEqual(window.rows[1]['articles'],count)
+            capture('02-library')
+            from PySide6.QtWidgets import QTableWidget
+            window.pages['library'].findChild(QTableWidget).selectRow(0)
+            click('Відкрити каталог')
+            self.assertEqual(window.detail_id,1)
+            capture('03-vehicle')
+            click('Оптимізувати каталог')
+            wait('optimize')
+            with closing(workflow.connect()) as db:
+                stats = db.execute('SELECT * FROM qt_optimization').fetchone()
+                self.assertEqual(stats['input_count'],count)
+                self.assertGreater(stats['review_count'],0)
+            capture('04-optimization')
+            window.show_page('batch')
+            self.assertIn('XC90',window.batch_stats.text())
+            capture('05-batch')
+            window.show_page('optimize')
+            click('Порівняти вибрані з CarPot')
+            wait('compare')
+            click('Перейти до Preview')
+            self.assertEqual(selected(window.sync_table),[])
+            window.sync_table.selectRow(0)
+            self.assertEqual(selected(window.sync_table),[1])
+            capture('06-synchronization')
+            click('Побудувати Preview')
+            wait('result')
+            self.assertEqual(fixture.committed,[])
+            self.assertGreater(len(window.preview_plan[2]),0)
+            capture('07-preview')
+            with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):
+                click('Підтвердити та застосувати')
+            wait('result')
+            self.assertTrue(fixture.committed)
+            self.assertTrue(window.applied_report[0][2]['committed'])
+            capture('08-import-result')
+            window.resize(980,670)
+            app.processEvents()
+            self.assertTrue(window.scroll.isVisible())
+            window.close()
+            app.processEvents()

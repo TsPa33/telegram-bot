@@ -1,22 +1,14 @@
 """Regression tests for Aleto catalogue discovery from manufacturer pages."""
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-from pathlib import Path
 from unittest import TestCase
 
 
-def load_application():
-    path = Path(__file__).with_name('carpot_local_aleto.pyw')
-    loader = SourceFileLoader('carpot_local_aleto_discovery_test', str(path))
-    module = module_from_spec(spec_from_loader(loader.name, loader))
-    loader.exec_module(module)
-    return module
+import collector
 
 
 class CatalogueDiscoveryTest(TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = load_application()
+        cls.app = collector
 
     def test_polestar_2_2023_found_on_manufacturer_page(self):
         html = b'''<html>

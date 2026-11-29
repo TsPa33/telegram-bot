@@ -1,22 +1,14 @@
 """Regression: Aleto multi-page links must be crawled across /car and /ua/car."""
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
-from pathlib import Path
 from unittest import TestCase
 
 
-def app_module():
-    path = Path(__file__).with_name('carpot_local_aleto.pyw')
-    loader = SourceFileLoader('aleto_pagination_app', str(path))
-    module = module_from_spec(spec_from_loader(loader.name, loader))
-    loader.exec_module(module)
-    return module
+import collector
 
 
 class CataloguePaginationTest(TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = app_module()
+        cls.app = collector
         cls.root = 'https://aleto.ua/car/polestar-2-2021-/'
 
     def test_same_model_ua_pagination_accepted(self):

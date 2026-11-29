@@ -5,8 +5,6 @@ from contextlib import closing
 import csv
 from datetime import datetime, timezone
 import hashlib
-from importlib.machinery import SourceFileLoader
-from importlib.util import module_from_spec, spec_from_loader
 import json
 import os
 from pathlib import Path
@@ -141,9 +139,7 @@ def import_legacy(db, legacy, csv_path):
 def migrate(source, output):
     if output.exists() or output.is_symlink():
         raise FileExistsError('Файл призначення вже існує. Виберіть новий шлях.')
-    loader = SourceFileLoader('aleto_migration_app', str(Path(__file__).with_name('carpot_local_aleto.pyw')))
-    app = module_from_spec(spec_from_loader(loader.name, loader))
-    loader.exec_module(app)
+    import collector as app
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as temporary:
         app.DATA_DIR = Path(temporary)
