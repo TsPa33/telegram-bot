@@ -120,7 +120,7 @@ class BatchTest(TestCase):
                 self.assertEqual((paused['status'],paused['pages']),('paused',1))
                 self.assertTrue(batch_store.pref(db,'blocked'))
                 self.assertIsNone(batch_store.claim(db,'selected'))
-                self.assertEqual(db.execute('SELECT count(*) FROM parts').fetchone()[0],1)
+                self.assertEqual(db.execute('SELECT count(*) FROM catalogue_records').fetchone()[0],1)
                 with db:
                     batch_store.set_pref(db,'blocked','')
                     batch_store.set_pref(db,'mode','optimize')
@@ -140,7 +140,7 @@ class BatchTest(TestCase):
             self.worker(updated).start(batch=dict(refresh))
             self.assertEqual([call.args[0] for call in updated.call_args_list],[BMW,SECOND])
             with closing(app.connect_db()) as db:
-                self.assertEqual(db.execute('SELECT count(*) FROM parts').fetchone()[0],2)
+                self.assertEqual(db.execute('SELECT count(*) FROM catalogue_records').fetchone()[0],2)
                 self.assertEqual(db.execute('SELECT count(*) FROM collection_runs').fetchone()[0],3)
 
     def test_transient_network_retry_and_denial(self):

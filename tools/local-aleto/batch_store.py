@@ -146,7 +146,7 @@ def claim(db, order):
 
 def progress(db, entry, stats):
     db.execute('UPDATE batch_queue SET pages=?,offers=?,oem=?,prices=? WHERE id=?',
-               (stats['pages'].get('done',0),stats['unique'],stats['oem'],stats['prices'],entry))
+               (stats['pages'].get('done',0),stats['offers'],stats['oem'],stats['prices'],entry))
 
 
 def finish(db, entry, status, error='', *, blocked=False):
@@ -190,7 +190,7 @@ def optimize(db, job_id):
     from normalization import normalize, rule_key
     rules=dict(db.execute('SELECT original,canonical FROM name_rules'))
     seen={}
-    for article,payload in db.execute('SELECT article,payload FROM parts WHERE job_id=? AND json_valid(payload)',(job_id,)):
+    for article,payload in db.execute('SELECT article,payload FROM catalogue_records WHERE job_id=? AND json_valid(payload)',(job_id,)):
         row=json.loads(payload)
         original=row['part_name']
         normalized=normalize(original,rules)

@@ -8,6 +8,7 @@ browser-authenticated, preview-first staging workflow.
 """
 from __future__ import annotations
 
+import codecs
 import csv
 from datetime import datetime, timezone
 from contextlib import closing
@@ -38,6 +39,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 import local_store
 import studio_store
 import batch_store
+import crawl_store
 import aleto_directory
 import price_sync
 import comparison
@@ -96,7 +98,7 @@ def clean(value):
 
 
 def source_url(url, base=None):
-    if not isinstance(url, str) or not url or len(url) > 2000 or '\\' in url or any(ord(c) < 33 for c in url):
+    if not isinstance(url, str) or not url or len(url) > 2000 or '\\' in url or '\ufffd' in url or any(ord(c) < 33 for c in url):
         raise ValueError('Некоректна адреса джерела')
     resolved = urljoin(base, url) if base else url
     parsed = urlsplit(resolved)
@@ -291,7 +293,7 @@ class SourceClient:
                 raise SourceError('Неочікуваний тип відповіді: ' + content_type)
             if path.stat().st_size > max_size:
                 raise SourceError('Сторінка перевищує ліміт розміру')
-            return path.read_bytes()
+            return response_data(path.read_bytes(), kind)
         except subprocess.TimeoutExpired:
             raise SourceError('Перевищено час очікування curl.exe') from None
         finally:
@@ -317,7 +319,7 @@ class SourceClient:
                 data = reply.read(max_size + 1)
                 if len(data) > max_size:
                     raise SourceError('Розмір сторінки перевищує ліміт')
-                return data
+                return response_data(data, reply.headers.get('Content-Type', content_type))
         except HTTPError as exc:
             raise SourceError(f'SOURCE_HTTP_{exc.code}') from None
         except URLError as exc:
@@ -352,16 +354,29 @@ class SourceClient:
 
 
 
+class HtmlBytes(bytes):
+    def __new__(cls, data, content_type):
+        value = super().__new__(cls, data)
+        match = re.search(r'\bcharset\s*=\s*["\']?([a-zA-Z0-9_-]+)', content_type, re.I)
+        value.charset = match.group(1) if match else ''
+        return value
+
+
+def response_data(data, content_type):
+    return HtmlBytes(data, content_type) if content_type.split(';', 1)[0].strip().lower() == 'text/html' else data
+
+
 def source_blocked(error):
     text=str(error)
     return text.startswith(('SOURCE_HTTP_401','SOURCE_HTTP_403','SOURCE_HTTP_429',
                             'ROBOTS_DISALLOWED','Не вдалося перевірити robots.txt'))
 
 
-def batch_read(source, url, stop):
+def batch_read(source, url, stop, *, read=None):
+    read = read or source.read
     for attempt in range(3):
         try:
-            return source.read(url,MAX_BYTES_PAGE,('text/html',))
+            return read(url,MAX_BYTES_PAGE,('text/html',))
         except SourceError as error:
             text=str(error)
             transient=text.startswith(('SOURCE_HTTP_000','SOURCE_HTTP_408','SOURCE_HTTP_5','Помилка мережі',
@@ -437,30 +452,35 @@ def price_text(value, currency):
 
 
 def decode_html_page(raw):
-    """Decode Aleto HTML safely without discarding the entire crawl on one bad byte.
-
-    Pages may use UTF-8 or explicitly declare Windows-1251. If UTF-8 contains
-    isolated invalid bytes, retain correctly decoded content but report a
-    data-quality warning so the crawl finishes as partial, not 'completed'.
-    """
+    """Use BOM, HTTP charset, then HTML meta; tolerate isolated bad bytes."""
     if not isinstance(raw, bytes):
         raise TypeError('HTML має бути байтовим вмістом')
-    head = raw[:8192]
     declared = re.search(
         rb'<meta\b[^>]{0,500}?\bcharset\s*=\s*["\']?\s*([a-zA-Z0-9_-]+)',
-        head, re.I,
+        raw[:8192], re.I,
     )
-    charset = declared.group(1).decode('ascii').lower().replace('_', '-') if declared else ''
-    if charset in ('windows-1251', 'cp1251', 'win-1251'):
-        return raw.decode('cp1251'), 0
-    if charset not in ('', 'utf-8', 'utf8'):
-        raise SourceError('Непідтримуване кодування HTML: ' + charset[:32])
+    header = getattr(raw, 'charset', '')
+    meta = declared.group(1).decode('ascii') if declared else ''
+    charset = header or meta or 'utf-8'
+    has_utf16_bom = raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    if raw.startswith(codecs.BOM_UTF8):
+        charset = 'utf-8-sig'
+    elif has_utf16_bom:
+        charset = 'utf-16'
+    if charset.lower() == 'win-1251':
+        charset = 'cp1251'
     try:
-        return raw.decode('utf-8-sig'), 0
+        encoding = codecs.lookup(charset).name
+    except LookupError:
+        encoding = ''
+    if encoding not in ('utf-8', 'utf-8-sig', 'utf-16', 'utf-16-le', 'utf-16-be', 'cp1251'):
+        raise SourceError('Непідтримуване кодування HTML: ' + charset[:32])
+    if encoding == 'utf-16' and not has_utf16_bom:
+        encoding = 'utf-16-le'
+    try:
+        return raw.decode(encoding), 0
     except UnicodeDecodeError:
-        # A single invalid byte must not lose previously collected pages or
-        # falsely turn the entire source into Windows-1251 mojibake.
-        repaired = raw.decode('utf-8-sig', errors='replace')
+        repaired = raw.decode(encoding, errors='replace')
         bad = repaired.count('\ufffd')
         if bad > max(50, len(raw) // 500):
             raise SourceError('HTML_ENCODING_MISMATCH: сторінка має забагато пошкоджених символів')
@@ -533,6 +553,7 @@ def extract_page(html, url):
             super().__init__(convert_charrefs=True)
             self.urls = []
             self.bad = 0
+            self.seen = set()
 
         def handle_starttag(self, tag, attrs):
             if tag != 'a' or len(self.urls) >= 1500:
@@ -547,8 +568,12 @@ def extract_page(html, url):
                     or re.search(r'(?:page-\d+|[?&](?:page|PAGEN_\d+)=\d+|/page/\d+)', href, re.I)):
                 return
             try:
-                candidate = source_url(href, url)
-                if within_catalogue(candidate, url) and candidate not in self.urls:
+                path = href.split('#', 1)[0]
+                if not path:
+                    return
+                candidate = source_url(path, url)
+                if within_catalogue(candidate, url) and candidate not in self.seen:
+                    self.seen.add(candidate)
                     self.urls.append(candidate)
             except ValueError:
                 self.bad += 1
@@ -595,6 +620,8 @@ def connect_db():
         studio_store.prepare(con, DB_PATH, fresh=fresh)
     if not con.execute("SELECT 1 FROM sqlite_master WHERE name='batch_queue'").fetchone():
         batch_store.prepare(con)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='catalogue_category_links'").fetchone():
+        crawl_store.prepare(con)
     return con
 
 
@@ -607,13 +634,23 @@ def job_stats(con, job_id):
                    MAX(COALESCE(json_extract(payload,'$.oem'),'')<>'') AS oem,
                    SUM(COALESCE(json_extract(payload,'$.category'),'')<>'' AND
                        COALESCE(json_extract(payload,'$.subcategory'),'')<>'') AS ready
-            FROM parts WHERE job_id=? AND json_valid(payload) GROUP BY article
+            FROM catalogue_records WHERE job_id=? AND json_valid(payload) GROUP BY article
         )
         SELECT COALESCE(sum(observations),0),count(*),COALESCE(sum(priced),0),
                COALESCE(sum(oem),0),COALESCE(sum(ready),0) FROM grouped
     """,(job_id,)).fetchone()
     pages = dict(con.execute('SELECT status,COUNT(*) FROM pages WHERE job_id=? GROUP BY status',(job_id,)))
-    return dict(records=records,unique=unique,prices=priced,oem=oem,ready=ready,pages=pages)
+    efficiency = con.execute('''SELECT e.* FROM collection_runs r JOIN crawl_efficiency e ON e.run_id=r.id
+                                WHERE r.job_id=? ORDER BY r.id DESC LIMIT 1''', (job_id,)).fetchone()
+    offers = con.execute("""SELECT count(*) FROM (
+        SELECT DISTINCT article,json_extract(payload,'$.part_name'),json_extract(payload,'$.oem'),
+            json_extract(payload,'$.source_url'),json_extract(payload,'$.condition'),
+            json_extract(payload,'$.price_uah'),json_extract(payload,'$.price_usd')
+        FROM catalogue_records WHERE job_id=? AND json_valid(payload))""", (job_id,)).fetchone()[0]
+    category_links = con.execute('SELECT count(*) FROM catalogue_category_links WHERE job_id=?',
+                                 (job_id,)).fetchone()[0]
+    return dict(records=records, unique=unique, offers=offers, prices=priced, oem=oem, ready=ready,
+                pages=pages, category_links=category_links, efficiency=dict(efficiency) if efficiency else {})
 
 
 def _csv_cell(value):
@@ -660,7 +697,7 @@ def export_csv(job_id, directory):
         if not job:
             raise ValueError('Завдання не знайдено')
         rules = dict(con.execute('SELECT original,canonical FROM name_rules'))
-        records = con.execute('SELECT payload FROM parts WHERE job_id=? ORDER BY rowid', (job_id,)).fetchall()
+        records = con.execute('SELECT payload FROM catalogue_records WHERE job_id=? ORDER BY rowid', (job_id,)).fetchall()
         ready, rejected = [], []
         for item in records:
             value = json.loads(item['payload'])
@@ -880,7 +917,9 @@ class MainWindow:
 
         ttk.Label(right, text='Запчастини вибраного каталогу', style='Header.TLabel').pack(anchor='w')
         self.stats_label = tk.Label(right, textvariable=self.statistics, bg=PANEL, fg=ACCENT,
-                                    font=('Segoe UI Semibold', 10), anchor='w')
+                                    font=('Segoe UI Semibold', 10), anchor='w', justify='left')
+        self.stats_label.bind('<Configure>', lambda event: self.stats_label.configure(
+            wraplength=max(1, event.width - 12)))
         self.stats_label.pack(fill='x', pady=(3, 8))
 
         filters = ttk.Frame(right, style='Panel.TFrame')
@@ -1185,22 +1224,52 @@ class MainWindow:
                         con.execute("UPDATE collection_runs SET status='interrupted',finished_at=? WHERE job_id=? AND status='running'",
                                     (studio_store.now(),job_id))
                         run_id = studio_store.run_start(con,job_id,update_prices)
+                        con.execute('INSERT INTO crawl_efficiency(run_id) VALUES (?)', (run_id,))
                         if batch:
                             con.execute('UPDATE batch_queue SET job_id=?,initialized=1 WHERE id=?',(job_id,batch['id']))
                     if not batch:
                         self.events.put(('job', job_id))
                     source = self.batch_source if batch else SourceClient(self.stop)
                     hit_page_limit = False
+                    known = {}
+                    for saved in con.execute("""SELECT url,status,errors FROM pages WHERE job_id=?
+                                                ORDER BY status='done' AND errors=0 DESC,rowid""", (job_id,)):
+                        known.setdefault(crawl_store.page_key(saved['url']), saved['url'])
+                    page_count = len(known)
+                    aliases = set()
+                    seen_articles = {row[0] for row in con.execute(
+                        'SELECT DISTINCT article FROM catalogue_records WHERE job_id=?', (job_id,))}
+                    run_time = studio_store.now()
+                    seen_prices = set()
+                    last_update = float('-inf')
+
+                    def read_page(target, *args):
+                        with con:
+                            con.execute('UPDATE crawl_efficiency SET requests=requests+1 WHERE run_id=?', (run_id,))
+                        return source.read(target, *args)
                     while not self.stop.is_set():
                         page = con.execute("SELECT url FROM pages WHERE job_id=? AND status='queued' ORDER BY rowid LIMIT 1", (job_id,)).fetchone()
                         if page is None:
                             break
                         page_url = page['url']
+                        key = crawl_store.page_key(page_url)
+                        representative = known[key]
+                        if representative != page_url and con.execute(
+                                "SELECT 1 FROM pages WHERE job_id=? AND url=? AND status='done' AND errors=0",
+                                (job_id, representative)).fetchone():
+                            with con:
+                                con.execute("UPDATE pages SET status='alias',errors=0 WHERE job_id=? AND url=?",
+                                            (job_id, page_url))
+                                if page_url not in aliases:
+                                    aliases.add(page_url)
+                                    con.execute('UPDATE crawl_efficiency SET aliases=aliases+1 WHERE run_id=?', (run_id,))
+                            continue
+                        known[key] = page_url
                         self.events.put(('status', f'{make} {model} · ' + urlsplit(page_url).path))
                         if batch:
-                            raw = batch_read(source,page_url,self.stop)
+                            raw = batch_read(source,page_url,self.stop,read=read_page)
                         else:
-                            raw = source.read(page_url, MAX_BYTES_PAGE, ('text/html',))
+                            raw = read_page(page_url, MAX_BYTES_PAGE, ('text/html',))
                         try:
                             data, encoding_warnings = decode_html_page(raw)
                         except SourceError as decoding_error:
@@ -1222,48 +1291,58 @@ class MainWindow:
                                 self.events.put(('refresh', None))
                             continue
                         records, links, errors, cards = extract_page(data, page_url)
-                        errors += encoding_warnings
                         if encoding_warnings:
-                            self.events.put(('log',
-                                f'Увага: сторінка містить {encoding_warnings} некоректних '
-                                'символів; збережені записи позначено для перевірки'))
+                            self.events.put(('log', f'Увага: виправлено {encoding_warnings} некоректних символів HTML'))
+                        articles = {record['source_article'] for record in records}
+                        no_new_articles = not (articles - seen_articles)
+                        seen_articles.update(articles)
+                        previous_alias_count = len(aliases)
                         with con:
                             for record in records:
-                                local_store.record_prices(con, job_id, record)
-                                con.execute('''INSERT INTO parts(job_id,page,article,payload) VALUES (?,?,?,?)
-                                               ON CONFLICT(job_id,page,article) DO UPDATE SET payload=excluded.payload''',
-                                            (job_id, page_url, record['source_article'],
-                                             json.dumps(record, ensure_ascii=False)))
+                                record['observed_at'] = run_time
+                                price_key = (record['source_article'], record['price_uah'], record['price_usd'])
+                                if price_key not in seen_prices:
+                                    local_store.record_prices(con, job_id, record)
+                                    seen_prices.add(price_key)
+                            offers = crawl_store.save_records(con, job_id, page_url, records)
+                            repeated = crawl_store.fingerprint(con, job_id, page_url, offers)
                             for link in links:
-                                if not update_prices and within_catalogue(link, url):
-                                    exists = con.execute('SELECT 1 FROM pages WHERE job_id=? AND url=?',
-                                                         (job_id, link)).fetchone()
-                                    if exists:
-                                        continue
-                                    count = con.execute('SELECT COUNT(*) FROM pages WHERE job_id=?', (job_id,)).fetchone()[0]
-                                    if count >= MAX_PAGES:
-                                        hit_page_limit = True
-                                        break
-                                    con.execute('INSERT OR IGNORE INTO pages(job_id,url) VALUES (?,?)', (job_id, link))
+                                if update_prices or not within_catalogue(link, url):
+                                    continue
+                                link_key = crawl_store.page_key(link)
+                                if link_key in known:
+                                    if known[link_key] != link:
+                                        aliases.add(link)
+                                    continue
+                                if page_count >= MAX_PAGES:
+                                    hit_page_limit = True
+                                    break
+                                con.execute('INSERT INTO pages(job_id,url) VALUES (?,?)', (job_id, link))
+                                known[link_key] = link
+                                page_count += 1
+                            con.execute("""UPDATE crawl_efficiency SET aliases=aliases+?,repeated=repeated+?,
+                                           no_new_articles=no_new_articles+?,encoding_warnings=encoding_warnings+?
+                                           WHERE run_id=?""",
+                                        (len(aliases)-previous_alias_count,repeated,no_new_articles,encoding_warnings,run_id))
                             con.execute('UPDATE pages SET status=?, errors=? WHERE job_id=? AND url=?',
                                         ('done', errors, job_id, page_url))
                             con.execute('UPDATE collection_runs SET processed=processed+1,errors=errors+? WHERE id=?',(errors,run_id))
-                        stats = job_stats(con, job_id)
-                        if batch:
-                            with con:
-                                batch_store.progress(con,batch['id'],stats)
-                        else:
-                            self.events.put(('stats', stats))
+                        if time.monotonic() - last_update >= 15:
+                            last_update = time.monotonic()
+                            if batch:
+                                with con:
+                                    batch_store.progress(con,batch['id'],job_stats(con,job_id))
+                            else:
+                                self.events.put(('refresh', None))
                         self.events.put(('log', f'{cards} карток; {len(records)} записів; '
-                                                f'{len(links)} посилань на сторінки/категорії; '
-                                                f'сторінок {stats["pages"].get("done", 0)}; '
-                                                f'артикулів {stats["unique"]}'))
-                        if not batch:
-                            self.events.put(('refresh', None))
-                        if not update_prices and stats['records'] >= MAX_RECORDS:
+                                                f'{len(links)} посилань; артикулів {len(seen_articles)}'))
+                        if not update_prices and con.execute(
+                                'SELECT count(*) FROM catalogue_records WHERE job_id=?', (job_id,)
+                        ).fetchone()[0] >= MAX_RECORDS:
                             self.events.put(('log', 'Досягнуто ліміт записів; збір зупинено'))
                             break
                     with con:
+                        crawl_store.finish(con, job_id)
                         if self.stop.is_set():
                             status, error = ('cancelled' if self.cancel_requested else 'paused'), ''
                         else:
@@ -1741,9 +1820,15 @@ class MainWindow:
             self._log('Помилка читання записів: ' + str(exc))
 
     def _show_stats(self, s):
-        self.statistics.set(f"Пропозицій: {s['records']}  ·  Унікальних: {s['unique']}  ·  "
+        self.statistics.set(f"Пропозицій: {s['offers']}  ·  Артикулів: {s['unique']}  ·  "
                             f"З ціною: {s['prices']}  ·  OEM: {s['oem']}  ·  "
-                            f"Готових для CSV: {s['ready']}  ·  Сторінок: {s['pages'].get('done',0)}")
+                            f"Зв’язків із категоріями: {s['category_links']}  ·  Сторінок: {s['pages'].get('done',0)}")
+        metric = s.get('efficiency')
+        if metric:
+            summary = (f"Спроб запиту: {metric['requests']} · Пропущено еквівалентних URL: {metric['aliases']} · "
+                       f"Повторів набору: {metric['repeated']} · Без нових артикулів: {metric['no_new_articles']} · "
+                       f"Попереджень кодування: {metric['encoding_warnings']}")
+            self.statistics.set(self.statistics.get() + '\n' + summary)
 
     def export(self):
         if self.busy:

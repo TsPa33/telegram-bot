@@ -16,7 +16,7 @@ def compare(db, client, job_id, notify):
         matches[rule_key(item['name'])].append(item)
     rules = dict(db.execute('SELECT original,canonical FROM name_rules'))
     local = defaultdict(set)
-    for article,payload in db.execute('SELECT article,payload FROM parts WHERE job_id=? AND json_valid(payload)', (job_id,)):
+    for article,payload in db.execute('SELECT article,payload FROM catalogue_records WHERE job_id=? AND json_valid(payload)', (job_id,)):
         row = json.loads(payload)
         local[normalize(row['part_name'], rules)].add(article)
     statuses = ('Назва є у CarPot', 'Кілька позицій · до перевірки', 'Назва без точного збігу · до перевірки')

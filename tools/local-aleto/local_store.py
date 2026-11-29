@@ -102,7 +102,7 @@ def search(db, job_id, term='', category='', has_oem=False, has_price=False, pri
         conditions.append("(json_extract(payload,'$.price_uah')<>'' OR json_extract(payload,'$.price_usd')<>'')")
     order = "CAST(NULLIF(json_extract(payload,'$.price_uah'),'') AS REAL) ASC NULLS LAST,rowid" if price_order else 'rowid DESC'
     return db.execute(
-        f"SELECT payload FROM parts WHERE {' AND '.join(conditions)} ORDER BY {order} LIMIT 101 OFFSET ?",
+        f"SELECT payload FROM catalogue_records WHERE {' AND '.join(conditions)} ORDER BY {order} LIMIT 101 OFFSET ?",
         (*values, offset),
     ).fetchall()
 

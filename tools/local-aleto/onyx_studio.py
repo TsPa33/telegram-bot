@@ -126,11 +126,29 @@ class Studio:
         states={'running':'Виконується','interrupted':'Перервано','completed':'Завершено',
                 'paused':'Пауза','cancelled':'Скасовано','failed':'Помилка','partial':'До перевірки',
                 'limited':'Ліміт'}
-        for make,model,stamp,status,pages,errors in db.execute("""
-            SELECT j.manufacturer,j.model,r.started_at,r.status,r.processed,r.errors
-            FROM collection_runs r JOIN jobs j ON j.id=r.job_id ORDER BY r.id DESC
+        details = {}
+        for run in db.execute("""
+            SELECT r.id,j.manufacturer,j.model,r.started_at,r.status,r.processed,r.errors,
+                   e.requests,e.aliases,e.repeated,e.no_new_articles,e.encoding_warnings,
+                   (unixepoch(r.finished_at)-unixepoch(r.started_at)) AS seconds
+            FROM collection_runs r JOIN jobs j ON j.id=r.job_id
+            LEFT JOIN crawl_efficiency e ON e.run_id=r.id ORDER BY r.id DESC
         """):
-            table.insert('','end',values=(f'{make} {model}',stamp[:19],states.get(status,status),pages,errors))
+            run_id,make,model,stamp,status,pages,errors,requests,aliases,repeated,no_new,warnings,seconds = run
+            item = table.insert('','end',iid=str(run_id),
+                                values=(f'{make} {model}',stamp[:19],states.get(status,status),pages,errors))
+            if requests is not None:
+                details[item] = (f'Спроб запиту: {requests} · Пропущено еквівалентних URL: {aliases} · '
+                                 f'Повторів набору: {repeated} · Без нових артикулів: {no_new} · '
+                                 f'Попереджень кодування: {warnings}')
+                if seconds is not None:
+                    minutes, remaining = divmod(seconds, 60)
+                    details[item] += f' · Тривалість: {minutes} хв {remaining} с'
+        summary = tk.Label(page,bg=BG,fg=MUTED,anchor='w',justify='left')
+        summary.bind('<Configure>', lambda event: summary.configure(wraplength=max(1, event.width-12)))
+        summary.pack(side='bottom',fill='x')
+        table.bind('<<TreeviewSelect>>', lambda _event: summary.configure(
+            text=details.get(table.focus(), '')))
 
     def optimization(self, page, db):
         self.heading(page,'Словник назв')

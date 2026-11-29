@@ -51,11 +51,11 @@ def metrics(db):
             MAX(COALESCE(json_extract(payload,'$.oem'),'')<>'') AS oem,
             MAX(COALESCE(json_extract(payload,'$.price_uah'),'')<>'' OR
                 COALESCE(json_extract(payload,'$.price_usd'),'')<>'') AS priced
-        FROM parts WHERE json_valid(payload) GROUP BY article)
+        FROM catalogue_records WHERE json_valid(payload) GROUP BY article)
         SELECT count(*),COALESCE(sum(oem),0),COALESCE(sum(priced),0),COALESCE(sum(oem AND priced),0)
         FROM offers""").fetchone()
     catalogues = db.execute("""SELECT j.manufacturer,j.model,count(DISTINCT p.article) AS offers
-        FROM jobs j JOIN parts p ON p.job_id=j.id GROUP BY lower(j.manufacturer),lower(j.model)
+        FROM jobs j JOIN catalogue_records p ON p.job_id=j.id GROUP BY lower(j.manufacturer),lower(j.model)
         ORDER BY offers DESC""").fetchall()
     return dict(offers=counts[0], oem=counts[1], prices=counts[2], both=counts[3],
                 vehicles=db.execute('SELECT count(*) FROM vehicles').fetchone()[0],

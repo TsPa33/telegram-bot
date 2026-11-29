@@ -14,7 +14,7 @@ def batch_rows(db, job_id, build_row, columns, *, rows_per_batch=1500, ceilings=
         raise ValueError('Спочатку виберіть збережений каталог')
     # Keep one latest observation per source article and withhold conflicting
     # attributes/amounts at that same latest timestamp.
-    records = db.execute("""SELECT article,payload FROM parts WHERE job_id=? AND json_valid(payload)
+    records = db.execute("""SELECT article,payload FROM catalogue_records WHERE job_id=? AND json_valid(payload)
                             ORDER BY article,json_extract(payload,'$.observed_at') DESC,rowid""", (job_id,))
     previous = None
     bundles = []
