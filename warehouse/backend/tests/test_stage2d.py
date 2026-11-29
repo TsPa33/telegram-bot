@@ -33,7 +33,7 @@ def fixture_catalogue(monkeypatch,items):
     def generate(db,v,workspace,facts,selected):
         config=configuration(db,v,workspace,facts,selected)
         rows=copy.deepcopy(items(config) if callable(items) else items)
-        return dict(items=rows,total=len(rows),configuration=config,snapshot_sha='d'*64,published=True,fallback_used=False)
+        return dict(local_catalogue=dict(matched=0, overlaps=0),items=rows,total=len(rows),configuration=config,snapshot_sha='d'*64,published=True,fallback_used=False)
     monkeypatch.setattr(service,'preview',generate)
 
 
