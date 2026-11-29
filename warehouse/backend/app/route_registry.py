@@ -196,6 +196,7 @@ KNOWN_ROUTES = frozenset({
     ('POST', '/api/v1/catalogue/admin/canonical/aliases'),
     ('POST', '/api/v1/catalogue/admin/canonical/fitments'),
     ('GET', '/api/v1/catalogue/canonical/candidates'),
+    ('GET', '/api/v1/catalogue/canonical/oracle-types'),
     ('GET', '/api/v1/catalogue/canonical/sources'),
     ('GET', '/api/v1/vehicles/{id}/dismantling/candidates'),
     ('GET', '/api/v1/catalogue/admin/canonical/aliases'),

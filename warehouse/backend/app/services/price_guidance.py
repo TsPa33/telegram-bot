@@ -110,6 +110,17 @@ def sources(db,contexts,parts,account,state):
             type_id=match['type_id'],placement=pl,attrs={},features=match['features'],raw={},manufacturer=m.manufacturer,model=m.model,quality=match['quality'],evidence_id='v1:'+path.id,source_sha=digest(raw)))
     return records,truncated
 
+OEM_UNCONFIRMED = 'OEM відрізняється або не підтверджено'
+
+
+def evidence_label(part, source, differences):
+    if differences != [OEM_UNCONFIRMED] or source['quality'] not in ('verified_owner','verified_rule'):
+        return None
+    if oem(part.oem_number) and oem(source['properties'].get('oem')):
+        return None
+    return 'verified_characteristics_without_oem'
+
+
 def relevance(part,ctx,source):
     if not ctx['type_id'] or source['type_id']!=ctx['type_id']:return None,'function_unverified'
     v=ctx['values'];pl=ctx['placement'] or {};other=source['placement'];differences=[]
@@ -148,7 +159,7 @@ def relevance(part,ctx,source):
         if own.get(key)!=values:differences.append('Не підтверджена ознака '+key)
     cosmetic=source.get('_cosmetic',[])
     if cosmetic:differences.append('Косметичні відмінності: '+', '.join(cosmetic))
-    if oem(part.oem_number)!=oem(source['properties'].get('oem')) or not oem(part.oem_number):differences.append('OEM відрізняється або не підтверджено')
+    if oem(part.oem_number)!=oem(source['properties'].get('oem')) or not oem(part.oem_number):differences.append(OEM_UNCONFIRMED)
     condition=CONDITIONS.get(identity(source['properties'].get('condition')),'unknown')
     if part.condition=='unknown' or condition=='unknown' or part.condition!=condition:differences.append('Стан не збігається або невідомий')
     return sorted(set(differences)),None
@@ -210,6 +221,10 @@ def guidance(db,parts,account,now=None,*,include_historical=False):
                 ident=(identity(src['provider']),src['article'],currency)
                 entry=dict(source=src['provider'],article=src['article'],amount=str(amount),currency=currency,observed_at=price.observed_at.isoformat(),date_kind='price_observation_not_publication',url=url,
                     oem=src['properties'].get('oem'),condition_raw=src['properties'].get('condition'),condition=CONDITIONS.get(identity(src['properties'].get('condition')),'unknown'),differences=differences,quality=src['quality'],evidence_id=src['evidence_id'],source_sha=src['source_sha'],observation_id=price.id)
+                label = evidence_label(part,src,differences)
+                if label:
+                    entry['match'] = label
+                    entry['differences'] = ['Характеристики підтверджено, OEM відсутній. Сумісність не встановлено.']
                 group_key=digest([src['_cohort_key'],currency])
                 old=seen.get(ident)
                 if old and old['entry']['observed_at']>entry['observed_at']:continue
@@ -225,7 +240,7 @@ def guidance(db,parts,account,now=None,*,include_historical=False):
             cohorts.append(dict(id=key,currency=currency,level='A' if n>=3 else 'B',match='exact_oem_verified_function',offer_count=n,minimum=str(min(values)) if n>=3 else None,maximum=str(max(values)) if n>=3 else None,median=str(median(values)) if n>=3 else None,observed_at=max(e['observed_at'] for e in rows),examples=rows[:10],evidence_hash=digest(rows)))
         if not contexts[part.id]['type_id']:reasons['missing_constructive_identity']+=1
         elif not by_type[contexts[part.id]['type_id']]:reasons['no_verified_source_mapping']+=1
-        row=empty[part.id];row.update(cohorts=cohorts,examples=sorted(examples.values(),key=lambda e:(e['source'],e['article'],e['currency']))[:10],example_count=len(examples),example_evidence_hash=digest(sorted(examples.values(),key=lambda e:(e['source'],e['article'],e['currency']))),offer_count=len({(e['entry']['source'],e['entry']['article']) for e in seen.values()}),reasons=dict(reasons),truncated=truncated)
+        row=empty[part.id];row.update(cohorts=cohorts,examples=sorted(examples.values(),key=lambda e:(e.get('match')!='verified_characteristics_without_oem',e['source'],e['article'],e['currency']))[:10],example_count=len(examples),example_evidence_hash=digest(sorted(examples.values(),key=lambda e:(e['source'],e['article'],e['currency']))),offer_count=len({(e['entry']['source'],e['entry']['article']) for e in seen.values()}),reasons=dict(reasons),truncated=truncated)
         if include_historical:
             row['historical_examples']=sorted(historical.values(),key=lambda e:(e['observed_at'],e['source'],e['article'],e['currency']),reverse=True)[:10]
             row['aleto_reference']=summarize_aleto(seen.values(),truncated=truncated)
