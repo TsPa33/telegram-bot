@@ -1,9 +1,8 @@
 """Additive local records for run history and reviewable synchronization."""
-from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
-import sqlite3
+from local_store import backup_database, check_integrity
 
 
 def now():
@@ -16,9 +15,9 @@ def prepare(db, path, *, fresh=False):
         if db.execute("PRAGMA user_version").fetchone()[0] == 20:
             return
         if not fresh:
+            check_integrity(db)
             backup = Path(path).with_name(f"local_aleto-before-v20-{uuid4().hex}.sqlite3")
-            with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(backup)) as target:
-                source.backup(target)
+            backup_database(path,backup)
         for statement in """
         CREATE TABLE IF NOT EXISTS collection_runs (
             id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id),

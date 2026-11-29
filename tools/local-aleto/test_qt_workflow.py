@@ -25,3 +25,13 @@ class OptimizationRulesTest(TestCase):
                  ({**common,'price_uah':'2400.00','category':'Освітлення'},[])]
         self.assertEqual(len(list(summarize(group))),1)
         self.assertEqual(len(list(summarize(group+[({**common,'side':'права'},[])]))),2)
+
+    def test_visor_hook_keeps_driver_position_separate(self):
+        from qt_workflow import classify
+        record = dict(part_name='Гачок кріплення водійського козирка Volvo XC90',category='Салон',
+                      subcategory='Козирки',source_article='TEST',oem='')
+        output,issues=classify(record,{})
+        self.assertFalse(issues)
+        self.assertEqual(output['canonical_type'],'Гачок кріплення сонцезахисного козирка')
+        self.assertEqual(output['technical_features']['seat_position'],['driver'])
+        self.assertEqual(output['side'],'')

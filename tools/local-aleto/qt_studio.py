@@ -882,7 +882,13 @@ class Studio(QMainWindow):
     def preview_done(self, plan):
         self.preview_plan = plan
         self.applied_report = None
-        self.status.setText('Preview готовий. Перегляньте зміни та підтвердьте застосування.')
+        if any(state=='ready' for _,_,_,state in plan[2]):
+            message='Перевірені пакети готові до застосування.'
+        elif any(state=='review' and not report.get('verified_only') for _,_,report,state in plan[2]):
+            message='Конфлікти блокують Apply. Перегляньте Review або перевірте піднабір без конфліктів.'
+        else:
+            message='Для цієї операції немає нових перевірених записів.'
+        self.status.setText(message)
         self.show_page('result')
 
     def result_page(self):
@@ -1374,8 +1380,17 @@ class Studio(QMainWindow):
              collector.JOB_STATUS.get(r['status'],r['status']),r['processed'],r['errors'],
              r['requests'],r['aliases'],r['repeated'],r['encoding_warnings'])) for r in rows],empty)
 
+    def export_diagnostic_database(self):
+        destination,_ = QFileDialog.getSaveFileName(self,'Створити перевірену копію SQLite',
+                                                    'carpot-diagnostic.sqlite3','SQLite (*.sqlite3)')
+        if destination:
+            self.task('Перевірка та резервне копіювання SQLite…',
+                      lambda:local_store.backup_database(collector.DB_PATH,destination),
+                      lambda _:self.status.setText('Перевірену діагностичну копію збережено.'))
+
     def rules_page(self):
         body = self.page('rules','Ручні правила','Додатковий словник назв, який застосовується під час наступної оптимізації')
+        controls(body,button('Експорт діагностичної копії SQLite',self.export_diagnostic_database))
         box = panel(body)
         original = QLineEdit(placeholderText='Вихідна назва')
         canonical = QLineEdit(placeholderText='Підтверджена назва')
@@ -1481,15 +1496,16 @@ def main():
     collector.DATA_DIR = Path(os.environ.get('CARPOT_STUDIO_DATA_DIR') or legacy.with_name('LocalAleto-Qt'))
     collector.DB_PATH = collector.DATA_DIR/'local_aleto.sqlite3'
     try:
+        if collector.DB_PATH.is_file():
+            with closing(sqlite3.connect(collector.DB_PATH.resolve().as_uri()+'?mode=ro',uri=True)) as current:
+                local_store.check_integrity(current)
         if not collector.DB_PATH.exists():
             previous = next((path for path in (legacy/'local_aleto.sqlite3',
                 legacy.with_name('LocalAleto-v1.1')/'local_aleto.sqlite3',collector.SEED_DB) if path.is_file()),None)
             if previous:
                 with tempfile.TemporaryDirectory() as directory:
                     snapshot = Path(directory)/collector.DB_PATH.name
-                    with closing(sqlite3.connect(previous.resolve().as_uri()+'?mode=ro',uri=True)) as old, closing(
-                            sqlite3.connect(snapshot)) as copy:
-                        old.backup(copy)
+                    local_store.backup_database(previous,snapshot)
                     local_store.install_seed(snapshot,collector.DB_PATH)
                 with closing(workflow.connect()) as clone,clone:
                     clone.execute("UPDATE collection_runs SET status='interrupted',finished_at=? WHERE status='running'",
@@ -1502,5 +1518,6 @@ def main():
         collector.DATA_DIR.mkdir(parents=True,exist_ok=True)
         error_path = collector.DATA_DIR/'fatal-error.log'
         error_path.write_text(traceback.format_exc(),encoding='utf-8')
-        QMessageBox.critical(None,'CarPot',f'Програму не запущено. Подробиці: {error_path}')
+        QMessageBox.critical(None,'CarPot',f'Програму не запущено. {error_path}' if not isinstance(sys.exception(),sqlite3.DatabaseError)
+                             else f'Не вдалося перевірити SQLite. Збережіть вихідну базу для діагностики. {error_path}')
         raise

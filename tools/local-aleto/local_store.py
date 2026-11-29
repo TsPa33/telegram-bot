@@ -6,6 +6,36 @@ import sqlite3
 from uuid import uuid4
 
 
+def check_integrity(db):
+    errors = db.execute('PRAGMA quick_check(1)').fetchall()
+    if len(errors)!=1 or errors[0][0]!='ok':
+        raise sqlite3.DatabaseError('Перевірка цілісності SQLite виявила пошкодження')
+
+
+def backup_database(source_path, target_path):
+    """Copy a consistent snapshot of an active database and validate before export."""
+    from shutil import copyfileobj
+    from tempfile import TemporaryDirectory
+
+    source_path, target_path = Path(source_path).resolve(), Path(target_path).resolve()
+    if target_path.exists():
+        raise FileExistsError('Оберіть нове ім’я резервної копії')
+    with TemporaryDirectory(dir=target_path.parent) as folder:
+        snapshot = Path(folder)/'snapshot.sqlite3'
+        with closing(sqlite3.connect(source_path.as_uri()+'?mode=ro',uri=True)) as source, closing(
+                sqlite3.connect(snapshot)) as target:
+            source.backup(target)
+            check_integrity(target)
+        with snapshot.open('rb') as source:
+            target = target_path.open('xb')
+            try:
+                with target:
+                    copyfileobj(source,target)
+            except OSError:
+                target_path.unlink(missing_ok=True)
+                raise
+
+
 def migrate(db, path, *, fresh=False):
     version = db.execute('PRAGMA user_version').fetchone()[0]
     if version not in (0, 11, 20):
@@ -18,6 +48,7 @@ def migrate(db, path, *, fresh=False):
             db.commit()
             return
         if not fresh:
+            check_integrity(db)
             backup = Path(path).with_name(f'local_aleto-before-v11-{uuid4().hex}.sqlite3')
             # sqlite3.Connection.__exit__ commits but DOES NOT close the file handle.
             # Closing both handles is required before Windows deletes temp files.

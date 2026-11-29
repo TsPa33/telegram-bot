@@ -204,6 +204,13 @@ def classify(record, rules, vehicle=None, type_rules=None):
     match, value['technical_features'], ambiguous = canonical_vocabulary.match(value['part_name'],record,vehicle or {})
     approved = (type_rules or {}).get((canonical_vocabulary.review_phrase(value['part_name'],vehicle or {},record),
                                        record['category'],record['subcategory']))
+    visor_hook = re.match(r'^(?:гачок|крючок) (?:кріплення|крепления) (?:(?:водійськ\w+|водительск\w+|пасажирськ\w+|пассажирск\w+) )?(?:(?:сонцезахисн\w+|солнцезащитн\w+) )?(?:козирка|козырька)\b',key)
+    if visor_hook and not match and not ambiguous:
+        matches = [('Гачок кріплення сонцезахисного козирка','Салон','Сонцезахисні козирки')]
+        label = visor_hook[0]
+        seat = 'driver' if re.search(r'водійськ|водительск',label) else 'passenger' if re.search(r'пасажирськ|пассажирск',label) else None
+        if seat:
+            value['technical_features']['seat_position'] = [seat]
     if approved and record['category'] and record['subcategory']:
         matches = [(approved,record['category'],record['subcategory'])]
     elif ambiguous:
