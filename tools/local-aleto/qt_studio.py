@@ -375,6 +375,9 @@ class Studio(QMainWindow):
         self.watch.timeout.connect(self.tick)
         self.watch.start()
         self.show_page('overview')
+        if client is None and os.name=='nt':
+            QTimer.singleShot(0,lambda:self.task('Перевірка збереженої сесії…',self.client.restore_session,
+                lambda restored:self.login_finished() if restored else self.status.setText('Локальний каталог • SQLite')))
 
     def page(self, key, title, subtitle):
         if key in self.pages:
@@ -501,6 +504,8 @@ class Studio(QMainWindow):
         self.load_library()
         body = self.page('library','Бібліотека каталогів','Усі зібрані автомобілі та останні результати роботи')
         view = self.catalogue_selection(body)
+        controls(body,*(button(title,lambda _,mode=mode:self.business_preview(selected(view),mode))
+                        for mode,title in workflow.OPERATIONS.items()))
         controls(body,button('Відкрити каталог',lambda:self.one_selected(view,self.open_detail),primary=True),
                  button('Оптимізувати вибрані',lambda:self.request_optimize(selected(view))),
                  button('Оптимізувати всі',lambda:self.request_optimize(list(self.rows))),
@@ -524,15 +529,16 @@ class Studio(QMainWindow):
                          f"{r['generation'] or 'Каталог Aleto'}  ·  {r['years']}  ·  {collector.JOB_STATUS.get(r['status'],r['status'])}")
         card = panel(body)
         card.addWidget(label('Збір  →  Оптимізація  →  Порівняння  →  Preview  →  Синхронізація','section'))
-        next_action = ('Оптимізуйте зібрані записи' if not r['optimized'] else
-                       'Порівняйте із CarPot' if not r['compared_at'] else 'Виберіть операцію та отримайте Preview')
+        next_action = 'Виберіть операцію для цього автомобіля.'
         if r['synced']=='applied':
             next_action = 'Імпорт застосовано. Ви можете виконати іншу операцію.'
         card.addWidget(label(next_action))
         card.addWidget(label(f"{r['offers']} пропозицій   ·   {r['articles']} артикулів   ·   {r['oem']} з OEM   ·   {r['prices']} з ціною"))
         controls(card,button('Оптимізувати каталог',lambda:self.request_optimize([r['id']]),primary=True),
-                 button('Порівняти з CarPot',lambda:self.request_compare([r['id']])),
+                 button('Знайти доповнення до CarPot',lambda:self.request_compare([r['id']])),
                  button('До синхронізації',lambda:self.open_sync_for(r['id'])))
+        controls(card,*(button(title,lambda _,mode=mode:self.business_preview([r['id']],mode))
+                        for mode,title in workflow.OPERATIONS.items()))
         controls(card,button('Оновити ціни в Aleto',lambda:self.refresh_prices(r)),
                  button('Експорт CSV',lambda:self.export_catalogue(r['id'])),
                  button('Джерело Aleto',lambda:self.open_source(r['catalogue'])))
@@ -664,6 +670,9 @@ class Studio(QMainWindow):
         password.setEchoMode(QLineEdit.EchoMode.Password)
         form.addRow('Email',email)
         form.addRow('Пароль',password)
+        remember = QCheckBox('Запам’ятати сесію у Windows')
+        remember.setEnabled(os.name=='nt')
+        form.addRow(remember)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Увійти')
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText('Скасувати')
@@ -672,7 +681,8 @@ class Studio(QMainWindow):
         form.addRow(buttons)
         if dialog.exec():
             credentials = email.text().strip(),password.text()
-            self.task('Вхід до Warehouse Staging…',lambda:self.client.login(*credentials),
+            remembered = remember.isChecked()
+            self.task('Вхід до Warehouse Staging…',lambda:self.client.login(*credentials,remember=remembered),
                       lambda _:self.login_finished())
 
     def login_finished(self):
@@ -688,25 +698,11 @@ class Studio(QMainWindow):
             result, errors = {}, []
             with closing(workflow.connect()) as db:
                 for job in ids:
-                    optimized = db.execute('SELECT input_revision FROM qt_optimization WHERE job_id=?',(job,)).fetchone()
-                    if not optimized or optimized[0]!=workflow.revision(db,job):
-                        errors.append(f'#{job}: потрібна актуальна оптимізація')
-                        continue
                     try:
-                        report = comparison.compare(db,self.client,job,self.notify,optimized=True)
+                        report = workflow.prepare_comparison(db,self.client,job,self.notify)
                     except ValueError as error:
                         errors.append(f'#{job}: {error}')
                         continue
-                    with db:
-                        db.execute('BEGIN IMMEDIATE')
-                        current = db.execute('SELECT input_revision FROM qt_optimization WHERE job_id=?',(job,)).fetchone()
-                        if not current or optimized[0] != current[0] or optimized[0] != workflow.revision(db,job):
-                            errors.append(f'#{job}: каталог оновився, повторіть порівняння')
-                            continue
-                        db.execute('DELETE FROM qt_compare_review WHERE job_id=?',(job,))
-                        db.executemany('INSERT INTO qt_compare_review VALUES (?,?)',
-                                       ((job,name) for name in report['ambiguous_types']))
-                        db.execute('UPDATE qt_optimization SET compared_at=? WHERE job_id=?',(now(),job))
                     result[job] = report
             return result,errors
         self.task('Порівняння з каталогом CarPot…',run,self.comparison_result)
@@ -789,8 +785,41 @@ class Studio(QMainWindow):
                  button('Порівняти вибрані з CarPot',lambda:self.request_compare(selected(reports)),primary=True),
                  button('Увійти до Warehouse',self.login),
                  button('Ручні правила',lambda:self.show_page('rules')))
+        controls(body,button('Групи невідомих типів',lambda:self.one_selected(reports,self.open_review_groups)))
         if reports.rowCount():
             reports.selectRow(0)
+
+    def open_review_groups(self, job_id):
+        with closing(workflow.connect()) as db:
+            groups=workflow.review_groups(db,job_id)
+        dialog=QDialog(self)
+        dialog.setWindowTitle('Групи невідомих типів')
+        dialog.resize(950,580)
+        layout=QVBoxLayout(dialog)
+        layout.addWidget(label('Назви згруповано для перевірки. Нові типи потребують підтвердження.'))
+        view=table(('Функціональна назва','Категорія','Підкатегорія','Артикули','Вихідні назви'))
+        view.setColumnWidth(0,300)
+        layout.addWidget(view)
+        fill(view,[(key,(*key,len(value['articles']),len(value['titles']))) for key,value in groups.items()])
+        def approve():
+            keys=selected(view)
+            if len(keys)!=1:
+                return
+            phrase,category,subcategory=keys[0]
+            titles=groups[keys[0]]['titles']
+            if not category or not subcategory:
+                QMessageBox.information(dialog,'Потрібна категорія','Для цієї групи немає повного контексту категорії.')
+                return
+            proposed,ok=QInputDialog.getText(dialog,'Підтвердити групу',
+                f'Українська назва для {len(titles)} вихідних назв')
+            if ok and proposed.strip():
+                with closing(workflow.connect()) as db,db:
+                    db.execute('INSERT OR IGNORE INTO qt_type_rules VALUES (?,?,?,?)',
+                               (phrase,category,subcategory,proposed.strip()))
+                dialog.accept()
+                self.request_optimize([job_id])
+        controls(layout,button('Підтвердити назву групи',approve,primary=True))
+        dialog.exec()
 
     def sync_page(self):
         self.load_library()
@@ -800,7 +829,9 @@ class Studio(QMainWindow):
         self.auth_status = label('Warehouse Staging · Сесію відкрито' if self.client.connected else 'Warehouse Staging · Потрібен вхід')
         card.addWidget(self.auth_status)
         card.addWidget(label('Preview показує зміни на сервері. Неоднозначні записи залишаються в Review.'))
-        controls(card,button('Увійти до Warehouse Staging',self.login))
+        controls(card,button('Увійти до Warehouse Staging',self.login),
+                 button('Вийти з Warehouse',lambda:self.task('Вихід із Warehouse…',self.client.logout,
+                    lambda _:self.show_page('sync'))))
         retained = self.last_sync_selection[:]
         view = self.catalogue_selection(body,sync=True)
         from PySide6.QtCore import QItemSelectionModel
@@ -819,23 +850,29 @@ class Studio(QMainWindow):
         def eligible(row):
             if profile=='prices':
                 return row['price_ready']
-            return row['ready'] and (profile=='oem' or row['compared_at'])
+            return row['status'] in ('completed','partial','limited')
         ids = (selected(self.sync_table) if not self.sync_scope.currentIndex() else
                [r['id'] for r in self.rows.values() if eligible(r)])
+        self.business_preview(ids,profile)
+
+    def business_preview(self, ids, profile):
         if not ids:
-            self.status.setText('Виберіть каталог або підготуйте готові каталоги до Preview.')
+            self.status.setText('Виберіть каталог для цієї операції.')
             return
         if not self.client.connected:
             self.status.setText('Для Preview увійдіть до Warehouse Staging.')
-            return
-        if any(not eligible(self.rows[job]) for job in ids):
-            self.status.setText('Вибрані каталоги ще не готові для цієї операції.')
             return
         actor = self.client.actor_id
         self.preview_plan = None
         def run():
             with closing(workflow.connect()) as db:
                 revisions = {job:workflow.revision(db,job) for job in ids}
+                if profile!='prices':
+                    for job in ids:
+                        workflow.ensure_optimized(db,job)
+                        if profile in ('catalogue','all') and not db.execute(
+                            'SELECT compared_at FROM qt_optimization WHERE job_id=?',(job,)).fetchone()[0]:
+                            workflow.prepare_comparison(db,self.client,job,self.notify)
                 plan,withheld = workflow.preview_jobs(db,self.client,ids,profile,self.notify)
                 if any(workflow.revision(db,job)!=rev for job,rev in revisions.items()):
                     raise ValueError('Локальний каталог оновився. Побудуйте новий Preview.')
@@ -861,8 +898,10 @@ class Studio(QMainWindow):
             offers = report.get('counts',{}).get('offers',{})
             for name in counts:
                 counts[name] += offers.get(name,0)
-            skipped += report.get('skipped_rows',0)
+            skipped += report.get('skipped_rows',0)+report.get('excluded_rows',0)
             conflicts += report.get('unresolved_total',0)
+        if any(report.get('verified_only') for _,_,report,_ in visible):
+            summary.addWidget(label('Конфліктні пропозиції поза планом: '+str(sum(len(report.get('excluded_offers',[])) for _,_,report,_ in visible))))
         summary.addWidget(label('Результат Warehouse' if done else 'Заплановані зміни','section'))
         summary.addWidget(label(f"Нові: {counts['inserted']}  ·  Оновлені: {counts['updated']}  ·  "
                                 f"Пропущені сервером: {skipped}  ·  Конфлікти: {conflicts}"))
@@ -882,7 +921,7 @@ class Studio(QMainWindow):
         empty = label('Серверних змін для обраної операції немає.')
         body.addWidget(empty)
         fill(view,rows,empty)
-        issues = [issue for _,_,report,_ in plan for issue in report.get('issues',[])]
+        issues = [issue for _,_,report,_ in plan for issue in (report.get('issues',[])+report.get('review_issues',[]))]
         if issues:
             review = table(('Запис','Причина Review'))
             review.setColumnWidth(0,216)
@@ -890,9 +929,46 @@ class Studio(QMainWindow):
             fill(review,[(i,(item.get('name') or item.get('key','—'),item.get('reason','Потрібна перевірка')))
                          for i,item in enumerate(issues)])
         ready = any(state=='ready' for _,_,_,state in plan)
-        action = button('Підтвердити та застосувати',self.request_apply,primary=True)
+        action = button('Застосувати всі перевірені записи',self.request_apply,primary=True)
         action.setEnabled(bool(not done and ready))
-        controls(body,action,button('Назад до синхронізації',lambda:self.show_page('sync')))
+        verified = button('Пропустити конфлікти й перевірити план',lambda:self.recheck_plan(True))
+        verified.setEnabled(not done and any(state=='review' and not report.get('verified_only')
+                                            for _,_,report,state in plan))
+        retry = button('Повторити перевірку проблемних записів',lambda:self.recheck_plan(False))
+        retry.setEnabled(bool(issues) or any(report.get('excluded_offers') for _,_,report,_ in visible))
+        controls(body,action,verified,retry,button('Назад до синхронізації',lambda:self.show_page('sync')))
+
+    def recheck_plan(self, verified_only):
+        profile,actor,plan,withheld,revisions = self.preview_plan
+        if not self.client.connected or self.client.actor_id!=actor:
+            self.status.setText('Сесію змінено. Побудуйте новий Preview.')
+            return
+        def run():
+            refreshed=[]
+            with closing(workflow.connect()) as db:
+                if any(workflow.revision(db,job)!=value for job,value in revisions.items()):
+                    raise ValueError('Локальний каталог оновився. Побудуйте новий Preview.')
+                for local,remote,report,state in self.applied_report or plan:
+                    if state=='applied' and not verified_only and report.get('excluded_offers'):
+                        child=self.client.retry_catalogue_review(remote)
+                        remote,state,report=child['id'],child['status'],child['report']
+                        with db:
+                            db.execute('''INSERT OR IGNORE INTO studio_sync(job_id,batch_hash,payload,updated_at,server_id,status)
+                                          SELECT job_id,?,payload,?,?,? FROM studio_sync WHERE id=?''',
+                                       ('retry:'+remote,now(),remote,state,local))
+                        local=db.execute('SELECT id FROM studio_sync WHERE batch_hash=?',('retry:'+remote,)).fetchone()[0]
+                        if state!='applied':
+                            outcome=price_sync.wait(self.client,remote,self.client.preview_catalogue(remote),self.notify)
+                            state,report=outcome['status'],outcome['report']
+                            price_sync.update(db,local,state,report=report)
+                    elif state!='applied' and (state=='review' or report.get('verified_only')):
+                        outcome = price_sync.wait(self.client,remote,
+                            self.client.preview_catalogue(remote,verified_only=verified_only),self.notify)
+                        state,report = outcome['status'],outcome['report']
+                        price_sync.update(db,local,state,report=report)
+                    refreshed.append((local,remote,report,state))
+            return profile,actor,refreshed,withheld,revisions
+        self.task('Warehouse перевіряє оновлений план…',run,self.preview_done)
 
     def request_apply(self):
         profile,actor,plan,_,revisions = self.preview_plan

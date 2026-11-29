@@ -169,7 +169,7 @@ class GUIWorkflowTest(TestCase):
             self.assertGreater(len(window.preview_plan[2]),0)
             capture('07-preview')
             with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):
-                click('Підтвердити та застосувати')
+                click('Застосувати всі перевірені записи')
             wait('result')
             self.assertTrue(fixture.committed)
             self.assertTrue(window.applied_report[0][2]['committed'])

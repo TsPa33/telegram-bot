@@ -118,6 +118,10 @@ def prepare(db):
             payload TEXT NOT NULL, issue TEXT NOT NULL,
             PRIMARY KEY(job_id,article,payload)
         );
+        CREATE TABLE IF NOT EXISTS qt_type_rules (
+            phrase TEXT NOT NULL, category TEXT NOT NULL, subcategory TEXT NOT NULL, canonical TEXT NOT NULL,
+            PRIMARY KEY(phrase,category,subcategory)
+        );
         CREATE TABLE IF NOT EXISTS qt_oracle_reference (
             job_id INTEGER PRIMARY KEY REFERENCES jobs(id),
             vehicle_id INTEGER NOT NULL REFERENCES vehicles(id)
@@ -130,7 +134,7 @@ def prepare(db):
 
 
 def ensure_schema(db):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='qt_oracle_reference'").fetchone():
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='qt_type_rules'").fetchone():
         prepare(db)
 
 
@@ -190,7 +194,7 @@ def library(db):
     return result
 
 
-def classify(record, rules, vehicle=None):
+def classify(record, rules, vehicle=None, type_rules=None):
     value = {**record,'original_category':record['category'],'original_subcategory':record['subcategory']}
     name = value['part_name']
     value['part_name'] = normalize(name, rules)
@@ -198,7 +202,11 @@ def classify(record, rules, vehicle=None):
     matches = [item[1:] for item in TYPES if item[0].match(key)]
     issues = []
     match, value['technical_features'], ambiguous = canonical_vocabulary.match(value['part_name'],record,vehicle or {})
-    if ambiguous:
+    approved = (type_rules or {}).get((canonical_vocabulary.review_phrase(value['part_name'],vehicle or {},record),
+                                       record['category'],record['subcategory']))
+    if approved and record['category'] and record['subcategory']:
+        matches = [(approved,record['category'],record['subcategory'])]
+    elif ambiguous:
         matches = []
         issues.append('Кілька канонічних типів CarPot у цьому контексті')
     elif match:
@@ -224,9 +232,29 @@ def source_groups(db, job_id):
     rows = db.execute("""SELECT payload FROM catalogue_records WHERE job_id=? AND json_valid(payload)
                          ORDER BY article,json_extract(payload,'$.observed_at') DESC,page,rowid""",(job_id,))
     vehicle = dict(db.execute('SELECT manufacturer,model FROM jobs WHERE id=?',(job_id,)).fetchone())
+    approved = {(phrase,cat,sub):name for phrase,cat,sub,name in db.execute('SELECT * FROM qt_type_rules')}
     for item in rows:
         record = json.loads(item[0])
-        groups[record['source_article']].append(classify(record,rules,vehicle))
+        groups[record['source_article']].append(classify(record,rules,vehicle,approved))
+    return groups
+
+
+def review_groups(db, job_id):
+    job=dict(db.execute('SELECT manufacturer,model FROM jobs WHERE id=?',(job_id,)).fetchone())
+    groups={}
+    rows=db.execute("SELECT article,payload FROM qt_review WHERE job_id=? AND issue<>''",(job_id,))
+    for article,payload in rows:
+        record=json.loads(payload)
+        if record['canonical_type']:
+            continue
+        name=canonical_vocabulary.review_phrase(record['part_name'],job,record)
+        if not name:
+            continue
+        context=(record.get('original_category',''),record.get('original_subcategory',''))
+        key=(name,*context)
+        group=groups.setdefault(key,{'articles':set(),'titles':set()})
+        group['articles'].add(article)
+        group['titles'].add(record['part_name'])
     return groups
 
 
@@ -303,6 +331,28 @@ def optimize(db, job_id):
         db.execute('INSERT OR REPLACE INTO qt_optimization VALUES (?,?,?,?,?,?,?,NULL)',
                    (job_id,before,now(),input_count,unique_offers,duplicates,review))
     return input_count,unique_offers,duplicates,review
+
+
+def ensure_optimized(db, job_id):
+    existing = db.execute('SELECT input_revision FROM qt_optimization WHERE job_id=?',(job_id,)).fetchone()
+    if not existing or existing[0]!=revision(db,job_id):
+        optimize(db,job_id)
+
+
+def prepare_comparison(db, client, job_id, notify):
+    import comparison
+    ensure_optimized(db,job_id)
+    expected = revision(db,job_id)
+    result = comparison.compare(db,client,job_id,notify,optimized=True)
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        if revision(db,job_id)!=expected:
+            raise ValueError('Каталог оновився під час порівняння. Повторіть операцію.')
+        db.execute('DELETE FROM qt_compare_review WHERE job_id=?',(job_id,))
+        db.executemany('INSERT INTO qt_compare_review VALUES (?,?)',
+                       ((job_id,name) for name in result['ambiguous_types']))
+        db.execute('UPDATE qt_optimization SET compared_at=? WHERE job_id=?',(now(),job_id))
+    return result
 
 
 def import_batches(db, job_id, profile):

@@ -1,10 +1,11 @@
 """Read-only vehicle catalogue client for the existing Warehouse staging API."""
 from contextlib import closing
 from datetime import datetime, timezone
-from http.cookiejar import CookieJar
+from http.cookiejar import Cookie, CookieJar
 import json
 import re
 import sqlite3
+import sys
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
@@ -12,6 +13,9 @@ from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, bu
 ORIGIN = 'https://confident-sparkle-warehouse-staging.up.railway.app'
 BASE = ORIGIN + '/api/v1'
 MAX_RESPONSE = 2 * 1024 * 1024
+SESSION_SERVICE = 'CarPot Catalogue Studio / Warehouse Staging'
+SESSION_ACCOUNT = 'staging-session'
+SESSION_NAMES = {'warehouse_session','warehouse_csrf'}
 
 
 def http_error(error, operation):
@@ -38,6 +42,47 @@ class CatalogueClient:
         self.actor_id = None
         self.opener = build_opener(NoRedirect(), HTTPCookieProcessor(self.cookies))
 
+    @staticmethod
+    def secure_store():
+        if sys.platform != 'win32':
+            return None
+        from keyring.backends.Windows import WinVaultKeyring
+        return WinVaultKeyring()
+
+    def clear_session(self):
+        self.cookies.clear()
+        self.actor_id = None
+        store = self.secure_store()
+        if store and store.get_password(SESSION_SERVICE,SESSION_ACCOUNT):
+            store.delete_password(SESSION_SERVICE,SESSION_ACCOUNT)
+
+    def restore_session(self):
+        store = self.secure_store()
+        value = store.get_password(SESSION_SERVICE,SESSION_ACCOUNT) if store else None
+        if not value:
+            return False
+        try:
+            cookies = json.loads(value)
+            for item in cookies:
+                if item['name'] in SESSION_NAMES and item['domain'].lstrip('.') == 'confident-sparkle-warehouse-staging.up.railway.app':
+                    self.cookies.set_cookie(Cookie(**item))
+            if self.connected:
+                user = self._request('/auth/me')
+                self.actor_id = user.get('id')
+                if self.actor_id and not user.get('must_change_password'):
+                    return True
+        except (ValueError,TypeError,KeyError):
+            pass
+        self.clear_session()
+        return False
+
+    def logout(self):
+        try:
+            if self.connected:
+                self._catalogue_write('/auth/logout',data={})
+        finally:
+            self.clear_session()
+
     @property
     def connected(self):
         return any(cookie.name == 'warehouse_session' and not cookie.is_expired() for cookie in self.cookies)
@@ -56,8 +101,7 @@ class CatalogueClient:
                 raw = response.read(MAX_RESPONSE + 1)
         except HTTPError as error:
             if error.code == 401:
-                self.cookies.clear()
-                self.actor_id = None
+                self.clear_session()
                 raise http_error(error,'Сесія Warehouse недійсна. Увійдіть знову') from None
             raise http_error(error,'Warehouse Staging') from None
         if len(raw) > MAX_RESPONSE:
@@ -90,12 +134,11 @@ class CatalogueClient:
                 result = response.read(MAX_RESPONSE + 1)
         except HTTPError as error:
             if error.code == 401:
-                self.cookies.clear()
-                self.actor_id = None
+                self.clear_session()
             raise http_error(error,'Імпорт Warehouse Staging') from None
         if len(result) > MAX_RESPONSE:
             raise ValueError('Відповідь імпорту перевищує ліміт')
-        return json.loads(result)
+        return json.loads(result) if result else {}
 
     @staticmethod
     def _job_endpoint(job_id):
@@ -116,9 +159,12 @@ class CatalogueClient:
             raise ValueError('Warehouse не підтвердив обраний режим. Застосування заблоковано.')
         return result
 
-    def preview_catalogue(self, job_id):
+    def preview_catalogue(self, job_id, *, verified_only=False):
         return self._catalogue_write(self._job_endpoint(job_id) + '/preview',
-                                     data={'resolutions': {}})
+                                     data={'resolutions': {}, **({'verified_only':True} if verified_only else {})})
+
+    def retry_catalogue_review(self, job_id):
+        return self._catalogue_write(self._job_endpoint(job_id)+'/retry-review',data={})
 
     def catalogue_job(self, job_id):
         return self._request(self._job_endpoint(job_id))
@@ -165,7 +211,8 @@ class CatalogueClient:
             if len(items)==total:
                 return items
 
-    def login(self, email, password):
+    def login(self, email, password, *, remember=False):
+        self.clear_session()
         result = self._request('/auth/login', data={'email': email, 'password': password})
         user = result.get('user') or {}
         if not self.connected or user.get('must_change_password'):
@@ -173,6 +220,11 @@ class CatalogueClient:
             self.actor_id = None
             raise ValueError('Завершіть вхід до Warehouse Staging у браузері')
         self.actor_id = user.get('id')
+        store = self.secure_store() if remember else None
+        if store:
+            cookies = [{**{k:v for k,v in vars(cookie).items() if k!='_rest'},'rest':cookie._rest}
+                       for cookie in self.cookies if cookie.name in SESSION_NAMES]
+            store.set_password(SESSION_SERVICE,SESSION_ACCOUNT,json.dumps(cookies))
 
     def decode(self, vin):
         data = self._request('/vehicles/vin/decode', params={'vin': vin})

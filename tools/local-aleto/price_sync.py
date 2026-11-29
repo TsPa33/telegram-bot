@@ -135,7 +135,9 @@ def apply(db, client, reviewed, notify, *, stopped=lambda:False):
         if remote['status'] != 'applied':
             # Earlier batches may advance Warehouse's global revision. Only
             # continue when the fresh preview is identical to the approved one.
-            remote = wait(client, remote_id, client.preview_catalogue(remote_id), notify, stopped=stopped)
+            fresh = (client.preview_catalogue(remote_id,verified_only=True) if report.get('verified_only')
+                     else client.preview_catalogue(remote_id))
+            remote = wait(client, remote_id, fresh, notify, stopped=stopped)
             if remote['status'] != 'ready' or remote['report'] != report:
                 raise ValueError('Результат Preview змінився. Повторіть підтвердження.')
             if stopped():

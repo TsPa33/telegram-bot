@@ -93,7 +93,7 @@ def process_one(worker_engine):
                     op=db.get(Operation,oid)
                     if op.status!='running':return True
                     authorize(db,op)
-                    if op.kind=='preview':preview(db,op.job_id,op.actor_id,op.command['resolutions'],progress)
+                    if op.kind=='preview':preview(db,op.job_id,op.actor_id,op.command['resolutions'],progress,verified_only=op.command.get('verified_only',False))
                     else:apply(db,op.job_id,op.actor_id,op.command['preview_token'],progress)
                     # Same atomic commit as the catalogue, including crash after commit.
                     op.status='done';op.finished_at=now();op.progress={'phase':'complete','done':1,'total':1}

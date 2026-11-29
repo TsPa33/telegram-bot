@@ -36,6 +36,18 @@ FEATURES = {
 DIRECTIONS = r'\b(?:лів\w*|лев\w*|left|lh|прав\w*|right|rh|передн\w*|front|задн\w*|rear)\b'
 
 
+def review_phrase(title, vehicle, record):
+    phrase = rule_key(title)
+    for value in (vehicle.get('manufacturer'),vehicle.get('model'),record.get('oem'),record.get('source_article')):
+        token = rule_key(value)
+        if len(token)>=3:
+            phrase = re.sub(r'(?<!\w)'+re.escape(token)+r'(?!\w)',' ',phrase)
+    phrase = re.sub(r'\b(?:19|20)\d{2}\b|\b\d{2}\s*[-–]\s*\d{2}\b',' ',phrase)
+    phrase = re.sub(DIRECTIONS,' ',phrase)
+    # Keep equipment and functional descriptors in review groups.
+    return lexical_key(phrase)
+
+
 def match(title, record, vehicle):
     phrase = rule_key(title)
     features = {}
