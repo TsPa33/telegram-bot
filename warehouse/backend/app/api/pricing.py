@@ -17,18 +17,26 @@ def require_market_reference():
     if os.getenv("WAREHOUSE_MARKET_REFERENCE_ENABLED", "true").lower() != "true":
         raise HTTPException(503, "Автоматичне уточнення цін тимчасово вимкнено.")
 
+def require_stored_price_reference():
+    # Explicit opt-in for reading the imported price catalogue. It does not
+    # enable external lookup, bulk selling-price previews or price writes.
+    if os.getenv("WAREHOUSE_STORED_PRICE_REFERENCE_ENABLED", "false").lower() == "true":
+        return
+    require_market_reference()
+
+
 def catalogue_lock(db):
     if not db.scalar(text('SELECT pg_try_advisory_xact_lock(:key)'),{'key':LOCK}):raise HTTPException(409,'Каталог оновлюється; повторіть перевірку після завершення')
 
 @router.get('/parts/{id}/price-guidance')
 def single(id:str,db:DB,who:Auth):
-    require_market_reference()
+    require_stored_price_reference()
     parts=parts_for(db,who.workspace_account_id,[id]);market=guidance(db,parts,who.workspace_account_id)
     return {**market[id],'part_revision':pricing.revisions(db,parts)[id]}
 
 @router.post('/pricing/guidance')
 def batch(data:PriceBatch,db:DB,who:Auth):
-    require_market_reference()
+    require_stored_price_reference()
     parts=parts_for(db,who.workspace_account_id,data.ids);market=guidance(db,parts,who.workspace_account_id);versions=pricing.revisions(db,parts)
     return {'items':[{**market[p.id],'part_revision':versions[p.id]} for p in parts]}
 

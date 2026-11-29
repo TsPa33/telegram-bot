@@ -17,6 +17,8 @@ from app.services.canonical_applicability import assess
 from app.services.catalogue_format import digest
 from app.services.canonical_catalogue import source_record
 from app.services.aleto_price_reference import summarize_aleto
+from app.services.vin_resolution_policy import model_parts, normalized
+from app.services.canonical_rules import sid
 VERSION='market-guidance.3c.1'
 MAX_SOURCE_ROWS=20000
 AGE_DAYS=90
@@ -24,6 +26,41 @@ CONDITIONS={'used':'used','б/у':'used','б/в':'used','вживана':'used',
 def utcnow():return datetime.now(timezone.utc)
 def oem(value):return re.sub(r'\s+','',unicodedata.normalize('NFKC',value or '')).upper()
 def identity(value):return ' '.join(unicodedata.normalize('NFKC',value or '').casefold().split())
+def price_model_labels(value):
+    """Bounded aliases for reviewed families, not fuzzy model searching."""
+    base, _, _ = model_parts(value)
+    label = identity(value)
+    if base not in ('xc90', 'xc60'):
+        return {label}
+    code = {'xc90': '256', 'xc60': '246'}[base]
+    return {label, base, *(base+s for s in (' i','i',' 1',' ii','ii',' 2',' (i)',' (ii)', f' ii ({code})', f' ii {code}'))}
+
+
+def price_model_differences(own, other, own_generation=None, other_generation=None):
+    """Only exact model or reviewed alias; reject explicit generation conflicts."""
+    a, ag, _ = model_parts(own)
+    b, bg, _ = model_parts(other)
+    if identity(own) != identity(other) and (not a or a != b or a not in ('xc90','xc60')):
+        return None
+    # Alias expansion is bounded to the reviewed Volvo families. For other
+    # models keep the former exact-name comparison.
+    if a in ('xc90','xc60'):
+        code = {'xc90':'256','xc60':'246'}[a]
+        def ordinal(gens, explicit):
+            values = set(gens)
+            if explicit:
+                values.add(normalized('generation', explicit))
+            if values & {code, a+'ii'}:
+                values.add('2')
+            return values & {str(i) for i in range(1,11)}
+        x,y = ordinal(ag,own_generation),ordinal(bg,other_generation)
+        if len(x)>1 or len(y)>1 or x and y and x!=y:
+            return None
+        if identity(own)!=identity(other) and (not x or not y):
+            return ['Покоління автомобіля не повністю підтверджено']
+    return []
+
+
 def oem_sql(col):return func.upper(func.regexp_replace(func.normalize(col,literal_column('NFKC')),r'\s+','','g'))
 def safe_url(value):
     try:
@@ -68,10 +105,20 @@ def context(db,parts,account):
         stored=placements.get(p.canonical_placement_id)
         if not pl and stored:pl={k:getattr(stored,k) for k in ('id','type_id','side','position','details')}
         tid=d.plan_v3.get('canonical_part_type_id') if d else stored.type_id if stored else None
-        if not tid:
-            classified=classify(dict(title=p.name,category=categories.get(p.category_id,''),subcategory=categories.get(p.subcategory_id,''),manufacturer=values.get('manufacturer',''),model=values.get('model','')))
-            tid=classified.get('type_id')
-            if tid:pl=placement(classified)
+        # Imported local placements have deliberately synthetic type IDs.
+        # Resolve only exact, verified functional rules for price reading;
+        # never rewrite the part, its installation or its OEM.
+        refs=snap.get('source',[]) if isinstance(snap,dict) else []
+        local_synthetic=bool(tid and any(
+            ref.get('kind')=='local' and isinstance(ref.get('legacy_ref'),dict)
+            and str(ref['legacy_ref'].get('source','')).startswith('local.')
+            and tid==sid('local-scoped-type',ref['legacy_ref']['source'][6:],ref['legacy_ref'].get('catalog_key'))
+            for ref in refs))
+        if not tid or local_synthetic:
+            classified=classify(dict(title=p.name,category=categories.get(p.category_id,''),subcategory=categories.get(p.subcategory_id,''),manufacturer=values.get('manufacturer',''),model=values.get('model',''),position=d.position if d else ''))
+            if classified.get('type_id') and classified.get('quality') in ('verified_rule','verified_owner'):
+                tid=classified['type_id']
+                if not pl:pl=placement(classified)
         result[p.id]=dict(type_id=tid,placement=pl,values=values,provenance=saved.get('provenance',{}),vehicle=v,link=d)
     return result
 
@@ -81,7 +128,7 @@ def sources(db,contexts,parts,account,state):
     model,brand=aliased(Entity),aliased(Entity)
     query=select(Mapping,Offer,Source,Path,model,brand,Variant,Placement).join(Path,Path.id==Mapping.catalogue_path_id).join(Offer,Offer.id==Path.offer_id).join(Source,Source.id==Offer.source_id).join(model,model.id==Path.model_id).join(brand,brand.id==model.parent_id).join(Variant,Variant.id==Mapping.variant_id).join(Placement,Placement.id==Mapping.placement_id).where(Mapping.snapshot_sha==state.snapshot_sha,Mapping.quality.in_(['verified_rule','verified_owner']),or_(Mapping.type_id.in_(types),oem_sql(Offer.properties.op('->>')('oem')).in_(oems)))
     # Limit source models before materialization; no per-card full-catalogue scan.
-    models={(identity(c['values'].get('manufacturer')),identity(c['values'].get('model'))) for c in contexts.values() if c['values'].get('manufacturer') and c['values'].get('model')}
+    models={(identity(c['values'].get('manufacturer')),label) for c in contexts.values() if c['values'].get('manufacturer') and c['values'].get('model') for label in (price_model_labels(c['values']['model']) if identity(c['values']['manufacturer'])=='volvo' else {identity(c['values']['model'])})}
     if models:query=query.where(or_(*[(brand.normalized_name==b)&(model.normalized_name==m) for b,m in models]))
     records=[];rows=db.execute(query.order_by(Mapping.id).limit(MAX_SOURCE_ROWS+1)).all();truncated=len(rows)>MAX_SOURCE_ROWS
     for mapping,offer,provider,path,m,b,variant,pl in rows[:MAX_SOURCE_ROWS]:
@@ -125,20 +172,28 @@ def relevance(part,ctx,source):
     if not ctx['type_id'] or source['type_id']!=ctx['type_id']:return None,'function_unverified'
     v=ctx['values'];pl=ctx['placement'] or {};other=source['placement'];differences=[]
     if not v.get('manufacturer') or not v.get('model'):differences.append('Модель автомобіля не уточнена')
-    elif identity(v['manufacturer'])!=identity(source['manufacturer']) or identity(v['model'])!=identity(source['model']):return None,'model_conflict'
+    elif identity(v['manufacturer'])!=identity(source['manufacturer']):return None,'model_conflict'
+    elif identity(v['manufacturer'])=='volvo':
+        differences_model=price_model_differences(v['model'],source['model'],v.get('generation'),source['raw'].get('generation') or source['attrs'].get('generation'))
+        if differences_model is None:return None,'model_conflict'
+        differences.extend(differences_model)
+    elif identity(v['model'])!=identity(source['model']):return None,'model_conflict'
     for field in ('side','position'):
         a=pl.get(field,'unknown');b=other.get(field,'unknown')
         if a!='unknown' and b!='unknown' and a!=b:return None,'installation_conflict'
         if a!=b:differences.append('Установча позиція не повністю уточнена')
     if pl.get('details',{})!=other.get('details',{}):differences.append('Відмінні або неповні ознаки встановлення')
     title_models=source['features'].get('title_models',[])
-    if title_models and identity(source['model']) not in {identity(m) for m in title_models}:return None,'title_model_conflict'
+    if title_models and not any(
+        identity(source['model'])==identity(m) or
+        identity(source['manufacturer'])=='volvo' and price_model_differences(source['model'],m) is not None
+        for m in title_models):return None,'title_model_conflict'
     attrs={**source['attrs'],**{k:val for k,val in source['raw'].items() if val not in (None,'')}}
     for key in ('generation','engine','engine_code','fuel_type','transmission','drive','body_type'):
         value=attrs.get(key)
         if value:
             own=v.get(key) or (v.get('engine') if key=='engine_code' else '')
-            if own and identity(str(own))!=identity(str(value)):return None,'configuration_conflict'
+            if own and (normalized('generation', own)!=normalized('generation', value) if key=='generation' else identity(str(own))!=identity(str(value))):return None,'configuration_conflict'
             if not own:differences.append('Не уточнено '+key)
     year=v.get('year')
     if year and ((attrs.get('year_from') and year<int(attrs['year_from'])) or (attrs.get('year_to') and year>int(attrs['year_to']))):return None,'year_conflict'

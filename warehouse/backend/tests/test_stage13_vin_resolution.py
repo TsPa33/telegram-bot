@@ -816,3 +816,60 @@ def test_master_fallback_keeps_explicit_oracle_snapshot_and_identity_guards(logg
     car = r.json()
     assert car["dismantling_v3"]["oracle_vehicle_identity"]["parts_graph_verified"] is False
     assert car["dismantling_v3"]["master_intake"]["created"] > 0
+
+
+def test_compact_generation_labels_do_not_merge_other_models():
+    from app.services.vin_resolution_policy import model_parts, model_relation
+    for value in ('XC90II', 'XC90 II', 'XC90 2', 'XC90 (II)'):
+        model, generations, _ = model_parts(value)
+        assert model == 'xc90'
+        assert '2' in generations
+    assert model_relation('XC90II', 'XC90 I') == 'mismatch'
+    assert model_relation('XC90 2', 'XC90 1') == 'mismatch'
+    assert model_relation('XC90II', 'XC90 II') == 'compatible'
+    assert model_relation('XC90II', 'XC60II') == 'mismatch'
+    assert model_parts('320')[0] == '320'
+    assert model_parts('X30')[0] == 'x30'
+
+
+def test_scoped_generation_from_verified_family_not_reference_year(monkeypatch):
+    from types import SimpleNamespace
+    from app.services import master_parts_managed
+    from app.services.dismantling_catalog import _scope_identity, _matches_scope
+    from app.services.catalogue_format import digest
+    monkeypatch.setattr(master_parts_managed, 'enabled', lambda: True)
+    payload = dict(kind='passenger', manufacturer_id=120, model_id=13084,
+                   car_id=107555, source_snapshot_sha='a'*64)
+    saved = dict(payload=payload, sha256=digest(payload),
+                 vehicle_basis=dict(manufacturer='VOLVO', model='XC90', year=2017))
+    vehicle = SimpleNamespace(manufacturer='VOLVO', model='XC90', generation='', year=2017,
+                              dismantling_v3={'unified_catalogue': saved})
+    assert '2' in _scope_identity(vehicle)[2]
+    assert _matches_scope([dict(manufacturer='Volvo', model='XC90II', generation='2')], vehicle)
+    assert not _matches_scope([dict(manufacturer='Volvo', model='XC90 I', generation='1')], vehicle)
+    saved['sha256'] = 'bad'
+    assert not _scope_identity(vehicle)[2]
+    assert not _matches_scope([dict(manufacturer='Volvo', model='XC90', generation='II')], vehicle)
+
+
+def test_local_price_reference_flag_does_not_enable_full_market_workflow(monkeypatch):
+    from fastapi import HTTPException
+    from app.api.pricing import require_market_reference, require_stored_price_reference
+    monkeypatch.setenv('WAREHOUSE_MARKET_REFERENCE_ENABLED','false')
+    monkeypatch.setenv('WAREHOUSE_STORED_PRICE_REFERENCE_ENABLED','true')
+    require_stored_price_reference()
+    with pytest.raises(HTTPException):
+        require_market_reference()
+    monkeypatch.setenv('WAREHOUSE_STORED_PRICE_REFERENCE_ENABLED','false')
+    with pytest.raises(HTTPException):
+        require_stored_price_reference()
+
+
+def test_price_aliases_reject_explicit_generation_conflict():
+    from app.services.price_guidance import price_model_differences, price_model_labels
+    assert 'xc90ii' in price_model_labels('XC90')
+    assert price_model_differences('XC90 II','XC90II') == []
+    assert price_model_differences('XC90II','XC90 I') is None
+    assert price_model_differences('XC90','XC90 II')
+    assert price_model_differences('XC90','XC60') is None
+    assert price_model_differences('XC90','XC90', 'II','I') is None
