@@ -1174,4 +1174,3 @@ class Collector:
         if self.busy:
             self.cancel_requested = True
             self.stop.set()
-

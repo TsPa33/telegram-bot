@@ -612,7 +612,7 @@ class Studio(QMainWindow):
         threading.Thread(target=run,daemon=True).start()
 
     def notify(self, text):
-        self.parser.events.put(('status',text))
+        self.parser.events.put(('operation_status',text))
 
     def request_optimize(self, ids):
         if not ids:
@@ -1287,8 +1287,13 @@ class Studio(QMainWindow):
         try:
             while True:
                 event,value = self.parser.events.get_nowait()
-                if event in ('status','error'):
+                if event=='operation_status':
                     self.status.setText(value)
+                elif event in ('status','error'):
+                    if self.screen in ('batch','collect'):
+                        self.status.setText(value)
+                    elif event=='error' and not self.task_busy:
+                        self.status.setText('Збір Aleto · '+value)
                 elif event=='log':
                     self.collect_log.appendPlainText(value)
                 elif event=='job':
