@@ -1,12 +1,14 @@
 """CarPot Catalogue Studio 2.0 Windows desktop."""
-from contextlib import closing
+from contextlib import ExitStack, closing
 from datetime import datetime, timezone
 import json
 import os
 import queue
+import re
 import sqlite3
 import tempfile
 import traceback
+from urllib.request import Request, urlopen
 import sys
 import threading
 
@@ -14,7 +16,7 @@ from PySide6.QtCore import QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox,
-    QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
     QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
@@ -176,7 +178,7 @@ class QtCollector(collector.Collector):
         self.stop = threading.Event()
         self.cancel_requested = self.busy = self.batch_active = False
         self.batch_lock = self.batch_source = self.batch_entry = None
-        self.individual_lock = None
+        self.individual_lock = self.legacy_batch_lock = None
         self.job_id = self.vehicle_id = None
         self.vehicles = []
         self.catalogue_client = owner.client
@@ -194,9 +196,11 @@ class QtCollector(collector.Collector):
     def single(self, *, refresh=False):
         if self.busy or self.batch_active:
             raise ValueError('Збір уже активний. Готові каталоги доступні в бібліотеці.')
-        lock = batch_store.worker_lock(collector.DB_PATH)
-        lock.__enter__()
-        self.individual_lock = lock
+        lock = ExitStack()
+        with lock:
+            self.reserve_legacy(lock)
+            lock.enter_context(batch_store.worker_lock(collector.DB_PATH))
+            self.individual_lock = lock.pop_all()
         self.start(update_prices=refresh)
         if not self.busy:
             self.unlock_single()
@@ -205,6 +209,33 @@ class QtCollector(collector.Collector):
         if self.individual_lock:
             self.individual_lock.__exit__(None,None,None)
             self.individual_lock = None
+
+    def reserve_legacy(self, stack):
+        existing = self.owner.legacy_db
+        if existing and existing != collector.DB_PATH and existing.is_file():
+            try:
+                stack.enter_context(batch_store.worker_lock(existing))
+            except ValueError:
+                raise ValueError('Попередня версія збирає каталоги. Бібліотека доступна для перегляду.') from None
+
+    def begin_batch(self, *, resume=False):
+        if self.busy or self.batch_active:
+            return
+        try:
+            with ExitStack() as lock:
+                self.reserve_legacy(lock)
+                self.legacy_batch_lock = lock.pop_all()
+            super().begin_batch(resume=resume)
+        except (ValueError,OSError) as error:
+            self.status.set(str(error))
+        if not self.batch_active and not self.busy:
+            self._release_batch()
+
+    def _release_batch(self):
+        super()._release_batch()
+        if self.legacy_batch_lock:
+            self.legacy_batch_lock.close()
+            self.legacy_batch_lock = None
 
     def _batch_postprocess(self, con, job_id, status):
         mode = batch_store.pref(con,'mode','collect')
@@ -224,8 +255,9 @@ class Studio(QMainWindow):
     HEADERS = ('Марка','Модель','Покоління','Роки','Пропозиції','Артикули','OEM','Ціни',
                'Зібрано, UTC','Оновлено, UTC','Оптимізація','Синхронізація')
 
-    def __init__(self, client=None):
+    def __init__(self, client=None, legacy_db=None):
         super().__init__()
+        self.legacy_db = legacy_db
         self.client = client or CatalogueClient(collector.DATA_DIR/'catalogue-cache.sqlite3')
         self.setWindowTitle('CarPot Catalogue Studio 2.0')
         self.resize(1450,900)
@@ -239,7 +271,7 @@ class Studio(QMainWindow):
         self.last_sync_selection = []
         self.pages = {}
         self.nav = {}
-        self.log_lines = []
+        self.vin_candidate = None
         self.status = label('Локальний каталог • SQLite','banner')
         shell = QWidget()
         shell.setObjectName('surface')
@@ -782,6 +814,15 @@ class Studio(QMainWindow):
         card.addLayout(form)
         self.collect_fields = fields
         self.parser = QtCollector(self,**fields)
+        self.saved_vehicles = combo([])
+        self.load_vehicles()
+        form.addRow('Мої автомобілі', self.saved_vehicles)
+        self.saved_vehicles.activated.connect(self.choose_saved_vehicle)
+        self.vehicle_note = label('Вибір збереженого авто пов’язує його з новим збором.')
+        card.addWidget(self.vehicle_note)
+        controls(card,button('Розпізнати VIN',self.decode_vin),
+                 button('Вибрати модифікацію CarPot',self.oracle_directory),
+                 button('Зберегти авто',self.save_vehicle))
         for name in ('brand','model','generation','year'):
             fields[name].activated.connect(lambda _,key=name:self.cascade(key))
         controls(card,button('Почати збір',lambda:self.collect_action(self.parser.single),primary=True),
@@ -793,6 +834,137 @@ class Studio(QMainWindow):
         self.collect_log.document().setMaximumBlockCount(200)
         body.addWidget(self.collect_log,1)
         self.cascade()
+
+    def load_vehicles(self):
+        with closing(workflow.connect()) as db:
+            self.parser.vehicles = db.execute('SELECT * FROM vehicles ORDER BY manufacturer,model,year,id').fetchall()
+        self.saved_vehicles.clear()
+        self.saved_vehicles.addItem('Виберіть збережене авто',None)
+        for row in self.parser.vehicles:
+            self.saved_vehicles.addItem(f"{row['manufacturer']} {row['model']} {row['year'] or ''} · #{row['id']}",row['id'])
+
+    def set_vehicle(self, make, model, year, generation=''):
+        for key,value in (('brand',make),('model',model),('year',year),('generation',generation),('catalogue','')):
+            self.collect_fields[key].setEditText(str(value or ''))
+        self.parser.job_id = None
+        self.parser.vehicle_id = None
+        self.cascade()
+
+    def choose_saved_vehicle(self, index):
+        self.vin_candidate = self.modification_candidate = None
+        identity = self.saved_vehicles.itemData(index)
+        self.parser.vehicle_id = None
+        if identity is not None:
+            row = next(item for item in self.parser.vehicles if item['id']==identity)
+            self.set_vehicle(row['manufacturer'],row['model'],row['year'],row['generation'])
+            self.parser.vehicle_id = identity
+            self.vehicle_note.setText(' · '.join(str(row[key]) for key in ('modification','engine','drive','transmission')
+                                                if row[key]) or 'Вибрано збережений автомобіль.')
+
+    def decode_vin(self):
+        text, accepted = QInputDialog.getText(self,'Розпізнати VIN','17 символів VIN')
+        if not accepted:
+            return
+        vin = text.strip().upper()
+        if not re.fullmatch('[A-HJ-NPR-Z0-9]{17}',vin):
+            self.status.setText('VIN має містити 17 літер або цифр без I, O, Q.')
+            return
+        from_carpot = self.client.connected
+        def read():
+            if from_carpot:
+                decoded = self.client.decode(vin)
+                return {key:decoded.get(key) for key in ('manufacturer','model','year','engine','drive_type',
+                        'transmission','fuel_type','engine_displacement_l')}
+            endpoint = f'https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/{vin}?format=json'
+            with urlopen(Request(endpoint,headers={'User-Agent':collector.USER_AGENT}),timeout=10) as response:
+                result = json.loads(response.read(256_000))['Results'][0]
+            if not result.get('Make') or not result.get('Model'):
+                raise ValueError('NHTSA не визначив марку або модель.')
+            return {key:result.get(source) for key,source in {
+                'manufacturer':'Make','model':'Model','year':'ModelYear','engine':'EngineModel',
+                'drive_type':'DriveType','transmission':'TransmissionStyle','fuel_type':'FuelTypePrimary',
+                'engine_displacement_l':'DisplacementL'}.items()}
+        def done(result):
+            self.modification_candidate = None
+            self.vin_candidate = vin,result,'carpot_vin' if from_carpot else 'nhtsa_vpic'
+            self.set_vehicle(result['manufacturer'],result['model'],result['year'])
+            self.vehicle_note.setText('Перевірте розпізнані характеристики та натисніть «Зберегти авто».')
+        self.task('Розпізнавання VIN…',read,done)
+
+    def oracle_directory(self):
+        if not self.client.connected:
+            self.status.setText('Увійдіть до Warehouse Staging, щоб вибрати модифікацію CarPot.')
+            return
+        from catalogue_client import includes_year
+        try:
+            value = self.collect_fields['year'].currentText().strip()
+            year = int(value) if value else None
+        except ValueError:
+            self.status.setText('Вкажіть коректний рік або залиште поле порожнім.')
+            return
+        manufacturer = self.collect_fields['brand'].currentText().strip()
+        kind_name, accepted = QInputDialog.getItem(self,'Модифікація CarPot','Тип автомобіля',
+                                                   ['Легкові','Вантажні'],0,False)
+        if not accepted:
+            return
+        kind = 'passenger' if kind_name=='Легкові' else 'commercial'
+        def choose(level, parents=()):
+            def read():
+                items = []
+                cursor = 0
+                while cursor is not None:
+                    found,cursor,_ = self.client.page(level,kind=kind,parent=parents[-1]['id'] if parents else None,
+                                                      name=manufacturer if level=='make' else '',after=cursor)
+                    items.extend(found)
+                return items
+            def done(items):
+                if level=='modification' and year:
+                    items = [r for r in items if includes_year(r.get('construction_interval'),year)]
+                if not items:
+                    self.status.setText('У довіднику немає відповідних записів. Перевірте вибір або рік.')
+                    return
+                values = [f"{r['name']} · #{r['id']}" for r in items]
+                selected_value, accepted = QInputDialog.getItem(
+                    self,'Модифікація CarPot',{'make':'Марка','model':'Модель','modification':'Модифікація'}[level],
+                    values,0,False)
+                if accepted:
+                    selection = items[values.index(selected_value)]
+                    if level!='modification':
+                        choose('model' if level=='make' else 'modification',(*parents,selection))
+                    else:
+                        make,model = (item['name'] for item in parents)
+                        self.set_vehicle(make,model,year)
+                        self.modification_candidate = (make,model,year,selection)
+                        self.vehicle_note.setText(f"Вибрано модифікацію CarPot: {selection['name']}")
+            self.task('Читання довідника CarPot…',read,done)
+        choose('make')
+
+    def save_vehicle(self):
+        try:
+            make,model,year,generation = self.parser._vehicle()
+            vin = None
+            details = {}
+            source = 'manual'
+            if self.vin_candidate:
+                value,record,provider = self.vin_candidate
+                if (record['manufacturer'].casefold(),record['model'].casefold())==(make.casefold(),model.casefold()):
+                    vin,source = value,provider
+                    for key,field in (('engine','engine'),('fuel','fuel_type'),('drive','drive_type'),
+                                      ('transmission','transmission'),('displacement','engine_displacement_l')):
+                        details[key] = record.get(field)
+            modification = getattr(self,'modification_candidate',None)
+            if modification and modification[:3]==(make,model,year):
+                selected_modification = modification[3]
+                details.update(source_modification_id=selected_modification['id'],
+                               modification=selected_modification['name'])
+            with closing(workflow.connect()) as db,db:
+                identity = local_store.add_vehicle(db,make,model,year,generation,vin=vin,source=source,**details)
+            self.load_vehicles()
+            self.saved_vehicles.setCurrentIndex(self.saved_vehicles.findData(identity))
+            self.parser.vehicle_id = identity
+            self.vehicle_note.setText('Автомобіль збережено. Виберіть або знайдіть каталог Aleto.')
+        except (ValueError,sqlite3.Error) as error:
+            self.status.setText(str(error))
 
     def collect_action(self, action):
         try:
@@ -875,7 +1047,8 @@ class Studio(QMainWindow):
         body.addWidget(self.batch_choices,1)
         def lookup(*_):
             fill(self.batch_choices,[(r['url'],(r['manufacturer'],r['model'],r['generation'],
-                 f"{r['first_year'] or '—'}–{r['last_year'] or '…'}",r['queue_state'] or r['local_state'] or 'Новий'))
+                 f"{r['first_year'] or '—'}–{r['last_year'] or '…'}",collector.JOB_STATUS.get(r['queue_state'] or r['local_state'],
+                     'Виконується' if r['queue_state']=='running' else 'Новий')))
                  for r in entries if query.text().casefold() in f"{r['manufacturer']} {r['model']} {r['generation']}".casefold()])
         query.textChanged.connect(lookup)
         lookup()
@@ -1115,7 +1288,11 @@ def main():
                             sqlite3.connect(snapshot)) as copy:
                         old.backup(copy)
                     local_store.install_seed(snapshot,collector.DB_PATH)
-        window = Studio()
+                with closing(workflow.connect()) as clone,clone:
+                    clone.execute("UPDATE collection_runs SET status='interrupted',finished_at=? WHERE status='running'",
+                                  (now(),))
+                    clone.execute("UPDATE batch_queue SET status='paused' WHERE status='running'")
+        window = Studio(legacy_db=legacy/'local_aleto.sqlite3')
         window.show()
         app.exec()
     except Exception:

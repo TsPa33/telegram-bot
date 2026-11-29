@@ -75,3 +75,43 @@ def test_studio_oem_conflict_is_preview_only(platform, monkeypatch):
     assert disputed['report']['unresolved_total']==1
     with Session(engine()) as db:
         assert db.scalar(select(CatalogueOffer)).properties['oem']=='TEST-OEM'
+
+
+def test_studio_xc60_desktop_payload_reaches_actual_preview_and_apply(platform, monkeypatch, tmp_path):
+    from contextlib import closing
+    import json
+    from pathlib import Path
+
+    desktop = Path(__file__).resolve().parents[3]/'tools'/'local-aleto'
+    monkeypatch.syspath_prepend(str(desktop))
+    import collector
+    import crawl_store
+    import qt_workflow
+
+    monkeypatch.setenv('WAREHOUSE_ENV','staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN','https://testserver')
+    platform.headers['Origin'] = 'https://testserver'
+    monkeypatch.setattr(collector,'DATA_DIR',tmp_path)
+    monkeypatch.setattr(collector,'DB_PATH',tmp_path/'xc60.sqlite3')
+    public_xc60 = json.loads((desktop/'fixtures'/'xc60-public.json').read_text(encoding='utf-8'))
+    source = public_xc60[0]['source_page']
+    with closing(qt_workflow.connect()) as db,db:
+        db.execute("""INSERT INTO jobs(id,manufacturer,model,generation,catalogue,status,created_at)
+                      VALUES (1,'Volvo','XC60','II',?,'completed','2026-11-27T09:35:00Z')""",(source,))
+        crawl_store.save_records(db,1,source,public_xc60)
+    with closing(qt_workflow.connect()) as db:
+        qt_workflow.optimize(db,1)
+        with db:
+            # The native UI test independently exercises the comparison transition.
+            db.execute("UPDATE qt_optimization SET compared_at='2026-11-29' WHERE job_id=1")
+        payloads,_ = qt_workflow.import_batches(db,1,'prices')
+    assert len(payloads)==1
+    response = platform.post('/api/v1/catalogue/admin/jobs?profile=prices',content=payloads[0],
+                             headers={'Content-Type':'application/octet-stream','X-Catalogue-Filename':'xc60-prices.csv'})
+    assert response.status_code==201,response.text
+    preview = plan(platform,response.json())
+    assert preview['status']=='ready',preview['report']
+    inserted = preview['report']['counts']['offers']['inserted']
+    assert inserted>0 and counts()['catalogue_offers']==0
+    applied = confirm(platform,preview)
+    assert applied['report']['committed'] and counts()['catalogue_offers']==inserted
