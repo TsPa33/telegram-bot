@@ -41,5 +41,28 @@ class GUIWorkflowTest(TestCase):
                     gui.query.set('підшипник')
                     gui._reset_filters()
                     self.assertEqual(gui.query.get(), '')
+                    from contextlib import closing
+                    from batch_store import replace_directory
+                    with closing(app.connect_db()) as db:
+                        replace_directory(db,[
+                            {'url':'https://aleto.ua/car/bmw-x5-g05-2019-2023/',
+                             'manufacturer':'BMW','model':'X5','generation':'G05','first_year':2019,'last_year':2023},
+                            {'url':'https://aleto.ua/car/audi-a4-b9-2016-2020/',
+                             'manufacturer':'Audi','model':'A4','generation':'B9','first_year':2016,'last_year':2020},
+                        ])
+                    gui.brand.set('BMW')
+                    gui._cascade()
+                    self.assertEqual(tuple(gui.cascade_boxes['model'][0]['values']), ('X5',))
+                    gui.model.set('X5')
+                    gui._cascade_options(selected='model')
+                    self.assertEqual(tuple(gui.cascade_boxes['generation'][0]['values']), ('G05',))
+                    gui.studio.show('batch')
+                    gui.studio.batch_panel.mode.set('Декілька виробників')
+                    gui.studio.batch_panel.select_all()
+                    gui.studio.batch_panel.add()
+                    gui.studio.batch_panel.poll()
+                    root.update()
+                    self.assertTrue(gui.studio.batch_panel.table.winfo_ismapped())
+                    self.assertEqual(len(gui.studio.batch_panel.table.get_children()), 2)
                 finally:
                     root.destroy()

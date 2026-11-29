@@ -8,7 +8,7 @@ import time
 from studio_store import now
 
 
-def batch_rows(db, job_id, build_row, columns, *, rows_per_batch=1500):
+def batch_rows(db, job_id, build_row, columns, *, rows_per_batch=1500, ceilings=None):
     job = db.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
     if not job:
         raise ValueError('Спочатку виберіть збережений каталог')
@@ -39,6 +39,15 @@ def batch_rows(db, job_id, build_row, columns, *, rows_per_batch=1500):
         if conflicting or not (record['price_uah'] or record['price_usd']):
             skipped += 1
             return
+        if ceilings:
+            from decimal import Decimal, InvalidOperation
+            try:
+                for currency,cap in ceilings.items():
+                    amount=record.get('price_'+currency)
+                    if amount and not 0 < Decimal(str(amount)) <= Decimal(cap):
+                        raise ValueError('Ціна перевищує погоджений ліміт')
+            except (InvalidOperation,TypeError):
+                raise ValueError('Перевірте погоджені ліміти валют') from None
         row = build_row(record, job)
         # Required CSV fields are transport-only in price mode.
         row['category'] = row['category'] or 'Ринкові ціни'
@@ -63,8 +72,10 @@ def batch_rows(db, job_id, build_row, columns, *, rows_per_batch=1500):
     return bundles, skipped
 
 
-def wait(client, job_id, result, notify):
+def wait(client, job_id, result, notify, *, stopped=lambda:False):
     for _ in range(180):
+        if stopped():
+            raise InterruptedError('Синхронізацію призупинено')
         operation = result.get('operation') or {}
         status = operation.get('status')
         if status not in ('queued', 'running'):
@@ -85,11 +96,13 @@ def update(db, batch_id, status, *, server_id=None, report=None):
                     now(), batch_id))
 
 
-def preview(db, client, job_id, batches, notify):
+def preview(db, client, job_id, batches, notify, *, stopped=lambda:False):
     if not batches:
         raise ValueError('Немає придатних цін для передачі')
     approved = []
     for index, payload in enumerate(batches, 1):
+        if stopped():
+            raise InterruptedError('Синхронізацію призупинено')
         digest = hashlib.sha256(payload).hexdigest()
         with db:
             db.execute('INSERT OR IGNORE INTO studio_sync(job_id,batch_hash,payload,updated_at) VALUES (?,?,?,?)',
@@ -101,11 +114,11 @@ def preview(db, client, job_id, batches, notify):
         if not server_id:
             server_id = client.upload_catalogue(payload, f'aleto-prices-{digest[:16]}.csv', price_only=True)['id']
             update(db, batch['id'], 'uploaded', server_id=server_id)
-        remote = wait(client, server_id, client.catalogue_job(server_id), notify)
+        remote = wait(client, server_id, client.catalogue_job(server_id), notify, stopped=stopped)
         if remote['status'] == 'applied':
             update(db, batch['id'], 'applied', report=remote['report'])
             continue
-        remote = wait(client, server_id, client.preview_catalogue(server_id), notify)
+        remote = wait(client, server_id, client.preview_catalogue(server_id), notify, stopped=stopped)
         if remote['status'] != 'ready':
             raise ValueError('Серверний Preview потребує перевірки')
         update(db, batch['id'], 'ready', report=remote['report'])
@@ -113,17 +126,21 @@ def preview(db, client, job_id, batches, notify):
     return approved
 
 
-def apply(db, client, reviewed, notify):
+def apply(db, client, reviewed, notify, *, stopped=lambda:False):
     for index, (batch_id, remote_id, report) in enumerate(reviewed, 1):
+        if stopped():
+            raise InterruptedError('Синхронізацію призупинено')
         notify(f'Застосування пакета {index} із {len(reviewed)}')
-        remote = wait(client, remote_id, client.catalogue_job(remote_id), notify)
+        remote = wait(client, remote_id, client.catalogue_job(remote_id), notify, stopped=stopped)
         if remote['status'] != 'applied':
             # Earlier batches may advance Warehouse's global revision. Only
             # continue when the fresh preview is identical to the approved one.
-            remote = wait(client, remote_id, client.preview_catalogue(remote_id), notify)
+            remote = wait(client, remote_id, client.preview_catalogue(remote_id), notify, stopped=stopped)
             if remote['status'] != 'ready' or remote['report'] != report:
                 raise ValueError('Результат Preview змінився. Повторіть підтвердження.')
-            remote = wait(client, remote_id, client.apply_catalogue(remote_id, remote['preview_token'], confirm=True), notify)
+            if stopped():
+                raise InterruptedError('Синхронізацію призупинено')
+            remote = wait(client, remote_id, client.apply_catalogue(remote_id, remote['preview_token'], confirm=True), notify, stopped=stopped)
         if remote['status'] != 'applied' or remote['report'].get('committed') is not True:
             raise ValueError('Сервер не підтвердив застосування')
         update(db, batch_id, 'applied', report=remote['report'])

@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 import studio_store
+from batch_panel import BatchPanel
 
 BG = '#0e131a'
 PANEL = '#161f29'
@@ -32,7 +33,7 @@ class Studio:
         self.pages = {'workflow': self.workflow}
         self.buttons = {}
         for key, label in (('overview','Огляд'),('workflow','Парсинг і каталоги'),
-                           ('history','Історія'),('optimization','Оптимізація'),
+                           ('batch','Масовий парсинг'),('history','Історія'),('optimization','Оптимізація'),
                            ('sync','Синхронізація'),('settings','Налаштування')):
             button = tk.Button(nav,text=label,command=lambda page=key:self.show(page),anchor='w',
                                bd=0,relief='flat',bg=BG,fg=MUTED,activebackground=PANEL,
@@ -51,6 +52,9 @@ class Studio:
             with closing(self.connect()) as db:
                 if key == 'overview':
                     self.overview(page, studio_store.metrics(db))
+                elif key == 'batch':
+                    self.heading(page,'Масовий парсинг')
+                    self.batch_panel=BatchPanel(page,self.owner,self.connect)
                 elif key == 'history':
                     self.history(page, db)
                 elif key == 'optimization':

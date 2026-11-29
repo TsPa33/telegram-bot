@@ -37,6 +37,8 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import local_store
 import studio_store
+import batch_store
+import aleto_directory
 import price_sync
 import comparison
 from normalization import normalize
@@ -343,8 +345,31 @@ class SourceClient:
         rate = policy.request_rate(USER_AGENT)
         if rate and rate.requests:
             delay = max(delay, rate.seconds / rate.requests)
-        self.next_at = max(self.next_at, time.monotonic() + max(0, delay - MIN_INTERVAL_SECONDS))
-        return self._get(url, max_size, types)
+        try:
+            return self._get(url, max_size, types)
+        finally:
+            self.next_at = max(self.next_at, time.monotonic() + delay)
+
+
+
+def source_blocked(error):
+    text=str(error)
+    return text.startswith(('SOURCE_HTTP_401','SOURCE_HTTP_403','SOURCE_HTTP_429',
+                            'ROBOTS_DISALLOWED','Не вдалося перевірити robots.txt'))
+
+
+def batch_read(source, url, stop):
+    for attempt in range(3):
+        try:
+            return source.read(url,MAX_BYTES_PAGE,('text/html',))
+        except SourceError as error:
+            text=str(error)
+            transient=text.startswith(('SOURCE_HTTP_000','SOURCE_HTTP_408','SOURCE_HTTP_5','Помилка мережі',
+                                       'Перевищено час очікування','curl.exe:'))
+            if attempt==2 or not transient or source_blocked(error):
+                raise
+            if stop.wait(3 * (2 ** attempt)):
+                raise InterruptedError('Чергу призупинено')
 
 
 class Node:
@@ -568,25 +593,27 @@ def connect_db():
     local_store.migrate(con, DB_PATH, fresh=fresh)
     if con.execute('PRAGMA user_version').fetchone()[0] != 20:
         studio_store.prepare(con, DB_PATH, fresh=fresh)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='batch_queue'").fetchone():
+        batch_store.prepare(con)
     return con
 
 
 def job_stats(con, job_id):
-    p = con.execute('SELECT COUNT(*) AS n FROM parts WHERE job_id=?', (job_id,)).fetchone()['n']
-    data = con.execute('SELECT payload FROM parts WHERE job_id=?', (job_id,)).fetchall()
-    seen = set()
-    price_count, oem_count, ready = 0, 0, 0
-    for item in data:
-        row = json.loads(item['payload'])
-        if row['source_article'] not in seen:
-            seen.add(row['source_article'])
-            price_count += int(bool(row['price_uah'] or row['price_usd']))
-            oem_count += int(bool(row['oem']))
-        ready += int(bool(row['category'] and row['subcategory']))
-    pages = con.execute('SELECT status,COUNT(*) AS n FROM pages WHERE job_id=? GROUP BY status', (job_id,)).fetchall()
-    counts = {x['status']: x['n'] for x in pages}
-    return {'records': p, 'unique': len(seen), 'prices': price_count, 'oem': oem_count,
-            'ready': ready, 'pages': counts}
+    records, unique, priced, oem, ready = con.execute("""
+        WITH grouped AS (
+            SELECT article,count(*) AS observations,
+                   MAX(COALESCE(json_extract(payload,'$.price_uah'),'')<>'' OR
+                       COALESCE(json_extract(payload,'$.price_usd'),'')<>'') AS priced,
+                   MAX(COALESCE(json_extract(payload,'$.oem'),'')<>'') AS oem,
+                   SUM(COALESCE(json_extract(payload,'$.category'),'')<>'' AND
+                       COALESCE(json_extract(payload,'$.subcategory'),'')<>'') AS ready
+            FROM parts WHERE job_id=? AND json_valid(payload) GROUP BY article
+        )
+        SELECT COALESCE(sum(observations),0),count(*),COALESCE(sum(priced),0),
+               COALESCE(sum(oem),0),COALESCE(sum(ready),0) FROM grouped
+    """,(job_id,)).fetchone()
+    pages = dict(con.execute('SELECT status,COUNT(*) FROM pages WHERE job_id=? GROUP BY status',(job_id,)))
+    return dict(records=records,unique=unique,prices=priced,oem=oem,ready=ready,pages=pages)
 
 
 def _csv_cell(value):
@@ -701,6 +728,12 @@ class MainWindow:
         self.events = queue.Queue()
         self.stop = threading.Event()
         self.busy = False
+        self.batch_lock = None
+        self.batch_active = False
+        self.batch_entry = None
+        self.cascade_boxes = {}
+        self.directory_rows = []
+        self.batch_source = None
         self.job_id = None
         self.vehicle_id = None
         self.offset = 0
@@ -729,6 +762,7 @@ class MainWindow:
         self._load_last_job()
         self._load_vehicles()
         self._load_catalogues()
+        self._cascade()
         self.studio.show('overview')
         self.root.after(150, self._poll)
 
@@ -802,27 +836,34 @@ class MainWindow:
         make.grid(row=0, column=0, sticky='ew', padx=(0, 5))
         model = ttk.Frame(row1, style='Panel.TFrame')
         model.grid(row=0, column=1, sticky='ew', padx=(5, 0))
-        self._field(make, 'Марка', self.brand)
-        self._field(model, 'Модель', self.model)
+        self._field(make, 'Марка', self.brand, 'manufacturer')
+        self._field(model, 'Модель', self.model, 'model')
         row2 = ttk.Frame(left, style='Panel.TFrame')
         row2.pack(fill='x', pady=(0, 5))
         row2.columnconfigure(0, weight=1)
         row2.columnconfigure(1, weight=1)
         year = ttk.Frame(row2, style='Panel.TFrame')
-        year.grid(row=0, column=0, sticky='ew', padx=(0, 5))
+        year.grid(row=0, column=1, sticky='ew', padx=(5, 0))
         generation = ttk.Frame(row2, style='Panel.TFrame')
-        generation.grid(row=0, column=1, sticky='ew', padx=(5, 0))
-        self._field(year, 'Рік', self.year)
-        self._field(generation, 'Покоління (за потреби)', self.generation)
+        generation.grid(row=0, column=0, sticky='ew', padx=(0, 5))
+        self._field(year, 'Рік', self.year, 'year')
+        self._field(generation, 'Покоління (за потреби)', self.generation, 'generation')
 
         ttk.Separator(left, orient='horizontal').pack(fill='x', pady=(7, 9))
         ttk.Label(left, text='2  Каталог Aleto', style='Header.TLabel').pack(anchor='w')
         ttk.Label(left, text='Знайдіть каталог або вставте посилання /car/.../',
                   style='Help.TLabel', wraplength=320).pack(anchor='w', pady=(3, 4))
-        ttk.Entry(left, textvariable=self.catalogue, style='Dark.TEntry').pack(fill='x')
-        self.discover_btn = ttk.Button(left, text='Знайти каталоги для цього авто',
+        url_box=ttk.Combobox(left,textvariable=self.catalogue,style='Dark.TCombobox')
+        url_box.pack(fill='x')
+        self.cascade_boxes['url']=(url_box,self.catalogue)
+        url_box.bind('<KeyRelease>',lambda event:self._cascade_options(typed='url'))
+        discovery=ttk.Frame(left,style='Panel.TFrame')
+        discovery.pack(fill='x',pady=(5,0))
+        ttk.Button(discovery,text='Оновити довідник',command=self.refresh_directory,
+                   style='Quiet.TButton').pack(side='right',padx=(4,0))
+        self.discover_btn = ttk.Button(discovery, text='Знайти каталог',
                                        command=self.find_catalogues, style='Quiet.TButton')
-        self.discover_btn.pack(fill='x', pady=(8, 0))
+        self.discover_btn.pack(side='left',fill='x',expand=True)
         self.candidate_panel = ttk.Frame(left, style='Panel.TFrame')
         ttk.Label(self.candidate_panel, text='Виберіть знайдений каталог',
                   style='Help.TLabel').pack(anchor='w', pady=(2, 3))
@@ -956,9 +997,44 @@ class MainWindow:
         self.sort_price.set(False)
         self._filter()
 
-    def _field(self, parent, name, var):
+    def _field(self, parent, name, var, level):
         ttk.Label(parent, text=name, style='Dark.TLabel').pack(anchor='w', pady=(6, 3))
-        ttk.Entry(parent, textvariable=var, style='Dark.TEntry').pack(fill='x')
+        box=ttk.Combobox(parent,textvariable=var,style='Dark.TCombobox')
+        box.pack(fill='x')
+        self.cascade_boxes[level]=(box,var)
+        box.bind('<KeyRelease>',lambda event:self._cascade_options(typed=level))
+        box.bind('<<ComboboxSelected>>',lambda event:self._cascade_options(selected=level))
+
+    def _cascade(self):
+        with closing(connect_db()) as db:
+            self.directory_rows=batch_store.directory(db)
+        self._cascade_options()
+
+    def _cascade_options(self, *, selected=None, typed=None):
+        keys=('manufacturer','model','generation','year','url')
+        if selected:
+            for key in keys[keys.index(selected)+1:]:
+                self.cascade_boxes[key][1].set('')
+        rows=self.directory_rows
+        for key in keys:
+            box,var=self.cascade_boxes[key]
+            term=var.get().strip()
+            if key=='year':
+                current=datetime.now().year
+                values={str(year) for row in rows if row['first_year']
+                        for year in range(row['first_year'],(row['last_year'] or current)+1)}
+            else:
+                values={row[key] for row in rows if row[key]}
+            box.configure(values=sorted((value for value in values if key!=typed or term.casefold() in value.casefold()),
+                                       key=str.casefold))
+            if not term or key=='url':
+                continue
+            if key=='year':
+                if term.isdigit():
+                    year=int(term)
+                    rows=[row for row in rows if (row['first_year'] or 0)<=year<=(row['last_year'] or 9999)]
+            else:
+                rows=[row for row in rows if row[key].casefold()==term.casefold()]
 
     def _log(self, message):
         self.log.configure(state='normal')
@@ -1032,52 +1108,67 @@ class MainWindow:
         if value:
             self.catalogue.set(value)
 
-    def start(self, *, update_prices=False):
+    def start(self, *, update_prices=False, batch=None):
         if self.busy:
             return
         try:
-            make, model, year, gen = self._vehicle()
-            url = catalogue_url(clean(self.catalogue.get()))
+            if batch:
+                make, model, year, gen = (batch[key] for key in ('manufacturer','model','year','generation'))
+                url = catalogue_url(batch['url'])
+                update_prices = bool(batch['refresh'])
+            else:
+                make, model, year, gen = self._vehicle()
+                url = catalogue_url(clean(self.catalogue.get()))
         except (ValueError, TypeError) as exc:
-            messagebox.showerror('CarPot', str(exc))
+            if batch:
+                with closing(connect_db()) as con, con:
+                    batch_store.finish(con,batch['id'],'failed',str(exc))
+                self.root.after(0,self._batch_next)
+            else:
+                messagebox.showerror('CarPot', str(exc))
             return
         self.stop.clear()
         self.cancel_requested = False
-        current_job = self.job_id
+        current_job = batch['job_id'] if batch else self.job_id
         vehicle_id = None
-        selected = next((row for row in self.vehicles if row['id'] == self.vehicle_id), None)
-        if selected and (selected['manufacturer'], selected['model'], selected['year'], selected['generation']) == (make, model, year, gen):
-            vehicle_id = self.vehicle_id
+        if not batch:
+            selected = next((row for row in self.vehicles if row['id'] == self.vehicle_id), None)
+            if selected and (selected['manufacturer'], selected['model'], selected['year'], selected['generation']) == (make, model, year, gen):
+                vehicle_id = self.vehicle_id
         self._set_busy(True)
-        self.status.set('Збір запчастин…')
+        self.status.set(f'Збір запчастин · {make} {model}…')
         self.workflow_hint.set('Збір активний. Прогрес і кількість деталей видно в таблиці праворуч.')
         def task():
+            batch_state, batch_error, blocked = 'failed', '', False
+            collection_committed = False
             try:
                 con = connect_db()
                 try:
-                    if update_prices:
-                        previous = con.execute('''SELECT * FROM jobs WHERE id=? AND catalogue=? AND manufacturer=?
-                                                   AND model=? AND year IS ? AND generation=? AND vehicle_id IS ?''',
-                                               (current_job, url, make, model, year, gen, vehicle_id)).fetchone()
-                        if not previous:
-                            raise ValueError('Відкрийте збережений збір для цього автомобіля')
-                        with con:
-                            changed = con.execute("UPDATE pages SET status='queued' WHERE job_id=? AND status='done'",
-                                                  (previous['id'],)).rowcount
-                            if not changed:
-                                raise ValueError('У завданні ще немає перевірених сторінок')
-                            con.execute("UPDATE jobs SET status='queued' WHERE id=?", (previous['id'],))
-                    existing = con.execute('''SELECT * FROM jobs WHERE catalogue=? AND manufacturer=? AND model=?
-                                               AND COALESCE(year,0)=? AND generation=?
-                                               AND vehicle_id IS ? AND status IN ('paused','failed','queued','completed','partial','limited')
-                                               ORDER BY id DESC LIMIT 1''', (url, make, model, year or 0, gen, vehicle_id)).fetchone()
-                    if update_prices:
-                        existing = previous
+                    if batch:
+                        existing = con.execute('SELECT * FROM jobs WHERE id=?',(current_job,)).fetchone()
+                        if update_prices and not existing:
+                            raise ValueError('У каталозі ще немає зібраних сторінок')
+                    else:
+                        existing = con.execute("""SELECT * FROM jobs WHERE catalogue=? AND manufacturer=? AND model=?
+                            AND COALESCE(year,0)=? AND generation=? AND vehicle_id IS ?
+                            AND status IN ('paused','failed','queued','completed','partial','limited')
+                            ORDER BY id DESC LIMIT 1""", (url,make,model,year or 0,gen,vehicle_id)).fetchone()
+                        if update_prices:
+                            existing=con.execute("""SELECT * FROM jobs WHERE id=? AND catalogue=? AND manufacturer=?
+                                AND model=? AND year IS ? AND generation=? AND vehicle_id IS ?""",
+                                (current_job,url,make,model,year,gen,vehicle_id)).fetchone()
+                            if not existing:
+                                raise ValueError('Відкрийте збережений збір для цього автомобіля')
+                    if update_prices and (not batch or not batch['initialized']):
+                        changed=con.execute("UPDATE pages SET status='queued' WHERE job_id=? AND status='done'",
+                                            (existing['id'],)).rowcount
+                        if not changed:
+                            raise ValueError('У завданні ще немає перевірених сторінок')
                     if existing:
                         job_id = existing['id']
                         con.execute('UPDATE jobs SET status=?, error=? WHERE id=?', ('queued', '', job_id))
                         con.execute("UPDATE pages SET status='queued' WHERE job_id=? AND status='failed'", (job_id,))
-                        if not update_prices and existing['status'] in ('completed', 'partial', 'limited'):
+                        if not update_prices and (not batch or not batch['initialized']) and existing['status'] in ('completed', 'partial', 'limited'):
                             # Reopen the root: detect pages previously missed, keep parts.
                             con.execute("UPDATE pages SET status='queued' WHERE job_id=? AND url=?",
                                         (job_id, url))
@@ -1094,16 +1185,22 @@ class MainWindow:
                         con.execute("UPDATE collection_runs SET status='interrupted',finished_at=? WHERE job_id=? AND status='running'",
                                     (studio_store.now(),job_id))
                         run_id = studio_store.run_start(con,job_id,update_prices)
-                    self.events.put(('job', job_id))
-                    source = SourceClient(self.stop)
+                        if batch:
+                            con.execute('UPDATE batch_queue SET job_id=?,initialized=1 WHERE id=?',(job_id,batch['id']))
+                    if not batch:
+                        self.events.put(('job', job_id))
+                    source = self.batch_source if batch else SourceClient(self.stop)
                     hit_page_limit = False
                     while not self.stop.is_set():
                         page = con.execute("SELECT url FROM pages WHERE job_id=? AND status='queued' ORDER BY rowid LIMIT 1", (job_id,)).fetchone()
                         if page is None:
                             break
                         page_url = page['url']
-                        self.events.put(('status', 'Обробка: ' + urlsplit(page_url).path))
-                        raw = source.read(page_url, MAX_BYTES_PAGE, ('text/html',))
+                        self.events.put(('status', f'{make} {model} · ' + urlsplit(page_url).path))
+                        if batch:
+                            raw = batch_read(source,page_url,self.stop)
+                        else:
+                            raw = source.read(page_url, MAX_BYTES_PAGE, ('text/html',))
                         try:
                             data, encoding_warnings = decode_html_page(raw)
                         except SourceError as decoding_error:
@@ -1121,7 +1218,8 @@ class MainWindow:
                             self.events.put(('log', 'Пропущено пошкоджену сторінку: '
                                                     + urlsplit(page_url).path + ' · '
                                                     + str(decoding_error)[:90]))
-                            self.events.put(('refresh', None))
+                            if not batch:
+                                self.events.put(('refresh', None))
                             continue
                         records, links, errors, cards = extract_page(data, page_url)
                         errors += encoding_warnings
@@ -1151,12 +1249,17 @@ class MainWindow:
                                         ('done', errors, job_id, page_url))
                             con.execute('UPDATE collection_runs SET processed=processed+1,errors=errors+? WHERE id=?',(errors,run_id))
                         stats = job_stats(con, job_id)
-                        self.events.put(('stats', stats))
+                        if batch:
+                            with con:
+                                batch_store.progress(con,batch['id'],stats)
+                        else:
+                            self.events.put(('stats', stats))
                         self.events.put(('log', f'{cards} карток; {len(records)} записів; '
                                                 f'{len(links)} посилань на сторінки/категорії; '
                                                 f'сторінок {stats["pages"].get("done", 0)}; '
                                                 f'артикулів {stats["unique"]}'))
-                        self.events.put(('refresh', None))
+                        if not batch:
+                            self.events.put(('refresh', None))
                         if not update_prices and stats['records'] >= MAX_RECORDS:
                             self.events.put(('log', 'Досягнуто ліміт записів; збір зупинено'))
                             break
@@ -1170,32 +1273,178 @@ class MainWindow:
                             error = 'Деякі сторінки або записи потребують перевірки' if status == 'partial' else ''
                         con.execute('UPDATE jobs SET status=?,error=? WHERE id=?', (status, error, job_id))
                         studio_store.run_finish(con,run_id,status)
+                    collection_committed = True
+                    batch_state, batch_error = status,error
+                    if batch and status in ('completed','partial','limited'):
+                        with con:
+                            batch_store.progress(con,batch['id'],job_stats(con,job_id))
+                        self._batch_postprocess(con,job_id,status)
                     self.events.put(('status', 'Збір: ' + JOB_STATUS.get(status, status)))
                 finally:
                     con.close()
             except InterruptedError:
                 status = 'cancelled' if self.cancel_requested else 'paused'
-                if 'job_id' in locals():
+                batch_state = status
+                if 'job_id' in locals() and not collection_committed:
                     with closing(connect_db()) as db, db:
                         db.execute('UPDATE jobs SET status=? WHERE id=?', (status, job_id))
                         if 'run_id' in locals():
                             studio_store.run_finish(db,run_id,status)
                 self.events.put(('status', JOB_STATUS[status]))
             except Exception as exc:
-                self.events.put(('error', str(exc)))
+                batch_error = str(exc)
+                blocked = bool(batch and source_blocked(exc))
+                batch_state = 'paused' if blocked else 'partial' if collection_committed else 'failed'
+                self.events.put(('error', batch_error))
                 # Failure is not retried automatically; Cloudflare 403 is terminal until operator action.
                 try:
                     with closing(connect_db()) as con, con:
-                        if 'job_id' in locals():
+                        if 'job_id' in locals() and not collection_committed:
                             con.execute('UPDATE jobs SET status=?,error=? WHERE id=?', ('failed', str(exc)[:300], job_id))
-                        if 'run_id' in locals():
+                        if 'run_id' in locals() and not collection_committed:
                             studio_store.run_finish(con,run_id,'failed')
                 except Exception:
                     pass
             finally:
-                self.events.put(('refresh', None))
-                self.events.put(('busy', False))
+                if batch:
+                    try:
+                        with closing(connect_db()) as con, con:
+                            batch_store.finish(con,batch['id'],batch_state,batch_error,blocked=blocked)
+                    finally:
+                        self.events.put(('busy',False))
+                        self.events.put(('batch_done',blocked))
+                else:
+                    self.events.put(('refresh', None))
+                    self.events.put(('busy', False))
         threading.Thread(target=task, daemon=True).start()
+
+    def refresh_directory(self):
+        if self.busy:
+            return
+        self.stop.clear()
+        self._set_busy(True)
+
+        def work():
+            try:
+                source = SourceClient(self.stop)
+                entries = aleto_directory.discover(source,SITEMAPS,MAX_BYTES_SITEMAP,source_url,decode_html_page,
+                                                    lambda text:self.events.put(('status',text)))
+                with closing(connect_db()) as con:
+                    batch_store.replace_directory(con,entries)
+                self.events.put(('status',f'Довідник оновлено: {len(entries)} каталогів'))
+                self.events.put(('directory',None))
+            except Exception as error:
+                self.events.put(('error',str(error)))
+            finally:
+                self.events.put(('busy',False))
+        threading.Thread(target=work,daemon=True).start()
+
+    def begin_batch(self, *, resume=False):
+        if self.busy or self.batch_active:
+            return
+        lock = batch_store.worker_lock(DB_PATH)
+        try:
+            lock.__enter__()
+        except (ValueError,OSError) as error:
+            self.status.set(str(error))
+            return
+        self.batch_lock = lock
+        try:
+            with closing(connect_db()) as con:
+                batch_store.recover(con)
+                if batch_store.pref(con,'blocked') and not resume:
+                    self.status.set('Доступ Aleto обмежено. Перевірте джерело перед продовженням.')
+                    self._release_batch()
+                    return
+                if resume:
+                    with con:
+                        batch_store.set_pref(con,'blocked','')
+                        con.execute("UPDATE batch_queue SET status='queued' WHERE status='paused'")
+            self.batch_source = SourceClient(self.stop)
+            self.batch_active = True
+            self._batch_next()
+        except (ValueError,OSError,sqlite3.Error) as error:
+            self.status.set(str(error))
+            self._release_batch()
+
+    def _batch_next(self):
+        if not self.batch_active:
+            self._release_batch()
+            return
+        if self.busy:
+            self.root.after(300,self._batch_next)
+            return
+        try:
+            with closing(connect_db()) as con:
+                order=batch_store.pref(con,'sort','selected')
+                row=batch_store.claim(con,order)
+        except (OSError,ValueError,sqlite3.Error) as error:
+            self.status.set(str(error))
+            self._release_batch()
+            return
+        if row is None:
+            self.status.set('Немає завдань, готових до запуску')
+            self._release_batch()
+            return
+        self.batch_entry=row['id']
+        self.start(batch=dict(row))
+
+    def _release_batch(self):
+        self.batch_active=False
+        self.batch_entry=None
+        self.batch_source=None
+        if self.batch_lock:
+            self.batch_lock.__exit__(None,None,None)
+            self.batch_lock=None
+
+    def stop_batch(self, *, cancel=False):
+        self.batch_active=False
+        if self.batch_entry is not None:
+            self.cancel_requested=cancel
+            self.stop.set()
+            self.status.set('Зупинка черги після поточного запиту…')
+
+    def batch_login(self):
+        if self.busy or self.catalogue_client.connected:
+            return
+        credentials=self._staging_credentials()
+        if credentials is False:
+            return
+        self._set_busy(True)
+
+        def work():
+            try:
+                self.catalogue_client.login(*credentials)
+                self.events.put(('status','Сесію Warehouse Staging відкрито'))
+            except Exception as error:
+                self.events.put(('error',str(error)))
+            finally:
+                self.events.put(('busy',False))
+        threading.Thread(target=work,daemon=True).start()
+
+    def _batch_postprocess(self, con, job_id, status):
+        mode=batch_store.pref(con,'mode','collect')
+        if mode=='collect':
+            return
+        batch_store.optimize(con,job_id)
+        if mode not in ('preview','auto') or status!='completed' or self.stop.is_set():
+            return
+        if not self.catalogue_client.connected:
+            raise ValueError('Збір збережено. Для Preview потрібна сесія Warehouse Staging.')
+        rules=dict(con.execute('SELECT original,canonical FROM name_rules'))
+        limits=None
+        if mode=='auto':
+            limits={currency: batch_store.pref(con,'ceiling_'+currency) for currency in ('uah','usd')}
+        bundles,skipped=price_sync.batch_rows(con,job_id,lambda row,job:build_export_row(row,job,rules),
+                                              CSV_COLUMNS,ceilings=limits)
+        if not bundles:
+            return
+        notify=lambda text:self.events.put(('status',text))
+        reviewed=price_sync.preview(con,self.catalogue_client,job_id,bundles,notify,stopped=self.stop.is_set)
+        if mode=='auto' and reviewed and not self.stop.is_set():
+            if skipped or any(report['skipped_rows'] or report['unresolved_total'] for _,_,report in reviewed):
+                raise ValueError('Ціни залишено у Preview: є пропущені або неоднозначні спостереження')
+            price_sync.apply(con,self.catalogue_client,reviewed,notify,stopped=self.stop.is_set)
 
     def pause(self):
         self.stop.set()
@@ -1629,6 +1878,15 @@ class MainWindow:
                     self.studio.comparison_result(payload)
                 elif action == 'price_preview':
                     self._confirm_prices(*payload)
+                elif action == 'batch_done':
+                    if payload or not self.batch_active:
+                        self._release_batch()
+                    else:
+                        self.root.after(0,self._batch_next)
+                elif action == 'directory':
+                    self._cascade()
+                    if self.studio.active=='batch':
+                        self.studio.show('batch')
                 elif action == 'candidates':
                     self.candidate_box['values'] = payload
                     if payload:
