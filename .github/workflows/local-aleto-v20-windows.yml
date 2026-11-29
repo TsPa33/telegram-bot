@@ -1,0 +1,39 @@
+name: Local Aleto 2.0 Windows
+on:
+  push:
+    branches: [feature/carpot-local-aleto-v20]
+    paths:
+      - 'tools/local-aleto/**'
+      - '.github/workflows/local-aleto-v20-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: tools/local-aleto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -v
+      - run: python -m pip install pyinstaller==6.17.0
+      - run: python -m PyInstaller --noconfirm --onedir --windowed --name CarPotCatalogueStudio carpot_local_aleto.pyw
+      - name: Archive portable executable
+        shell: pwsh
+        run: |
+          Copy-Item README_UA.txt dist/CarPotCatalogueStudio/
+          Compress-Archive -Path dist/CarPotCatalogueStudio -DestinationPath CarPotCatalogueStudio-2.0-windows-x64.zip
+          (Get-FileHash CarPotCatalogueStudio-2.0-windows-x64.zip -Algorithm SHA256).Hash.ToLower() |
+            Set-Content CarPotCatalogueStudio-2.0-windows-x64.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarPotCatalogueStudio-2.0-windows-x64
+          path: |
+            tools/local-aleto/CarPotCatalogueStudio-2.0-windows-x64.zip
+            tools/local-aleto/CarPotCatalogueStudio-2.0-windows-x64.sha256
