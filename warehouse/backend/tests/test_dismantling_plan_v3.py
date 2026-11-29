@@ -345,3 +345,85 @@ def test_scoped_catalogue_reimport_marks_existing_v3_catalogue_changed(platform,
     assert save(platform,vehicle,update).status_code==200
     assert get(platform,vehicle)['catalogue_changed'] is False
     assert platform.get('/api/v1/parts').json()['total']==0
+
+
+@pytest.mark.parametrize('legacy', [True, False])
+def test_universal_catalogue_combines_saved_oracle_and_scoped_imports(platform, vehicle, monkeypatch, legacy):
+    from app.services import master_parts_managed, unified_catalogue, vin_source_directory
+    from app.services.catalogue_format import digest
+    from app.services.dismantling_plan_v3 import generator_basis
+
+    monkeypatch.setattr(master_parts_managed, 'enabled', lambda: True)
+    with Session(engine()) as db:
+        v = db.get(Vehicle, vehicle['id'])
+        v.manufacturer, v.model, v.year = 'VOLVO', 'XC90', 2016
+        v.generation = '' if legacy else 'II'
+        payload = dict(schema='carpot.vehicle.plan.v1', kind='passenger',
+            manufacturer_id=120, model_id=13084, car_id=107555, source_snapshot_sha='a' * 64,
+            modification={'description': 'XC90 II T6 AWD'}, observed_at='2026-01-01T00:00:00Z',
+            coverage='partial', taxonomy_status='unreviewed', categories=[
+                dict(product_id=82, name_source='Тормозной диск', kind='review', article_count=1),
+                dict(product_id=2, name_source='Стартер', kind='review', article_count=1)])
+        unified_catalogue.persist(db, v, {'payload': payload, 'sha256': digest(payload)}, allow_partial=True)
+        if not legacy:
+            v.dismantling_v3 = {**v.dismantling_v3, 'oracle_vehicle_identity': dict(
+                source='oracle', kind='passenger', manufacturer_id=120, model_id=13084,
+                source_modification_id=107555, identity_fingerprint=generator_basis(v))}
+            monkeypatch.setattr(vin_source_directory, 'fetch', lambda *a: {
+                'source': 'oracle', 'kind': 'passenger', 'source_modification_id': 107555,
+                'truncated': False, 'vehicle_identity_only': True, 'fitment_verified': False, 'items': []})
+        r = db.scalar(select(DismantlingItem).where(DismantlingItem.vehicle_id == v.id,
+            DismantlingItem.catalog_key == 'car:107555:product:82'))
+        r.status = 'dismantled'
+        db.flush()
+        stock = Part(account_id=v.account_id, vehicle_id=v.id, name='Test physical stock',
+                     oem_number='OEM-HISTORICAL', quantity=1, selling_price=123)
+        db.add(stock)
+        db.flush()
+        r.part_id = stock.id
+        db.commit()
+        history_id, stock_id = r.id, stock.id
+
+    def entry(key, name, *, generation='2', model='XC90', pos=''):
+        return dict(catalog_key=key, category_key='body', category_name='Кузов та зовнішні деталі',
+                    subcategory_key='protection', subcategory_name='Захисні накладки', name=name,
+                    position=pos, applicability=[dict(manufacturer='Volvo', model=model, generation=generation)])
+
+    matched = [
+        entry('duplicate-oracle', 'Гальмівний диск'),
+        entry('left', 'Захисна накладка порога', pos='ліва', model='XC90 II (256)'),
+        entry('left-alias', 'Захисна накладка порога ліва'),
+        entry('right', 'Захисна накладка порога', pos='права'),
+        entry('generic', 'Захисна накладка порога'),
+    ]
+    import_result = platform.post('/api/v1/dismantling/catalog/import', json=dict(
+        source='local-fixture', provenance='Test data', license_reference='Test fixture',
+        rights_confirmed=True, types=matched + [entry('wrong-generation', 'Деталь I', generation='I'),
+            entry('wrong-model', 'Деталь XC60', model='XC60')]))
+    assert import_result.status_code == 200, import_result.text
+    before = get(platform, vehicle)
+    assert before['total'] == 2 and before['local_imports']['total'] == 7
+    disc = next(r for r in before['items'] if r['id'] == history_id)
+    assert (disc['category'], disc['subcategory']) == ('Гальмівна система', 'Гальмівні диски та колодки')
+    first = preview(platform, vehicle, universal=True)
+    assert first['local_catalogue'] == {'matched': 5, 'overlaps': 3}
+    response = save(platform, vehicle, first, universal=True)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result['before_total'] == 2
+    assert result['after_total'] == (4 if legacy else result['created'] + 2)
+    assert len([r for r in result['added_items'] if r['local']]) == 2
+    after = get(platform, vehicle)
+    assert after['plan_sources']['oracle'] == 2 and after['plan_sources']['local'] == 2
+    assert next(r for r in after['items'] if r['id'] == history_id) == disc
+    local = [r for r in after['items'] if r['name'].startswith('Захисна накладка порога')]
+    assert len(local) == 2
+    assert {r['subcategory'] for r in local} == {'Захисні накладки'}
+    retry = save(platform, vehicle, preview(platform, vehicle, universal=True), universal=True)
+    assert retry.status_code == 200, retry.text
+    assert retry.json()['added_items'] == []
+    assert {r['id'] for r in after['items']} == {r['id'] for r in get(platform, vehicle)['items']}
+    with Session(engine()) as db:
+        stock = db.get(Part, stock_id)
+        assert (stock.quantity, stock.oem_number, stock.selling_price) == (1, 'OEM-HISTORICAL', 123)
+        assert db.scalar(select(func.count()).select_from(Part)) == 1

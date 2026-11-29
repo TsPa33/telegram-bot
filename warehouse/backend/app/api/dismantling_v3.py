@@ -9,7 +9,13 @@ from app.schemas.dismantling_v3 import PlanPreview,PlanSave,PlanDecision,PlanQui
 from app.services.catalogue_import import LOCK
 router=APIRouter(route_class=SecureRoute,tags=['Managed dismantling plan v3'])
 @router.get('/api/v1/vehicles/{id}/dismantling-v3')
-def read(id:str,db:DB,who:Auth):return service.listing(db,owned(db,Vehicle,id,who.workspace_account_id))
+def read(id:str,db:DB,who:Auth):
+    v = owned(db, Vehicle, id, who.workspace_account_id)
+    result = service.listing(db, v)
+    if result['master_catalogue_enabled'] and 'catalog.import' in who.permissions:
+        from app.services.dismantling_catalog import import_summary
+        result['local_imports'] = import_summary(db, who.workspace_account_id)
+    return result
 @router.post('/api/v1/vehicles/{id}/dismantling-v3/preview')
 def preview(id:str,data:PlanPreview,db:DB,who:Auth):return service.make_preview(db,owned(db,Vehicle,id,who.workspace_account_id),who,data)
 @router.post('/api/v1/vehicles/{id}/virtual-dismantling/coverage-preview')

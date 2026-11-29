@@ -47,39 +47,82 @@ def import_catalog(db, account_id, data, dry_run=False):
     return result
 
 
-def _matches_scope(applicability, vehicle):
+def _scope_identity(vehicle):
+    from app.services.vin_resolution_policy import model_parts, normalized
+    brand = normalized('manufacturer', vehicle.manufacturer)
+    model, generations, _ = model_parts(vehicle.model)
+    explicit = normalized('generation', vehicle.generation)
+    if explicit and generations and explicit not in generations:
+        return brand, model, set()
+    if explicit:
+        return brand, model, generations | {explicit}
+    if generations:
+        return brand, model, generations
+
+    from app.services.master_parts_managed import enabled
+    if enabled():
+        from app.services.dismantling_source_navigation import saved_identity
+        from app.services.master_parts_reconciliation import construction_reference
+        state = vehicle.dismantling_v3 or {}
+        saved = (state.get('unified_catalogue') or {}).get('vehicle_basis') or {}
+        # The stored model identity remains useful when other facts changed.
+        if (saved.get('year') == vehicle.year
+                and normalized('manufacturer', saved.get('manufacturer')) == brand
+                and model_parts(saved.get('model'))[:2] == (model, generations)):
+            model_id = saved_identity(vehicle).get('model_id')
+            if model_id:
+                reference = construction_reference(vehicle, source_model_id=model_id)
+                if reference:
+                    return brand, model, {normalized('generation', value)
+                                          for value in reference['family']['generations']}
+    return brand, model, set()
+
+
+def _matches_scope(applicability, vehicle, *, identity=None):
     if applicability is None:
-        # Old imported catalogues intentionally remain account-wide.
+        # Legacy imports remain account-wide in the existing legacy workflow.
         return True
-    def clean(value):
-        return ' '.join((value or '').split()).casefold()
-    brand=clean(vehicle.manufacturer)
-    model=clean(vehicle.model)
-    generation=clean(vehicle.generation)
+    from app.services.vin_resolution_policy import model_parts, normalized
+    brand, model, generations = identity if identity is not None else _scope_identity(vehicle)
     for entry in applicability:
-        target_brand=clean(entry['manufacturer'])
-        target_model=clean(entry['model'])
-        target_generation=clean(entry.get('generation'))
-        if brand!=target_brand:
+        target_model, target_generations, _ = model_parts(entry['model'])
+        if brand != normalized('manufacturer', entry['manufacturer']) or model != target_model:
             continue
-        # Vehicle models can be saved as 'XC90' + generation 'II', or 'XC90 II'.
-        if model==target_model and (not target_generation or generation==target_generation):
-            return True
-        if target_generation and model==target_model+' '+target_generation and generation in ('',target_generation):
+        explicit = normalized('generation', entry.get('generation'))
+        if explicit and target_generations and explicit not in target_generations:
+            continue
+        if explicit:
+            target_generations = {explicit}
+        if not target_generations or not generations.isdisjoint(target_generations):
             return True
     return False
-
 
 def scoped_types(db,account_id,vehicle):
     """Explicit model associations only; never infer generation or confirmed fitment."""
     rows=db.execute(select(Type,Source).join(Source,Type.source_id==Source.id).where(
         Type.account_id==account_id,Source.account_id==account_id,
         ).order_by(Source.id,Type.catalog_key))
+    identity = _scope_identity(vehicle)
     for row,source in rows:
         # SQLAlchemy JSON can store JSON null rather than SQL NULL; both mean legacy-wide.
-        if row.applicability is not None and _matches_scope(row.applicability,vehicle):
+        if row.applicability is not None and _matches_scope(row.applicability,vehicle,identity=identity):
             yield row,source
 
+
+
+def import_summary(db, account_id):
+    """Counts for the active warehouse only."""
+    counts = {}
+    rows = db.execute(select(Source.source, Type.applicability).join(
+        Type, Type.source_id == Source.id).where(
+        Source.account_id == account_id, Type.account_id == account_id))
+    for source, applicability in rows:
+        entry = counts.setdefault(source, dict(source_name=source, types=0, bindings=0))
+        entry['types'] += 1
+        entry['bindings'] += len(applicability or ())
+    return dict(total=sum(entry['types'] for entry in counts.values()),
+                bindings=sum(entry['bindings'] for entry in counts.values()),
+                imports=[counts[key] for key in sorted(counts)])
 
 def scoped_catalogue_digest(db,account_id,vehicle):
     from app.services.catalogue_format import digest
@@ -90,8 +133,9 @@ def scoped_catalogue_digest(db,account_id,vehicle):
 
 
 def imported_types(db,account_id,vehicle=None):
+    identity = _scope_identity(vehicle) if vehicle is not None else None
     for row,source in db.execute(select(Type,Source).join(Source,Type.source_id==Source.id).where(
         Type.account_id==account_id,Source.account_id==account_id)):
-        if vehicle is not None and not _matches_scope(row.applicability,vehicle):
+        if vehicle is not None and not _matches_scope(row.applicability,vehicle,identity=identity):
             continue
         yield {'source':'local.'+source.id,**{key:getattr(row,key) for key in FIELDS if key!='applicability'}}

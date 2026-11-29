@@ -303,6 +303,10 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
         DismantlingItem.account_id == vehicle.account_id, DismantlingItem.vehicle_id == vehicle.id)))
     existing = []
     for row in rows:
+        local = row.source.startswith('local.') or any(
+            ref.get('kind') == 'local' for ref in (row.plan_v3 or {}).get('snapshot', {}).get('source', []))
+        if local:
+            continue  # Explicit local positions are reconciled against Master in the managed preview.
         item = {"product_id": unified_catalogue.row_product_id(row),
                 "row_id": row.id, "protected": bool(row.part_id or row.received_at)}
         ref = master_ref(row)
@@ -339,4 +343,4 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
         projection = {**reference, **candidate, "source_cross_reference_candidate_count": 0, "reference_only": True}
     return {**report, "status": "preview", "profile": normalized, "reference_projection": projection,
             "existing_plan_row_count": len(rows),
-            "protected_row_count": sum(r["protected"] for r in existing)}
+            "protected_row_count": sum(bool(r.part_id or r.received_at) for r in rows)}

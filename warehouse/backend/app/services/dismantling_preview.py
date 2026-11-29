@@ -103,10 +103,14 @@ def preview(db,vehicle,workspace,facts=(),selected=None,now=None,*,universal_bas
         gaps.append('Опублікована нормалізація потребує оновлення; використано доступні довідкові типи.')
         page=dict(items=[],unmapped_total=0,published=False,snapshot_sha=None)
     rows=page['items'];unmapped=page['unmapped_total'];snapshot=page.get('snapshot_sha');published=page['published']
+    from app.services.dismantling_catalog import scoped_types
+    from app.services.canonical_rules import sid
+    scoped = list(scoped_types(db, workspace, vehicle))
+    local_overlaps = 0
     exact=[];baseline_added=0;reference_added=0;master=None
     if universal_base and master_enabled:
         from app.services.master_parts_managed import managed_rows
-        master=managed_rows(db,vehicle,config)
+        master=managed_rows(db,vehicle,config,independent_local=bool(scoped))
     if master is not None:
         rows=master
         gaps.append('Додаткові конструктивні позиції; джерельні рядки збережено, OEM не виводиться з геометрії.')
@@ -132,9 +136,17 @@ def preview(db,vehicle,workspace,facts=(),selected=None,now=None,*,universal_bas
     # Model-scoped account catalogue is a separate candidate source.  It is not
     # published canonical evidence, fitment verification, or an inventory receipt.
     # Distinct stable identities keep unknown names from being guessed as OEMs.
-    from app.services.dismantling_catalog import scoped_types
-    from app.services.canonical_rules import sid
-    for local,src in (scoped_types(db,workspace,vehicle) if master is None else []):
+    if master is not None:
+        from app.models import DismantlingItem
+        from app.services.dismantling_local_reconciliation import reconcile
+        existing = list(db.scalars(select(DismantlingItem).where(
+            DismantlingItem.account_id == workspace, DismantlingItem.vehicle_id == vehicle.id)))
+        rows, local_overlaps = reconcile(vehicle, scoped, rows, existing)
+        for row in rows:
+            if row['source_refs'][0]['kind'] == 'local':
+                row['applicability'] = assess(row['canonical_type_id'], query,
+                    configuration=values, provenance=config['provenance'])
+    for local,src in (scoped if master is None else []):
         type_id=sid('local-scoped-type',src.id,local.catalog_key)
         placement_id=sid('local-scoped-placement',src.id,local.catalog_key)
         install=dict(id=placement_id,type_id=type_id,side='unknown',position='unknown',
@@ -151,7 +163,7 @@ def preview(db,vehicle,workspace,facts=(),selected=None,now=None,*,universal_bas
     if universal_base:
         from app.services.catalogue_carpot_sections import propose_section,propose_subcategory
         for row in rows:
-            if row.get('source_confirmed'):continue
+            if row.get('source_confirmed') or any(ref['kind']=='local' for ref in row['source_refs']):continue
             section=propose_section(row['category'],row['subcategory'],row['name'])['section']
             subsection=propose_subcategory(section,row['category'],row['subcategory'],row['name'])['subcategory']
             row['category']=section or 'Потребує уточнення';row['subcategory']=subsection or 'Потребує уточнення'
@@ -185,4 +197,4 @@ def preview(db,vehicle,workspace,facts=(),selected=None,now=None,*,universal_bas
     unclassified={i['canonical_part_type_id'] for i in items if 'Потребує уточнення' in (i['category'],i['subcategory'])}
     if universal_base and unclassified:gaps.append(f'Категорія або підкатегорія потребує узгодження для {len(unclassified)} типів; записи не приховані.')
     generator=dict(master_positions=len(master) if master is not None else 0,uncategorized_types=len(unclassified),mode='universal',baseline_positions=baseline_added,published_reference_positions=reference_added,exact_source_positions=len(exact),gaps=gaps,categories=len({r['category'] for r in items if r['category']!='Потребує уточнення'}),types=len(by_type),positions=len(items),sources=sorted({r['kind'] for i in items for r in i['source']}),complete=False) if universal_base else None
-    return dict(generator=generator,version=VERSION,read_only=True,persisted=False,configuration=config,items=items,total=len(items),unique_type_count=len(by_type),type_status_counts={s:type_counts[s] for s in ('confirmed','possible','unknown','incompatible')},status_counts={s:counts[s] for s in ('confirmed','possible','unknown','incompatible')},snapshot_sha=snapshot,published=published,fallback_used=not published,catalogue_status='published' if published else 'unpublished',unmapped_paths=unmapped,coverage_note='Нерозпізнані джерела збережені; відсутність зіставлення не означає непридатність',rules=RULES)
+    return dict(local_catalogue=dict(matched=len(scoped), overlaps=local_overlaps),generator=generator,version=VERSION,read_only=True,persisted=False,configuration=config,items=items,total=len(items),unique_type_count=len(by_type),type_status_counts={s:type_counts[s] for s in ('confirmed','possible','unknown','incompatible')},status_counts={s:counts[s] for s in ('confirmed','possible','unknown','incompatible')},snapshot_sha=snapshot,published=published,fallback_used=not published,catalogue_status='published' if published else 'unpublished',unmapped_paths=unmapped,coverage_note='Нерозпізнані джерела збережені; відсутність зіставлення не означає непридатність',rules=RULES)
