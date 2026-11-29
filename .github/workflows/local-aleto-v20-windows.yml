@@ -36,7 +36,10 @@ jobs:
           name: CarPotCatalogueStudio-Windows-acceptance
           path: tools/local-aleto/windows-screenshots/*.png
           if-no-files-found: error
-      - run: python -m PyInstaller --noconfirm --onedir --windowed --name CarPotCatalogueStudio carpot_local_aleto.pyw
+      - run: >-
+          python -m PyInstaller --noconfirm --onedir --windowed --name CarPotCatalogueStudio
+          --add-data ../../warehouse/backend/app/data/canonical_rules_v1_5.json:canonical-data
+          --add-data ../../warehouse/backend/app/data/canonical_universal_v2c.json:canonical-data carpot_local_aleto.pyw
       - name: Smoke test packaged application
         shell: pwsh
         run: |

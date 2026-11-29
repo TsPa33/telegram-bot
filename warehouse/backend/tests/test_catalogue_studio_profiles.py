@@ -101,9 +101,6 @@ def test_studio_xc60_desktop_payload_reaches_actual_preview_and_apply(platform, 
         crawl_store.save_records(db,1,source,public_xc60)
     with closing(qt_workflow.connect()) as db:
         qt_workflow.optimize(db,1)
-        with db:
-            # The native UI test independently exercises the comparison transition.
-            db.execute("UPDATE qt_optimization SET compared_at='2026-11-29' WHERE job_id=1")
         payloads,_ = qt_workflow.import_batches(db,1,'prices')
     assert len(payloads)==1
     response = platform.post('/api/v1/catalogue/admin/jobs?profile=prices',content=payloads[0],
@@ -115,3 +112,36 @@ def test_studio_xc60_desktop_payload_reaches_actual_preview_and_apply(platform, 
     assert inserted>0 and counts()['catalogue_offers']==0
     applied = confirm(platform,preview)
     assert applied['report']['committed'] and counts()['catalogue_offers']==inserted
+
+
+def test_published_comparison_survives_rule_update_and_paginates(platform):
+    from sqlalchemy.orm import Session
+    from app.models.canonical import CanonicalState, CanonicalType, CanonicalPlacement, CanonicalMapping
+    from app.services.canonical_rules import type_record, placement
+    from app.db import engine
+
+    with Session(engine()) as db:
+        state = db.get(CanonicalState,1)
+        state.snapshot_sha = 'c'*64
+        state.policy = {'rules_sha':'obsolete'}
+        for name in ('Крило','Двері'):
+            record = type_record(name,'Кузов','Зовнішні деталі')
+            position = placement({'type_id':record['id'],'installation':{'side':'unknown','position':'unknown'}})
+            db.add(CanonicalType(**record))
+            db.flush()
+            db.add(CanonicalPlacement(**position))
+            db.flush()
+            db.add(CanonicalMapping(id=position['id'],snapshot_sha=state.snapshot_sha,source_kind='base',
+                   source_key='base:'+name,source_sha='a'*64,type_id=record['id'],placement_id=position['id'],
+                   quality='verified_rule',evidence={}))
+        db.commit()
+    route = '/api/v1/catalogue/canonical/candidates?manufacturer=Volvo&model=XC60&limit=1'
+    original = platform.get(route)
+    assert original.status_code == 409
+    assert original.json()['detail']=='Версію правил змінено; власник має опублікувати нову нормалізацію'
+    first = platform.get(route+'&published_only=true').json()
+    second = platform.get(route+'&published_only=true&offset=1').json()
+    assert first['rules_current'] is False and first['compatibility_scope']=='unverified'
+    assert first['total']==second['total']==2
+    assert first['snapshot_sha']==second['snapshot_sha']
+    assert first['items'][0]['canonical_type_id']!=second['items'][0]['canonical_type_id']

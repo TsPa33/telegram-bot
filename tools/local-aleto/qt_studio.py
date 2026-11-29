@@ -170,6 +170,8 @@ def table(headers):
     widget.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
     widget.horizontalHeader().setDefaultSectionSize(115)
+    for index,title in enumerate(headers):
+        widget.setColumnWidth(index,max(115,widget.fontMetrics().horizontalAdvance(title)+38))
     widget.horizontalHeader().setStretchLastSection(True)
     widget.setSortingEnabled(True)
     widget.setMinimumHeight(130)
@@ -652,7 +654,12 @@ class Studio(QMainWindow):
         if dialog.exec():
             credentials = email.text().strip(),password.text()
             self.task('Вхід до Warehouse Staging…',lambda:self.client.login(*credentials),
-                      lambda _:self.status.setText('Сесію Warehouse Staging відкрито.'))
+                      lambda _:self.login_finished())
+
+    def login_finished(self):
+        self.status.setText('Сесію Warehouse Staging відкрито.')
+        if self.screen == 'sync':
+            self.auth_status.setText('Warehouse Staging · Сесію відкрито')
 
     def request_compare(self, ids):
         if not ids:
@@ -705,11 +712,12 @@ class Studio(QMainWindow):
     def optimize_page(self):
         self.load_library()
         body = self.page('optimize','Оптимізація каталогів','Нормалізація, усунення повторів і підготовка Review')
-        reports = table(('Автомобіль','До: записів','Після: артикулів','Прибрано повторів','До Review','Оптимізовано'))
+        reports = table(('Автомобіль','Покоління','Роки','Спостереження','Пропозиції','Прибрано повторів','До Review','Оптимізовано'))
         reports.setColumnWidth(0,210)
         with closing(workflow.connect()) as db:
             runs = db.execute('SELECT * FROM qt_optimization ORDER BY optimized_at DESC').fetchall()
         report_rows = [(r['job_id'],(f"{self.rows[r['job_id']]['manufacturer']} {self.rows[r['job_id']]['model']}",
+                      self.rows[r['job_id']]['generation'],self.rows[r['job_id']]['years'],
                       r['input_count'],r['offer_count'],r['duplicate_count'],r['review_count'],stamp(r['optimized_at'])))
                       for r in runs if r['job_id'] in self.rows and self.rows[r['job_id']]['optimized']]
         empty = label('Почніть з оптимізації одного каталогу в бібліотеці або всіх зібраних каталогів.')
@@ -723,19 +731,39 @@ class Studio(QMainWindow):
         body.addWidget(note)
         body.addWidget(review,2)
         review.hide()
-        def show_review():
+        query = QLineEdit(placeholderText='Пошук за артикулом, назвою, OEM або причиною Review')
+        body.addWidget(query)
+        offset = 0
+        def show_review(reset=False):
+            nonlocal offset
+            if reset:
+                offset = 0
             ids = selected(reports)
             if not ids:
+                review.hide()
                 return
             with closing(workflow.connect()) as db:
-                rows = db.execute("""SELECT article,payload,issue FROM qt_review WHERE job_id=?
-                                     ORDER BY (issue=''),article LIMIT 250""",(ids[0],)).fetchall()
-            note.setText('Review зверху. Показано до 250 записів із вибраного каталогу.')
-            fill(review,[(article,(article,*(json.loads(payload).get(k,'') for k in
+                rows,total = workflow.optimized_rows(db,ids[0],query.text(),offset)
+            stored = next(run for run in runs if run['job_id']==ids[0])
+            note.setText(f'{offset+1 if rows else 0}–{offset+len(rows)} із {total} пропозицій · '
+                         f"Згорнуто {stored['input_count']-total if not query.text() else stored['duplicate_count']} спостережень")
+            fill(review,[(item['source_article'],(item['source_article'],*(item.get(k,'') for k in
                  ('part_name','canonical_type','category','side','position','oem','price_uah','price_usd')),issue))
-                 for article,payload,issue in rows])
+                 for item,issue in rows])
             review.show()
-        reports.itemSelectionChanged.connect(show_review)
+            previous.setEnabled(offset>0)
+            following.setEnabled(offset+len(rows)<total)
+        def step(amount):
+            nonlocal offset
+            offset += amount
+            show_review()
+        previous = button('← Попередня',lambda:step(-100))
+        following = button('Наступна →',lambda:step(100))
+        controls(body,previous,following)
+        query.textChanged.connect(lambda _:show_review(True))
+        reports.itemSelectionChanged.connect(lambda:show_review(True))
+        review.cellDoubleClicked.connect(lambda row,_:QMessageBox.information(
+            self,'Причина Review',review.item(row,9).text() or 'Потреби у Review немає.'))
         controls(body,button('Оптимізувати всі',lambda:self.request_optimize(list(self.rows))),
                  button('Порівняти вибрані з CarPot',lambda:self.request_compare(selected(reports)),primary=True),
                  button('Увійти до Warehouse',self.login),
@@ -748,6 +776,8 @@ class Studio(QMainWindow):
         body = self.page('sync','Синхронізація з CarPot','Виберіть каталоги в цій таблиці та отримайте фактичний Preview Warehouse Staging')
         card = panel(body)
         card.addWidget(label('Перед застосуванням','section'))
+        self.auth_status = label('Warehouse Staging · Сесію відкрито' if self.client.connected else 'Warehouse Staging · Потрібен вхід')
+        card.addWidget(self.auth_status)
         card.addWidget(label('Preview показує зміни на сервері. Неоднозначні записи залишаються в Review.'))
         controls(card,button('Увійти до Warehouse Staging',self.login))
         retained = self.last_sync_selection[:]
@@ -758,23 +788,27 @@ class Studio(QMainWindow):
                 view.selectionModel().select(view.model().index(index,0),
                     QItemSelectionModel.SelectionFlag.Select|QItemSelectionModel.SelectionFlag.Rows)
         self.sync_table = view
-        self.sync_scope = combo(['Вибрані каталоги','Усі готові та порівняні каталоги'])
+        self.sync_scope = combo(['Вибрані каталоги','Усі готові для цієї операції'])
         self.sync_operation = combo(list(workflow.OPERATIONS.values()))
         controls(body,self.sync_scope,self.sync_operation,
                  button('Побудувати Preview',self.request_preview,primary=True))
 
     def request_preview(self):
         profile = list(workflow.OPERATIONS)[self.sync_operation.currentIndex()]
+        def eligible(row):
+            if profile=='prices':
+                return row['price_ready']
+            return row['ready'] and (profile=='oem' or row['compared_at'])
         ids = (selected(self.sync_table) if not self.sync_scope.currentIndex() else
-               [r['id'] for r in self.rows.values() if r['ready'] and r['compared_at']])
+               [r['id'] for r in self.rows.values() if eligible(r)])
         if not ids:
             self.status.setText('Виберіть каталог або підготуйте готові каталоги до Preview.')
             return
         if not self.client.connected:
             self.status.setText('Для Preview увійдіть до Warehouse Staging.')
             return
-        if any(not (self.rows[job]['ready'] and self.rows[job]['compared_at']) for job in ids):
-            self.status.setText('Спочатку оптимізуйте та порівняйте всі вибрані каталоги.')
+        if any(not eligible(self.rows[job]) for job in ids):
+            self.status.setText('Вибрані каталоги ще не готові для цієї операції.')
             return
         actor = self.client.actor_id
         self.preview_plan = None

@@ -14,6 +14,18 @@ BASE = ORIGIN + '/api/v1'
 MAX_RESPONSE = 2 * 1024 * 1024
 
 
+def http_error(error, operation):
+    raw = error.read(MAX_RESPONSE + 1)
+    try:
+        body = json.loads(raw)
+        detail = body.get('detail') if isinstance(body,dict) else body
+    except (ValueError, UnicodeError):
+        detail = raw.decode('utf-8','replace')
+    if not isinstance(detail,str):
+        detail = json.dumps(detail,ensure_ascii=False) if detail else ''
+    return ValueError(f'{operation} · HTTP {error.code}' + (f' · {detail.strip()}' if detail.strip() else ''))
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -46,8 +58,8 @@ class CatalogueClient:
             if error.code == 401:
                 self.cookies.clear()
                 self.actor_id = None
-                raise ValueError('Сесія Warehouse недійсна. Увійдіть знову.') from None
-            raise ValueError(f'Warehouse Staging відповів HTTP {error.code}') from None
+                raise http_error(error,'Сесія Warehouse недійсна. Увійдіть знову') from None
+            raise http_error(error,'Warehouse Staging') from None
         if len(raw) > MAX_RESPONSE:
             raise ValueError('Відповідь Warehouse перевищує ліміт')
         return json.loads(raw)
@@ -80,7 +92,7 @@ class CatalogueClient:
             if error.code == 401:
                 self.cookies.clear()
                 self.actor_id = None
-            raise ValueError(f'Імпорт Warehouse: HTTP {error.code}') from None
+            raise http_error(error,'Імпорт Warehouse Staging') from None
         if len(result) > MAX_RESPONSE:
             raise ValueError('Відповідь імпорту перевищує ліміт')
         return json.loads(result)
@@ -121,7 +133,7 @@ class CatalogueClient:
         items, snapshot, total = [], None, None
         while True:
             page = self._request('/catalogue/canonical/candidates',
-                                 params={**params, 'offset':len(items), 'limit':50})
+                                 params={**params, 'offset':len(items), 'limit':50, 'published_only':'true'})
             if not page.get('published') or not page.get('snapshot_sha'):
                 raise ValueError('Опублікований каталог для порівняння недоступний')
             if snapshot is None:

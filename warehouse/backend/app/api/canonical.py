@@ -14,7 +14,7 @@ from app.services.canonical_rules import type_record,norm,sid,TYPES,LEX,surface
 from app.services.canonical_terms import alias_series
 from app.schemas.canonical import SourceConditions,GroupRuleInput,GroupApprovalInput
 from app.services.canonical_catalogue import global_inputs
-from app.services.canonical_candidates import candidates
+from app.services.canonical_candidates import candidates,published_comparison
 from app.services.canonical_jobs import enqueue,summary
 from app.services.inventory import owned
 router=APIRouter(route_class=SecureRoute,tags=['Canonical dismantling reference v3'])
@@ -152,7 +152,9 @@ def fitment(data:FitmentInput,db:DB,owner:Admin):
 
 @router.get('/api/v1/catalogue/canonical/candidates')
 def by_model(db:DB,who:Auth,manufacturer:str=Query(min_length=1,max_length=100),model:str=Query(min_length=1,max_length=100),
-    generation:str=Query('',max_length=100),year:int|None=Query(None,ge=1886,le=2100),engine:str=Query('',max_length=100),fuel_type:str=Query('',max_length=50),transmission:str=Query('',max_length=50),offset:int=Query(0,ge=0),limit:int=Query(500,ge=1,le=500)):
+    generation:str=Query('',max_length=100),year:int|None=Query(None,ge=1886,le=2100),engine:str=Query('',max_length=100),fuel_type:str=Query('',max_length=50),transmission:str=Query('',max_length=50),offset:int=Query(0,ge=0),limit:int=Query(500,ge=1,le=500),published_only:bool=False):
+    if published_only:
+        return published_comparison(db,{'manufacturer':manufacturer,'model':model},offset,limit)
     return candidates(db,dict(manufacturer=manufacturer,model=model,generation=generation,year=year,engine=engine,fuel_type=fuel_type,transmission=transmission),offset=offset,limit=limit)
 
 @router.get('/api/v1/vehicles/{id}/dismantling/candidates')

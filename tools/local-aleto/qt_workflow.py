@@ -8,6 +8,7 @@ import json
 import re
 
 import collector
+import canonical_vocabulary
 import price_sync
 from crawl_store import json_text
 from normalization import normalize, rule_key
@@ -178,18 +179,26 @@ def library(db):
                 first, last = years[1], years[2]
         item['years'] = f"{first}–{last or '…'}" if first else str(row['year'] or '—')
         item['optimized'] = bool(row['optimized_at'] and row['input_revision'] == revision(db,row['id']))
-        item['ready'] = item['optimized'] and row['status'] in ('completed','partial','limited')
+        finished = row['status'] in ('completed','partial','limited')
+        item['price_ready'] = finished and bool(row['prices'])
+        item['ready'] = item['optimized'] and finished
         result.append(item)
     return result
 
 
-def classify(record, rules):
+def classify(record, rules, vehicle=None):
     value = {**record,'original_category':record['category'],'original_subcategory':record['subcategory']}
     name = value['part_name']
     value['part_name'] = normalize(name, rules)
     key = rule_key(value['part_name'])
     matches = [item[1:] for item in TYPES if item[0].match(key)]
     issues = []
+    match, value['technical_features'], ambiguous = canonical_vocabulary.match(value['part_name'],record,vehicle or {})
+    if ambiguous:
+        matches = []
+        issues.append('Кілька канонічних типів CarPot у цьому контексті')
+    elif match:
+        matches = [match]
     if len(matches) == 1:
         canonical, category, subcategory = matches[0]
         value['canonical_type'] = canonical
@@ -205,19 +214,61 @@ def classify(record, rules):
     return value, issues
 
 
+def source_groups(db, job_id):
+    rules = dict(db.execute('SELECT original,canonical FROM name_rules'))
+    groups = defaultdict(list)
+    rows = db.execute("""SELECT payload FROM catalogue_records WHERE job_id=? AND json_valid(payload)
+                         ORDER BY article,json_extract(payload,'$.observed_at') DESC,page,rowid""",(job_id,))
+    vehicle = dict(db.execute('SELECT manufacturer,model FROM jobs WHERE id=?',(job_id,)).fetchone())
+    for item in rows:
+        record = json.loads(item[0])
+        groups[record['source_article']].append(classify(record,rules,vehicle))
+    return groups
+
+
+def offer_identity(value):
+    # Prices, observations and catalogue categories can change independently of
+    # the source offer. Keep explicit contradictory attributes on separate rows.
+    return tuple(rule_key(value.get(key,'')) for key in
+                 ('source_url','oem','condition','side','position')) + (json_text(value.get('technical_features',{})),
+                     rule_key(value['canonical_type'] or value['part_name']),)
+
+
+def summarize(group):
+    variants = defaultdict(list)
+    for value,issue in group:
+        variants[offer_identity(value)].append((value,issue))
+    for items in variants.values():
+        latest = items[0][0]
+        issues = {issue for _,reasons in items for issue in reasons if issue}
+        if len(variants)>1:
+            issues.add('Відрізняються характеристики пропозицій цього артикула')
+        yield latest, '; '.join(sorted(issues))
+
+
+def optimized_rows(db, job_id, term='', offset=0, limit=100):
+    rows = db.execute("""SELECT payload,issue FROM qt_review WHERE job_id=?
+                         ORDER BY article,json_extract(payload,'$.observed_at') DESC,payload""",(job_id,))
+    groups = defaultdict(list)
+    for payload,issue in rows:
+        value = json.loads(payload)
+        groups[value['source_article']].append((value,[issue] if issue else []))
+    needle = term.strip().casefold()
+    results = [(value,issue) for group in groups.values() for value,issue in summarize(group)
+               if not needle or needle in ' '.join(str(v) for v in value.values()).casefold() or needle in issue.casefold()]
+    results.sort(key=lambda row:(not row[1],row[0]['source_article']))
+    return results[offset:offset+limit],len(results)
+
+
 def optimize(db, job_id):
     before = revision(db,job_id)
-    rules = dict(db.execute('SELECT original,canonical FROM name_rules'))
-    observations = db.execute("""SELECT payload FROM catalogue_records WHERE job_id=? AND json_valid(payload)
-                                ORDER BY article,json_extract(payload,'$.observed_at') DESC,page,rowid""", (job_id,)).fetchall()
-    if not observations:
+    groups = source_groups(db,job_id)
+    if not groups:
         raise ValueError('Каталог не містить зібраних пропозицій')
-    groups = defaultdict(list)
-    for item in observations:
-        record = json.loads(item[0])
-        groups[record['source_article']].append(classify(record,rules))
+    input_count = sum(map(len,groups.values()))
+    unique_offers = sum(len({offer_identity(value) for value,_ in group}) for group in groups.values())
     outputs = []
-    duplicates = 0
+    duplicates = input_count - unique_offers
     review = 0
     for article, group in groups.items():
         newest = group[0][0]['observed_at']
@@ -232,7 +283,6 @@ def optimize(db, job_id):
         for value, issues in group:
             key = json_text({k:v for k,v in value.items() if k not in ('source_page',)})
             if key in distinct:
-                duplicates += 1
                 continue
             distinct.add(key)
             reason = '; '.join([*issues, *(['Суперечливі дані: ' + ', '.join(conflicts)] if conflicts else [])])
@@ -247,19 +297,36 @@ def optimize(db, job_id):
         db.execute('DELETE FROM qt_compare_review WHERE job_id=?',(job_id,))
         db.executemany('INSERT INTO qt_review VALUES (?,?,?,?)',outputs)
         db.execute('INSERT OR REPLACE INTO qt_optimization VALUES (?,?,?,?,?,?,?,NULL)',
-                   (job_id,before,now(),len(observations),len(groups),duplicates,review))
-    return len(observations),len(groups),duplicates,review
+                   (job_id,before,now(),input_count,unique_offers,duplicates,review))
+    return input_count,unique_offers,duplicates,review
 
 
 def import_batches(db, job_id, profile):
     job = db.execute('SELECT * FROM jobs WHERE id=?',(job_id,)).fetchone()
     optimized = db.execute('SELECT * FROM qt_optimization WHERE job_id=?',(job_id,)).fetchone()
-    if not optimized or optimized['input_revision'] != revision(db,job_id) or job['status'] not in ('completed','partial','limited'):
-        raise ValueError('Спочатку оптимізуйте завершений каталог.')
-    if not optimized['compared_at']:
-        raise ValueError('Спочатку порівняйте каталог із CarPot.')
-    ambiguous = {row[0] for row in db.execute('SELECT type_name FROM qt_compare_review WHERE job_id=?',(job_id,))}
-    rows = db.execute('SELECT article,payload,issue FROM qt_review WHERE job_id=? ORDER BY article,payload',(job_id,))
+    if not job or job['status'] not in ('completed','partial','limited'):
+        raise ValueError('Виберіть завершений каталог.')
+    if profile == 'prices':
+        rows = []
+        ambiguous = set()
+        for article, group in source_groups(db,job_id).items():
+            # Validate immutable price observations separately from taxonomy.
+            dates = defaultdict(set)
+            urls = set()
+            for record,_ in group:
+                if record['price_uah'] or record['price_usd']:
+                    dates[record['observed_at']].add((record['price_uah'],record['price_usd']))
+                    urls.add(record['source_url'])
+            conflict = len(urls)>1 or any(len(values)>1 for values in dates.values())
+            rows.extend((article,json_text(record),'Суперечливі дані: ціна або джерело' if conflict else '')
+                        for record,_ in group)
+    else:
+        if not optimized or optimized['input_revision'] != revision(db,job_id):
+            raise ValueError('Спочатку оптимізуйте завершений каталог.')
+        if profile != 'oem' and not optimized['compared_at']:
+            raise ValueError('Спочатку порівняйте каталог із CarPot.')
+        ambiguous = {row[0] for row in db.execute('SELECT type_name FROM qt_compare_review WHERE job_id=?',(job_id,))}
+        rows = db.execute('SELECT article,payload,issue FROM qt_review WHERE job_id=? ORDER BY article,payload',(job_id,))
     grouped = defaultdict(list)
     withheld = set()
     for article,payload,issue in rows:

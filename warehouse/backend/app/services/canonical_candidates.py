@@ -63,6 +63,32 @@ def compatibility(source,query,assertions,features=None):
     return {'status':'possible' if same_model else 'unknown','reason':'Source model grouping only; year, engine and equipment not verified' if same_model else 'No verified vehicle fitment evidence','evidence_ids':[]}
 
 
+def published_comparison(db, query, offset=0, limit=50):
+    """Read verified publication records for names, independent of draft rules."""
+    state = db.get(State,1)
+    if not state or not state.snapshot_sha:
+        return {'items': [], 'total': 0, 'published': False, 'comparison_scope': 'published_types'}
+    brand = aliased(Entity)
+    model_ids = list(db.scalars(select(Entity.id).join(brand,brand.id==Entity.parent_id).where(
+        Entity.kind=='model', Entity.normalized_name==identity(query['model']),
+        brand.normalized_name==identity(query['manufacturer']))))
+    conditions = [Mapping.source_kind=='base']
+    if model_ids:
+        from app.models.catalogue import CataloguePath
+        conditions.append(Mapping.catalogue_path_id.in_(select(CataloguePath.id).where(CataloguePath.model_id.in_(model_ids))))
+    from sqlalchemy import func, or_
+    names = select(Type.id,Type.name,Type.category,Type.subcategory).join(Mapping,Mapping.type_id==Type.id).where(
+        Mapping.snapshot_sha==state.snapshot_sha, Mapping.quality.in_(('verified_owner','verified_rule')),
+        or_(*conditions)).distinct()
+    total = db.scalar(select(func.count()).select_from(names.subquery()))
+    rows = db.execute(names.order_by(Type.category,Type.subcategory,Type.name,Type.id).offset(offset).limit(limit))
+    return {'items': [dict(canonical_type_id=tid,name=name,category=category,subcategory=subcategory)
+                     for tid,name,category,subcategory in rows],
+            'total':total, 'snapshot_sha':state.snapshot_sha, 'published':True,
+            'comparison_scope':'published_types', 'rules_current':state.policy.get('rules_sha')==RULE_FINGERPRINT,
+            'read_only':True, 'compatibility_scope':'unverified'}
+
+
 def candidates(db,query,workspace=None,offset=0,limit=100,configuration=None,include_rule_sources=False):
     state=db.get(State,1)
     if not state or not state.snapshot_sha:return {'items':[],'total':0,'unmapped':[],'unmapped_total':0,'published':False,'read_only':True}

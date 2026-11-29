@@ -16,3 +16,12 @@ class OptimizationRulesTest(TestCase):
         uncertain, review = classify({**data,'part_name':'Кронштейн фари Volvo XC60'}, {})
         self.assertEqual(uncertain['canonical_type'],'')
         self.assertTrue(review)
+
+    def test_offer_summary_retains_conflicting_variants_and_collapses_history(self):
+        from qt_workflow import summarize
+        common = dict(source_article='1014587',canonical_type='Фара',part_name='Фара',
+                      oem='OEM-123',source_url='https://aleto.ua/detail/1014587/',side='ліва')
+        group = [({**common,'price_uah':'2500.00','category':'Кузов'},[]),
+                 ({**common,'price_uah':'2400.00','category':'Освітлення'},[])]
+        self.assertEqual(len(list(summarize(group))),1)
+        self.assertEqual(len(list(summarize(group+[({**common,'side':'права'},[])]))),2)
