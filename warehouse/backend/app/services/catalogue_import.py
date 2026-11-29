@@ -44,9 +44,12 @@ def normalized_details(details):
 
 
 class Planner:
-    def __init__(self,db,actor,resolutions,progress=None,write=True,rows=None):
+    def __init__(self,db,actor,resolutions,progress=None,write=True,rows=None,price_only=False,profile=None):
         self.db,self.actor,self.resolutions=db,actor,resolutions
         self.write=write
+        self.price_only=price_only
+        self.profile=profile
+        self.price_plan=[]
         self.progress=progress or (lambda done,total,phase: None)
         self.pending=defaultdict(list)
         self.entities={e.identity_key:e for e in db.scalars(select(Entity).order_by(Entity.id))}
@@ -167,11 +170,114 @@ class Planner:
             self.bump(kind+'s' if kind not in ('category','subcategory') else {'category':'categories','subcategory':'subcategories'}[kind],'inserted')
         self.cache[key]=chosen;return chosen
 
+    def import_prices(self, offer, items):
+        observations = {}
+        props = offer.properties
+        conflict = False
+        for row in items:
+            date = observation(row['observed_at'])
+            value = (money(row['price_uah']), money(row['price_usd']), row['source_url'])
+            if (row['source_url'] != props.get('source_url')
+                or any(row[field] and identity(row[field]) != identity(props.get(field) or '')
+                       for field in ('condition', 'oem', 'side', 'position'))
+                or (date in observations and observations[date] != value)):
+                conflict = True
+            existing = self.prices.get((offer.id, date))
+            if existing and (existing.price_uah, existing.price_usd, existing.source_url) != value:
+                conflict = True
+            observations[date] = value
+        if conflict:
+            self.price_plan.append(['conflict',offer.id])
+            self.skipped += len(items)
+            return False
+        for date, (uah, usd, url) in sorted(observations.items()):
+            if (offer.id, date) in self.prices:
+                self.price_plan.append(['unchanged',offer.id,date.isoformat()])
+                self.bump('prices', 'unchanged')
+                continue
+            self.price_plan.append(['insert',offer.id,date.isoformat(),
+                                    str(uah) if uah is not None else None,
+                                    str(usd) if usd is not None else None,url])
+            price = Price(id=stable(digest(['price',offer.id,date.isoformat()])), offer_id=offer.id,
+                          observed_at=date, price_uah=uah, price_usd=usd, source_url=url)
+            self.stage(price)
+            self.prices[offer.id,date] = price
+            self.bump('prices','inserted')
+        latest = max(observations)
+        if latest > offer.observed_at:
+            offer.observed_at = latest
+            self.bump('offers','updated')
+        return True
+
+    def scoped_offer(self, source, article, items):
+        src = self.sources.get(source)
+        offer = self.offers.get((src.id, article)) if src else None
+        issue_key = digest(['offer', source, article])
+        if self.profile == 'oem':
+            oems = {identity(row['oem']): row['oem'] for row in items}
+            verified_url = offer and all(row['source_url'] == offer.properties.get('source_url') for row in items)
+            if not offer:
+                self.skipped += len(items)
+            elif len(oems) != 1 or not verified_url or (offer.properties.get('oem') and
+                    identity(offer.properties['oem']) not in oems):
+                self.issue(issue_key,'offer',source+':'+article,'Конфлікт OEM або адреси пропозиції')
+            elif offer.properties.get('oem'):
+                self.bump('offers', 'unchanged')
+            else:
+                oem = next(iter(oems.values()))
+                offer.properties = {**offer.properties, 'oem': oem}
+                self.price_plan.append(['oem', offer.id, oem])
+                self.bump('offers', 'updated')
+            return
+
+        # An initial price can create a source offer without creating taxonomy,
+        # compatibility, inventory or a selling price. Only full synchronization
+        # or the separate catalogue operation adds the model and taxonomy.
+        prices = [{**row, 'oem': '', 'side': '', 'position': ''} for row in items]
+        if not offer:
+            if len({(row['source_url'], row['condition']) for row in items}) != 1:
+                self.issue(issue_key,'offer',source+':'+article,'Конфлікт нової цінової пропозиції')
+                return
+            dates = {}
+            for row in prices:
+                date = observation(row['observed_at'])
+                value = (money(row['price_uah']),money(row['price_usd']))
+                if date in dates and dates[date] != value:
+                    self.issue(issue_key,'offer',source+':'+article,'Конфлікт цін на одну дату')
+                    return
+                dates[date] = value
+            if not src:
+                src = Source(id=stable(digest(['source',source])),name=source)
+                self.sources[source] = src
+                self.stage(src)
+                self.bump('sources','inserted')
+            key = stable(digest(['offer',src.id,article]))
+            offer = Offer(id=key,source_id=src.id,source_article=article,
+                          properties={k:prices[0][k] for k in ('part_name','oem','condition','source_url','side','position')},
+                          observed_at=max(dates))
+            self.offers[(src.id,article)] = offer
+            self.stage(offer)
+            self.bump('offers','inserted')
+        if not self.import_prices(offer, prices):
+            self.issue(issue_key,'offer',source+':'+article,'Конфлікт ціни або реквізитів пропозиції')
+
     def run(self,rows):
         groups=defaultdict(list)
         for row in rows:groups[(row['source'],row['source_article'])].append(row)
         for index,((source,article),items) in enumerate(groups.items()):
             if index%250==0:self.progress(index,len(groups),"planning")
+            if self.profile in ('prices','oem'):
+                self.scoped_offer(source,article,items)
+                continue
+            if self.price_only:
+                src = self.sources.get(source)
+                offer = self.offers.get((src.id, article)) if src else None
+                if offer is None:
+                    self.price_plan.append(['missing',source,article])
+                    self.skipped += len(items)
+                    continue
+                self.import_prices(offer, items)
+                continue
             skey=digest(['source',source])
             if source not in self.sources:
                 self.sources[source]=Source(id=stable(skey),name=source);self.stage(self.sources[source]);self.bump('sources','inserted')
@@ -192,15 +298,33 @@ class Planner:
             for row in items:
                 date=observation(row['observed_at'])
                 value=(money(row['price_uah']),money(row['price_usd']),row['source_url'])
-                if date in observations and observations[date]!=value:bad_price=True
-                observations[date]=value
+                if self.profile != 'catalogue' and (self.profile != 'all' or any(value[:2])):
+                    if date in observations and observations[date]!=value:bad_price=True
+                    observations[date]=value
             if len(props)>1 or bad_price:
                 self.issue(issue_key,'offer',source+':'+article,'Суперечливі властивості або ціни одного артикулу всередині файла',actions=['skip'])
                 self.issues[issue_key]['incoming_examples']=[{k:r[k] for k in ('part_name','oem','condition','side','position','price_uah','price_usd','observed_at')} for r in items[:2]]
                 continue
             latest=max(items,key=lambda r:r['observed_at'])
             incoming=properties(latest)
-            if existing and existing.properties!=incoming and not decision:
+            if existing and self.profile == 'catalogue':
+                # Taxonomy enrichment leaves stored offer metadata untouched.
+                incoming = existing.properties
+            if existing and self.profile == 'all' and not decision:
+                current = existing.properties
+                different = [key for key in incoming if current.get(key) and incoming[key]
+                             and identity(current[key]) != identity(incoming[key])]
+                if not different:
+                    incoming = {key: value or current.get(key, '') for key,value in incoming.items()}
+                    if incoming != current:
+                        metadata_changed = True
+                    else:
+                        metadata_changed = False
+                else:
+                    metadata_changed = False
+            else:
+                metadata_changed = False
+            if existing and existing.properties!=incoming and not decision and not metadata_changed:
                 self.issue(issue_key,'offer',source+':'+article,'Властивості відрізняються від збереженої пропозиції',actions=['keep_existing','accept_incoming','skip'])
                 self.issues[issue_key].update(existing=existing.properties,incoming=incoming)
                 continue
@@ -216,8 +340,11 @@ class Planner:
                 existing=Offer(id=stable(key),source_id=src.id,source_article=article,properties=incoming,observed_at=observed)
                 self.stage(existing);self.offers[(src.id,article)]=existing;self.bump('offers','inserted')
             else:
-                changed=False
-                if observed>existing.observed_at:existing.observed_at=observed;changed=True
+                changed=metadata_changed
+                if metadata_changed:
+                    existing.properties = incoming
+                    self.price_plan.append(['offer-enrich',existing.id,incoming])
+                if self.profile != 'catalogue' and observed>existing.observed_at:existing.observed_at=observed;changed=True
                 if decision.get('action')=='accept_incoming' and incoming!=existing.properties:
                     existing.properties=incoming;changed=True
                 self.bump('offers','updated' if changed else 'unchanged')
@@ -277,13 +404,18 @@ class Planner:
         suggestions=sorted(self.suggestions.values(),key=lambda s: ['manufacturer','model','category','subcategory','part_type'].index(s['kind']))
         return dict(carpot_section_preview=list(self.section_suggestions.values())[:200],carpot_section_total=len(self.section_suggestions),price_changes=self.price_changes,suggestions=suggestions[:200],suggestion_total=len(suggestions),counts={k:{a:c[a] for a in ('inserted','updated','unchanged')} for k,c in self.counts.items()},
                     issues=issues[:200],unresolved_total=len(issues),issues_truncated=len(issues)>200,
-                    skipped_rows=self.skipped,input_rows=len(rows),year_compatibility='unverified',mode='preview',committed=False)
+                    skipped_rows=self.skipped,input_rows=len(rows),year_compatibility='unverified',mode='preview',committed=False,
+                    **({'price_plan_sha256':digest(self.price_plan)} if self.price_only or self.profile else {}))
 
 
 def locked_job(db,id):
     db.execute(text('SELECT pg_advisory_xact_lock(:key)'),{'key':LOCK})
     job=db.scalar(select(Job).where(Job.id==id).with_for_update().execution_options(populate_existing=True))
     if not job:raise HTTPException(404,'Import job не знайдено')
+    if job.format=='v2-price' or job.format.startswith('studio-'):
+        from app.config import is_staging
+        if not is_staging():
+            raise HTTPException(403,'Режим Aleto 2.0 доступний у staging')
     if job.status=='failed':raise HTTPException(409,'Завантажте новий перевірений файл')
     if digest(job.rows)!=job.payload_sha256:raise HTTPException(409,'Перевірені дані job пошкоджено')
     state=db.get(State,1,populate_existing=True)
@@ -295,7 +427,8 @@ def preview(db,id,actor,resolutions,progress=None):
     job,state=locked_job(db,id)
     if job.status=='applied':raise HTTPException(409,'Імпорт уже застосовано; створіть новий job')
     nested=db.begin_nested()
-    try:result=Planner(db,actor,resolutions,progress,write=False,rows=job.rows).run(job.rows)
+    try:result=Planner(db,actor,resolutions,progress,write=False,rows=job.rows,price_only=job.format=='v2-price',
+                       profile=job.format.removeprefix('studio-') if job.format.startswith('studio-') else None).run(job.rows)
     finally:nested.rollback()
     # Savepoint rollback expires only speculative global entities, not the job.
     job.resolutions=resolutions;job.report=result;job.catalogue_revision=state.revision
@@ -313,7 +446,8 @@ def apply(db,id,actor,token,progress=None):
         raise HTTPException(409,'Потрібен новий preview: дані, рішення або каталог змінилися')
     expected=digest([job.payload_sha256,job.resolutions,state.revision,job.report])
     if not hmac.compare_digest(expected,token):raise HTTPException(409,'Preview не відповідає даним')
-    result=Planner(db,actor,job.resolutions,progress,rows=job.rows).run(job.rows)
+    result=Planner(db,actor,job.resolutions,progress,rows=job.rows,price_only=job.format=='v2-price',
+                       profile=job.format.removeprefix('studio-') if job.format.startswith('studio-') else None).run(job.rows)
     if result!=job.report or result['unresolved_total']:raise HTTPException(409,'План змінився; потрібен новий preview')
     if any(c['inserted'] or c['updated'] for c in result['counts'].values()):state.revision+=1
     job.status='applied';job.applied_at=now()

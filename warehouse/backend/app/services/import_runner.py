@@ -55,6 +55,8 @@ def enqueue(db,who,data):
     else:
         upload=db.scalar(select(Upload).where(Upload.id==data.catalogue_job_id,Upload.actor_id==who.actor_id).options(defer(Upload.rows)))
         if not upload or upload.format=='rejected' or upload.status=='failed':raise HTTPException(404,'Потрібен власний збережений валідний upload')
+        if upload.format.startswith('studio-') or upload.format=='v2-price':
+            raise HTTPException(422,'Для режиму Studio використовуйте окремий Preview імпорту')
         if data.job_type=='catalogue_preview' and upload.status=='applied':raise HTTPException(409,'Цей імпорт уже застосовано')
         params=dict(catalogue_job_id=upload.id,payload_sha256=upload.payload_sha256,resolutions=upload.resolutions if data.job_type=='catalogue_preview' else {})
     ctx=digest([data.job_type,params])
