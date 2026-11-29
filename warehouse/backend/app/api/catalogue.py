@@ -314,15 +314,38 @@ class Resolution(BaseModel):
 class PreviewInput(BaseModel):
     model_config=ConfigDict(extra='forbid')
     resolutions:dict[str,Resolution]=Field(default_factory=dict,max_length=10000)
+    verified_only:bool=Field(default=False,strict=True)
 
 
 @router.post('/admin/jobs/{id}/preview',status_code=202)
 def preview_job(id:str,data:PreviewInput,db:DB,owner:Admin,who:Auth):
-    operation=enqueue(db,id,'preview',{'resolutions':{k:v.model_dump(exclude_none=True) for k,v in data.resolutions.items()}},who)
+    operation=enqueue(db,id,'preview',{'resolutions':{k:v.model_dump(exclude_none=True) for k,v in data.resolutions.items()},**({'verified_only':True} if data.verified_only else {})},who)
     db.commit()
     db.refresh(operation) # Snapshot status before reading the corresponding job.
     row=db.scalar(select(Job).where(Job.id==id).options(defer(Job.rows)))
     return summary(row,True,operation)
+
+
+@router.post('/admin/jobs/{id}/retry-review',status_code=201)
+def retry_studio_review(id:str,db:DB,owner:Admin):
+    from app.config import is_staging
+    if not is_staging():
+        raise HTTPException(403,'Повторна перевірка доступна у staging')
+    original=db.scalar(select(Job).where(Job.id==id,Job.actor_id==owner.id).with_for_update())
+    if not original or not original.format.startswith('studio-'):
+        raise HTTPException(404,'Пакет Studio не знайдено')
+    excluded={tuple(pair) for pair in original.report.get('excluded_offers',[])}
+    if original.status!='applied' or not excluded:
+        raise HTTPException(409,'Немає відкладених пропозицій для повторної перевірки')
+    rows=[row for row in original.rows if (row['source'],row['source_article']) in excluded]
+    sha=digest(['studio-review-retry',original.id,rows])
+    existing=db.scalar(select(Job).where(Job.actor_id==owner.id,Job.file_sha256==sha,Job.format==original.format))
+    if existing:
+        return summary(existing,True)
+    result=Job(actor_id=owner.id,filename='review-'+original.filename[:180],file_sha256=sha,
+               payload_sha256=digest(rows),rows=rows,format=original.format,status='uploaded')
+    db.add(result);db.commit()
+    return summary(result,True)
 
 
 class ApplyInput(BaseModel):

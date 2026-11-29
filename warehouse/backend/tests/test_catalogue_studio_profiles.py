@@ -139,3 +139,31 @@ def test_studio_no_oem_label_requires_confirmed_other_characteristics():
     assert evidence_label(part,source,[OEM_UNCONFIRMED])=='verified_characteristics_without_oem'
     assert evidence_label(part,source,[OEM_UNCONFIRMED,'Рік не підтверджено']) is None
     assert evidence_label(SimpleNamespace(oem_number='654321'),source,[OEM_UNCONFIRMED]) is None
+def test_studio_partial_apply_preserves_review_and_stale_token(platform, monkeypatch):
+    from test_catalogue_v2 import finish_operation
+    monkeypatch.setenv('WAREHOUSE_ENV','staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN','https://testserver')
+    platform.headers['Origin'] = 'https://testserver'
+    clean = row('safe')
+    disputed = row('conflict')
+    job = submit(platform,'prices',[clean,disputed,{**disputed,'price_uah':'200.00'}])
+    full = plan(platform,job)
+    assert full['status']=='review'
+    route = f"/api/v1/catalogue/admin/jobs/{job['id']}/preview"
+    response = platform.post(route,json={'verified_only':True,'resolutions':{}})
+    partial = finish_operation(platform,response,200)
+    assert partial['status']=='ready'
+    assert partial['report']['excluded_offers']==[['aleto','conflict']]
+    assert partial['report']['excluded_rows']==2
+    assert partial['report']['review_issues']
+    confirm(platform,full,expected=409)
+    applied = confirm(platform,partial)
+    assert applied['report']['committed']
+    assert confirm(platform,applied)['status']=='applied'
+    retry_url = f"/api/v1/catalogue/admin/jobs/{job['id']}/retry-review"
+    retried = platform.post(retry_url)
+    assert retried.status_code==201,retried.text
+    assert platform.post(retry_url).json()['id']==retried.json()['id']
+    assert plan(platform,retried.json())['report']['input_rows']==2
+    with Session(engine()) as db:
+        assert db.scalars(select(CatalogueOffer.source_article)).all()==['safe']

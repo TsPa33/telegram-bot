@@ -50,6 +50,8 @@ class Planner:
         self.price_only=price_only
         self.profile=profile
         self.price_plan=[]
+        self.review_groups=set()
+        self.issue_count=0
         self.progress=progress or (lambda done,total,phase: None)
         self.pending=defaultdict(list)
         self.entities={e.identity_key:e for e in db.scalars(select(Entity).order_by(Entity.id))}
@@ -112,6 +114,7 @@ class Planner:
             self.issues[key]=dict(key=key,kind=kind,name=name,reason=reason,candidates=candidates,
                                   allowed_actions=actions or ['target','create_name','skip'],rows=0,parent_id=parent)
         self.issues[key]['rows']+=1
+        self.issue_count+=1
 
     def entity(self,kind,name,parent=None,details=None,review=False,verified=False):
         details=details or {}
@@ -264,7 +267,13 @@ class Planner:
     def run(self,rows):
         groups=defaultdict(list)
         for row in rows:groups[(row['source'],row['source_article'])].append(row)
+        previous = None
+        counters = (self.issue_count,self.skipped)
         for index,((source,article),items) in enumerate(groups.items()):
+            current = (self.issue_count,self.skipped)
+            if previous is not None and current!=counters:
+                self.review_groups.add(previous)
+            previous,counters = (source,article),current
             if index%250==0:self.progress(index,len(groups),"planning")
             if self.profile in ('prices','oem'):
                 self.scoped_offer(source,article,items)
@@ -396,6 +405,8 @@ class Planner:
                     old.part_type_id=part.id if part else None;old.part_kind='part_type' if part else None;self.bump('paths','updated')
                 elif pid not in self.cache:self.bump('paths','unchanged')
                 self.cache[pid]=True
+        if previous is not None and (self.issue_count,self.skipped)!=counters:
+            self.review_groups.add(previous)
         self.progress(len(groups),len(groups),"writing" if self.write else "validating")
         self.persist()
         unused=set(self.resolutions)-self.used
@@ -423,17 +434,44 @@ def locked_job(db,id):
     return job,state
 
 
-def preview(db,id,actor,resolutions,progress=None):
+def build_plan(db,job,actor,resolutions,progress,rows,*,write):
+    planner = Planner(db,actor,resolutions,progress,write=write,rows=rows,price_only=job.format=='v2-price',
+                      profile=job.format.removeprefix('studio-') if job.format.startswith('studio-') else None)
+    if write:
+        return planner.run(rows),planner.review_groups
+    nested = db.begin_nested()
+    try:
+        return planner.run(rows),planner.review_groups
+    finally:
+        nested.rollback()
+
+
+def selected_rows(rows,excluded):
+    return [row for row in rows if (row['source'],row['source_article']) not in excluded]
+
+
+def preview(db,id,actor,resolutions,progress=None,*,verified_only=False):
     job,state=locked_job(db,id)
     if job.status=='applied':raise HTTPException(409,'Імпорт уже застосовано; створіть новий job')
-    nested=db.begin_nested()
-    try:result=Planner(db,actor,resolutions,progress,write=False,rows=job.rows,price_only=job.format=='v2-price',
-                       profile=job.format.removeprefix('studio-') if job.format.startswith('studio-') else None).run(job.rows)
-    finally:nested.rollback()
+    if verified_only and (not job.format.startswith('studio-') or resolutions):
+        raise HTTPException(422,'Перевірений піднабір доступний для Studio без ручних рішень')
+    rows=job.rows
+    result,conflicts=build_plan(db,job,actor,resolutions,progress,rows,write=False)
+    if verified_only:
+        excluded=set()
+        issues={}
+        original_count=len(rows)
+        while conflicts:
+            excluded.update(conflicts)
+            issues.update((issue['key'],issue) for issue in result['issues'])
+            rows=selected_rows(job.rows,excluded)
+            result,conflicts=build_plan(db,job,actor,resolutions,progress,rows,write=False)
+        result.update(verified_only=True,excluded_offers=sorted(map(list,excluded)),
+                      excluded_rows=original_count-len(rows),review_issues=list(issues.values())[:200])
     # Savepoint rollback expires only speculative global entities, not the job.
     job.resolutions=resolutions;job.report=result;job.catalogue_revision=state.revision
     job.preview_token=digest([job.payload_sha256,resolutions,state.revision,result])
-    job.status='review' if result['unresolved_total'] else 'ready'
+    job.status='review' if result['unresolved_total'] or verified_only and not rows else 'ready'
     return job
 
 
@@ -446,8 +484,13 @@ def apply(db,id,actor,token,progress=None):
         raise HTTPException(409,'Потрібен новий preview: дані, рішення або каталог змінилися')
     expected=digest([job.payload_sha256,job.resolutions,state.revision,job.report])
     if not hmac.compare_digest(expected,token):raise HTTPException(409,'Preview не відповідає даним')
-    result=Planner(db,actor,job.resolutions,progress,rows=job.rows,price_only=job.format=='v2-price',
-                       profile=job.format.removeprefix('studio-') if job.format.startswith('studio-') else None).run(job.rows)
+    rows=job.rows
+    metadata={}
+    if job.report.get('verified_only') is True:
+        metadata={key:job.report[key] for key in ('verified_only','excluded_offers','excluded_rows','review_issues')}
+        rows=selected_rows(rows,{tuple(pair) for pair in metadata['excluded_offers']})
+    result,_=build_plan(db,job,actor,job.resolutions,progress,rows,write=True)
+    result.update(metadata)
     if result!=job.report or result['unresolved_total']:raise HTTPException(409,'План змінився; потрібен новий preview')
     if any(c['inserted'] or c['updated'] for c in result['counts'].values()):state.revision+=1
     job.status='applied';job.applied_at=now()

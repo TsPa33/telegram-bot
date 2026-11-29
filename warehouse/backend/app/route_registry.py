@@ -51,6 +51,7 @@ KNOWN_ROUTES = frozenset({
     ('POST', '/api/v1/catalogue/admin/jobs'),
     ('GET', '/api/v1/catalogue/admin/jobs/{id}'),
     ('POST', '/api/v1/catalogue/admin/jobs/{id}/preview'),
+    ('POST', '/api/v1/catalogue/admin/jobs/{id}/retry-review'),
     ('POST', '/api/v1/catalogue/admin/jobs/{id}/apply'),
     ('GET', '/api/v1/archive'),
     ('GET', '/api/v1/audit'),
