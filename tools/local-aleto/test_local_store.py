@@ -42,7 +42,7 @@ class StoreTest(unittest.TestCase):
     def test_migrate_backup_and_history(self):
         build_v1(app.DB_PATH)
         with closing(app.connect_db()) as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 11)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 20)
             self.assertEqual(db.execute('SELECT count(*) FROM parts').fetchone()[0], 1)
             self.assertEqual(db.execute('SELECT price FROM price_history').fetchone()[0], '100.00')
         backups = list(app.DATA_DIR.glob('local_aleto-before-v11-*.sqlite3'))

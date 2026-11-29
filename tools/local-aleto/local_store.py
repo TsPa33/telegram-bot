@@ -8,13 +8,13 @@ from uuid import uuid4
 
 def migrate(db, path, *, fresh=False):
     version = db.execute('PRAGMA user_version').fetchone()[0]
-    if version not in (0, 11):
+    if version not in (0, 11, 20):
         raise ValueError('Непідтримувана версія локальної бази')
-    if version == 11:
+    if version in (11, 20):
         return
     db.execute('BEGIN IMMEDIATE')
     try:
-        if db.execute('PRAGMA user_version').fetchone()[0] == 11:
+        if db.execute('PRAGMA user_version').fetchone()[0] in (11, 20):
             db.commit()
             return
         if not fresh:

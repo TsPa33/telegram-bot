@@ -44,9 +44,10 @@ def normalized_details(details):
 
 
 class Planner:
-    def __init__(self,db,actor,resolutions,progress=None,write=True,rows=None):
+    def __init__(self,db,actor,resolutions,progress=None,write=True,rows=None,price_only=False):
         self.db,self.actor,self.resolutions=db,actor,resolutions
         self.write=write
+        self.price_only=price_only
         self.progress=progress or (lambda done,total,phase: None)
         self.pending=defaultdict(list)
         self.entities={e.identity_key:e for e in db.scalars(select(Entity).order_by(Entity.id))}
@@ -167,11 +168,52 @@ class Planner:
             self.bump(kind+'s' if kind not in ('category','subcategory') else {'category':'categories','subcategory':'subcategories'}[kind],'inserted')
         self.cache[key]=chosen;return chosen
 
+    def import_prices(self, offer, items):
+        observations = {}
+        props = offer.properties
+        conflict = False
+        for row in items:
+            date = observation(row['observed_at'])
+            value = (money(row['price_uah']), money(row['price_usd']), row['source_url'])
+            if (row['source_url'] != props.get('source_url')
+                or any(row[field] and identity(row[field]) != identity(props.get(field) or '')
+                       for field in ('condition', 'oem', 'side', 'position'))
+                or (date in observations and observations[date] != value)):
+                conflict = True
+            existing = self.prices.get((offer.id, date))
+            if existing and (existing.price_uah, existing.price_usd, existing.source_url) != value:
+                conflict = True
+            observations[date] = value
+        if conflict:
+            self.skipped += len(items)
+            return
+        for date, (uah, usd, url) in sorted(observations.items()):
+            if (offer.id, date) in self.prices:
+                self.bump('prices', 'unchanged')
+                continue
+            price = Price(id=stable(digest(['price',offer.id,date.isoformat()])), offer_id=offer.id,
+                          observed_at=date, price_uah=uah, price_usd=usd, source_url=url)
+            self.stage(price)
+            self.prices[offer.id,date] = price
+            self.bump('prices','inserted')
+        latest = max(observations)
+        if latest > offer.observed_at:
+            offer.observed_at = latest
+            self.bump('offers','updated')
+
     def run(self,rows):
         groups=defaultdict(list)
         for row in rows:groups[(row['source'],row['source_article'])].append(row)
         for index,((source,article),items) in enumerate(groups.items()):
             if index%250==0:self.progress(index,len(groups),"planning")
+            if self.price_only:
+                src = self.sources.get(source)
+                offer = self.offers.get((src.id, article)) if src else None
+                if offer is None:
+                    self.skipped += len(items)
+                    continue
+                self.import_prices(offer, items)
+                continue
             skey=digest(['source',source])
             if source not in self.sources:
                 self.sources[source]=Source(id=stable(skey),name=source);self.stage(self.sources[source]);self.bump('sources','inserted')
@@ -284,6 +326,10 @@ def locked_job(db,id):
     db.execute(text('SELECT pg_advisory_xact_lock(:key)'),{'key':LOCK})
     job=db.scalar(select(Job).where(Job.id==id).with_for_update().execution_options(populate_existing=True))
     if not job:raise HTTPException(404,'Import job не знайдено')
+    if job.format=='v2-price':
+        from app.config import is_staging
+        if not is_staging():
+            raise HTTPException(403,'Режим Aleto 2.0 доступний у staging')
     if job.status=='failed':raise HTTPException(409,'Завантажте новий перевірений файл')
     if digest(job.rows)!=job.payload_sha256:raise HTTPException(409,'Перевірені дані job пошкоджено')
     state=db.get(State,1,populate_existing=True)
@@ -295,7 +341,7 @@ def preview(db,id,actor,resolutions,progress=None):
     job,state=locked_job(db,id)
     if job.status=='applied':raise HTTPException(409,'Імпорт уже застосовано; створіть новий job')
     nested=db.begin_nested()
-    try:result=Planner(db,actor,resolutions,progress,write=False,rows=job.rows).run(job.rows)
+    try:result=Planner(db,actor,resolutions,progress,write=False,rows=job.rows,price_only=job.format=='v2-price').run(job.rows)
     finally:nested.rollback()
     # Savepoint rollback expires only speculative global entities, not the job.
     job.resolutions=resolutions;job.report=result;job.catalogue_revision=state.revision
@@ -313,7 +359,7 @@ def apply(db,id,actor,token,progress=None):
         raise HTTPException(409,'Потрібен новий preview: дані, рішення або каталог змінилися')
     expected=digest([job.payload_sha256,job.resolutions,state.revision,job.report])
     if not hmac.compare_digest(expected,token):raise HTTPException(409,'Preview не відповідає даним')
-    result=Planner(db,actor,job.resolutions,progress,rows=job.rows).run(job.rows)
+    result=Planner(db,actor,job.resolutions,progress,rows=job.rows,price_only=job.format=='v2-price').run(job.rows)
     if result!=job.report or result['unresolved_total']:raise HTTPException(409,'План змінився; потрібен новий preview')
     if any(c['inserted'] or c['updated'] for c in result['counts'].values()):state.revision+=1
     job.status='applied';job.applied_at=now()

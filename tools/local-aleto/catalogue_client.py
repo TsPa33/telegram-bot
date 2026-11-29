@@ -9,7 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
 
-BASE = 'https://confident-sparkle-warehouse-staging.up.railway.app/api/v1'
+ORIGIN = 'https://confident-sparkle-warehouse-staging.up.railway.app'
+BASE = ORIGIN + '/api/v1'
 MAX_RESPONSE = 2 * 1024 * 1024
 
 
@@ -36,6 +37,7 @@ class CatalogueClient:
         headers = {'Accept': 'application/json', 'X-Warehouse-Client': '5'}
         if body is not None:
             headers['Content-Type'] = 'application/json'
+            headers['Origin'] = ORIGIN
         try:
             with self.opener.open(Request(url, data=body, headers=headers), timeout=12) as response:
                 raw = response.read(MAX_RESPONSE + 1)
@@ -58,7 +60,7 @@ class CatalogueClient:
             raise ValueError('Відсутній CSRF-токен. Увійдіть повторно.')
         from urllib.parse import quote, unquote
         headers = {'Accept': 'application/json', 'X-Warehouse-Client': '5',
-                   'X-CSRF-Token': unquote(csrf)}
+                   'X-CSRF-Token': unquote(csrf), 'Origin': ORIGIN}
         if raw is not None:
             if not filename or len(raw) > 8 * 1024 * 1024:
                 raise ValueError('Некоректний розмір або назва пакета')
@@ -86,8 +88,9 @@ class CatalogueClient:
             raise ValueError('Некоректний ID імпорту')
         return '/catalogue/admin/jobs/' + str(job_id)
 
-    def upload_catalogue(self, raw, filename):
-        return self._catalogue_write('/catalogue/admin/jobs', raw=raw, filename=filename)
+    def upload_catalogue(self, raw, filename, *, price_only=False):
+        endpoint = '/catalogue/admin/jobs' + ('?price_only=true' if price_only else '')
+        return self._catalogue_write(endpoint, raw=raw, filename=filename)
 
     def preview_catalogue(self, job_id):
         return self._catalogue_write(self._job_endpoint(job_id) + '/preview',
@@ -101,6 +104,25 @@ class CatalogueClient:
             raise ValueError('Потрібне явне підтвердження перевіреного імпорту')
         return self._catalogue_write(self._job_endpoint(job_id) + '/apply',
                                      data={'preview_token': preview_token, 'confirm': True})
+
+    def canonical_catalogue(self, params, notify):
+        items, snapshot, total = [], None, None
+        while True:
+            page = self._request('/catalogue/canonical/candidates',
+                                 params={**params, 'offset':len(items), 'limit':50})
+            if not page.get('published') or not page.get('snapshot_sha'):
+                raise ValueError('Опублікований каталог для порівняння недоступний')
+            if snapshot is None:
+                snapshot, total = page['snapshot_sha'], page['total']
+            if page['snapshot_sha'] != snapshot or page['total'] != total:
+                raise ValueError('Знімок CarPot змінився. Повторіть порівняння.')
+            batch = page['items']
+            if not batch and len(items) < total or len(items) + len(batch) > total:
+                raise ValueError('Неповна сторінка каталогу CarPot')
+            items.extend(batch)
+            notify(f'Каталог CarPot · {len(items)} із {total}')
+            if len(items) == total:
+                return items
 
     def login(self, email, password):
         result = self._request('/auth/login', data={'email': email, 'password': password})

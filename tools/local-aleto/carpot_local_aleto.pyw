@@ -36,6 +36,11 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import local_store
+import studio_store
+import price_sync
+import comparison
+from normalization import normalize
+from onyx_studio import Studio
 from catalogue_client import CatalogueClient
 from catalogue_dialog import CatalogueDialog
 from clipboard_support import install_clipboard_support
@@ -47,12 +52,10 @@ JOB_STATUS = {
 }
 
 APP_NAME = 'CarPot Local Aleto'
-VERSION = '1.1.3'
+VERSION = '2.0.0'
 CARPOT_URL = 'https://confident-sparkle-warehouse-staging.up.railway.app/administration/catalogue/import'
 SEED_DB = Path(__file__).resolve().parent / 'migration' / 'local_aleto.sqlite3'
-DATA_DIR = Path(os.getenv('LOCALAPPDATA', str(Path.home()))) / 'CarPot' / (
-    'LocalAleto-v1.1' if SEED_DB.is_file() else 'LocalAleto'
-)
+DATA_DIR = Path(os.getenv('LOCALAPPDATA', str(Path.home()))) / 'CarPot' / 'LocalAleto'
 DB_PATH = DATA_DIR / 'local_aleto.sqlite3'
 USER_AGENT = 'CarPotCatalogueWorker/1.0'
 MIN_INTERVAL_SECONDS = 3
@@ -563,6 +566,8 @@ def connect_db():
         CREATE INDEX IF NOT EXISTS parts_by_job ON parts(job_id);
     ''')
     local_store.migrate(con, DB_PATH, fresh=fresh)
+    if con.execute('PRAGMA user_version').fetchone()[0] != 20:
+        studio_store.prepare(con, DB_PATH, fresh=fresh)
     return con
 
 
@@ -592,20 +597,10 @@ def _csv_cell(value):
 
 
 def normalize_part_name(value):
-    """Conservative spelling normalization; never discard fitment qualifiers."""
-    import unicodedata
-    value = unicodedata.normalize('NFKC', clean(value))
-    replacements = {
-        'аккумулятор': 'акумулятор', 'акб': 'акумулятор',
-        'акумулятор': 'акумулятор', 'кронштэйн': 'кронштейн',
-        'зеркало': 'дзеркало', 'правое': 'праве', 'левое': 'ліве',
-        'передняя': 'передня', 'задняя': 'задня',
-    }
-    value = re.sub(r'[^\W\d_]+', lambda m: replacements.get(m.group().casefold(), m.group()), value)
-    return value[:1].upper() + value[1:]
+    return normalize(value)
 
 
-def build_export_row(record, job):
+def build_export_row(record, job, rules=None):
     provenance = {
         'article': record['source_article'],
         'title': record['part_name'], 'oem': record['oem'],
@@ -621,7 +616,7 @@ def build_export_row(record, job):
         'manufacturer': job['manufacturer'], 'model': job['model'],
         'generation': job['generation'], 'year_from': '', 'year_to': '',
         'category': record['category'], 'subcategory': record['subcategory'],
-        'part_name': normalize_part_name(record['part_name']), 'oem': record['oem'],
+        'part_name': normalize(record['part_name'], rules), 'oem': record['oem'],
         'condition': record['condition'], 'side': '', 'position': '',
         'price_uah': record['price_uah'], 'price_usd': record['price_usd'],
         'source_url': record['source_url'], 'observed_at': record['observed_at'],
@@ -637,6 +632,7 @@ def export_csv(job_id, directory):
         job = con.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
         if not job:
             raise ValueError('Завдання не знайдено')
+        rules = dict(con.execute('SELECT original,canonical FROM name_rules'))
         records = con.execute('SELECT payload FROM parts WHERE job_id=? ORDER BY rowid', (job_id,)).fetchall()
         ready, rejected = [], []
         for item in records:
@@ -644,7 +640,7 @@ def export_csv(job_id, directory):
             if not value['category'] or not value['subcategory']:
                 rejected.append(value)
             else:
-                ready.append(build_export_row(value, job))
+                ready.append(build_export_row(value, job, rules))
         if not ready:
             raise ValueError('Немає записів із повною категорією та підкатегорією для імпорту')
         slug = re.sub(r'[^A-Za-z0-9_-]', '-', f"{job['manufacturer']}-{job['model']}-{job['year'] or 'all'}")[:85]
@@ -726,11 +722,14 @@ class MainWindow:
         self.status = tk.StringVar(value='Готово до роботи')
         self.statistics = tk.StringVar(value='0 записів  ·  0 з ціною  ·  0 OEM')
         self._style()
+        self.data_directory = DATA_DIR
+        self.studio = Studio(self, connect_db)
         self._draw()
         self.clipboard_support = install_clipboard_support(root)
         self._load_last_job()
         self._load_vehicles()
         self._load_catalogues()
+        self.studio.show('overview')
         self.root.after(150, self._poll)
 
     def _style(self):
@@ -760,13 +759,13 @@ class MainWindow:
         Important actions live outside the center pane so they stay reachable
         even at the minimum window size and under Windows display scaling.
         """
-        top = ttk.Frame(self.root, style='Dark.TFrame', padding=(18, 10, 18, 7))
+        top = ttk.Frame(self.studio.workflow, style='Dark.TFrame', padding=(18, 10, 18, 7))
         top.pack(fill='x')
         ttk.Label(top, text='CarPot  /  Local Aleto', style='Title.TLabel').pack(side='left')
         tk.Label(top, text='Власна база автомобілів і запчастин', bg=DARK, fg=MUTED,
                  font=('Segoe UI', 10)).pack(side='right')
 
-        garage = ttk.Frame(self.root, style='Panel.TFrame', padding=(10, 7))
+        garage = ttk.Frame(self.studio.workflow, style='Panel.TFrame', padding=(10, 7))
         garage.pack(fill='x', padx=14, pady=(0, 5))
         ttk.Label(garage, text='Мої автомобілі', style='Header.TLabel').pack(side='left', padx=(0, 8))
         self.vehicle_box = ttk.Combobox(garage, state='readonly', style='Dark.TCombobox', width=23)
@@ -780,10 +779,10 @@ class MainWindow:
                    style='Accent.TButton').pack(side='left', padx=(4, 0))
 
         self.vehicle_details = tk.StringVar(value='Додайте авто через VIN або виберіть з каталогу CarPot')
-        tk.Label(self.root, textvariable=self.vehicle_details, bg=DARK, fg=MUTED,
+        tk.Label(self.studio.workflow, textvariable=self.vehicle_details, bg=DARK, fg=MUTED,
                  anchor='w', font=('Segoe UI', 9)).pack(fill='x', padx=20, pady=(0, 5))
 
-        archives = ttk.Frame(self.root, style='Panel.TFrame', padding=(10, 5))
+        archives = ttk.Frame(self.studio.workflow, style='Panel.TFrame', padding=(10, 5))
         archives.pack(fill='x', padx=14, pady=(0, 6))
         ttk.Label(archives, text='Зібрані каталоги моделей', style='Dark.TLabel').pack(side='left', padx=(0, 8))
         self.archive_box = ttk.Combobox(archives, state='readonly', style='Dark.TCombobox')
@@ -792,7 +791,7 @@ class MainWindow:
         ttk.Button(archives, text='Імпорт старої SQLite', command=self._import_database,
                    style='Quiet.TButton').pack(side='right', padx=(10, 0))
 
-        center = ttk.Frame(self.root, style='Dark.TFrame', padding=(14, 0, 14, 7))
+        center = ttk.Frame(self.studio.workflow, style='Dark.TFrame', padding=(14, 0, 14, 7))
         # Pack the center LAST so fixed footer and actions reserve their space.
         left = ttk.Frame(center, style='Panel.TFrame', padding=12, width=355)
         left.pack(side='left', fill='y', padx=(0, 10))
@@ -905,7 +904,7 @@ class MainWindow:
                    style='Quiet.TButton').pack(side='right')
 
         # Fixed action bar: never clipped by the vehicle form or long logs.
-        actions = ttk.Frame(self.root, style='Panel.TFrame', padding=(12, 8))
+        actions = ttk.Frame(self.studio.workflow, style='Panel.TFrame', padding=(12, 8))
         ttk.Label(actions, text='3  Дії', style='Header.TLabel').pack(side='left', padx=(0, 8))
         self.start_btn = ttk.Button(actions, text='▶ Почати парсинг', command=self.start,
                                     style='Accent.TButton')
@@ -929,7 +928,7 @@ class MainWindow:
         self.pause_btn.state(['disabled'])
         self.cancel_btn.state(['disabled'])
 
-        bottom = ttk.Frame(self.root, style='Panel.TFrame', padding=(12, 7))
+        bottom = ttk.Frame(self.studio.workflow, style='Panel.TFrame', padding=(12, 7))
         bottom.pack(side='bottom', fill='x', padx=14, pady=(0, 10))
         actions.pack(side='bottom', fill='x', padx=14, pady=(0, 5))
         center.pack(side='top', fill='both', expand=True)
@@ -1096,7 +1095,10 @@ class MainWindow:
                                               datetime.now(timezone.utc).isoformat(), vehicle_id)).lastrowid
                         con.execute('INSERT INTO pages(job_id,url) VALUES (?,?)', (job_id, url))
                         self.events.put(('log', f'Нове завдання #{job_id}'))
-                    con.commit()
+                    with con:
+                        con.execute("UPDATE collection_runs SET status='interrupted',finished_at=? WHERE job_id=? AND status='running'",
+                                    (studio_store.now(),job_id))
+                        run_id = studio_store.run_start(con,job_id,update_prices)
                     self.events.put(('job', job_id))
                     source = SourceClient(self.stop)
                     hit_page_limit = False
@@ -1120,6 +1122,7 @@ class MainWindow:
                                 con.execute(
                                     "UPDATE pages SET status='failed', errors=1 "
                                     "WHERE job_id=? AND url=?", (job_id, page_url))
+                                con.execute('UPDATE collection_runs SET processed=processed+1,errors=errors+1 WHERE id=?',(run_id,))
                             self.events.put(('log', 'Пропущено пошкоджену сторінку: '
                                                     + urlsplit(page_url).path + ' · '
                                                     + str(decoding_error)[:90]))
@@ -1151,6 +1154,7 @@ class MainWindow:
                                     con.execute('INSERT OR IGNORE INTO pages(job_id,url) VALUES (?,?)', (job_id, link))
                             con.execute('UPDATE pages SET status=?, errors=? WHERE job_id=? AND url=?',
                                         ('done', errors, job_id, page_url))
+                            con.execute('UPDATE collection_runs SET processed=processed+1,errors=errors+? WHERE id=?',(errors,run_id))
                         stats = job_stats(con, job_id)
                         self.events.put(('stats', stats))
                         self.events.put(('log', f'{cards} карток; {len(records)} записів; '
@@ -1170,6 +1174,7 @@ class MainWindow:
                             status = 'limited' if hit_page_limit or pending else ('partial' if faults else 'completed')
                             error = 'Деякі сторінки або записи потребують перевірки' if status == 'partial' else ''
                         con.execute('UPDATE jobs SET status=?,error=? WHERE id=?', (status, error, job_id))
+                        studio_store.run_finish(con,run_id,status)
                     self.events.put(('status', 'Збір: ' + JOB_STATUS.get(status, status)))
                 finally:
                     con.close()
@@ -1178,6 +1183,8 @@ class MainWindow:
                 if 'job_id' in locals():
                     with closing(connect_db()) as db, db:
                         db.execute('UPDATE jobs SET status=? WHERE id=?', (status, job_id))
+                        if 'run_id' in locals():
+                            studio_store.run_finish(db,run_id,status)
                 self.events.put(('status', JOB_STATUS[status]))
             except Exception as exc:
                 self.events.put(('error', str(exc)))
@@ -1186,6 +1193,8 @@ class MainWindow:
                     with closing(connect_db()) as con, con:
                         if 'job_id' in locals():
                             con.execute('UPDATE jobs SET status=?,error=? WHERE id=?', ('failed', str(exc)[:300], job_id))
+                        if 'run_id' in locals():
+                            studio_store.run_finish(con,run_id,'failed')
                 except Exception:
                     pass
             finally:
@@ -1504,6 +1513,99 @@ class MainWindow:
                 self.events.put(('busy', False))
         threading.Thread(target=task, daemon=True).start()
 
+    def compare_catalogue(self):
+        if self.busy:
+            return
+        if not self.job_id:
+            messagebox.showinfo(APP_NAME, 'Спочатку виберіть збережений каталог')
+            return
+        credentials = self._staging_credentials()
+        if credentials is False:
+            return
+        job_id = self.job_id
+        self._set_busy(True)
+        self.status.set('Завантаження каталогу CarPot…')
+
+        def work():
+            try:
+                if credentials:
+                    self.catalogue_client.login(*credentials)
+                with closing(connect_db()) as db:
+                    result = comparison.compare(db,self.catalogue_client,job_id,
+                                                lambda value:self.events.put(('status',value)))
+                self.events.put(('compared',result))
+            except Exception as error:
+                self.events.put(('error',str(error)))
+            finally:
+                self.events.put(('busy',False))
+        threading.Thread(target=work,daemon=True).start()
+
+    def _staging_credentials(self):
+        if self.catalogue_client.connected:
+            return None
+        email = simpledialog.askstring('Warehouse Staging', 'Електронна пошта', parent=self.root)
+        if not email:
+            return False
+        password = simpledialog.askstring('Warehouse Staging', 'Пароль', show='*', parent=self.root)
+        return (email,password) if password else False
+
+    def sync_prices(self):
+        if self.busy:
+            return
+        if not self.job_id:
+            messagebox.showinfo(APP_NAME, 'Спочатку виберіть збережений каталог')
+            return
+        credentials = self._staging_credentials()
+        if credentials is False:
+            return
+        job_id = self.job_id
+        self._set_busy(True)
+        self.status.set('Підготовка цінового Preview…')
+
+        def work():
+            try:
+                if credentials:
+                    self.catalogue_client.login(*credentials)
+                with closing(connect_db()) as db:
+                    rules = dict(db.execute('SELECT original,canonical FROM name_rules'))
+                    batches, skipped = price_sync.batch_rows(db,job_id,lambda rec,job:build_export_row(rec,job,rules),CSV_COLUMNS)
+                    reviewed = price_sync.preview(db,self.catalogue_client,job_id,batches,
+                                                 lambda value:self.events.put(('status',value)))
+                self.events.put(('price_preview',(reviewed,skipped)))
+            except Exception as error:
+                self.events.put(('error',str(error)))
+                self.events.put(('busy',False))
+
+        threading.Thread(target=work,daemon=True).start()
+
+    def _confirm_prices(self, reviewed, skipped):
+        if not reviewed:
+            self.status.set('Усі вибрані пакети вже застосовано')
+            self._set_busy(False)
+            return
+        new = sum(report['counts']['prices']['inserted'] for _,_,report in reviewed)
+        unchanged = sum(report['counts']['prices']['unchanged'] for _,_,report in reviewed)
+        skipped += sum(report['skipped_rows'] for _,_,report in reviewed)
+        if not messagebox.askyesno('Ціновий Preview · Warehouse Staging',
+                                   f'Пакетів: {len(reviewed)}. Нових спостережень: {new}. Уже збережено: {unchanged}. '
+                                   f'Пропущено вхідних записів: {skipped}. Застосувати погоджені ціни?'):
+            self.status.set('Preview збережено. Публікацію скасовано.')
+            self._set_busy(False)
+            return
+
+        def work():
+            try:
+                with closing(connect_db()) as db:
+                    price_sync.apply(db,self.catalogue_client,reviewed,
+                                     lambda value:self.events.put(('status',value)))
+                self.events.put(('status', 'Ціни застосовано у Warehouse Staging'))
+            except Exception as error:
+                self.events.put(('error',str(error)))
+            finally:
+                self.events.put(('busy',False))
+
+        threading.Thread(target=work,daemon=True).start()
+
     def open_carpot(self):
         webbrowser.open(CARPOT_URL)
         if self.export_files:
@@ -1526,6 +1628,12 @@ class MainWindow:
                     self._set_busy(payload)
                     if not payload:
                         self._load_catalogues()
+                        if self.studio.active in ('overview','history','sync'):
+                            self.studio.show(self.studio.active)
+                elif action == 'compared':
+                    self.studio.comparison_result(payload)
+                elif action == 'price_preview':
+                    self._confirm_prices(*payload)
                 elif action == 'candidates':
                     self.candidate_box['values'] = payload
                     if payload:
@@ -1587,8 +1695,16 @@ class MainWindow:
 
 
 def main():
-    if SEED_DB.is_file():
-        local_store.install_seed(SEED_DB, DB_PATH)
+    if not DB_PATH.exists():
+        previous = DATA_DIR.with_name('LocalAleto-v1.1') / DB_PATH.name
+        if previous.is_file():
+            with tempfile.TemporaryDirectory() as directory:
+                snapshot = Path(directory) / DB_PATH.name
+                with closing(sqlite3.connect(previous.resolve().as_uri() + '?mode=ro', uri=True)) as old, closing(sqlite3.connect(snapshot)) as copy:
+                    old.backup(copy)
+                local_store.install_seed(snapshot, DB_PATH)
+        elif SEED_DB.is_file():
+            local_store.install_seed(SEED_DB, DB_PATH)
     root = tk.Tk()
     MainWindow(root)
     root.mainloop()

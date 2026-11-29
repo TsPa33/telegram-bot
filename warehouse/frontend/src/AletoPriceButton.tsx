@@ -28,7 +28,7 @@ export default function AletoPriceButton({part,vehicle,onSaved,inline=false}:{pa
   if(guard.current||!allowed||!part.id)return;
   guard.current=true;const n=++sequence.current;
   visible.current=true;setOpen(true);setBusy(true);setError('');setData(null);
-  try{const r=await api('/parts/'+encodeURIComponent(String(part.id))+'/market-reference','POST',{individual:true});if(sequence.current===n)setData(r);}
+  try{const r=await api('/parts/'+encodeURIComponent(String(part.id))+'/market-reference','POST',{individual:false});if(sequence.current===n)setData(r);}
   catch(e){if(sequence.current===n)setError(e instanceof Error?e.message:'Не вдалося перевірити ціни');}
   finally{if(sequence.current===n){guard.current=false;setBusy(false);}}
  }

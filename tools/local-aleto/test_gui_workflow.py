@@ -23,6 +23,7 @@ class GUIWorkflowTest(TestCase):
                 try:
                     root.geometry('980x660+0+0')
                     gui = app.MainWindow(root)
+                    gui.studio.show("workflow")
                     root.update()
                     self.assertFalse(gui.candidate_panel.winfo_ismapped())
                     for widget in (gui.start_btn, gui.export_btn, gui.upload_btn,
