@@ -124,6 +124,23 @@ _ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii"
 _SERIES = re.compile(r"(?:(\d+)\s*(?:series|серія|er)|(?:series|серія)\s*(\d+))\b", re.I)
 
 
+def model_generation_label(label):
+    """Parse explicit generation labels without stripping ordinary model digits."""
+    prefix, _, tail = label.rpartition(" ")
+    if prefix and tail in _ROMAN:
+        return prefix, _ROMAN[tail]
+    # Joined Roman ordinals on alphanumeric model names, e.g. XC90II.
+    joined = re.fullmatch(r"([a-z]+[ -]?\d+)([ivx]+)", label)
+    if joined and joined[2] in _ROMAN:
+        return joined[1], _ROMAN[joined[2]]
+    # Numeric suffixes are ambiguous in general. Limit this form to reviewed
+    # model families; never turn BMW 320 into 32 generation 0.
+    numeric = re.fullmatch(r"(xc(?:60|90))\s+([1-9]|10)", label)
+    if numeric:
+        return numeric[1], numeric[2]
+    return label, None
+
+
 def model_parts(value):
     text = str(value or "").strip().casefold()
     parenthetical = re.findall(r"\(([^()]*)\)", text)
@@ -132,11 +149,11 @@ def model_parts(value):
     if series or label.isdecimal():
         name = next(filter(None, series.groups())) if series else label
         return name, {key(part) for group in parenthetical for part in re.split(r"[/,]", group)}, ("", name)
-    prefix, _, tail = label.rpartition(" ")
-    generations = {key(part) for group in parenthetical for part in re.split(r"[/,]", group)}
-    if prefix and tail in _ROMAN:
-        label = prefix
-        generations.add(_ROMAN[tail])
+    label, ordinal = model_generation_label(label)
+    generations = {_ROMAN.get(key(part), key(part)) for group in parenthetical
+                   for part in re.split(r"[/,]", group) if key(part)}
+    if ordinal:
+        generations.add(ordinal)
     identifier = re.fullmatch(r"([a-z]+)[ -]?(\d+)", label)
     return key(label), generations, identifier.groups() if identifier else None
 
@@ -145,9 +162,9 @@ def model_relation(left, right):
     a, a_generations, a_id = model_parts(left)
     b, b_generations, b_id = model_parts(right)
     if a and a == b:
-        ordinals = [re.sub(r"\([^()]*\)", "", str(v)).strip().casefold().rpartition(" ")[2]
+        ordinals = [model_generation_label(re.sub(r"\([^()]*\)", "", str(v)).strip().casefold())[1]
                     for v in (left, right)]
-        if all(ordinal in _ROMAN for ordinal in ordinals) and ordinals[0] != ordinals[1]:
+        if all(ordinals) and ordinals[0] != ordinals[1]:
             return "mismatch"
         if a_generations and b_generations and a_generations.isdisjoint(b_generations):
             if all(_platform_relation(value, b_generations) == "mismatch" for value in a_generations):
