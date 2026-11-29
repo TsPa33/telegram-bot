@@ -48,6 +48,60 @@ class CatalogueClient:
             raise ValueError('Відповідь Warehouse перевищує ліміт')
         return json.loads(raw)
 
+    def _catalogue_write(self, endpoint, *, raw=None, data=None, filename=None):
+        """Authenticated staging-only catalogue import. Never writes stock."""
+        if not self.connected:
+            raise ValueError('Увійдіть до Warehouse Staging')
+        csrf = next((c.value for c in self.cookies
+                     if c.name == 'warehouse_csrf' and not c.is_expired()), None)
+        if not csrf:
+            raise ValueError('Відсутній CSRF-токен. Увійдіть повторно.')
+        from urllib.parse import quote, unquote
+        headers = {'Accept': 'application/json', 'X-Warehouse-Client': '5',
+                   'X-CSRF-Token': unquote(csrf)}
+        if raw is not None:
+            if not filename or len(raw) > 8 * 1024 * 1024:
+                raise ValueError('Некоректний розмір або назва пакета')
+            headers['Content-Type'] = 'application/octet-stream'
+            headers['X-Catalogue-Filename'] = quote(filename, safe='')
+            body = raw
+        else:
+            headers['Content-Type'] = 'application/json'
+            body = json.dumps(data).encode('utf-8')
+        try:
+            with self.opener.open(Request(BASE + endpoint, data=body, headers=headers,
+                                          method='POST'), timeout=30) as response:
+                result = response.read(MAX_RESPONSE + 1)
+        except HTTPError as error:
+            if error.code == 401:
+                self.cookies.clear()
+            raise ValueError(f'Імпорт Warehouse: HTTP {error.code}') from None
+        if len(result) > MAX_RESPONSE:
+            raise ValueError('Відповідь імпорту перевищує ліміт')
+        return json.loads(result)
+
+    @staticmethod
+    def _job_endpoint(job_id):
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,36}', str(job_id)):
+            raise ValueError('Некоректний ID імпорту')
+        return '/catalogue/admin/jobs/' + str(job_id)
+
+    def upload_catalogue(self, raw, filename):
+        return self._catalogue_write('/catalogue/admin/jobs', raw=raw, filename=filename)
+
+    def preview_catalogue(self, job_id):
+        return self._catalogue_write(self._job_endpoint(job_id) + '/preview',
+                                     data={'resolutions': {}})
+
+    def catalogue_job(self, job_id):
+        return self._request(self._job_endpoint(job_id))
+
+    def apply_catalogue(self, job_id, preview_token, *, confirm=False):
+        if confirm is not True or not re.fullmatch(r'[a-f0-9]{64}', str(preview_token)):
+            raise ValueError('Потрібне явне підтвердження перевіреного імпорту')
+        return self._catalogue_write(self._job_endpoint(job_id) + '/apply',
+                                     data={'preview_token': preview_token, 'confirm': True})
+
     def login(self, email, password):
         result = self._request('/auth/login', data={'email': email, 'password': password})
         if not self.connected or result.get('user', {}).get('must_change_password'):
