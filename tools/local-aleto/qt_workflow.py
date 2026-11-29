@@ -19,18 +19,88 @@ OPERATIONS = {
     'catalogue': 'Доповнити каталог',
     'all': 'Синхронізувати все',
 }
-TYPES = (
-    (r'\b(?:фара|headlamp|headlight)\b', 'Фара', 'Електрика', 'Освітлення'),
-    (r'\b(?:дзеркало|mirror)\b', 'Дзеркало', 'Кузов', 'Дзеркала'),
-    (r'\b(?:бампер|bumper)\b', 'Бампер', 'Кузов', 'Бампери'),
-    (r'\b(?:крило|крыло|fender)\b', 'Крило', 'Кузов', 'Крила'),
-    (r'\b(?:двері|дверь|door)\b', 'Двері', 'Кузов', 'Двері'),
-    (r'\b(?:акумулятор|battery)\b', 'Акумулятор', 'Електрика', 'Акумулятори'),
-    (r'\b(?:блок керування двигуном|ecu)\b', 'Блок керування двигуном', 'Двигун', 'Електроніка двигуна'),
-    (r'\b(?:радіатор|радиатор|radiator)\b', 'Радіатор', 'Охолодження', 'Радіатори'),
-    (r'\b(?:супорт|суппорт|caliper)\b', 'Гальмівний супорт', 'Гальмівна система', 'Супорти'),
-    (r'\b(?:амортизатор|shock absorber)\b', 'Амортизатор', 'Підвіска', 'Амортизатори'),
-)
+# Match the component at the start of a title. "Кронштейн фари" is a
+# bracket, even though it mentions a headlight.
+TYPE_GROUPS = {
+    'Освітлення': (
+        ('Передні фари','Фара',r'фара|headlamp|headlight'),
+        ('Протитуманні фари','Протитуманна фара',r'протитуманна фара|противотуманная фара|fog lamp'),
+        ('Задні ліхтарі','Задній ліхтар',r'задній ліхтар|задний фонарь|tail lamp'),
+        ('Внутрішнє освітлення','Плафон',r'плафон'),
+    ),
+    'Кузов та зовнішні деталі': (
+        ('Дзеркала','Дзеркало',r'дзеркало|зеркало|mirror'),
+        ('Капот і бампери','Бампер',r'бампер|bumper'),
+        ('Капот і бампери','Капот',r'капот|hood|bonnet'),
+        ('Двері та крила','Крило',r'крило|крыло|fender'),
+        ('Двері та крила','Двері',r'двері|дверь|door(?! (?:handle|trim|panel))'),
+        ('Двері та крила','Ручка дверей',r'ручка дверей|ручка двери|door handle'),
+        ('Двері та крила','Склопідіймач',r'склопідіймач|склопідйомник|стеклоподъемник|стеклоподъёмник'),
+        ('Замки та механізми','Замок дверей',r'замок дверей|замок двери'),
+        ('Скло та ущільнювачі','Лобове скло',r'лобове скло|лобовое стекло|windscreen|windshield'),
+        ('Скло та ущільнювачі','Скло дверей',r'скло дверей|стекло двери'),
+    ),
+    'Салон та інтер’єр': (
+        ('Оздоблення салону','Обшивка дверей',r'обшивка дверей|обшивка двери|door trim panel'),
+        ('Оздоблення салону','Обшивка стелі',r'обшивка стелі|обшивка потолка'),
+        ('Оздоблення салону','Накладка центральної консолі',r'накладка центральн\w+ консол[іи]'),
+        ('Сидіння','Сидіння',r'сидіння|сиденье|seat(?! (?:belt|motor))'),
+        ('Сидіння','Підголівник',r'підголівник|подголовник|headrest'),
+        ('Аудіосистема','Динамік',r'динамік|динамик|speaker'),
+        ('Мультимедіа','Дисплей мультимедіа',r'монітор|монитор|дисплей мультимедіа'),
+    ),
+    'Електрика та електроніка': (
+        ('Стартери та генератори','Стартер',r'стартер|starter'),
+        ('Стартери та генератори','Генератор',r'генератор|alternator'),
+        ('Проводка та живлення','Акумулятор',r'акумулятор|аккумулятор|battery'),
+        ('Проводка та живлення','Джгут проводки',r'проводка|джгут проводки|жгут проводки|wiring harness'),
+        ('Блоки керування та датчики','Датчик паркування',r'парктронік|парктроник|датчик паркування|датчик парковки'),
+        ('Блоки керування та датчики','Датчик сліпих зон',r'датчик сліпих зон|датчик слепых зон|blind spot sensor'),
+        ('Блоки керування та датчики','Камера заднього огляду',r'камера заднього огляду|камера заднего вида|rear view camera'),
+        ('Реле та запобіжники','Блок запобіжників',r'блок запобіжників|блок предохранителей|fuse box'),
+    ),
+    'Двигун та його системи': (
+        ('Електроніка двигуна','Блок керування двигуном',r'блок керування двигуном|ecu'),
+        ('Система охолодження','Радіатор',r'радіатор|радиатор|radiator'),
+        ('Система охолодження','Термостат',r'термостат|thermostat'),
+        ('Паливна система','Паливна форсунка',r'форсунка паливна|топливная форсунка|fuel injector'),
+        ('Впускна та випускна системи','Турбокомпресор',r'турбіна|турбина|турбокомпресор|turbocharger'),
+        ('Впускна та випускна системи','Інтеркулер',r'інтеркулер|интеркулер|intercooler'),
+        ('Впускна та випускна системи','Каталізатор',r'каталізатор|катализатор|catalyst'),
+        ('Впускна та випускна системи','Лямбда-зонд',r'лямбда[- ]зонд|oxygen sensor'),
+    ),
+    'Підвіска та ходова частина': (
+        ('Амортизатори та пружини','Амортизатор',r'амортизатор|shock absorber'),
+        ('Маточини та підшипники','Маточина',r'маточина|ступица|wheel hub'),
+        ('Деталі підвіски','Підрамник',r'підрамник|подрамник|subframe'),
+        ('Деталі підвіски','Важіль підвіски',r'важіль підвіски|рычаг подвески|control arm'),
+    ),
+    'Кермове управління': (
+        ('Кермовий механізм','Кермова рейка',r'кермова рейка|рулевая рейка|steering rack'),
+        ('Кермовий механізм','Кермове колесо',r'кермо|руль|рулевое колесо|steering wheel'),
+    ),
+    'Гальмівна система': (
+        ('Гальмівні супорти','Гальмівний супорт',r'супорт|суппорт|caliper'),
+        ('Гальмівні диски та колодки','Гальмівний диск',r'гальмівний диск|тормозной диск|диск тормозной|brake disc'),
+        ('Гальмівні диски та колодки','Гальмівні колодки',r'гальмівні колодки|тормозные колодки|brake pads'),
+        ('ABS та електроніка гальм','Блок ABS',r'блок abs|насос abs|abs pump'),
+    ),
+    'Кліматична система': (
+        ('Кондиціонер','Компресор кондиціонера',r'компресор кондиціонера|компрессор кондиционера|ac compressor'),
+        ('Опалення','Вентилятор обігрівача',r'вентилятор пічки|вентилятор печки|heater blower'),
+    ),
+    'Системи безпеки': (
+        ('Подушки безпеки','Подушка безпеки',r'подушка безпеки|подушка безопасности|airbag'),
+        ('Ремені безпеки','Ремінь безпеки',r'ремінь безпеки|ремень безопасности|seat belt'),
+    ),
+    'Трансмісія та привід': (
+        ('Коробка передач','Автоматична коробка передач',r'акпп|автоматична коробка передач|automatic transmission'),
+        ('Привід коліс','Піввісь',r'піввісь|полуось|drive axle'),
+        ('Карданна передача','Карданний вал',r'карданний вал|карданный вал|propeller shaft'),
+    ),
+}
+TYPES = [(re.compile(r'^(?:'+pattern+r')(?=\W|$)'),name,category,subcategory)
+         for category,items in TYPE_GROUPS.items() for subcategory,name,pattern in items]
 SIDE = ((r'\b(?:лів\w*|лев\w*|left|lh)\b', 'ліва'), (r'\b(?:прав\w*|right|rh)\b', 'права'))
 POSITION = ((r'\b(?:передн\w*|front)\b', 'передня'), (r'\b(?:задн\w*|rear)\b', 'задня'))
 
@@ -47,11 +117,15 @@ def prepare(db):
             payload TEXT NOT NULL, issue TEXT NOT NULL,
             PRIMARY KEY(job_id,article,payload)
         );
+        CREATE TABLE IF NOT EXISTS qt_compare_review (
+            job_id INTEGER NOT NULL REFERENCES jobs(id), type_name TEXT NOT NULL,
+            PRIMARY KEY(job_id,type_name)
+        );
     """)
 
 
 def ensure_schema(db):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='qt_review'").fetchone():
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='qt_compare_review'").fetchone():
         prepare(db)
 
 
@@ -114,10 +188,7 @@ def classify(record, rules):
     name = value['part_name']
     value['part_name'] = normalize(name, rules)
     key = rule_key(value['part_name'])
-    matches = [item[1:] for item in TYPES if re.search(item[0], key)]
-    # A known multiword component owns its more generic trailing word.
-    if key.startswith('обшивка дверей'):
-        matches = [('Обшивка дверей','Салон','Обшивки дверей')]
+    matches = [item[1:] for item in TYPES if item[0].match(key)]
     issues = []
     if len(matches) == 1:
         canonical, category, subcategory = matches[0]
@@ -152,8 +223,11 @@ def optimize(db, job_id):
         newest = group[0][0]['observed_at']
         latest = [(value,issues) for value,issues in group if value['observed_at'] == newest]
         # Evaluate current conflicts without overwriting any historical OEM or price.
-        identity = ('oem','price_uah','price_usd','side','position','source_url','condition','part_name')
+        identity = ('oem','price_uah','price_usd','side','position','source_url','condition')
         conflicts = [field for field in identity if len({value.get(field) for value,_ in latest if value.get(field)}) > 1]
+        names = {rule_key(value['canonical_type'] or value['part_name']) for value,_ in latest}
+        if len(names)>1:
+            conflicts.append('тип або назва')
         distinct = set()
         for value, issues in group:
             key = json_text({k:v for k,v in value.items() if k not in ('source_page',)})
@@ -170,6 +244,7 @@ def optimize(db, job_id):
                 "SELECT 1 FROM collection_runs WHERE job_id=? AND status='running'", (job_id,)).fetchone():
             raise ValueError('Дочекайтеся завершення збору цього каталогу та повторіть оптимізацію.')
         db.execute('DELETE FROM qt_review WHERE job_id=?',(job_id,))
+        db.execute('DELETE FROM qt_compare_review WHERE job_id=?',(job_id,))
         db.executemany('INSERT INTO qt_review VALUES (?,?,?,?)',outputs)
         db.execute('INSERT OR REPLACE INTO qt_optimization VALUES (?,?,?,?,?,?,?,NULL)',
                    (job_id,before,now(),len(observations),len(groups),duplicates,review))
@@ -183,12 +258,14 @@ def import_batches(db, job_id, profile):
         raise ValueError('Спочатку оптимізуйте завершений каталог.')
     if not optimized['compared_at']:
         raise ValueError('Спочатку порівняйте каталог із CarPot.')
+    ambiguous = {row[0] for row in db.execute('SELECT type_name FROM qt_compare_review WHERE job_id=?',(job_id,))}
     rows = db.execute('SELECT article,payload,issue FROM qt_review WHERE job_id=? ORDER BY article,payload',(job_id,))
     grouped = defaultdict(list)
     withheld = set()
     for article,payload,issue in rows:
         record = json.loads(payload)
-        if 'Суперечливі дані:' in issue or (issue and profile in ('catalogue','all')):
+        uncertain = issue or rule_key(record['canonical_type']) in ambiguous
+        if 'Суперечливі дані:' in issue or (uncertain and profile in ('catalogue','all')):
             withheld.add(article)
             continue
         if (profile == 'prices' and not (record['price_uah'] or record['price_usd'])) or (profile == 'oem' and not record['oem']):

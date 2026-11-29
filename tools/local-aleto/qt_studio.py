@@ -607,13 +607,20 @@ class Studio(QMainWindow):
                         errors.append(f'#{job}: потрібна актуальна оптимізація')
                         continue
                     try:
-                        report = comparison.compare(db,self.client,job,self.notify)
+                        report = comparison.compare(db,self.client,job,self.notify,optimized=True)
                     except ValueError as error:
                         errors.append(f'#{job}: {error}')
                         continue
                     with db:
-                        db.execute('UPDATE qt_optimization SET compared_at=? WHERE job_id=? AND input_revision=?',
-                                   (now(),job,optimized[0]))
+                        db.execute('BEGIN IMMEDIATE')
+                        current = db.execute('SELECT input_revision FROM qt_optimization WHERE job_id=?',(job,)).fetchone()
+                        if not current or optimized[0] != current[0] or optimized[0] != workflow.revision(db,job):
+                            errors.append(f'#{job}: каталог оновився, повторіть порівняння')
+                            continue
+                        db.execute('DELETE FROM qt_compare_review WHERE job_id=?',(job,))
+                        db.executemany('INSERT INTO qt_compare_review VALUES (?,?)',
+                                       ((job,name) for name in report['ambiguous_types']))
+                        db.execute('UPDATE qt_optimization SET compared_at=? WHERE job_id=?',(now(),job))
                     result[job] = report
             return result,errors
         self.task('Порівняння з каталогом CarPot…',run,self.comparison_result)
