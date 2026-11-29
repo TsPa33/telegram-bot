@@ -816,3 +816,88 @@ def test_master_fallback_keeps_explicit_oracle_snapshot_and_identity_guards(logg
     car = r.json()
     assert car["dismantling_v3"]["oracle_vehicle_identity"]["parts_graph_verified"] is False
     assert car["dismantling_v3"]["master_intake"]["created"] > 0
+
+
+def test_compact_generation_labels_do_not_merge_other_models():
+    from app.services.vin_resolution_policy import model_parts, model_relation
+    for value in ('XC90II', 'XC90 II', 'XC90 2', 'XC90 (II)'):
+        model, generations, _ = model_parts(value)
+        assert model == 'xc90'
+        assert '2' in generations
+    assert model_relation('XC90II', 'XC90 I') == 'mismatch'
+    assert model_relation('XC90 2', 'XC90 1') == 'mismatch'
+    assert model_relation('XC90II', 'XC90 II') == 'compatible'
+    assert model_relation('XC90II', 'XC60II') == 'mismatch'
+    assert model_parts('320')[0] == '320'
+    assert model_parts('X30')[0] == 'x30'
+
+
+def test_scoped_generation_from_verified_family_not_reference_year(monkeypatch):
+    from types import SimpleNamespace
+    from app.services import master_parts_managed
+    from app.services.dismantling_catalog import _scope_identity, _matches_scope
+    from app.services.catalogue_format import digest
+    monkeypatch.setattr(master_parts_managed, 'enabled', lambda: True)
+    payload = dict(kind='passenger', manufacturer_id=120, model_id=13084,
+                   car_id=107555, source_snapshot_sha='a'*64)
+    saved = dict(payload=payload, sha256=digest(payload),
+                 vehicle_basis=dict(manufacturer='VOLVO', model='XC90', year=2017))
+    vehicle = SimpleNamespace(manufacturer='VOLVO', model='XC90', generation='', year=2017,
+                              dismantling_v3={'unified_catalogue': saved})
+    assert '2' in _scope_identity(vehicle)[2]
+    assert _matches_scope([dict(manufacturer='Volvo', model='XC90II', generation='2')], vehicle)
+    assert not _matches_scope([dict(manufacturer='Volvo', model='XC90 I', generation='1')], vehicle)
+    saved['sha256'] = 'bad'
+    assert not _scope_identity(vehicle)[2]
+    assert not _matches_scope([dict(manufacturer='Volvo', model='XC90', generation='II')], vehicle)
+
+
+def test_local_price_reference_flag_does_not_enable_full_market_workflow(monkeypatch):
+    from fastapi import HTTPException
+    from app.api.pricing import require_market_reference, require_stored_price_reference
+    monkeypatch.setenv('WAREHOUSE_MARKET_REFERENCE_ENABLED','false')
+    monkeypatch.setenv('WAREHOUSE_STORED_PRICE_REFERENCE_ENABLED','true')
+    require_stored_price_reference()
+    with pytest.raises(HTTPException):
+        require_market_reference()
+    monkeypatch.setenv('WAREHOUSE_STORED_PRICE_REFERENCE_ENABLED','false')
+    with pytest.raises(HTTPException):
+        require_stored_price_reference()
+
+
+def test_price_aliases_reject_explicit_generation_conflict():
+    from app.services.price_guidance import price_model_differences, price_model_labels
+    assert 'xc90ii' in price_model_labels('XC90')
+    assert price_model_differences('XC90 II','XC90II') == []
+    assert price_model_differences('XC90II','XC90 I') is None
+    assert price_model_differences('XC90','XC90 II')
+    assert price_model_differences('XC90','XC60') is None
+    assert price_model_differences('XC90','XC90', 'II','I') is None
+
+
+def test_reviewed_platform_label_and_category_display_are_conservative():
+    from app.services.vin_resolution_policy import model_parts, model_relation
+    from app.services.dismantling_source_navigation import group_display_categories
+    assert model_parts('XC90 II 256')[0:2] == ('xc90', {'2'})
+    assert model_relation('XC90 (II)', 'XC90 I') == 'mismatch'
+    items = [dict(category='Двигун',subcategory='Стартер'),dict(category='Двигун та його системи',subcategory='Інше'),dict(category='Ходова частина',subcategory='Рульове')]
+    group_display_categories(items)
+    assert items[0] == dict(category='Двигун та його системи',subcategory='Стартер')
+    assert items[2]['category'] == 'Ходова частина'
+
+
+def test_source_receipt_diagnostic_preserves_stale_and_unbound_guards():
+    from types import SimpleNamespace
+    from app.services.dismantling_bulk import source_receipt_eligible, source_receipt_block_reason
+    from app.services.unified_catalogue import vehicle_basis
+    v=SimpleNamespace(manufacturer='Volvo',model='XC90 II',year=2016,engine='',fuel_type='',transmission='',ktype=None,archived=False,dismantling_v3={})
+    r=SimpleNamespace(id='r',source='carpot.catalogue.v1',part_id=None,received_at=None,included=True,status='pending',plan_v3={},catalog_key='car:107555:product:82')
+    payload=dict(car_id=107555,manufacturer_id=120,source_snapshot_sha='a'*64,categories=[dict(product_id=82,kind='part')])
+    v.dismantling_v3['unified_catalogue']=dict(payload=payload,vehicle_basis=vehicle_basis(v))
+    assert not source_receipt_eligible(v,r)
+    assert 'прив’язка' in source_receipt_block_reason(v,r)
+    v.dismantling_v3['catalogue_item_bindings']={'r':[dict(source_modification_id=107555,product_id=82,snapshot_sha='a'*64,manufacturer_id=120)]}
+    assert source_receipt_eligible(v,r)
+    v.year=2017
+    assert not source_receipt_eligible(v,r)
+    assert 'змінилися' in source_receipt_block_reason(v,r)

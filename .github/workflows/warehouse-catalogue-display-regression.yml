@@ -1,0 +1,56 @@
+name: Warehouse catalogue display focused regression
+on:
+  push:
+    branches: [fix/warehouse-catalogue-display-20261129]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: warehouse
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: warehouse_catalogue_display_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U warehouse -d warehouse_catalogue_display_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      WAREHOUSE_TEST_DATABASE_URL: postgresql+psycopg://warehouse:testonly@127.0.0.1:5432/warehouse_catalogue_display_test
+      WAREHOUSE_DATABASE_URL: postgresql+psycopg://warehouse:testonly@127.0.0.1:5432/warehouse_catalogue_display_test
+      WAREHOUSE_ENV: local
+      WAREHOUSE_CATALOGUE_WORKER_ENABLED: 'false'
+      WAREHOUSE_REGISTRATION_ENABLED: 'true'
+    defaults:
+      run:
+        working-directory: warehouse/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --require-hashes -r requirements.lock
+      - run: python -m pytest -q tests/test_stage13_vin_resolution.py tests/test_dismantling_plan_v3.py tests/test_market_check.py tests/test_catalogue_studio_profiles.py --maxfail=1
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: warehouse/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_WAREHOUSE_MARKET_REFERENCE_ENABLED: 'false'
+          VITE_WAREHOUSE_STORED_PRICE_REFERENCE_ENABLED: 'true'

@@ -61,20 +61,38 @@ def _scope_identity(vehicle):
 
     from app.services.master_parts_managed import enabled
     if enabled():
-        from app.services.dismantling_source_navigation import saved_identity
-        from app.services.master_parts_reconciliation import construction_reference
+        from app.services.master_parts_reconciliation import REFERENCE_PROFILES, pinned_identity
+        import json
         state = vehicle.dismantling_v3 or {}
-        saved = (state.get('unified_catalogue') or {}).get('vehicle_basis') or {}
-        # The stored model identity remains useful when other facts changed.
+        envelope = state.get('unified_catalogue') or {}
+        saved = envelope.get('vehicle_basis') or {}
+        saved_model, saved_generations, _ = model_parts(saved.get('model'))
+        # A checksum-validated, reviewed source model ID proves the family;
+        # a reference profile's model year is not a generation boundary.
+        # This inference is for model-scoped catalogue additions only, never
+        # exact OEM fitment or stock receipt authorization.
         if (saved.get('year') == vehicle.year
                 and normalized('manufacturer', saved.get('manufacturer')) == brand
-                and model_parts(saved.get('model'))[:2] == (model, generations)):
-            model_id = saved_identity(vehicle).get('model_id')
-            if model_id:
-                reference = construction_reference(vehicle, source_model_id=model_id)
-                if reference:
-                    return brand, model, {normalized('generation', value)
-                                          for value in reference['family']['generations']}
+                and saved_model == model):
+            try:
+                source = pinned_identity(envelope)
+            except (KeyError, TypeError, ValueError):
+                return brand, model, set()
+            families = []
+            for reference in json.loads(REFERENCE_PROFILES.read_text(encoding='utf-8')):
+                family = reference.get('family') or {}
+                if (source['kind'] != reference.get('profile', {}).get('kind')
+                        or source['model_id'] != family.get('oracle_model_id')
+                        or brand != normalized('manufacturer', family.get('manufacturer'))
+                        or model not in {model_parts(name)[0] for name in family.get('models', [])}
+                        or not reference.get('sources')):
+                    continue
+                values = {normalized('generation', value) for value in family.get('generations', [])}
+                values.discard(None)
+                if values and (not saved_generations or saved_generations & values):
+                    families.append(values)
+            if families and all(values == families[0] for values in families):
+                return brand, model, families[0]
     return brand, model, set()
 
 
