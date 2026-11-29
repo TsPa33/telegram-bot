@@ -58,3 +58,24 @@ def display_path(row, paths):
     if subcategory in undefined and len(path) > 1 and path[0] == category and path[1]:
         subcategory = path[1]
     return category, subcategory
+
+
+# Presentation-only grouping. Keep the original paths in reconciliation and
+# storage. Only collapse aliases if the corresponding full category is present.
+def group_display_categories(items):
+    aliases = {
+        'Кузов': 'Кузов та зовнішні деталі',
+        'Двигун': 'Двигун та його системи',
+        'Салон': 'Салон та інтер’єр',
+        'Інтер’єр / салон': 'Салон та інтер’єр',
+        'Салон та інтер\'єр': 'Салон та інтер’єр',
+        'Електрика': 'Електрика та електроніка',
+        'Трансмісія': 'Трансмісія та привід',
+        'Безпека': 'Системи безпеки',
+    }
+    groups = {item['category'] for item in items}
+    for item in items:
+        target = aliases.get(item['category'])
+        if target in groups:
+            item['category'] = target
+    return items

@@ -133,6 +133,10 @@ def model_generation_label(label):
     joined = re.fullmatch(r"([a-z]+[ -]?\d+)([ivx]+)", label)
     if joined and joined[2] in _ROMAN:
         return joined[1], _ROMAN[joined[2]]
+    # Explicit platform suffixes reviewed for these families.
+    platform = re.fullmatch(r"(xc90)\s+ii\s+256|(xc60)\s+ii\s+246", label)
+    if platform:
+        return next(filter(None, platform.groups())), "2"
     # Numeric suffixes are ambiguous in general. Limit this form to reviewed
     # model families; never turn BMW 320 into 32 generation 0.
     numeric = re.fullmatch(r"(xc(?:60|90))\s+([1-9]|10)", label)
@@ -165,6 +169,10 @@ def model_relation(left, right):
         ordinals = [model_generation_label(re.sub(r"\([^()]*\)", "", str(v)).strip().casefold())[1]
                     for v in (left, right)]
         if all(ordinals) and ordinals[0] != ordinals[1]:
+            return "mismatch"
+        explicit = {str(i) for i in range(1,11)}
+        a_ordinals, b_ordinals = a_generations & explicit, b_generations & explicit
+        if a_ordinals and b_ordinals and a_ordinals.isdisjoint(b_ordinals):
             return "mismatch"
         if a_generations and b_generations and a_generations.isdisjoint(b_generations):
             if all(_platform_relation(value, b_generations) == "mismatch" for value in a_generations):

@@ -873,3 +873,31 @@ def test_price_aliases_reject_explicit_generation_conflict():
     assert price_model_differences('XC90','XC90 II')
     assert price_model_differences('XC90','XC60') is None
     assert price_model_differences('XC90','XC90', 'II','I') is None
+
+
+def test_reviewed_platform_label_and_category_display_are_conservative():
+    from app.services.vin_resolution_policy import model_parts, model_relation
+    from app.services.dismantling_source_navigation import group_display_categories
+    assert model_parts('XC90 II 256')[0:2] == ('xc90', {'2'})
+    assert model_relation('XC90 (II)', 'XC90 I') == 'mismatch'
+    items = [dict(category='Двигун',subcategory='Стартер'),dict(category='Двигун та його системи',subcategory='Інше'),dict(category='Ходова частина',subcategory='Рульове')]
+    group_display_categories(items)
+    assert items[0] == dict(category='Двигун та його системи',subcategory='Стартер')
+    assert items[2]['category'] == 'Ходова частина'
+
+
+def test_source_receipt_diagnostic_preserves_stale_and_unbound_guards():
+    from types import SimpleNamespace
+    from app.services.dismantling_bulk import source_receipt_eligible, source_receipt_block_reason
+    from app.services.unified_catalogue import vehicle_basis
+    v=SimpleNamespace(manufacturer='Volvo',model='XC90 II',year=2016,engine='',fuel_type='',transmission='',ktype=None,archived=False,dismantling_v3={})
+    r=SimpleNamespace(id='r',source='carpot.catalogue.v1',part_id=None,received_at=None,included=True,status='pending',plan_v3={},catalog_key='car:107555:product:82')
+    payload=dict(car_id=107555,manufacturer_id=120,source_snapshot_sha='a'*64,categories=[dict(product_id=82,kind='part')])
+    v.dismantling_v3['unified_catalogue']=dict(payload=payload,vehicle_basis=vehicle_basis(v))
+    assert not source_receipt_eligible(v,r)
+    assert 'прив’язка' in source_receipt_block_reason(v,r)
+    v.dismantling_v3['catalogue_item_bindings']={'r':[dict(source_modification_id=107555,product_id=82,snapshot_sha='a'*64,manufacturer_id=120)]}
+    assert source_receipt_eligible(v,r)
+    v.year=2017
+    assert not source_receipt_eligible(v,r)
+    assert 'змінилися' in source_receipt_block_reason(v,r)

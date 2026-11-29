@@ -13,43 +13,48 @@ from app.services import unified_catalogue as catalogue
 ACTIONS=('present','absent','not_applicable','unchecked','exclude','restore','dismantled','receipt')
 
 
-def source_receipt_eligible(vehicle, row, products=None):
-    """Pinned source PRD types may be received ONLY after physical confirmation.
-
-    A source association is not VIN fitment or a reviewed part classification.
-    Never allow unbound, stale, excluded, sold, or protected rows.
-    """
+def source_receipt_block_reason(vehicle, row, products=None):
+    """Explain the exact existing source-receipt gate without weakening it."""
     if (row.source != 'carpot.catalogue.v1' or row.part_id or row.received_at
             or not row.included or row.status == 'absent' or vehicle.archived
             or (row.plan_v3 or {}).get('placement_id')):
-        return False
+        return 'Позиція не є доступним джерельним рядком'
     saved = catalogue.saved_state(vehicle)
-    if not saved or catalogue.needs_review(vehicle):
-        return False
+    if not saved:
+        return 'Немає збереженого джерельного каталогу'
+    if catalogue.needs_review(vehicle):
+        return 'Характеристики автомобіля змінилися; потрібна звірка каталогу'
     payload = saved.get('payload') or {}
     source_sha = payload.get('source_snapshot_sha')
     if not isinstance(source_sha, str) or len(source_sha) != 64:
-        return False
+        return 'Не закріплено версію джерельного каталогу'
     product_id = catalogue.row_product_id(row)
-    if product_id is None:
-        return False
-    if row.catalog_key != f"car:{payload.get('car_id')}:product:{product_id}":
-        return False
+    if product_id is None or row.catalog_key != f"car:{payload.get('car_id')}:product:{product_id}":
+        return 'Не збігається джерельний ключ позиції'
     if products is None:
         products = {p['product_id']: p for p in payload.get('categories', [])}
     product = products.get(product_id)
     if not product or product.get('kind') not in ('part', 'review'):
-        return False
+        return 'Джерельна деталь відсутня або не підтверджена в каталозі'
     binding = active_binding(vehicle, row.id)
-    return bool(binding and (
+    if not binding:
+        return 'Відсутня активна прив’язка позиції до каталогу'
+    if (
         binding.get('source_modification_id'),
         binding.get('product_id'),
         binding.get('snapshot_sha'),
         binding.get('manufacturer_id'),
-    ) == (
+    ) != (
         payload.get('car_id'), product_id, source_sha,
         payload.get('manufacturer_id'),
-    ))
+    ):
+        return 'Прив’язка позиції не відповідає актуальній версії каталогу'
+    return None
+
+
+def source_receipt_eligible(vehicle, row, products=None):
+    """Source association is not physical confirmation or verified fitment."""
+    return source_receipt_block_reason(vehicle, row, products) is None
 
 
 def eligibility(row,archived=False,source_receipt=False):
@@ -89,6 +94,8 @@ def preview(db,v,ids,action,confirm_physical=False):
         r=by_id[id]
         source_receipt=source_receipt_eligible(v,r,products)
         reason=eligibility(r,v.archived or r.part_id in archived,source_receipt)[action]
+        if reason == 'Потрібне зіставлення з планом' and r.source == 'carpot.catalogue.v1' and action == 'receipt':
+            reason += ': ' + source_receipt_block_reason(v,r,products)
         needs_confirmation=plan.inspection(r)=='unchecked'
         if (action=='receipt' and confirm_physical and needs_confirmation
                 and not plan.protected(r) and r.included and not v.archived
