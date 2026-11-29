@@ -591,6 +591,20 @@ def _csv_cell(value):
     return v
 
 
+def normalize_part_name(value):
+    """Conservative spelling normalization; never discard fitment qualifiers."""
+    import unicodedata
+    value = unicodedata.normalize('NFKC', clean(value))
+    replacements = {
+        'аккумулятор': 'акумулятор', 'акб': 'акумулятор',
+        'акумулятор': 'акумулятор', 'кронштэйн': 'кронштейн',
+        'зеркало': 'дзеркало', 'правое': 'праве', 'левое': 'ліве',
+        'передняя': 'передня', 'задняя': 'задня',
+    }
+    value = re.sub(r'[^\W\d_]+', lambda m: replacements.get(m.group().casefold(), m.group()), value)
+    return value[:1].upper() + value[1:]
+
+
 def build_export_row(record, job):
     provenance = {
         'article': record['source_article'],
@@ -607,7 +621,7 @@ def build_export_row(record, job):
         'manufacturer': job['manufacturer'], 'model': job['model'],
         'generation': job['generation'], 'year_from': '', 'year_to': '',
         'category': record['category'], 'subcategory': record['subcategory'],
-        'part_name': record['part_name'], 'oem': record['oem'],
+        'part_name': normalize_part_name(record['part_name']), 'oem': record['oem'],
         'condition': record['condition'], 'side': '', 'position': '',
         'price_uah': record['price_uah'], 'price_usd': record['price_usd'],
         'source_url': record['source_url'], 'observed_at': record['observed_at'],
