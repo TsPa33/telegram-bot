@@ -33,7 +33,14 @@ def enqueue(db,job_id,kind,command,who):
         if active.kind==kind and active.command==command:return active
         raise HTTPException(409,'Операція вже очікує або виконується; перевірте стан job')
     if job.status=='failed':raise HTTPException(409,'Завантажте новий перевірений файл')
+    if kind == 'preview' and command.get('auto_apply') and not job.format.startswith('studio-'):
+        raise HTTPException(422,'Потрібен сумісний пакет Catalogue Studio')
     if job.status=='applied':
+        if kind == 'preview' and command.get('auto_apply'):
+            done = db.scalar(select(Operation).where(Operation.job_id==job_id,Operation.status=='done')
+                             .order_by(Operation.created_at.desc(),Operation.id.desc()).limit(1))
+            if done:
+                return done
         if kind=='apply' and command['preview_token']==job.preview_token:
             done=db.scalar(select(Operation).where(Operation.job_id==job_id,Operation.kind=='apply',Operation.status=='done').order_by(Operation.created_at.desc()))
             if done:return done
@@ -93,8 +100,24 @@ def process_one(worker_engine):
                     op=db.get(Operation,oid)
                     if op.status!='running':return True
                     authorize(db,op)
-                    if op.kind=='preview':preview(db,op.job_id,op.actor_id,op.command['resolutions'],progress,verified_only=op.command.get('verified_only',False))
-                    else:apply(db,op.job_id,op.actor_id,op.command['preview_token'],progress)
+                    if op.kind == 'preview':
+                        for attempt in range(3):
+                            try:
+                                with db.begin_nested():
+                                    job = preview(db,op.job_id,op.actor_id,op.command['resolutions'],progress,
+                                                  verified_only=op.command.get('verified_only',False))
+                                    if op.command.get('auto_apply') and job.status == 'ready':
+                                        apply(db,op.job_id,op.actor_id,job.preview_token,progress)
+                                        if job.format in ('studio-catalogue','studio-all'):
+                                            from app.services.canonical_jobs import enqueue_studio_publication
+
+                                            enqueue_studio_publication(db,op)
+                                break
+                            except HTTPException as exc:
+                                if not op.command.get('auto_apply') or exc.status_code != 409 or attempt == 2:
+                                    raise
+                    else:
+                        apply(db,op.job_id,op.actor_id,op.command['preview_token'],progress)
                     # Same atomic commit as the catalogue, including crash after commit.
                     op.status='done';op.finished_at=now();op.progress={'phase':'complete','done':1,'total':1}
                     db.commit()

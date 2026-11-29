@@ -233,9 +233,13 @@ class Planner:
                 self.bump('offers', 'updated')
             return
 
-        # An initial price can create a source offer without creating taxonomy,
-        # compatibility, inventory or a selling price. Only full synchronization
-        # or the separate catalogue operation adds the model and taxonomy.
+        # Keep the source's vehicle association available for price lookup.
+        # This does not establish verified fitment or create part taxonomy.
+        oems = {identity(row['oem']):row['oem'] for row in items if row['oem']}
+        existing_oem = identity(offer.properties.get('oem') or '') if offer else ''
+        if len(oems)>1 or (existing_oem and oems and existing_oem not in oems):
+            self.issue(issue_key,'offer',source+':'+article,'Суперечливі OEM у цінових даних')
+            return
         prices = [{**row, 'oem': '', 'side': '', 'position': ''} for row in items]
         if not offer:
             if len({(row['source_url'], row['condition']) for row in items}) != 1:
@@ -256,13 +260,40 @@ class Planner:
                 self.bump('sources','inserted')
             key = stable(digest(['offer',src.id,article]))
             offer = Offer(id=key,source_id=src.id,source_article=article,
-                          properties={k:prices[0][k] for k in ('part_name','oem','condition','source_url','side','position')},
+                          properties={k:items[0][k] if len({row[k] for row in items})==1 else ''
+                                      for k in ('part_name','oem','condition','source_url','side','position')},
                           observed_at=max(dates))
             self.offers[(src.id,article)] = offer
             self.stage(offer)
             self.bump('offers','inserted')
         if not self.import_prices(offer, prices):
             self.issue(issue_key,'offer',source+':'+article,'Конфлікт ціни або реквізитів пропозиції')
+            return
+        if len(oems)==1 and not offer.properties.get('oem'):
+            original_oem = next(iter(oems.values()))
+            offer.properties = {**offer.properties,'oem':original_oem}
+            self.price_plan.append(['oem',offer.id,original_oem])
+            self.bump('offers','updated')
+        for row in items:
+            manufacturer = self.entity('manufacturer',row['manufacturer'])
+            model = self.entity('model',row['model'],manufacturer,{'generation':row['generation']}) if manufacturer else None
+            if not model:
+                continue
+            application = (offer.id,model.id)
+            if application not in self.applications:
+                self.stage(Application(offer_id=offer.id,model_id=model.id))
+                self.applications.add(application)
+                self.bump('applications','inserted')
+            raw = {key:row[key] for key in ('manufacturer','model','generation','year_from','year_to',
+                                            'part_name','oem','side','position')}
+            raw.update(category='',subcategory='',price_context=True)
+            path_key = digest(raw)
+            path_id = stable(digest(['path',offer.id,model.id,path_key]))
+            if path_id not in self.paths:
+                path = Path(id=path_id,offer_id=offer.id,model_id=model.id,path_key=path_key,raw=raw)
+                self.stage(path)
+                self.paths[path_id] = path
+                self.bump('paths','inserted')
 
     def run(self,rows):
         groups=defaultdict(list)

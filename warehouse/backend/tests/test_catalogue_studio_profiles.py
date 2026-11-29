@@ -38,14 +38,14 @@ def test_studio_price_initial_oem_catalogue_and_combined(platform, monkeypatch):
     assert preview['report']['counts']['offers']['inserted']==1
     assert preview['report']['counts']['prices']['inserted']==1
     assert confirm(platform,preview)['report']['committed']
-    assert counts()['catalogue_paths']==0
+    assert counts()['catalogue_paths']==1
     with Session(engine()) as db:
         offer = db.scalar(select(CatalogueOffer))
-        assert offer.properties['oem']==''
+        assert offer.properties['oem']=='TEST-OEM'
         assert db.scalar(select(CataloguePrice)).price_uah==100
     price_count = counts()['catalogue_prices']
     oem = plan(platform,submit(platform,'oem',[entry]))
-    assert oem['report']['counts']['offers']['updated']==1
+    assert oem['report']['counts']['offers']['unchanged']==1
     confirm(platform,oem)
     with Session(engine()) as db:
         assert db.scalar(select(CatalogueOffer)).properties['oem']=='TEST-OEM'
@@ -186,3 +186,66 @@ def test_verified_subset_over_thousand_offers(platform, monkeypatch):
     assert counts()['catalogue_offers']==0
     assert confirm(platform,preview)['status']=='applied'
     assert counts()['catalogue_offers']==1100
+
+
+def test_one_click_import_keeps_oem_prices_available_without_publication(platform, vehicle, monkeypatch):
+    from app.models import Part, Vehicle
+    from app.models.canonical import CanonicalState
+    from app.services.price_guidance import guidance, utcnow
+    from test_catalogue_v2 import finish_operation
+
+    monkeypatch.setenv('WAREHOUSE_ENV','staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN','https://testserver')
+    platform.headers['Origin'] = 'https://testserver'
+    common = dict(model='XC60', oem='3144-5621', condition='used', part_name='Модуль датчика')
+    offers = [row('p'+str(i),**common,price_uah=str(i*100),observed_at=utcnow().isoformat())
+              for i in range(1,4)]
+    offers.extend([{**offers[0],'source_article':'bad'},{**offers[0],'source_article':'bad','oem':'98765'}])
+    batch = submit(platform,'prices',offers)
+    url = f"/api/v1/catalogue/admin/jobs/{batch['id']}/preview"
+    command = dict(verified_only=True, auto_apply=True)
+    result = finish_operation(platform,platform.post(url,json=command),200)
+    assert result['status']=='applied'
+    assert result['report']['counts']['prices']['inserted']==3
+    assert result['report']['excluded_rows']==2
+    assert finish_operation(platform,platform.post(url,json=command),200)['report']==result['report']
+    with Session(engine()) as db:
+        donor=db.get(Vehicle,vehicle['id'])
+        donor.manufacturer,donor.model='Volvo','XC60'
+        part=Part(account_id=donor.account_id,vehicle_id=donor.id,name='Модуль датчика',
+                  oem_number='3144 5621',condition='used')
+        state=db.get(CanonicalState,1)
+        state.snapshot_sha=None
+        db.add(part)
+        db.flush()
+        result=guidance(db,[part],donor.account_id)[part.id]
+        assert result['level']=='A',result
+        assert result['cohorts'][0]['median']=='200.00'
+        assert part.selling_price is None and part.quantity==0
+        donor.manufacturer='Audi'
+        assert guidance(db,[part],donor.account_id)[part.id]['level']=='D'
+
+
+def test_one_click_catalogue_queues_atomic_publication(platform, monkeypatch):
+    from app.models.canonical import CanonicalRun, CanonicalState
+    from app.services.canonical_jobs import process_one
+    from test_catalogue_v2 import finish_operation
+
+    monkeypatch.setenv('WAREHOUSE_ENV','staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN','https://testserver')
+    platform.headers['Origin'] = 'https://testserver'
+    job = submit(platform,'catalogue',[row('catalogue-one-click')])
+    result = finish_operation(platform,platform.post(
+        f"/api/v1/catalogue/admin/jobs/{job['id']}/preview",
+        json={'verified_only':True,'auto_apply':True}),200)
+    assert result['status']=='applied'
+    with Session(engine()) as db:
+        run = db.scalar(select(CanonicalRun))
+        assert run.status=='queued'
+        assert db.get(CanonicalState,1).snapshot_sha is None
+    assert process_one(engine())
+    with Session(engine()) as db:
+        run = db.scalar(select(CanonicalRun))
+        assert run.status=='done'
+        assert run.report['committed'] and not run.report['fitment_inferred']
+        assert db.get(CanonicalState,1).snapshot_sha==run.snapshot_sha
