@@ -273,10 +273,28 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
     # Only exact source rows can acquire a binding. Ambiguous duplicate PRDs
     # retain their existing workflow rows without assigning a new identity.
     rows_by_product = {}
+    previous = existing['payload'] if existing else None
+    previous_products = {p['product_id'] for p in previous['categories']} if previous else set()
+    from app.services.plan_item_binding import active_binding
     for row in existing_rows:
         if row.source == 'carpot.catalogue.v1':
             pid = row_product_id(row)
-            if row.catalog_key != f"car:{payload['car_id']}:product:{pid}":
+            exact = row.catalog_key == f"car:{payload['car_id']}:product:{pid}"
+            # An explicit, validated selection change may rebind a unique
+            # existing PRD row, preserving its physical receipt and history.
+            # Never infer this permission during initial legacy recovery.
+            prior = active_binding(vehicle, row.id)
+            old_exact = bool(previous and pid in previous_products and
+                row.catalog_key == f"car:{previous['car_id']}:product:{pid}")
+            old_bound = bool(previous and prior and pid in previous_products and
+                (prior.get('source_modification_id'), prior.get('product_id'),
+                 prior.get('snapshot_sha'), prior.get('manufacturer_id')) ==
+                (previous['car_id'], pid, previous.get('source_snapshot_sha'), previous['manufacturer_id']))
+            switching = bool(replace_selection and previous and
+                previous['manufacturer_id'] == payload['manufacturer_id'] and
+                previous['model_id'] == payload['model_id'] and
+                (old_bound or (old_exact and row.id not in (vehicle.dismantling_v3 or {}).get(KEY, {}))))
+            if not (exact or switching):
                 continue
             rows_by_product[pid] = row if pid not in rows_by_product else None
     rows_by_product = {pid: row for pid, row in rows_by_product.items() if pid and row is not None}
