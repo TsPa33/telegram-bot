@@ -76,11 +76,13 @@ def exact_modification_rows(vehicle,config,db=None):
         candidates=bindings.get(source_key,[])
         matches=[t for t in candidates if any(ref['source_key']==source_key and ref.get('source_sha')==row.get('source_prd_sha256') for ref in t.provenance['universal_sources'])]
         if candidates and not matches:gaps.append('Контрольна сума PRD відсутня або змінилася; канонічне зіставлення потребує перевірки.')
-        if len(matches)>1:
-            gaps.append('Неоднозначний зв’язок PRD із канонічним типом; потрібен перегляд.');continue
+        ambiguous = len(matches) > 1
+        if ambiguous:
+            gaps.append('Неоднозначний зв’язок PRD із канонічним типом; збережено джерельну позицію.')
+            matches = []
         tid=matches[0].id if matches else sid('source-modification-type',str(payload['manufacturer_id']),str(row['product_id']))
         p=placement(dict(type_id=tid,installation={'side':'unknown','position':'unknown','mount':[]}))
-        master_type = part_type(master, row) if not matches else None
+        master_type = part_type(master, row) if not candidates else None
         path=[master_type.category, master_type.subcategory] if master_type else row['category_path']
         key=f"car:{payload['car_id']}:product:{row['product_id']}"
         result.append(dict(canonical_type_id=tid,name=master_type.name if master_type else row['name_uk'],category=path[0],subcategory=path[1],placement=p,variants=[],source_refs=[dict(kind='global_modification',key=key,source_snapshot_sha=payload['source_snapshot_sha'],legacy_ref={'source':'carpot.catalogue.v1','catalog_key':key})],source_ref_count=1,offer_count=0,source_confirmed=True,applicability=assess(tid,{},configuration=config['values'],provenance=config['provenance'])))

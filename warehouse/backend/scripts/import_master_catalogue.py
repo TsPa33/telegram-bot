@@ -9,10 +9,11 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sqlalchemy import select, text
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from app.config import is_staging
+from app.config import database_url, is_staging
 from app.db import engine
 from app.models.canonical import CanonicalType
 from app.services.canonical_rules import TYPES, norm
@@ -113,9 +114,18 @@ def main():
     parser.add_argument("reference", type=Path)
     parser.add_argument("package", type=Path)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--tunnel-port", type=int, help="Read-only dry-run over an existing Railway PostgreSQL SSH tunnel")
     args = parser.parse_args()
+    target = engine()
+    if args.tunnel_port is not None:
+        if args.apply or not 1 <= args.tunnel_port <= 65535:
+            parser.error("--tunnel-port requires a valid port and read-only mode")
+        if not is_staging() or os.getenv("RAILWAY_ENVIRONMENT_NAME") != "warehouse-staging":
+            parser.error("--tunnel-port requires warehouse-staging")
+        url = make_url(database_url())
+        target = create_engine(url.set(host="127.0.0.1", port=args.tunnel_port))
     uri = args.reference.resolve().as_uri() + "?mode=ro"
-    with sqlite3.connect(uri, uri=True) as reference, Session(engine()) as db, db.begin():
+    with sqlite3.connect(uri, uri=True) as reference, Session(target) as db, db.begin():
         if not args.apply:
             db.execute(text("SET TRANSACTION READ ONLY"))
         result = import_catalogue(db, reference, args.package, apply=args.apply)

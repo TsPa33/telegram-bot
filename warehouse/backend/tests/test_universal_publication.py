@@ -154,7 +154,7 @@ def test_reviewed_synonyms_reuse_type_and_exact_modification_source_ids(platform
     from tests.test_unified_catalogue import envelope
     from app.services import unified_catalogue as catalogue
     from app.services.universal_generator import exact_modification_rows
-    from app.services.canonical_rules import TYPES
+    from app.services.canonical_rules import TYPES, type_record
     a,b=source(106),source(107)
     known=next(t for t in TYPES.values() if t['name']=='Стартер')
     publish(platform,[a,b],[{**review(row),'name_uk':'Стартер','target_id':known['id']} for row in (a,b)])
@@ -171,3 +171,15 @@ def test_reviewed_synonyms_reuse_type_and_exact_modification_source_ids(platform
         payload['categories'][0]['source_prd_sha256']='0'*64
         changed,gaps=exact_modification_rows(v,dict(values={},provenance={},conflicts=[]),db)
         assert len(changed)==2 and any('Контрольна сума' in g for g in gaps)
+        payload['categories'][0]['source_prd_sha256'] = prd_record(a)['source_sha']
+        conflicting = type_record('Інша функція', 'Тест', 'Тест')
+        conflicting['provenance']['universal_sources'] = [
+            {'source_key': prd_record(a)['source_key'], 'source_sha': prd_record(a)['source_sha']}
+        ]
+        db.add(CanonicalType(**conflicting))
+        db.flush()
+        result, gaps = exact_modification_rows(v, dict(values={}, provenance={}, conflicts=[]), db)
+        assert {ref['key'] for row in result for ref in row['source_refs']} == {
+            'car:456:product:106', 'car:456:product:107',
+        }
+        assert len(result) == 2 and any('Неоднозначний зв’язок PRD' in gap for gap in gaps)
