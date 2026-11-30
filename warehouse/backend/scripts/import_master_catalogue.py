@@ -16,11 +16,25 @@ from sqlalchemy.orm import Session
 from app.config import database_url, is_staging
 from app.db import engine
 from app.models.canonical import CanonicalType
-from app.services.canonical_rules import TYPES, norm
+from app.services.canonical_rules import LEX, TYPES, norm, surface, type_record
 from app.services.catalogue_import import LOCK
 from app.services.master_catalogue_runtime import KEY
 from app.services.universal_catalogue import prd_record
 from prepare_master_catalogue import APPROVED_REUSE, read_csv, verify_inputs
+
+
+# New functions with individually inspected Oracle descriptions. Each source
+# ID must still pass the context, disposition and collision checks at import.
+NEW_FUNCTIONS = {
+    "HEADLAMP_LENS": ("Розсіювач основної фари", "Освітлення", "Переднє освітлення", 14),
+    "HEADLAMP_CAP": ("Кришка основної фари", "Освітлення", "Переднє освітлення", 25),
+    "ROOF_RAIL": ("Рейлінги даху", "Кузов", "Дах", 127),
+    "WHEEL_BEARING": ("Підшипник маточини", "Ходова частина", "Маточини", 655),
+    "WHEEL_BOLT": ("Колісний болт", "Ходова частина", "Кріплення коліс", 2070),
+    "TOW_HOOK_COVER": ("Заглушка буксирувального гака", "Кузов", "Бампери", 21),
+    "AMBIENT_TEMP_SENSOR": ("Датчик температури зовнішнього повітря", "Охолодження", "Кліматична система", 2054),
+    "EVAP_PURGE_VALVE": ("Клапан адсорбера", "Силовий агрегат", "Паливна система", 29),
+}
 
 
 def import_catalogue(db, reference, source, *, apply=False):
@@ -43,7 +57,7 @@ def import_catalogue(db, reference, source, *, apply=False):
         names[norm(row.name)].add(row.id)
 
     types = {row[0]: row[1:] for row in reference.execute(
-        "SELECT id, name, subcategory FROM types"
+        "SELECT id, name, code FROM types"
     )}
     hierarchy = {row["master_id"]: row for row in read_csv(source, "review46b/hierarchy_review.csv")}
     prior_review = {
@@ -59,6 +73,7 @@ def import_catalogue(db, reference, source, *, apply=False):
         "SELECT prd_id, type_id FROM warehouse_prd_decisions WHERE prd_mapping_status='source_context_matched'"
     ):
         candidates[int(prd_id)].append(master_id)
+    context_rule_count = sum(map(len, candidates.values()))
     # Require exact functional labels, the reviewed hierarchy target, and at
     # least one uncontested PRD context. Taxonomy links do not grant fitment.
     supported = {
@@ -88,6 +103,33 @@ def import_catalogue(db, reference, source, *, apply=False):
             continue
         targets[master_id] = target
 
+    contextual_reuse = len(targets) - len(APPROVED_REUSE)
+    new_types = {}
+    unmatched = {
+        row["master_id"] for row in read_csv(source, "review46/crosswalk.csv")
+        if row["status"] == "unmatched_name_review"
+    }
+    for master_id, (name, code) in types.items():
+        if code not in NEW_FUNCTIONS or master_id not in unmatched or master_id in prior_review:
+            continue
+        expected, category, subcategory, evidence_id = NEW_FUNCTIONS[code]
+        if name != expected or master_names[norm(name)] != 1:
+            continue
+        evidence = audit[evidence_id]
+        if (len(evidence) != 1 or set(candidates.get(evidence_id, ())) - {master_id}
+                or evidence[0]["type_id"] != master_id or evidence[0]["reason"] != "exact_alias"
+                or evidence[0]["disposition"] != "candidate"):
+            continue
+        record = type_record(name, category, subcategory, {"master_source_prd": evidence_id})
+        target = record["id"]
+        aliases = {alias["type_id"] for alias in LEX.get(surface({"title": name})["phrase"], [])}
+        if (names[norm(name)] | aliases) - {target} or target in TYPES:
+            continue
+        targets[master_id] = target
+        new_types[target] = record
+        if not candidates.get(evidence_id):
+            candidates[evidence_id].append(master_id)
+
     refs = defaultdict(list)
     occupied = defaultdict(set)
     for row in live.values():
@@ -114,15 +156,18 @@ def import_catalogue(db, reference, source, *, apply=False):
 
     counts = Counter(
         types_assessed=len(types),
-        context_rules_assessed=sum(map(len, candidates.values())),
+        context_rules_assessed=context_rule_count,
         deferred_hierarchy=deferred_hierarchy,
         provisional=len(types) - len(targets) - deferred_hierarchy,
-        contextual_reuse_candidates=len(targets) - len(APPROVED_REUSE),
+        contextual_reuse_candidates=contextual_reuse,
+        new_type_candidates=len(new_types),
     )
     for master_id, target in targets.items():
-        declared = TYPES.get(target)
+        declared = TYPES.get(target) or new_types.get(target)
         row = live.get(target)
-        if not declared or master_id not in types or names[norm(types[master_id][0])] != {target}:
+        collisions = names[norm(types[master_id][0])] if master_id in types else set()
+        if (not declared or master_id not in types or collisions - {target}
+                or (target not in new_types and target not in collisions)):
             counts["deferred"] += 1
             continue
         fields = ("identity_key", "name", "category", "subcategory")
@@ -138,7 +183,15 @@ def import_catalogue(db, reference, source, *, apply=False):
             counts["deferred"] += 1
             continue
         else:
+            if target in new_types and not row and not refs[master_id]:
+                counts["deferred"] += 1
+                continue
+            if target in new_types and row and not prior:
+                counts["deferred"] += 1
+                continue
             counts["eligible"] += 1
+            if target in new_types and not row:
+                counts["new_types_eligible"] += 1
             if apply:
                 provenance[KEY] = metadata
                 if row:
