@@ -200,3 +200,36 @@ def diagnose(db:DB,owner:Admin,who:Auth,vehicle_id:str|None=Query(None,max_lengt
 def available_types(db:DB,owner:Admin):
     rows={**TYPES,**{t.id:{k:getattr(t,k) for k in ('id','name','category','subcategory')} for t in db.scalars(select(Type))}}
     return {'items':sorted([dict(id=r['id'],name=r['name'],category=r['category'],subcategory=r['subcategory']) for r in rows.values()],key=lambda r:(r['category'],r['name']))}
+
+
+# Master Catalogue 0.46: bounded, platform-admin-only dry-run of taxonomy identity.
+class MasterTypeInput(Strict):
+    id: str = Field(min_length=36,max_length=36)
+    code: str = Field(min_length=1,max_length=200)
+    category: str = Field(min_length=1,max_length=200)
+    subcategory: str = Field(min_length=1,max_length=200)
+    name: str = Field(min_length=1,max_length=200)
+
+class MasterCrosswalkInput(Strict):
+    types: list[MasterTypeInput] = Field(min_length=1,max_length=5000)
+
+@router.post('/api/v1/catalogue/admin/canonical/master-crosswalk/preview')
+def master_crosswalk_preview(data:MasterCrosswalkInput,db:DB,owner:Admin):
+    from collections import Counter
+    from app.services.master_catalogue_bridge import crosswalk
+    keys=('id','category','subcategory','name')
+    # Include persisted canonical types, not just static vocabulary.
+    registry={r['id']:{k:r[k] for k in keys} for r in TYPES.values()}
+    for row in db.scalars(select(Type).limit(20001)):
+        record={k:getattr(row,k) for k in keys}
+        if record['id'] in registry and registry[record['id']]!=record:
+            raise HTTPException(409,'Конфлікт чинного ідентифікатора каталогу')
+        registry[record['id']]=record
+    if len(registry)>20000:
+        raise HTTPException(422,'Перевищено ліміт довідника для попереднього перегляду')
+    try:
+        rows=crosswalk([r.model_dump() for r in data.types],registry.values())
+    except ValueError:
+        raise HTTPException(422,'Некоректні або конфліктні ідентифікатори довідника') from None
+    return {'schema':'carpot.master.crosswalk.v1','read_only':True,'apply_allowed':False,
+            'counts':dict(Counter(r['status'] for r in rows)), 'items':rows}
