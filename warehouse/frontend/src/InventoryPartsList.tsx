@@ -7,6 +7,7 @@ import { Package } from "lucide-react";
 import { type Row } from "./api";
 import { PriceSummary } from "./CompactParts";
 import { SellerPriceEditor } from "./MarketPricing";
+import {storedPriceReferenceEnabled} from "./marketReferenceEnabled";
 import AletoPriceButton from "./AletoPriceButton";
 import {PriceReferenceRow} from "./PriceReferenceWorkspace";
 import { inventoryStockKind } from "./inventoryPresentation";
@@ -202,6 +203,8 @@ export function InventoryPartRow({
         </div>
       )}
       <div className="ui3-own">
+        {dashboard&&storedPriceReferenceEnabled&&<div aria-label="Ринковий орієнтир"><small>Ринковий орієнтир</small>{!can("catalog.view")?<small>Недоступно за правами доступу</small>:marketError?<small>Не вдалося завантажити ціни</small>:<PriceSummary g={market} showRelated/>}</div>}
+        {dashboard&&storedPriceReferenceEnabled&&<small>Моя ціна</small>}
         <SellerPriceEditor part={p} compact onSaved={onSaved} />
         <AletoPriceButton part={p} vehicle={vehicle} onSaved={onSaved} />
         <PriceReferenceRow part={p}/>

@@ -4,3 +4,5 @@
 /* Keep shared price cards readable inside existing narrow table cells. */
 .market-pricing>div,.market-pricing small { min-width:0;white-space:normal; }
 .market-pricing .seller-pricing>button { white-space:normal;text-align:left; }
+
+.market-pricing .market-amount{color:var(--color-accent,var(--accent,currentColor));font-size:1.35rem;font-variant-numeric:tabular-nums}

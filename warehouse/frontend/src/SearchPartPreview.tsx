@@ -8,7 +8,9 @@ import {api,money,labels,type Row} from './api';
 import {useCan} from './permissions';
 
 import {categoryLabelUk} from './PartsQuickCategories';
-import {SellerPriceEditor} from './MarketPricing';
+import {SellerPriceEditor,useMarketPrices} from './MarketPricing';
+import {PriceSummary} from './CompactParts';
+import {storedPriceReferenceEnabled} from './marketReferenceEnabled';
 import AletoPriceButton from './AletoPriceButton';
 import {PriceReferenceRow} from './PriceReferenceWorkspace';
 import PartCharacteristicsEditor from './PartCharacteristicsEditor';
@@ -24,6 +26,7 @@ type Props={
 };
 export default function SearchPartPreview({part,vehicle,category,subcategory,canSell,onOpen,onSell,onEdit,onSaved,open,onClose,position,total,onPrevious,onNext,photoRevision,onPhotoSaved,onNotes,onInspection,contextActions}:Props){
  const can=useCan(),pricePanel=useRef<HTMLDetailsElement>(null);
+ const market=useMarketPrices(open&&part?.id&&!part.catalogue_only?[part.id]:[]);
  const [editingOem,setEditingOem]=useState(false);
  const [photoEnabled,setPhotoEnabled]=useState<boolean|null>(null);
  const [photoBusy,setPhotoBusy]=useState(false),[photoError,setPhotoError]=useState('');
@@ -78,6 +81,7 @@ export default function SearchPartPreview({part,vehicle,category,subcategory,can
     <div><dt>Залишок</dt><dd>{part.catalogue_only?'Не на складі':`${part.quantity??0} шт.`}{part.reserved_quantity>0&&<small>Резерв: {part.reserved_quantity} · Вільно: {part.available_quantity}</small>}</dd></div>
     <div><dt>OEM</dt><dd data-field="oem" data-number-present={!!part.oem_number}><StockOemField part={part} editable={can('inventory.edit')&&!part.archived} onSaved={onSaved}/></dd></div>
     <div><dt>Артикул</dt><dd data-field="article" data-number-present={!!part.article_number}>{part.article_number||'Не встановлено'}{part.article_number&&part.article_brand&&<small>{part.article_brand}</small>}</dd></div>
+    {storedPriceReferenceEnabled&&!part.catalogue_only&&<div><dt>Ринковий орієнтир</dt><dd>{!can("catalog.view")?"Недоступно за правами доступу":market.error?"Не вдалося завантажити ціни":<PriceSummary g={market.rows[part.id]} showRelated/>}</dd></div>}
     <div><dt>Моя ціна</dt><dd data-price-state={part.selling_price==null?"missing":"set"}>{part.selling_price!=null?money(part.selling_price,part.currency||'UAH'):'Не встановлено'}</dd></div>
    </dl>
    {editingOem&&<button type="button" onClick={onEdit}>Змінити артикул у картці</button>}

@@ -57,6 +57,8 @@ export default function CatalogueImport({enabled,actorKey,parserPermissions}:{en
  if(!enabled&&parserPermissions.includes('catalog_parser_view'))return <AletoWorkerPanel key={actorKey} permissions={parserPermissions}/>;
  if(!enabled)return <section className="panel padded"><h1>Доступ обмежено</h1><p>Керування каталогом доступне адміністратору платформи.</p></section>;
  return <ParserAdminCenter key={actorKey}>
+  <SimpleCatalogueUpload key={actorKey} onHistory={()=>setTab('offers')}/>
+  <details open={tab==='offers'?true:undefined}><summary>Розширені налаштування та діагностика</summary>
   <nav className="catalogue-admin-tabs" aria-label="Розділи каталогу">
    {adminTabs.map(t=>{const Icon=adminTabIcons[t.id];return <button key={t.id} type="button" aria-current={tab===t.id?'page':undefined}
     className={tab===t.id?'catalogue-tab-current':''} onClick={()=>setTab(t.id)}>
@@ -77,8 +79,64 @@ export default function CatalogueImport({enabled,actorKey,parserPermissions}:{en
   {tab==='runner'&&<div className="catalogue-tab-content"><AletoWorkerPanel permissions={parserPermissions} onPrepared={id=>{setPreparedId(id);setTab('offers');}}/><ImportRunnerPanel actorKey={actorKey}/></div>}
   {tab==='global'&&<div className="catalogue-tab-content"><CanonicalCatalogueAdmin key={actorKey+':canonical'} actorKey={actorKey}/></div>}
   {tab==='normalization'&&<div className="catalogue-tab-content"><CatalogueNormalizationReview key={actorKey+':normalization'}/></div>}
+  </details>
  </ParserAdminCenter>;
 }
+function SimpleCatalogueUpload({onHistory}:{onHistory:()=>void}){
+ const {data}=useLoad(()=>api('/catalogue/admin/studio-profiles'),[]);
+ const [file,setFile]=useState<File|null>(null),[job,setJob]=useState<Row|null>(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const sending=useRef(false);
+ useEffect(()=>{
+  if(!job?.id||!active(job))return;
+  let live=true;
+  const timer=window.setTimeout(()=>api('/catalogue/admin/jobs/'+job.id)
+     .then(result=>{if(live)setJob(result);}).catch(e=>{if(live)setError(errorText(e));}),1000);
+  return ()=>{live=false;window.clearTimeout(timer);};
+ },[job]);
+ async function upload(profile:string){
+  if(!file||sending.current)return;
+  sending.current=true;setBusy(true);setError('');setJob(null);
+  try{
+   const before=csrf();
+   const response=await fetch('/api/v1/catalogue/admin/jobs?profile='+profile,{
+    method:'POST',credentials:'same-origin',body:file,
+    headers:{'Content-Type':'application/octet-stream','X-CSRF-Token':before,
+     'X-Catalogue-Filename':encodeURIComponent(file.name)},
+   });
+   if(before!==csrf())throw new Error('Сесію змінено. Увійдіть знову.');
+   const result=await response.json();
+   if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:'Не вдалося завантажити файл.');
+   if(result.status==='applied'){setJob(result);return;}
+   setJob(await api('/catalogue/admin/jobs/'+result.id+'/preview','POST',{verified_only:true,auto_apply:true}));
+  }catch(e){setError(errorText(e));}
+  finally{sending.current=false;setBusy(false);}
+ }
+ useEffect(()=>{
+  if(job?.status==='applied'){
+   window.dispatchEvent(new Event('warehouse:catalogue-admin-changed'));
+   window.dispatchEvent(new Event('warehouse:prices-changed'));
+  }
+ },[job?.id,job?.status]);
+ if(!data?.studio_profiles?.length)return null;
+ const offers=job?.report?.counts?.offers,progress=job?.operation?.progress;
+ return <section className="panel padded" aria-label="Завантаження в CarPot">
+  <h2>Завантаження в CarPot</h2>
+  <label>Пакет каталогу<input type="file" accept=".csv,.zip,.sqlite3,.gz" disabled={busy||active(job)} onChange={e=>setFile(e.target.files?.[0]||null)}/></label>
+  <div className="pricing-actions">
+   {[['catalogue','Завантажити запчастини'],['prices','Завантажити ціни'],['all','Оновити всі дані']].map(([profile,title])=>
+    <button key={profile} className={profile==='prices'?'primary':'secondary'} disabled={!file||busy||active(job)} onClick={()=>upload(profile)}>{title}</button>)}
+   <button className="secondary" onClick={onHistory}>Історія завантажень</button>
+  </div>
+  {busy&&<p role="status">Передаємо файл…</p>}
+  {active(job)&&<div role="status"><p>{progress?.phase==='writing'?'Зберігаємо перевірені записи':'Перевіряємо дані'}</p>
+   {progress?.total>0?<progress value={progress.done} max={progress.total}/>:<progress/>}</div>}
+  {job?.status==='applied'&&<p role="status">Завантаження завершено. Додано {offers?.inserted??0}, оновлено {offers?.updated??0}, без змін {offers?.unchanged??0}, залишено для перевірки {job.report?.excluded_rows??0}.</p>}
+  {job?.status==='review'&&!active(job)&&<p role="status">Немає записів, готових до завантаження.</p>}
+  {(error||job?.operation?.error)&&<p role="alert">{error||'Завантаження перервано. Повторіть дію або перевірте історію.'}</p>}
+ </section>;
+}
+
 function ImportWorkspace({actorKey,initialJob}:{actorKey:string;initialJob?:string}){
  const [historyPage,setHistoryPage]=useState(0);
  const history=useLoad(()=>api('/catalogue/admin/jobs?limit=50&offset='+historyPage*50),[historyPage]);

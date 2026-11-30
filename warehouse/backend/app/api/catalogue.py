@@ -241,9 +241,11 @@ def store_upload(db,actor,raw,filename,price_only=False,profile=None):
         db.add(job);db.commit()
         return JSONResponse(status_code=422,content={'detail':'Файл відхилено: '+str(exc)[:500],'job_id':job.id})
     if price_only or profile:
-        if format != 'v2-csv' or any(row['source'] != 'aleto' for row in rows):
+        if format not in (('v2-csv',) if price_only else ('v2-csv','v2-zip','aleto-v1')) or any(row['source'] != 'aleto' for row in rows):
             raise HTTPException(422,'Пакет має містити лише рядки Aleto v2')
-        if (price_only or profile == 'prices') and any(not (row['price_uah'] or row['price_usd']) for row in rows):
+        if profile == 'prices':
+            rows = [row for row in rows if row['price_uah'] or row['price_usd']]
+        if not rows or price_only and any(not (row['price_uah'] or row['price_usd']) for row in rows):
             raise HTTPException(422,'Пакет має містити лише цінові рядки Aleto v2')
         if profile == 'oem' and any(not row['oem'] for row in rows):
             raise HTTPException(422,'Пакет має містити лише рядки з OEM')
@@ -315,11 +317,23 @@ class PreviewInput(BaseModel):
     model_config=ConfigDict(extra='forbid')
     resolutions:dict[str,Resolution]=Field(default_factory=dict,max_length=10000)
     verified_only:bool=Field(default=False,strict=True)
+    auto_apply:bool=Field(default=False,strict=True)
 
 
 @router.post('/admin/jobs/{id}/preview',status_code=202)
 def preview_job(id:str,data:PreviewInput,db:DB,owner:Admin,who:Auth):
-    operation=enqueue(db,id,'preview',{'resolutions':{k:v.model_dump(exclude_none=True) for k,v in data.resolutions.items()},**({'verified_only':True} if data.verified_only else {})},who)
+    if data.auto_apply:
+        from app.config import is_staging
+        if not is_staging():
+            raise HTTPException(403,'Автоматичне завантаження доступне у staging')
+        if not data.verified_only or data.resolutions:
+            raise HTTPException(422,'Автоматичне завантаження приймає лише перевірені записи')
+    command = {'resolutions':{k:v.model_dump(exclude_none=True) for k,v in data.resolutions.items()}}
+    if data.verified_only:
+        command['verified_only'] = True
+    if data.auto_apply:
+        command['auto_apply'] = True
+    operation=enqueue(db,id,'preview',command,who)
     db.commit()
     db.refresh(operation) # Snapshot status before reading the corresponding job.
     row=db.scalar(select(Job).where(Job.id==id).options(defer(Job.rows)))

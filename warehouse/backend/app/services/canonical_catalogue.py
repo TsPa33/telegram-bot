@@ -31,7 +31,7 @@ def constructive_inputs():
 
 def global_inputs(db,model_ids=None):
     model,brand=aliased(Entity),aliased(Entity)
-    stmt=select(Path,Offer,model,brand,Source).join(Offer,Offer.id==Path.offer_id).join(model,model.id==Path.model_id).join(brand,brand.id==model.parent_id).join(Source,Source.id==Offer.source_id).order_by(Path.id)
+    stmt=select(Path,Offer,model,brand,Source).join(Offer,Offer.id==Path.offer_id).join(model,model.id==Path.model_id).join(brand,brand.id==model.parent_id).join(Source,Source.id==Offer.source_id).where(Path.raw.op('->>')('price_context').is_distinct_from('true')).order_by(Path.id)
     if model_ids is not None:stmt=stmt.where(Path.model_id.in_(model_ids))
     result=base_inputs()+constructive_inputs()
     for path,offer,m,b,provider in db.execute(stmt):
@@ -91,11 +91,18 @@ def build(db,publish=False,preview_id=None,token=None):
         previous=db.get(Run,preview_id)
         if not previous or previous.mode!='preview' or previous.status!='done' or token!=previous.token or token!=plan['token']:
             raise HTTPException(409,'Джерела або правила змінилися; потрібна нова перевірка нормалізації')
-        for cls,rows in [(Type,plan['types']),(Placement,plan['placements']),(Variant,plan['variants']),(Mapping,plan['mappings'])]:
-            for start in range(0,len(rows),500):
-                db.execute(insert(cls).values(rows[start:start+500]).on_conflict_do_nothing(index_elements=['id']))
-        state=db.get(State,1)
-        if not state:raise HTTPException(503,'Міграцію canonical state не застосовано')
-        state.snapshot_sha=plan['snapshot_sha'];state.policy=plan['policy']
-        plan['report']={**plan['report'],'committed':True}
+        publish_checked_plan(db,plan)
     return plan
+
+
+def publish_checked_plan(db,plan):
+    """Update the public pointer after writing a complete classified snapshot."""
+    for cls,rows in [(Type,plan['types']),(Placement,plan['placements']),(Variant,plan['variants']),(Mapping,plan['mappings'])]:
+        for start in range(0,len(rows),500):
+            db.execute(insert(cls).values(rows[start:start+500]).on_conflict_do_nothing(index_elements=['id']))
+    state=db.get(State,1)
+    if not state:
+        raise HTTPException(503,'Міграцію canonical state не застосовано')
+    state.snapshot_sha=plan['snapshot_sha']
+    state.policy=plan['policy']
+    plan['report']={**plan['report'],'committed':True}

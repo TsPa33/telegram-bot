@@ -25,6 +25,16 @@ def enqueue(db,who,mode,preview_id=None,token=None,request=None):
     run=Run(actor_id=who.actor_id,session_hash=who.session.token_hash,mode=mode,preview_id=preview_id,token=token,status='queued',report={'request':request} if request else {})
     db.add(run);db.flush();return run
 
+def enqueue_studio_publication(db, operation):
+    db.execute(text('SELECT pg_advisory_xact_lock(:key)'),{'key':LOCK+2})
+    pending = db.scalar(select(Run).where(Run.status=='queued',Run.actor_id==operation.actor_id,
+        Run.session_hash==operation.session_hash,
+        Run.report['request']['kind'].as_string()=='studio-publication').limit(1))
+    if pending is None:
+        db.add(Run(actor_id=operation.actor_id,session_hash=operation.session_hash,
+                   mode='publish', status='queued', report={'request':{'kind':'studio-publication'}}))
+
+
 def summary(run):
     return {k:getattr(run,k) for k in ('id','mode','status','preview_id','token','snapshot_sha','report','error','created_at','finished_at')}
 
@@ -47,7 +57,15 @@ def process_one(engine):
                     if run.status!='running':return True
                     authorize(db,run)
                     request=run.report.get('request') or {}
-                    if request.get('kind')=='universal-preview-request':
+                    if request.get('kind')=='studio-publication':
+                        from app.config import is_staging
+                        from app.services.canonical_catalogue import analyze, publish_checked_plan
+
+                        if not is_staging():
+                            raise HTTPException(403,'Автоматична публікація доступна у staging')
+                        plan = analyze(db)
+                        publish_checked_plan(db,plan)
+                    elif request.get('kind')=='universal-preview-request':
                         from app.services.universal_catalogue import batch_preview
                         plan=batch_preview(db,request)
                     elif request.get('kind')=='universal-publish-request':

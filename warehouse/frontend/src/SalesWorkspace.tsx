@@ -122,7 +122,7 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
  function openAction(part:Row,type:string){setDetail(null);setAction({part,type,key:crypto.randomUUID()});}
  const [pricingSelected,setPricingSelected]=useState<string[]>([]);
  useEffect(()=>{setPricingSelected([]);setSelectionEdit('');},[pricingIdentity?.workspace_account_id,accountId]);
- const market=useMarketPrices(quick?rows.map(p=>p.id):[]);
+ const market=useMarketPrices(rows.filter(p=>!p.catalogue_only).map(p=>p.id));
  const priceLabel=(p:Row)=>p.selling_price==null?'Вказати ціну':money(p.selling_price,p.currency||'UAH');
  const canSelect=canBulkPrice||can('inventory.adjust_quantity')||can('inventory.edit')||can('inventory.archive');
  const select=(ids:string[],checked:boolean)=>setPricingSelected(old=>checked?[...new Set([...old,...ids])]:old.filter(id=>!ids.includes(id)));

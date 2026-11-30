@@ -7,7 +7,7 @@ export const pricesChanged=()=>{window.dispatchEvent(new Event('warehouse:prices
 export function useMarketPrices(ids:string[]){
  const can=useCan(),key=[...new Set(ids)].sort().join(','),[rows,setRows]=useState<Record<string,Row>>({}),[error,setError]=useState(''),[generation,setGeneration]=useState(0);
  useEffect(()=>{const refresh=()=>setGeneration(n=>n+1);window.addEventListener('warehouse:prices-changed',refresh);return()=>window.removeEventListener('warehouse:prices-changed',refresh);},[]);
- useEffect(()=>{let active=true;setError('');if(!storedPriceReferenceEnabled||!key||!can('catalog.view')){setRows({});return;}const timer=setTimeout(async()=>{try{const found:Record<string,Row>={};const all=key.split(',');for(let i=0;i<all.length;i+=200){const r=await api('/pricing/guidance','POST',{ids:all.slice(i,i+200)});if(!active)return;for(const row of r.items)found[row.part_id]=row;}if(active)setRows(found);}catch(e){if(active){setRows({});setError((e as Error).message);}}},100);return()=>{active=false;clearTimeout(timer);};},[key,generation,can('catalog.view')]);
+ useEffect(()=>{let active=true;setError('');setRows({});if(!storedPriceReferenceEnabled||!key||!can('catalog.view')){setRows({});return;}const timer=setTimeout(async()=>{try{const found:Record<string,Row>={};const all=key.split(',');for(let i=0;i<all.length;i+=200){const r=await api('/pricing/guidance','POST',{ids:all.slice(i,i+200)});if(!active)return;for(const row of r.items)found[row.part_id]=row;}if(active)setRows(found);}catch(e){if(active){setRows({});setError((e as Error).message);}}},100);return()=>{active=false;clearTimeout(timer);};},[key,generation,can('catalog.view')]);
  return {rows,error,refresh:()=>setGeneration(n=>n+1)};
 }
 export function SellerPriceEditor({part,initialOpen=false,compact=false,onSaved,deferRefresh=false}:{part:Row;initialOpen?:boolean;compact?:boolean;onSaved?:(row:Row)=>void;deferRefresh?:boolean}){
@@ -21,12 +21,29 @@ export function SellerPriceEditor({part,initialOpen=false,compact=false,onSaved,
  const shown=saved||part;
  return <div data-price-state={shown.selling_price==null?"missing":"set"} className={compact?"seller-pricing ux1-seller":"seller-pricing"}><button className="text-button" type="button" disabled={!can('parts.change_price')||busy||part.archived} onClick={()=>open?setOpen(false):current()} aria-label={`Моя ціна ${compact?part.name:part.id}`}>{!compact&&"Моя ціна: "}{shown.selling_price==null?'Не встановлено':`${shown.selling_price} ${shown.currency}`}</button>{open&&<form onSubmit={e=>{e.preventDefault();send();}} aria-label={`Власна ціна ${compact?part.name:part.id}`}><label>Моя ціна<input aria-label="Моя ціна" inputMode="decimal" value={amount} disabled={!!pending||busy} onChange={e=>setAmount(e.target.value)}/></label><label>Валюта<select aria-label="Валюта моєї ціни" value={currency} disabled={!!pending||busy} onChange={e=>setCurrency(e.target.value)}><option>UAH</option><option>USD</option></select></label>{context&&<small>Поточна ціна: {context.selling_price??'не встановлено'} {context.currency}</small>}<div className="pricing-actions"><button disabled={busy||(!context&&!pending)}>{pending?'Перевірити збережений запит':'Зберегти мою ціну'}</button><button type="button" className="secondary" disabled={busy||!!pending||!context} onClick={()=>send(true)}>Очистити ціну</button><button type="button" className="secondary" disabled={busy||!!pending} onClick={()=>current(true)}>Перечитати поточну ціну</button></div></form>}{error&&<p role="alert">{error}</p>}</div>;
 }
-function sourceRows(g:Row){return (g.cohorts||[]).flatMap((c:Row)=>c.examples);}
+const marketMoney=(amount:string,currency:string)=>new Intl.NumberFormat('uk-UA',{
+ style:'currency',currency,maximumFractionDigits:2,
+}).format(Number(amount));
 export function MarketPriceCard({part,guidance,onSaved}:{part:Row;guidance?:Row;onSaved?:(row:Row)=>void}){
  if(!storedPriceReferenceEnabled)return <SellerPriceEditor part={part} onSaved={onSaved}/>;
  const g=guidance;
  const actual=g?{...part,selling_price:g.seller_price,currency:g.seller_currency}:part;
- return <div className="market-pricing" aria-label={`Ціни ${part.id}`}><div><strong>{g?.level==='A'?'Рекомендована ціна':g?.level==='B'||g?.level==='C'?'Схожі ціни':g?.label||'Завантаження орієнтирів…'}</strong>{g&&<><small>Пропозицій: {g.offer_count} · {g.level==='A'||g.level==='B'?'Точний OEM та узгоджені ознаки':g.level==='C'?'Конструктивна відповідність, взаємозамінність не доведено':'Немає актуальних релевантних даних'}</small>{g.cohorts?.map((c:Row)=><div className="market-cohort" key={c.id}>{c.level==='A'?<><span>{c.minimum}–{c.maximum} {c.currency}</span><span>Медіана: {c.median} {c.currency}</span></>:<span>Мало даних: {c.examples.map((e:Row)=>`${e.amount} ${e.currency}`).join('; ')}</span>}<small>{c.offer_count} пропозицій · Спостереження: {new Date(c.observed_at).toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'})}</small></div>)}{g.example_count>0&&<details className="market-examples"><summary>Схожі ціни ({g.example_count})</summary><p>Взаємозамінність не доведено. Ці приклади не використовуються для автоматичного масового розрахунку.</p>{g.examples.map((e:Row,i:number)=><div className="market-source" key={i}><span>Ціновий орієнтир</span><span>{e.amount} {e.currency} · {e.condition==='unknown'?(e.condition_raw||'Стан невідомий'):labels[e.condition]}</span><small>OEM: {e.oem||'не вказано'} · Спостереження: {new Date(e.observed_at).toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'})}</small>{e.differences.map((d:string)=><small key={d}>{d}</small>)}</div>)}</details>}{(sourceRows(g).length>0||Object.keys(g.reasons||{}).length>0)&&<details><summary>Переглянути ціни</summary>{sourceRows(g).map((e:Row,i:number)=><div className="market-source" key={i}><span>Ціновий орієнтир</span><span>{e.amount} {e.currency} · {labels[e.condition]||'Стан невідомий'}</span><small>OEM: {e.oem||'не вказано'}. Спостереження ціни: {new Date(e.observed_at).toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'})}; це не дата публікації оголошення.</small>{e.differences?.map((d:string)=><small key={d}>{d}</small>)}</div>)}{g.reasons?.stale_observation>0&&<p>Старіші за {g.age_days} днів ціни виключено.</p>}{g.truncated&&<p>Джерельну вибірку обмежено; перевірений орієнтир не обчислюється.</p>}<small>Показано до 10 джерел кожної когорти. Валюти та стани не змішуються.</small></details>}</>}</div><SellerPriceEditor part={actual} onSaved={onSaved}/></div>;
+ return <div className="market-pricing" aria-label={`Ціни ${part.id}`}>
+  <div>
+   <strong>Ринковий орієнтир</strong>
+   {!g?<small>Завантажуємо ціни…</small>:g.level==='D'?<small>Немає даних про ціни</small>:null}
+   {g?.cohorts?.map((c:Row)=><div className="market-cohort" key={c.id}>
+    {c.level==='A'?<><strong className="market-amount">{marketMoney(c.median,c.currency)}</strong>
+     <small>{marketMoney(c.minimum,c.currency)} – {marketMoney(c.maximum,c.currency)} · Пропозицій: {c.offer_count}</small></>:
+     <><small>Мало пропозицій</small><span>{c.examples.map((e:Row)=>marketMoney(e.amount,e.currency)).join(' · ')}</span></>}
+    <small>Оновлено {new Date(c.observed_at).toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'})}</small>
+   </div>)}
+   {g&&g.example_count>0&&<details className="market-examples" open={g.level==='C'}><summary>Схожі ціни ({g.example_count})</summary>
+    {g.examples.map((e:Row,i:number)=><small key={i}>{marketMoney(e.amount,e.currency)} · {labels[e.condition]||'Стан невідомий'}</small>)}
+   </details>}
+  </div>
+  <div><strong>Моя ціна</strong><SellerPriceEditor part={actual} compact onSaved={onSaved}/></div>
+ </div>;
 }
 export function PartsValuation({vehicleId,revision}:{vehicleId:string;revision:string}){
  const can=useCan(),[row,setRow]=useState<Row|null>(null),[error,setError]=useState(''),[stamp,setStamp]=useState(0);

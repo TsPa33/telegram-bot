@@ -17,6 +17,7 @@ export default function ParserAdminCenter({children}:{children:ReactNode}){
  return <div className="parser-admin"><header className="pa-heading"><div><p>Адміністрування → Каталог</p><h1>Каталог запчастин</h1><p>Керуйте довідником, імпортуйте нові дані та контролюйте їх перевірку.</p></div><button onClick={overview.reload} disabled={overview.loading}>Оновити показники</button></header>
  <State loading={overview.loading} error={overview.error}/><section className="pa-kpis" aria-label="Статистика каталогу">{[
  ['Ринкові пропозиції',d?Number(d.catalogue?.offers??0).toLocaleString('uk-UA'):noData,'Збережено у глобальному каталозі'],
+ ['З OEM',d?.catalogue?.with_oem!=null?Number(d.catalogue.with_oem).toLocaleString('uk-UA'):noData,'Пропозицій із кодом OEM'],
  ['Із ринковими цінами',d?.catalogue?.with_prices!=null?Number(d.catalogue.with_prices).toLocaleString('uk-UA'):noData,'Пропозицій із ціною'],
  ['Активні завдання',d?String(d.active_operations):noData,'Зараз виконуються'],
  ['Останній імпорт',d?.last_import?when(d.last_import.applied_at):noData,d?.last_import?.filename||'Немає застосованих файлів']

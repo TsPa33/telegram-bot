@@ -64,7 +64,7 @@ def listing(db, vehicle_id, account_id):
             'sold_units': sold}
 
 
-def category_node(db, account_id, source, key, name, kind, parent_id=None, *, reason="Категорія локального розбору при явному оприбуткуванні"):
+def category_node(db, account_id, source, key, name, kind, parent_id=None, *, reason="Категорія локального розбору при явному оприбуткуванні", reuse_name=False):
     if source == 'aleto.v1' and kind in ('category', 'subcategory'):
         # Reuse the merged reference dictionary, preserving existing category IDs.
         node_id = key.split(':')[-1]
@@ -81,6 +81,12 @@ def category_node(db, account_id, source, key, name, kind, parent_id=None, *, re
         if node.archived or node.kind != kind or node.parent_id != parent_id:
             raise HTTPException(409, 'Категорію змінено або архівовано. Перевірте каталог перед оприбуткуванням.')
         return node
+    if reuse_name and name:
+        matches = list(db.scalars(select(Category).where(Category.account_id==account_id,
+            Category.kind==kind,Category.parent_id==parent_id,Category.archived.is_(False),
+            func.lower(Category.name)==name.lower()).limit(2)))
+        if len(matches)==1:
+            return matches[0]
     node = Category(account_id=account_id, source=source, external_key=key, name=name,
                     kind=kind, parent_id=parent_id)
     db.add(node)
@@ -107,12 +113,31 @@ def receipt(db, row, data, account_id, *, confirmed=False):
         raise HTTPException(409, 'Оприбутковувати можна лише включені та підтверджені демонтовані деталі.')
     # Same account lock as existing category import: no duplicated category tree.
     db.scalar(select(Account).where(Account.id == account_id).with_for_update())
-    root = category_node(db, account_id, row.source, 'category:'+row.category_key,
-                         row.category_name, 'category')
-    sub = category_node(db, account_id, row.source, 'subcategory:'+row.category_key+':'+row.subcategory_key,
-                        row.subcategory_name, 'subcategory', root.id)
+    category, subcategory = row.category_name, row.subcategory_name
+    category_key, subcategory_key, leaf_key = row.category_key, row.subcategory_key, 'part:'+row.catalog_key
+    if row.source == 'carpot.catalogue.v1':
+        from hashlib import sha256
+        from app.services.catalogue_format import digest
+        from app.services.dismantling_source_navigation import display_path, source_navigation
+        vehicle = owned(db,Vehicle,row.vehicle_id,account_id)
+        legacy_key = leaf_key if len(leaf_key)<=200 else 'key-sha256:'+sha256(leaf_key.encode()).hexdigest()
+        legacy_part = db.scalar(select(Part.id).join(Category,Category.id==Part.checklist_category_id)
+                                .where(Part.account_id==account_id,Part.vehicle_id==row.vehicle_id,
+                                       Category.account_id==account_id,Category.source==row.source,
+                                       Category.external_key==legacy_key).limit(1))
+        if legacy_part is None:
+            category, subcategory = display_path(row,source_navigation(vehicle))
+        if category != row.category_name:
+            category_key = 'oracle:'+digest(category.casefold())
+        if (category,subcategory) != (row.category_name,row.subcategory_name):
+            subcategory_key = 'oracle:'+digest((subcategory or '').casefold())
+            leaf_key = 'oracle-receipt:'+digest([row.catalog_key,category_key,subcategory_key])
+    root = category_node(db,account_id,row.source,'category:'+category_key,category,'category',
+                         reuse_name=category_key!=row.category_key)
+    sub = category_node(db,account_id,row.source,'subcategory:'+category_key+':'+subcategory_key,
+                        subcategory,'subcategory',root.id,reuse_name=subcategory_key!=row.subcategory_key)
     name = row.name + (' · '+row.position if row.position else '')
-    leaf = category_node(db, account_id, row.source, 'part:'+row.catalog_key, name, 'part', sub.id)
+    leaf = category_node(db,account_id,row.source,leaf_key,name,'part',sub.id)
     part = db.scalar(select(Part).where(Part.account_id == account_id, Part.vehicle_id == row.vehicle_id,
                                       Part.checklist_category_id == leaf.id).with_for_update())
     before = snapshot(row)

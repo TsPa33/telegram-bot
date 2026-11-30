@@ -19,12 +19,12 @@ from app.services.canonical_catalogue import source_record
 from app.services.aleto_price_reference import summarize_aleto
 from app.services.vin_resolution_policy import model_parts, normalized
 from app.services.canonical_rules import sid
-VERSION='market-guidance.3c.1'
+VERSION='market-guidance.3c.2'
 MAX_SOURCE_ROWS=20000
 AGE_DAYS=90
 CONDITIONS={'used':'used','б/у':'used','б/в':'used','вживана':'used','вживаний':'used','new':'new','нова':'new','новий':'new','damaged':'damaged','пошкоджена':'damaged','refurbished':'refurbished','відновлена':'refurbished'}
 def utcnow():return datetime.now(timezone.utc)
-def oem(value):return re.sub(r'\s+','',unicodedata.normalize('NFKC',value or '')).upper()
+def oem(value):return re.sub(r'[\s.‐‑–—-]+','',unicodedata.normalize('NFKC',value or '')).upper()
 def identity(value):return ' '.join(unicodedata.normalize('NFKC',value or '').casefold().split())
 def price_model_labels(value):
     """Bounded aliases for reviewed families, not fuzzy model searching."""
@@ -61,7 +61,7 @@ def price_model_differences(own, other, own_generation=None, other_generation=No
     return []
 
 
-def oem_sql(col):return func.upper(func.regexp_replace(func.normalize(col,literal_column('NFKC')),r'\s+','','g'))
+def oem_sql(col):return func.upper(func.regexp_replace(func.normalize(col,literal_column('NFKC')),r'[\s.‐‑–—-]+','','g'))
 def safe_url(value):
     try:
         u=urlsplit(value or '')
@@ -157,6 +157,104 @@ def sources(db,contexts,parts,account,state):
             type_id=match['type_id'],placement=pl,attrs={},features=match['features'],raw={},manufacturer=m.manufacturer,model=m.model,quality=match['quality'],evidence_id='v1:'+path.id,source_sha=digest(raw)))
     return records,truncated
 
+def exact_oem_sources(db, parts, account):
+    codes = {oem(part.oem_number) for part in parts} - {''}
+    if not codes:
+        return [], False
+    model, brand = aliased(Entity), aliased(Entity)
+    central = (select(Offer, Source, Path, model, brand)
+               .join(Source, Source.id == Offer.source_id)
+               .join(Path, Path.offer_id == Offer.id)
+               .join(model, model.id == Path.model_id)
+               .join(brand, brand.id == model.parent_id)
+               .where(oem_sql(Offer.properties.op('->>')('oem')).in_(codes))
+               .order_by(Path.id).limit(MAX_SOURCE_ROWS+1))
+    local = (select(AletoOffer, AletoModel, AletoTaxonomy)
+             .join(AletoTaxonomy, AletoTaxonomy.offer_id == AletoOffer.id)
+             .join(AletoModel, AletoModel.id == AletoTaxonomy.model_id)
+             .where(AletoOffer.account_id == account, AletoModel.account_id == account,
+                    AletoTaxonomy.account_id == account, oem_sql(AletoOffer.oem).in_(codes))
+             .order_by(AletoTaxonomy.id).limit(MAX_SOURCE_ROWS+1))
+    central_rows = db.execute(central).all()
+    local_rows = db.execute(local).all()
+    records = []
+    def record(kind, offer, provider, evidence, manufacturer, model, properties, raw):
+        features = surface(dict(title=properties['part_name'],manufacturer=manufacturer,model=model))['features']
+        return dict(kind=kind, offer_id=offer.id, provider=provider, article=offer.source_article,
+                    properties=properties, offer_date=offer.observed_at, manufacturer=manufacturer,
+                    model=model, raw=raw, attrs={}, placement={key:raw.get(key) or properties.get(key) or 'unknown'
+                                                              for key in ('side','position')},
+                    features=features, evidence_id=evidence, source_sha=digest(raw), stale=False,
+                    type_id=None, quality='exact_oem', exact_oem=True)
+    for offer, provider, path, model, brand in central_rows[:MAX_SOURCE_ROWS]:
+        if path.raw.get('oem') and oem(path.raw['oem']) != oem(offer.properties.get('oem')):
+            continue
+        records.append(record('v2',offer,provider.name,path.id,brand.name,model.name,offer.properties,path.raw))
+    for offer, model, path in local_rows[:MAX_SOURCE_ROWS]:
+        properties = dict(part_name=offer.title,oem=offer.oem,condition=offer.condition)
+        records.append(record('v1',offer,offer.source,path.id,model.manufacturer,model.model,properties,{}))
+    return records, len(central_rows)>MAX_SOURCE_ROWS or len(local_rows)>MAX_SOURCE_ROWS
+
+
+def exact_oem_relevance(part,ctx,src):
+    values = ctx['values']
+    if not values.get('manufacturer') or identity(values['manufacturer']) != identity(src['manufacturer']):
+        return None, 'manufacturer_conflict'
+    if not values.get('model'):
+        return None, 'model_unverified'
+    differences = price_model_differences(values['model'],src['model'],values.get('generation'),src['raw'].get('generation'))
+    if differences is None:
+        return None, 'model_conflict'
+    for key in ('generation','engine','engine_code','fuel_type','transmission','drive','body_type'):
+        own, other = values.get(key), src['raw'].get(key)
+        if own and other and (normalized(key,own) or identity(str(own))) != (normalized(key,other) or identity(str(other))):
+            return None, 'configuration_conflict'
+    year = values.get('year')
+    start, end = src['raw'].get('year_from'), src['raw'].get('year_to')
+    if year and ((start and year < int(start)) or (end and year > int(end))):
+        return None, 'year_conflict'
+    own_title = dict(title=part.name,manufacturer=values['manufacturer'],model=values['model'])
+    source_title = dict(title=src['properties']['part_name'],manufacturer=src['manufacturer'],model=src['model'],
+                        category=src['raw'].get('category',''),subcategory=src['raw'].get('subcategory',''),
+                        **{key:value for key,value in src['placement'].items() if value not in ('unknown','',None)})
+    own_rule, source_rule = classify(own_title), classify(source_title)
+    if own_rule.get('type_id') and source_rule.get('type_id') and own_rule['type_id']!=source_rule['type_id']:
+        return None, 'function_conflict'
+    own_facts, source_facts = surface(own_title), surface(source_title)
+    if own_facts['conflicts'] or source_facts['conflicts']:
+        return None, 'installation_conflict'
+    if not source_rule.get('type_id') and own_facts['phrase']!=source_facts['phrase']:
+        differences.append('Функцію деталі уточнено не повністю')
+    own_placement = ctx['placement'] or own_facts
+    source_placement = source_facts
+    for key in ('side','position'):
+        own = (own_placement or {}).get(key)
+        expected = {source_placement.get(key)} - {'unknown','',None}
+        if len(expected)>1 or (expected and own not in ('unknown','',None) and own not in expected):
+            return None, 'installation_conflict'
+    claimed_models = source_facts['features'].get('title_models',[])
+    if claimed_models and any(price_model_differences(src['model'],label) is None for label in claimed_models):
+        return None,'title_model_conflict'
+    for key,observed in source_facts['features'].items():
+        own = own_facts['features'].get(key)
+        if key not in ('title_models','title_year_labels') and own and observed and not set(own)&set(observed):
+            return None, 'configuration_conflict'
+    if ctx['type_id']:
+        applicability = assess(ctx['type_id'],values,source_facts['features'],values,ctx['provenance'])
+        if applicability['conflicting_fields']:
+            return None,'configuration_conflict'
+        if applicability['missing_or_unverified']:
+            differences.append('Характеристики потребують перевірки')
+    restrictive = {'fuel_labels','powertrain_labels','drive_labels','engine_codes','engine_labels',
+                   'option_labels','displacement_labels','modification_codes','technology','assembly'}
+    if any(source_facts['features'].get(key) and not own_facts['features'].get(key) for key in restrictive):
+        differences.append('Характеристики потребують перевірки')
+    differences = sorted(set(differences))
+    if part.condition != CONDITIONS.get(identity(src['properties'].get('condition'))) or part.condition=='unknown':
+        return None,'condition_conflict'
+    return differences, None
+
+
 OEM_UNCONFIRMED = 'OEM відрізняється або не підтверджено'
 
 
@@ -223,13 +321,14 @@ def guidance(db,parts,account,now=None,*,include_historical=False):
     now=now or utcnow();state=db.get(CanonicalState,1);revision=db.get(CatalogueState,1)
     base=dict(policy=VERSION,age_days=AGE_DAYS,catalogue_revision=revision.revision if revision else None,snapshot=state.snapshot_sha if state else None)
     empty={p.id:dict(part_id=p.id,level='D',label='Ціну не визначено',cohorts=[],examples=[],offer_count=0,reasons={},seller_price=str(p.selling_price) if p.selling_price is not None else None,seller_currency=p.currency,**base) for p in parts}
-    if not state or not state.snapshot_sha or state.policy.get('rules_sha')!=RULE_FINGERPRINT:
-        for row in empty.values():row['reasons']={'unpublished_or_stale_canonical':1}
-        return empty
-    contexts=context(db,parts,account);records,truncated=sources(db,contexts,parts,account,state)
+    current_rules = bool(state and state.snapshot_sha and state.policy.get('rules_sha') == RULE_FINGERPRINT)
+    contexts = context(db,parts,account)
+    records,truncated = sources(db,contexts,parts,account,state) if current_rules else ([],False)
+    exact_records, exact_truncated = exact_oem_sources(db,parts,account)
+    records.extend(exact_records)
     p2=latest_prices(db,Price,{s['offer_id'] for s in records if s['kind']=='v2' and not s['stale']},now)
     p1=latest_prices(db,AletoPrice,{s['offer_id'] for s in records if s['kind']=='v1' and not s['stale']},now,account)
-    by_type=defaultdict(list);cosmetics={}
+    by_type=defaultdict(list);by_oem=defaultdict(list);cosmetics={}
     for s in records:
         title=s['properties'].get('part_name','')
         if title not in cosmetics:cosmetics[title]=surface(dict(title=title))['cosmetic']
@@ -237,7 +336,10 @@ def guidance(db,parts,account,now=None,*,include_historical=False):
         relevant_attrs={**s['attrs'],**{k:v for k,v in s['raw'].items() if v not in (None,'')}}
         s['_relevance_key']=digest([s['type_id'],s['placement'],{k:relevant_attrs.get(k) for k in ('generation','engine','engine_code','fuel_type','transmission','drive','body_type','year_from','year_to')},s['features'],s['manufacturer'],s['model'],s['properties'].get('oem'),s['properties'].get('condition'),s['_cosmetic']])
         s['_cohort_key']=digest([oem(s['properties'].get('oem')),CONDITIONS.get(identity(s['properties'].get('condition')),'unknown'),{k:s['placement'].get(k) for k in ('side','position','details')},{k:s['attrs'].get(k) or '' for k in ('generation','year_from','year_to','engine','engine_code','fuel_type','transmission','drive')},{k:v for k,v in s['features'].items() if k not in ('title_models','title_year_labels')}])
-        by_type[s['type_id']].append(s)
+        if s.get('exact_oem'):
+            by_oem[oem(s['properties'].get('oem'))].append(s)
+        else:
+            by_type[s['type_id']].append(s)
     projections={}
     for part in parts:
         ctx=contexts[part.id];pl=ctx['placement'] or {}
@@ -245,11 +347,17 @@ def guidance(db,parts,account,now=None,*,include_historical=False):
         if projection_key in projections:
             empty[part.id].update({k:v for k,v in projections[projection_key].items() if k not in ('part_id','seller_price','seller_currency')});continue
         groups=defaultdict(dict);examples={};reasons=Counter();seen={};relevance_cache={};historical={}
-        for src in by_type[contexts[part.id]['type_id']]:
+        code = oem(part.oem_number)
+        candidates = by_type[ctx['type_id']]
+        mapped = {(src['kind'],src['offer_id']) for src in candidates}
+        exact_candidates = [src for src in by_oem[code] if (src['kind'],src['offer_id']) not in mapped]
+        for src in [*candidates,*exact_candidates]:
             if src['stale']:reasons['stale_source_mapping']+=1;continue
             if src['offer_date']>now:reasons['future_source_observation']+=1;continue
-            signature=src['_relevance_key']
-            if signature not in relevance_cache:relevance_cache[signature]=relevance(part,contexts[part.id],src)
+            signature=(src.get('exact_oem',False),src['_relevance_key'])
+            if signature not in relevance_cache:
+                match = exact_oem_relevance if src.get('exact_oem') else relevance
+                relevance_cache[signature] = match(part,ctx,src)
             original,reason=relevance_cache[signature];differences=list(original) if original is not None else None
             if reason:reasons[reason]+=1;continue
             price=(p2 if src['kind']=='v2' else p1).get(src['offer_id'])
@@ -265,7 +373,7 @@ def guidance(db,parts,account,now=None,*,include_historical=False):
                 continue
             if price.observed_at!=src['offer_date']:differences.append('Стан не прив’язаний до дати ціни')
             if not any(v is not None and v.is_finite() and v>0 for v in (price.price_uah,price.price_usd)):reasons['missing_price']+=1;continue
-            if truncated:differences.append('Джерельну вибірку обмежено; точний орієнтир недоступний')
+            if (exact_truncated if src.get('exact_oem') else truncated):differences.append('Джерельну вибірку обмежено; точний орієнтир недоступний')
             url=safe_url(price.source_url)
             if not url:reasons['missing_source_url']+=1;continue
             for currency,amount in [('UAH',price.price_uah),('USD',price.price_usd)]:
@@ -292,14 +400,15 @@ def guidance(db,parts,account,now=None,*,include_historical=False):
         cohorts=[]
         for (key,currency),entries in sorted(groups.items()):
             rows=sorted(entries.values(),key=lambda e:(e['source'],e['article']));values=[Decimal(e['amount']) for e in rows];n=len(rows)
-            cohorts.append(dict(id=key,currency=currency,level='A' if n>=3 else 'B',match='exact_oem_verified_function',offer_count=n,minimum=str(min(values)) if n>=3 else None,maximum=str(max(values)) if n>=3 else None,median=str(median(values)) if n>=3 else None,observed_at=max(e['observed_at'] for e in rows),examples=rows[:10],evidence_hash=digest(rows)))
+            cohorts.append(dict(id=key,currency=currency,level='A' if n>=3 else 'B',match='exact_oem' if any(e['quality']=='exact_oem' for e in rows) else 'exact_oem_verified_function',offer_count=n,minimum=str(min(values)) if n>=3 else None,maximum=str(max(values)) if n>=3 else None,median=str(median(values)) if n>=3 else None,observed_at=max(e['observed_at'] for e in rows),examples=rows[:10],evidence_hash=digest(rows)))
+        if not current_rules:reasons['unpublished_or_stale_canonical']+=1
         if not contexts[part.id]['type_id']:reasons['missing_constructive_identity']+=1
         elif not by_type[contexts[part.id]['type_id']]:reasons['no_verified_source_mapping']+=1
-        row=empty[part.id];row.update(cohorts=cohorts,examples=sorted(examples.values(),key=lambda e:(e.get('match')!='verified_characteristics_without_oem',e['source'],e['article'],e['currency']))[:10],example_count=len(examples),example_evidence_hash=digest(sorted(examples.values(),key=lambda e:(e['source'],e['article'],e['currency']))),offer_count=len({(e['entry']['source'],e['entry']['article']) for e in seen.values()}),reasons=dict(reasons),truncated=truncated)
+        row=empty[part.id];row.update(cohorts=cohorts,examples=sorted(examples.values(),key=lambda e:(e.get('match')!='verified_characteristics_without_oem',e['source'],e['article'],e['currency']))[:10],example_count=len(examples),example_evidence_hash=digest(sorted(examples.values(),key=lambda e:(e['source'],e['article'],e['currency']))),offer_count=len({(e['entry']['source'],e['entry']['article']) for e in seen.values()}),reasons=dict(reasons),truncated=truncated or exact_truncated)
         if include_historical:
             row['historical_examples']=sorted(historical.values(),key=lambda e:(e['observed_at'],e['source'],e['article'],e['currency']),reverse=True)[:10]
-            row['aleto_reference']=summarize_aleto(seen.values(),truncated=truncated)
+            row['aleto_reference']=summarize_aleto(seen.values(),truncated=truncated or exact_truncated)
         row['level']='A' if any(c['level']=='A' for c in cohorts) else 'B' if cohorts else 'C' if examples else 'D'
-        row['label']={'A':'Ринковий орієнтир','B':'Мало даних','C':'Приклади схожих запчастин','D':'Ціну не визначено'}[row['level']]
+        row['label']={'A':'Ринковий орієнтир','B':'Мало пропозицій','C':'Схожі ціни','D':'Немає даних про ціни'}[row['level']]
         projections[projection_key]=row
     return empty
