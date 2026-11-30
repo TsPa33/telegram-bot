@@ -1,12 +1,13 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param([string]$Psql = 'psql.exe')
+param([string]$Psql = 'psql.exe', [switch]$Contextual)
 
 $ErrorActionPreference = 'Stop'
 $runner = (Get-Command $Psql -CommandType Application).Source
-$sql = Join-Path $PSScriptRoot 'registry.sql'
+$sqlName = if ($Contextual) { 'registry-contextual.sql' } else { 'registry.sql' }
+$sql = Join-Path $PSScriptRoot $sqlName
 if (-not (Test-Path -LiteralPath $sql -PathType Leaf)) {
-    throw 'registry.sql is required next to this script.'
+    throw "$sqlName is required next to this script."
 }
 if (-not $env:DATABASE_URL) {
     throw 'Set DATABASE_URL in the current process using your existing staging configuration.'

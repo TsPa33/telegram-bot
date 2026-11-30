@@ -17,3 +17,8 @@ back the transaction. The report distinguishes types already present in
 PostgreSQL from types declared in the Warehouse source registry. Send the JSON
 report only. The package checks the staging registry for this initial batch.
 Catalogue fitment, OEM evidence, and plan acceptance are separate checks.
+
+For the expanded batch, keep `registry-contextual.sql` next to the runner and
+use `-Contextual`. It checks 64 explicitly selected UUIDs and 72 expected PRD
+checksums. The initial `registry.sql` remains available for reproducing the
+first batch. Unmatched or ambiguous taxonomy entries remain outside this batch.

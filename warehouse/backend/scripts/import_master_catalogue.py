@@ -42,10 +42,15 @@ def import_catalogue(db, reference, source, *, apply=False):
     for row in live.values():
         names[norm(row.name)].add(row.id)
 
-    targets = dict(reference.execute(
-        "SELECT id, name FROM types WHERE id IN (SELECT master_id FROM warehouse_master_decisions "
-        "WHERE warehouse_mapping_status IN ('live_registry_review', 'verified'))"
-    ))
+    types = {row[0]: row[1:] for row in reference.execute(
+        "SELECT id, name, subcategory FROM types"
+    )}
+    hierarchy = {row["master_id"]: row for row in read_csv(source, "review46b/hierarchy_review.csv")}
+    prior_review = {
+        master_id for master_id, in reference.execute(
+            "SELECT id FROM review39_proposal_decisions WHERE semantic_decision IN ('attribute_review', 'manual_review')"
+        )
+    }
     audit = defaultdict(list)
     for row in read_csv(source, "master_final/oracle_audit.csv"):
         audit[int(row["prd_id"])].append(row)
@@ -54,6 +59,35 @@ def import_catalogue(db, reference, source, *, apply=False):
         "SELECT prd_id, type_id FROM warehouse_prd_decisions WHERE prd_mapping_status='source_context_matched'"
     ):
         candidates[int(prd_id)].append(master_id)
+    # Require exact functional labels, the reviewed hierarchy target, and at
+    # least one uncontested PRD context. Taxonomy links do not grant fitment.
+    supported = {
+        ids[0] for product_id, ids in candidates.items()
+        if len(set(ids)) == 1 and len(audit[product_id]) == 1
+        and audit[product_id][0]["type_id"] == ids[0]
+        and audit[product_id][0]["disposition"] == "candidate"
+    }
+    targets = dict(APPROVED_REUSE)
+    master_names = Counter(norm(name) for name, _ in types.values())
+    deferred_hierarchy = 0
+    for master_id, suggestion in hierarchy.items():
+        target = suggestion["warehouse_id"]
+        declared = TYPES.get(target)
+        if not declared or master_id not in types:
+            deferred_hierarchy += 1
+            continue
+        name, _ = types[master_id]
+        if (suggestion["status"] != "hierarchy_review_candidate"
+                or master_id not in supported or master_id in prior_review
+                or master_names[norm(name)] != 1
+                or names[norm(name)] != {target}
+                or norm(suggestion["name"]) != norm(name)
+                or norm(suggestion["warehouse_category"]) != norm(declared["category"])
+                or norm(suggestion["warehouse_subcategory"]) != norm(declared["subcategory"])):
+            deferred_hierarchy += 1
+            continue
+        targets[master_id] = target
+
     refs = defaultdict(list)
     occupied = defaultdict(set)
     for row in live.values():
@@ -74,15 +108,21 @@ def import_catalogue(db, reference, source, *, apply=False):
             normalizeddescription=raw["normalized_description"] or None,
             usagedescription=raw["usage"] or None,
         ))
-        if occupied[src["source_key"]] - {APPROVED_REUSE[ids[0]]}:
+        if occupied[src["source_key"]] - {targets[ids[0]]}:
             continue
         refs[ids[0]].append(dict(product_id=product_id, source_sha=src["source_sha"]))
 
-    counts = Counter()
-    for master_id, target in APPROVED_REUSE.items():
+    counts = Counter(
+        types_assessed=len(types),
+        context_rules_assessed=sum(map(len, candidates.values())),
+        deferred_hierarchy=deferred_hierarchy,
+        provisional=len(types) - len(targets) - deferred_hierarchy,
+        contextual_reuse_candidates=len(targets) - len(APPROVED_REUSE),
+    )
+    for master_id, target in targets.items():
         declared = TYPES.get(target)
         row = live.get(target)
-        if not declared or master_id not in targets or names[norm(targets[master_id])] != {target}:
+        if not declared or master_id not in types or names[norm(types[master_id][0])] != {target}:
             counts["deferred"] += 1
             continue
         fields = ("identity_key", "name", "category", "subcategory")
