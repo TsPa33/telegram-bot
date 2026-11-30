@@ -37,7 +37,7 @@ NEW_FUNCTIONS = {
 }
 
 
-def import_catalogue(db, reference, source, *, apply=False):
+def import_catalogue(db, reference, source, *, apply=False, decisions=None):
     if db.bind.dialect.name != "postgresql":
         raise ValueError("Warehouse PostgreSQL is required")
     if apply and (not is_staging() or os.getenv("RAILWAY_ENVIRONMENT_NAME") != "warehouse-staging"):
@@ -56,9 +56,19 @@ def import_catalogue(db, reference, source, *, apply=False):
     for row in live.values():
         names[norm(row.name)].add(row.id)
 
-    types = {row[0]: row[1:] for row in reference.execute(
-        "SELECT id, name, code FROM types"
-    )}
+    source_types = {row["id"]: row for row in read_csv(source, "review38/types.csv")}
+    types = {key: (row["name"], row["code"]) for key, row in source_types.items()}
+    if types != {row[0]: row[1:] for row in reference.execute("SELECT id, name, code FROM types")}:
+        raise ValueError("Prepared reference taxonomy differs from the verified source")
+    verified_contexts = {
+        (row["prd_id"], row["type_id"], row["source_group"], row["source_name"], row["usage"])
+        for row in read_csv(source, "master_final/prd_context_rules.csv")
+    }
+    reference_contexts = set(reference.execute(
+        "SELECT prd_id, type_id, source_group, source_name, usage FROM warehouse_prd_decisions"
+    ))
+    if reference_contexts != verified_contexts:
+        raise ValueError("Prepared PRD rules differ from the verified source")
     hierarchy = {row["master_id"]: row for row in read_csv(source, "review46b/hierarchy_review.csv")}
     prior_review = {
         master_id for master_id, in reference.execute(
@@ -69,11 +79,16 @@ def import_catalogue(db, reference, source, *, apply=False):
     for row in read_csv(source, "master_final/oracle_audit.csv"):
         audit[int(row["prd_id"])].append(row)
     candidates = defaultdict(list)
-    for prd_id, master_id in reference.execute(
-        "SELECT prd_id, type_id FROM warehouse_prd_decisions WHERE prd_mapping_status='source_context_matched'"
-    ):
-        candidates[int(prd_id)].append(master_id)
-    context_rule_count = sum(map(len, candidates.values()))
+    context_targets = defaultdict(set)
+    for prd_id, master_id, group, label, usage in verified_contexts:
+        context_targets[(int(prd_id), norm(group), norm(label), norm(usage))].add(master_id)
+    for (prd_id, group, label, usage), ids in sorted(context_targets.items()):
+        if len(ids) == 1 and any(
+            (norm(row["source_group"]), norm(row["source_name"]), norm(row["usage"])) == (group, label, usage)
+            and row["type_id"] in ids for row in audit[prd_id]
+        ):
+            candidates[prd_id].extend(sorted(ids))
+    context_rule_count = len(verified_contexts)
     # Require exact functional labels, the reviewed hierarchy target, and at
     # least one uncontested PRD context. Taxonomy links do not grant fitment.
     supported = {
@@ -162,7 +177,10 @@ def import_catalogue(db, reference, source, *, apply=False):
         contextual_reuse_candidates=contextual_reuse,
         new_type_candidates=len(new_types),
     )
+    eligible_types = set()
+    decisions_by_id = {}
     for master_id, target in targets.items():
+        decisions_by_id[master_id] = ("review_required", "warehouse_identity_or_publication_conflict")
         declared = TYPES.get(target) or new_types.get(target)
         row = live.get(target)
         collisions = names[norm(types[master_id][0])] if master_id in types else set()
@@ -199,6 +217,48 @@ def import_catalogue(db, reference, source, *, apply=False):
                 else:
                     db.add(CanonicalType(id=target, provenance=provenance, **{key: declared[key] for key in fields}))
         counts["checksum_bindings"] += len(refs[master_id])
+        eligible_types.add(master_id)
+        decisions_by_id[master_id] = (
+            "create" if target in new_types else "reuse",
+            "exact_oracle_description" if target in new_types else
+            "approved_exact_identity" if master_id in APPROVED_REUSE else "unique_name_hierarchy_and_prd",
+        )
+
+    if decisions is not None:
+        decisions["manifest_sha256"] = manifest_sha
+        decisions["types"] = []
+        for master_id, (name, code) in sorted(types.items()):
+            status, reason = decisions_by_id.get(master_id, ("review_required", None))
+            if reason is None:
+                if master_names[norm(name)] > 1:
+                    reason = "same_normalized_name_requires_functional_comparison"
+                elif master_id in prior_review:
+                    reason = "attribute_or_manual_review"
+                elif master_id in hierarchy:
+                    reason = "hierarchy_or_context_not_corroborated"
+                elif names[norm(name)]:
+                    reason = "warehouse_name_requires_semantic_resolution"
+                elif master_id in supported:
+                    reason = "source_context_present_functional_identity_not_established"
+                else:
+                    reason = "no_unique_corroborating_context_in_package"
+            decisions["types"].append(dict(
+                master_id=master_id, code=code, status=status, reason=reason,
+                warehouse_uuid=targets.get(master_id) if master_id in eligible_types else None,
+                source_category=source_types[master_id]["category"],
+                source_subcategory=source_types[master_id]["subcategory"],
+            ))
+        binding_keys = {(ref["product_id"], master_id) for master_id in eligible_types for ref in refs[master_id]}
+        context_keys = {(int(prd_id), master_id) for prd_id, master_id, *_ in verified_contexts}
+        decisions["supplemental_prd"] = [
+            dict(prd_id=prd_id, master_id=master_id, status="checksum_bound", evidence="exact_oracle_description")
+            for prd_id, master_id in sorted(binding_keys - context_keys)
+        ]
+        decisions["prd"] = [
+            dict(prd_id=int(prd_id), master_id=master_id, source_group=group, source_name=label, usage=usage,
+                 status="checksum_bound" if (int(prd_id), master_id) in binding_keys else "review_required")
+            for prd_id, master_id, group, label, usage in sorted(verified_contexts)
+        ]
     return dict(counts)
 
 
@@ -208,7 +268,10 @@ def main():
     parser.add_argument("package", type=Path)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--tunnel-port", type=int, help="Read-only dry-run over an existing Railway PostgreSQL SSH tunnel")
+    parser.add_argument("--decisions", type=Path, help="Write per-type and per-context dry-run decisions as JSON")
     args = parser.parse_args()
+    if args.decisions and args.apply:
+        parser.error("--decisions is supported in read-only dry-run mode")
     target = engine()
     if args.tunnel_port is not None:
         if args.apply or not 1 <= args.tunnel_port <= 65535:
@@ -220,8 +283,12 @@ def main():
     uri = args.reference.resolve().as_uri() + "?mode=ro"
     with sqlite3.connect(uri, uri=True) as reference, Session(target) as db, db.begin():
         if not args.apply:
-            db.execute(text("SET TRANSACTION READ ONLY"))
-        result = import_catalogue(db, reference, args.package, apply=args.apply)
+            db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+        report = {} if args.decisions else None
+        result = import_catalogue(db, reference, args.package, apply=args.apply, decisions=report)
+    if args.decisions:
+        with args.decisions.open("x", encoding="utf-8") as output:
+            json.dump(report, output, ensure_ascii=False, indent=2)
     print(json.dumps(result, sort_keys=True))
 
 
