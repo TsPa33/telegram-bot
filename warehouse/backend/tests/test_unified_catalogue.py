@@ -922,3 +922,42 @@ def test_auto_oem_directory_parses_tecdoc_model_platform_without_losing_generati
     assert cache.resolve_directory(v) is None
     v.model='XC60 II (246)';v.generation=''
     assert cache.resolve_directory(v)[0]==126480
+
+
+def test_imported_master_name_requires_exact_checksum_and_preserves_saved_rows(logged, volvo, monkeypatch):
+    from app.models.canonical import CanonicalType
+    from app.services.canonical_rules import TYPES
+    from app.services.master_catalogue_runtime import KEY
+
+    monkeypatch.setenv('WAREHOUSE_ENV', 'staging')
+    fixture = envelope()
+    first = fixture['payload']['categories'][0]
+    first['source_prd_sha256'] = 'b' * 64
+    fixture['payload']['categories'].append({**first, 'product_id': 107, 'source_prd_sha256': 'c' * 64})
+    canonical = dict(TYPES['f227cd57-ec41-5f06-948c-6d8b44935b87'])
+    canonical['provenance'] = {**canonical['provenance'], KEY: {'prd': [
+        {'product_id': 106, 'source_sha': 'b' * 64},
+        {'product_id': 107, 'source_sha': 'd' * 64},
+    ]}}
+    with Session(engine()) as db:
+        db.add(CanonicalType(**canonical))
+        db.commit()
+    monkeypatch.setattr(CatalogueAdapter, 'plan', lambda *args, **kwargs: fixture)
+
+    assert create(logged, volvo).json()['created'] == 2
+    with Session(engine()) as db:
+        rows = db.scalars(select(DismantlingItem).order_by(DismantlingItem.catalog_key)).all()
+        assert [row.name for row in rows] == [canonical['name'], 'Лампа']
+        ids = [row.id for row in rows]
+        rows[0].name = 'Назва користувача'
+        db.commit()
+
+    assert create(logged, volvo).json()['created'] == 0
+    with Session(engine()) as db:
+        rows = db.scalars(select(DismantlingItem).order_by(DismantlingItem.catalog_key)).all()
+        assert [row.id for row in rows] == ids
+        assert rows[0].name == 'Назва користувача'
+        assert db.scalar(select(func.count()).select_from(Part)) == 0
+        assert db.scalar(select(func.count()).select_from(Operation).where(
+            Operation.type.in_(['receipt', 'sale', 'correction', 'reserve'])
+        )) == 0

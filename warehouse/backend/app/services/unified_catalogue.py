@@ -298,6 +298,8 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
                 continue
             rows_by_product[pid] = row if pid not in rows_by_product else None
     rows_by_product = {pid: row for pid, row in rows_by_product.items() if pid and row is not None}
+    from app.services.master_catalogue_runtime import bindings, part_type
+    master_bindings = bindings(db, payload['categories']) if payload.get('taxonomy_status') == 'reviewed' else {}
     for row in payload['categories']:
         if row['product_id'] in existing_products or None in existing_products:
             continue
@@ -306,11 +308,14 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
         sub=path[1] if len(path)>1 and path[1] else 'Потребує уточнення'
         if not allow_partial and (not row.get('name_uk') or len(path)!=3):
             raise HTTPException(409,'Категоризація потребує перевірки')
+        master_type = part_type(master_bindings, row)
+        if master_type:
+            root, sub = master_type.category, master_type.subcategory
         stable = lambda text: hashlib.sha256(text.encode()).hexdigest()[:24]
         item = DismantlingItem(account_id=vehicle.account_id, vehicle_id=vehicle.id,
             source='carpot.catalogue.v1', catalog_key=f"car:{payload['car_id']}:product:{row['product_id']}",
             category_key=stable(root), category_name=root, subcategory_key=stable(root + '/' + sub),
-            subcategory_name=sub, name=row.get('name_uk') or row.get('name_source') or 'Потребує уточнення', position='', quantity=1)
+            subcategory_name=sub, name=(master_type.name if master_type else None) or row.get('name_uk') or row.get('name_source') or 'Потребує уточнення', position='', quantity=1)
         db.add(item)
         rows_by_product[row['product_id']] = item
     db.flush()

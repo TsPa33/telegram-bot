@@ -1,0 +1,126 @@
+"""Validate or apply existing Master Catalogue 0.46 reference bindings on PostgreSQL."""
+import argparse
+from collections import Counter, defaultdict
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from app.config import is_staging
+from app.db import engine
+from app.models.canonical import CanonicalType
+from app.services.canonical_rules import TYPES, norm
+from app.services.catalogue_import import LOCK
+from app.services.master_catalogue_runtime import KEY
+from app.services.universal_catalogue import prd_record
+from prepare_master_catalogue import APPROVED_REUSE, read_csv, verify_inputs
+
+
+def import_catalogue(db, reference, source, *, apply=False):
+    if db.bind.dialect.name != "postgresql":
+        raise ValueError("Warehouse PostgreSQL is required")
+    if apply and (not is_staging() or os.getenv("RAILWAY_ENVIRONMENT_NAME") != "warehouse-staging"):
+        raise ValueError("Apply requires warehouse-staging")
+    manifest_sha = verify_inputs(source)
+    if reference.execute("SELECT manifest_sha FROM warehouse_master_version").fetchall() != [(manifest_sha,)]:
+        raise ValueError("Reference and package versions differ")
+    if apply:
+        db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": LOCK})
+        db.execute(text("LOCK TABLE canonical_types IN SHARE ROW EXCLUSIVE MODE"))
+
+    live = {row.id: row for row in db.scalars(select(CanonicalType))}
+    names = defaultdict(set)
+    for uuid, row in TYPES.items():
+        names[norm(row["name"])].add(uuid)
+    for row in live.values():
+        names[norm(row.name)].add(row.id)
+
+    targets = dict(reference.execute(
+        "SELECT id, name FROM types WHERE id IN (SELECT master_id FROM warehouse_master_decisions "
+        "WHERE warehouse_mapping_status IN ('live_registry_review', 'verified'))"
+    ))
+    audit = defaultdict(list)
+    for row in read_csv(source, "master_final/oracle_audit.csv"):
+        audit[int(row["prd_id"])].append(row)
+    candidates = defaultdict(list)
+    for prd_id, master_id in reference.execute(
+        "SELECT prd_id, type_id FROM warehouse_prd_decisions WHERE prd_mapping_status='source_context_matched'"
+    ):
+        candidates[int(prd_id)].append(master_id)
+    refs = defaultdict(list)
+    occupied = defaultdict(set)
+    for row in live.values():
+        for ref in (row.provenance or {}).get("universal_sources", []):
+            occupied[ref["source_key"]].add(row.id)
+        for ref in (row.provenance or {}).get(KEY, {}).get("prd", []):
+            occupied[f"td1q2018:prd:{ref['product_id']}"].add(row.id)
+
+    for product_id, ids in sorted(candidates.items()):
+        if len(set(ids)) != 1 or ids[0] not in targets or len(audit[product_id]) != 1:
+            continue
+        raw = audit[product_id][0]
+        if raw["type_id"] != ids[0] or raw["disposition"] != "candidate":
+            continue
+        src = prd_record(dict(
+            id=product_id, assemblygroupdescription=raw["source_group"] or None,
+            description=raw["source_name"] or None,
+            normalizeddescription=raw["normalized_description"] or None,
+            usagedescription=raw["usage"] or None,
+        ))
+        if occupied[src["source_key"]] - {APPROVED_REUSE[ids[0]]}:
+            continue
+        refs[ids[0]].append(dict(product_id=product_id, source_sha=src["source_sha"]))
+
+    counts = Counter()
+    for master_id, target in APPROVED_REUSE.items():
+        declared = TYPES.get(target)
+        row = live.get(target)
+        if not declared or master_id not in targets or names[norm(targets[master_id])] != {target}:
+            counts["deferred"] += 1
+            continue
+        fields = ("identity_key", "name", "category", "subcategory")
+        if row and any(getattr(row, key) != declared[key] for key in fields):
+            counts["deferred"] += 1
+            continue
+        provenance = dict(row.provenance if row else declared["provenance"])
+        metadata = dict(manifest_sha=manifest_sha, master_id=master_id, prd=refs[master_id])
+        prior = provenance.get(KEY)
+        if prior == metadata:
+            counts["unchanged"] += 1
+        elif prior:
+            counts["deferred"] += 1
+            continue
+        else:
+            counts["eligible"] += 1
+            if apply:
+                provenance[KEY] = metadata
+                if row:
+                    row.provenance = provenance
+                else:
+                    db.add(CanonicalType(id=target, provenance=provenance, **{key: declared[key] for key in fields}))
+        counts["checksum_bindings"] += len(refs[master_id])
+    return dict(counts)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("reference", type=Path)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args()
+    uri = args.reference.resolve().as_uri() + "?mode=ro"
+    with sqlite3.connect(uri, uri=True) as reference, Session(engine()) as db, db.begin():
+        if not args.apply:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+        result = import_catalogue(db, reference, args.package, apply=args.apply)
+    print(json.dumps(result, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
