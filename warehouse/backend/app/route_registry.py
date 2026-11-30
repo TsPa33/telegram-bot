@@ -185,3 +185,5 @@ KNOWN_ROUTES=KNOWN_ROUTES.union({('GET','/api/v1/plan-parts/articles/history'),(
 KNOWN_ROUTES=KNOWN_ROUTES.union({('GET','/api/v1/vehicles/{id}/dismantling-workspace'),('POST','/api/v1/vehicles/{id}/dismantling-workspace/annotations'),('POST','/api/v1/vehicles/{id}/dismantling-workspace/translations')})
 
 KNOWN_ROUTES=KNOWN_ROUTES.union({('POST','/api/v1/catalogue/admin/canonical/master-crosswalk/preview')})
+
+KNOWN_ROUTES=KNOWN_ROUTES.union({('POST','/api/v1/catalogue/admin/canonical/master-plan/preview')})

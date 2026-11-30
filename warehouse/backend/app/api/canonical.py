@@ -233,3 +233,31 @@ def master_crosswalk_preview(data:MasterCrosswalkInput,db:DB,owner:Admin):
         raise HTTPException(422,'Некоректні або конфліктні ідентифікатори довідника') from None
     return {'schema':'carpot.master.crosswalk.v1','read_only':True,'apply_allowed':False,
             'counts':dict(Counter(r['status'] for r in rows)), 'items':rows}
+
+class MasterPlanInput(MasterCrosswalkInput):
+    plan: dict
+    expected_identity: dict
+
+@router.post('/api/v1/catalogue/admin/canonical/master-plan/preview')
+def master_plan_preview(data:MasterPlanInput,db:DB,owner:Admin):
+    from app.services.master_catalogue_preview import adapt_preview
+    keys=('id','category','subcategory','name')
+    registry={r['id']:{k:r[k] for k in keys} for r in TYPES.values()}
+    for row in db.scalars(select(Type).limit(20001)):
+        record={k:getattr(row,k) for k in keys}
+        if record['id'] in registry and registry[record['id']]!=record:
+            raise HTTPException(409,'Конфлікт ідентифікатора')
+        registry[record['id']]=record
+    if len(registry)>20000:
+        raise HTTPException(422,'Перевищено ліміт довідника')
+    try:
+        if any(not isinstance(data.plan.get(k),list) for k in ('baseline','position_candidates','unmapped_prd_ids')):
+            raise ValueError('invalid plan')
+        if len(data.plan['baseline'])+len(data.plan['position_candidates'])>10000:
+            raise ValueError('too many positions')
+        result=adapt_preview(data.plan,[r.model_dump() for r in data.types],registry.values(),data.expected_identity)
+    except (ValueError,KeyError,TypeError,AttributeError):
+        raise HTTPException(422,'Некоректний пакет конструктивного каталогу') from None
+    # Uploaded identity and source claims are NOT authenticated vehicle evidence.
+    return {**result,'source_trusted':False,'vehicle_identity_verified':False,
+            'publication_allowed':False}
