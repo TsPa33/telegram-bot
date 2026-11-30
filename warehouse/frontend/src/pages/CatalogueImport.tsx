@@ -1,3 +1,4 @@
+import PriceCoverageAdmin from '../PriceCoverageAdmin';
 import ImportRunnerPanel from '../ImportRunnerPanel';
 import DismantlingCatalogImport from '../DismantlingCatalogImport';
 import AletoWorkerPanel from '../AletoWorkerPanel';
@@ -58,6 +59,7 @@ export default function CatalogueImport({enabled,actorKey,parserPermissions}:{en
  if(!enabled)return <section className="panel padded"><h1>Доступ обмежено</h1><p>Керування каталогом доступне адміністратору платформи.</p></section>;
  return <ParserAdminCenter key={actorKey}>
   <SimpleCatalogueUpload key={actorKey} onHistory={()=>setTab('offers')}/>
+  <PriceCoverageAdmin key={actorKey+':price-coverage'}/>
   <details open={tab==='offers'?true:undefined}><summary>Розширені налаштування та діагностика</summary>
   <nav className="catalogue-admin-tabs" aria-label="Розділи каталогу">
    {adminTabs.map(t=>{const Icon=adminTabIcons[t.id];return <button key={t.id} type="button" aria-current={tab===t.id?'page':undefined}

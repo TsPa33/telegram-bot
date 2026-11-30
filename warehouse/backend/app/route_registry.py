@@ -276,3 +276,5 @@ KNOWN_ROUTES = KNOWN_ROUTES.union({
     ('GET', '/api/v1/admin/aleto-worker/jobs/{job_id}/exports/{export_id}'),
     ('GET', '/api/v1/admin/aleto-worker/jobs/{job_id}/exports/{export_id}/download'),
 })
+
+KNOWN_ROUTES=KNOWN_ROUTES.union({('GET','/api/v1/catalogue/admin/audit/price-coverage/access'),('GET','/api/v1/catalogue/admin/audit/price-coverage/donors'),('GET','/api/v1/catalogue/admin/audit/price-coverage/{vehicle_id}')})
