@@ -930,6 +930,8 @@ def test_imported_master_name_requires_exact_checksum_and_preserves_saved_rows(l
     from app.services.master_catalogue_runtime import KEY
 
     monkeypatch.setenv('WAREHOUSE_ENV', 'staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN', 'https://warehouse.example.test')
+    logged.headers['Origin'] = 'https://warehouse.example.test'
     fixture = envelope()
     first = fixture['payload']['categories'][0]
     first['source_prd_sha256'] = 'b' * 64
