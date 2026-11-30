@@ -452,3 +452,25 @@ def validate_parser_parameters(data:ParserParameters,db:DB,owner:Admin):
     if data.year_from and data.year_to and data.year_from>data.year_to:raise HTTPException(422,'Початковий рік не може перевищувати кінцевий')
     if len(set(data.collect))!=len(data.collect):raise HTTPException(422,'Параметри збору не повинні повторюватися')
     return dict(valid=True,runnable=False,parameters=data.model_dump(),message='Параметри перевірено. Сумісність із джерелом не підтверджена; онлайн-збір не підключено. Для дозволеного експорту використайте імпорт файлу.')
+
+
+@router.get('/admin/audit/price-coverage/access',include_in_schema=False)
+def price_coverage_access(owner:Admin):
+    from app.services.price_coverage import permitted
+    return {'enabled':permitted(owner)}
+
+@router.get('/admin/audit/price-coverage/donors',include_in_schema=False)
+def price_coverage_donors(db:DB,owner:Admin):
+    from app.services import price_coverage
+    price_coverage.require_private(owner)
+    return JSONResponse({'items':price_coverage.donors(db,owner)},headers={'Cache-Control':'private, no-store'})
+
+@router.get('/admin/audit/price-coverage/{vehicle_id}',include_in_schema=False)
+def price_coverage_run(vehicle_id:str,db:DB,owner:Admin):
+    from app.services import price_coverage
+    from sqlalchemy.exc import DBAPIError
+    try:
+        return JSONResponse(price_coverage.run(db,owner,vehicle_id),headers={'Cache-Control':'private, no-store'})
+    except DBAPIError:
+        db.rollback()
+        raise HTTPException(503,'Аудит не завершено. Повторіть перевірку.') from None
