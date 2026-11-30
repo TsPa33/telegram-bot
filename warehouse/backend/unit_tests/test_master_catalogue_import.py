@@ -16,9 +16,14 @@ class MasterImportTests(unittest.TestCase):
         self.assertEqual(p,build_import([self.m],[self.w],a))
     def test_reject_create_duplicate(self):
         a={self.m['id']:dict(action='create',category='Кузов',subcategory='Двері',name='Двері',evidence='reviewed')}
-        with self.assertRaises(ValueError):build_import([self.m],[self.w],a)
+        self.assertEqual(build_import([self.m],[self.w],a)['rows'][0]['action'],'reuse')
     def test_create_new(self):
         a={self.m['id']:dict(action='create',category='Кузов',subcategory='Двері',name='Двері',evidence='reviewed')}
         self.assertEqual(build_import([self.m],[],a)['rows'][0]['warehouse_id'],self.w['id'])
     def test_reject_unknown(self):
         with self.assertRaises(ValueError):build_import([self.m],[self.w],{'missing':{}})
+
+    def test_duplicate_approved_name(self):
+        other={**self.m,'id':str(uuid4()),'code':'OTHER'}
+        a={self.m['id']:dict(action='create',category='Кузов',subcategory='Двері',name='Двері',evidence='reviewed'),other['id']:dict(action='create',category='Кузов',subcategory='Інше',name='Двері',evidence='reviewed')}
+        with self.assertRaises(ValueError):build_import([self.m,other],[],a)

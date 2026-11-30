@@ -8,7 +8,7 @@ def build_import(master, warehouse, approvals):
     mapping={r['master_id']:r for r in crosswalk(master,warehouse)}
     if set(approvals)-set(by_id):
         raise ValueError('approval refers to missing Master type')
-    result=[]; targets=set()
+    result=[]; targets=set(); names=set()
     for mid,decision in sorted(approvals.items()):
         m=by_id[mid]; x=mapping[mid]
         action=decision['action']
@@ -20,16 +20,22 @@ def build_import(master, warehouse, approvals):
                 raise ValueError('reuse requires a matching Warehouse candidate')
             row=existing[target]
         elif action=='create':
-            if x['status']!='unmatched_name_review':
-                raise ValueError('existing name must be reconciled first')
             labels=[decision[k].strip() for k in ('category','subcategory','name')]
             if any(not s or len(s)>200 or any(ord(c)<32 or c in 'ыэёъЫЭЁЪ' for c in s) for s in labels):
                 raise ValueError('invalid Ukrainian taxonomy labels')
             if norm(labels[2])!=norm(m['name']):
                 raise ValueError('creation cannot rename the source function')
             row=warehouse_record(*labels);target=row['id']
-            if target in existing: raise ValueError('existing identity must be reused')
+            if target in existing:
+                if target not in x['warehouse_candidates'] or existing[target]!=row:
+                    raise ValueError('existing identity conflict')
+                action='reuse'; row=existing[target]
+            elif x['status']!='unmatched_name_review':
+                raise ValueError('existing name must be reconciled first')
         else: raise ValueError('unsupported decision')
+        name_key=norm(row['name'])
+        if name_key in names: raise ValueError('duplicate approved function name')
+        names.add(name_key)
         if target in targets: raise ValueError('multiple Master types target one Warehouse type')
         targets.add(target)
         result.append({'master_id':mid,'master_code':m['code'],'action':action,
