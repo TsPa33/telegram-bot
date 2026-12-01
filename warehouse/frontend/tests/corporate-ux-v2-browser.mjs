@@ -98,12 +98,18 @@ try{
  await page.goto('/inventory');
  const openPart=async(name)=>{const row=page.locator('article.ui3-part').filter({has:page.getByRole('button',{name,exact:true})});await row.focus();await row.press('Enter');};
  const assembly=page.getByRole('region',{name:'Керування фізичним вузлом'});
+ const expandAssembly=async()=>{
+  const toggle=assembly.getByRole('button',{name:'Керувати вузлом'});
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+ };
  await openPart('Бампер (передній)');
- await assembly.getByRole('button',{name:'Керувати вузлом'}).click();
+ await expandAssembly();
  await expect(assembly).toContainText('Для розбору потрібна одна фізична одиниця');
  await expect(assembly.getByRole('button',{name:'Зв’язати зі складом'})).toBeDisabled();
  await openPart('Бампер (задній)');
- await assembly.getByRole('button',{name:'Керувати вузлом'}).click();
+ await expandAssembly();
  await assembly.getByRole('checkbox',{name:'Підтверджую одну фізичну одиницю'}).check();
  await assembly.getByRole('button',{name:'Зв’язати зі складом'}).click();
  await expect(assembly.getByRole('heading',{name:'Розібрати вузол'})).toBeVisible();
