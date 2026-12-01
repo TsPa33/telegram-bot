@@ -28,10 +28,21 @@ function useDirectory(path: string) {
     request.current = controller;
     setView(old => ({path, items: after ? old.items : [], next: after ? old.next : null, loading: true, error: false}));
     try {
-      const page = await api<DirectoryPage>(path + '&after=' + after, 'GET', undefined, undefined, {signal: controller.signal});
+      const entries = new Map<number, Entry>();
+      let cursor: number | null = after;
+      const seen = new Set<number>();
+      while (cursor !== null) {
+        if (seen.has(cursor) || seen.size >= 1000) throw new Error('Invalid directory pagination');
+        seen.add(cursor);
+        const page: DirectoryPage = await api<DirectoryPage>(path + '&after=' + cursor, 'GET', undefined, undefined, {signal: controller.signal});
+        if (controller.signal.aborted) return;
+        for (const entry of page.items) entries.set(entry.id, entry);
+        if (page.next_after !== null && page.next_after <= cursor) throw new Error('Invalid directory cursor');
+        cursor = page.next_after;
+      }
       if (!controller.signal.aborted) {
-        setView(old => ({...old, items: after ? [...old.items, ...page.items] : page.items,
-          next: page.next_after, loading: false}));
+        setView(old => ({...old, items: [...new Map([... (after ? old.items : []), ...entries.values()].map(entry => [entry.id, entry])).values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id),
+          next: null, loading: false}));
       }
     } catch {
       if (!controller.signal.aborted) setView(old => ({...old, loading: false, error: true}));
