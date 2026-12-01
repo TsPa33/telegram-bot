@@ -25,22 +25,25 @@ first batch. Unmatched or ambiguous taxonomy entries remain outside this batch.
 
 ## Consolidated release verification
 
-Use the integration checkout and a Python environment with the Warehouse
-requirements. From `warehouse/backend`, with the staging SSH tunnel open on
-port 55436 and `DATABASE_URL` set in PowerShell, run:
+Place the original `CarPot_Codex_046_048_Part_01.zip` and
+`CarPot_Codex_046_048_Part_02.zip` from the chat attachments in your Downloads
+folder. Use `-PartDirectory` if they are elsewhere. From `warehouse/backend`
+on the integration branch, run this with the staging SSH tunnel open on port
+55436 and `DATABASE_URL` set in the current PowerShell process.
 
 ```powershell
-powershell.exe -NoProfile -File .\scripts\master-dry-run\Invoke-CarPotReleaseDryRun.ps1 -Package 'C:\CarPot\source-046'
+powershell.exe -NoProfile -File .\scripts\master-dry-run\Invoke-CarPotReleaseDryRun.ps1 -ResultDirectory 'C:/CarPot/release-result'
 ```
 
-The package directory is the extracted, manifest-verified handoff. The command
-can reuse existing artifacts with `-Reference` and `-PreparedAleto`. It returns
-one JSON response for taxonomy and price observations and leaves PostgreSQL
-unchanged. The previously released SQL scripts verify only their original
-batches. If the Oracle connector truncates acceptance graphs, pass
-`-OracleCaptures` with a directory outside the checkout. This also runs the
-same authenticated read-only Catalogue adapter through the locally authorized
-Railway CLI and saves the original control graphs for isolated acceptance.
+The runner uses `C:/CarPot/release-venv312/Scripts/python.exe` and
+`railway.cmd` by default. It checks the ZIPs against the pinned manifest,
+prepares the data in a temporary directory, runs the read-only consolidated
+verification and collects the unmodified Oracle control graphs using the
+staging Catalogue adapter. Share the resulting `release-evidence.zip`.
+It contains `dry-run.json` and any available control capture files. Existing artifacts may
+be reused with `-Package`, `-Reference` and `-PreparedAleto`.
+
+The previously released SQL scripts verify only their original batches.
 
 For the controlled write, use the same source and prepared data on the
 explicit staging runtime after the binding migration. Run
