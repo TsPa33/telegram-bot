@@ -999,3 +999,23 @@ def test_oracle_refresh_appends_and_preserves_existing_plan(logged, source):
         assert db.get(DismantlingItem, original_id).name == "Назва користувача"
         assert db.scalar(select(func.count()).select_from(DismantlingItem).where(DismantlingItem.vehicle_id == vehicle_id)) == 3
         assert db.scalar(select(func.count()).select_from(Part)) == 0
+
+
+def test_master_uses_only_declared_wheel_counts_for_truck(logged, master_intake):
+    created = logged.post("/api/v1/vehicles", json={
+        "vin_intake_mode": "manual", "manufacturer": "DAF", "model": "XF", "year": 2018,
+        "construction": {"kind": "heavy_truck", "body": "tractor", "axle_wheels_per_side": [1, None, 2]},
+    })
+    assert created.status_code == 201, created.text
+    vehicle_id = created.json()["id"]
+    plan = logged.get(f"/api/v1/vehicles/{vehicle_id}/dismantling-v3").json()
+    assert plan["plan_sources"]["master"] == plan["total"] == 12
+    assert plan["counts"]["in_stock"] == 0
+    with Session(engine()) as db:
+        from app.services.master_parts_managed import master_ref
+
+        rows = db.scalars(select(DismantlingItem).where(DismantlingItem.vehicle_id == vehicle_id)).all()
+        assert {ref["master_key"] for r in rows if (ref := master_ref(r))} == {"wheel", "tire"}
+        assert all(master_ref(row)["verified_topology"] == "reviewed_wheel_count" for row in rows)
+        assert not any(master_ref(row)["master_placement"].startswith("axle:2:") for row in rows)
+        assert db.scalar(select(func.count()).select_from(Part)) == 0

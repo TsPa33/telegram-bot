@@ -278,6 +278,18 @@ def construction_profile(vehicle, base, hint):
     if not profile.get("side_doors") and hint.get("side_doors"):
         profile["side_doors"] = ["FL", "FR"] + (["RL", "RR"] if hint["side_doors"] == 4 else [])
     profile = reported_topology(profile, details)
+    wheel_counts = hint.get("axle_wheels_per_side")
+    if profile.get("kind") == "heavy_truck" and wheel_counts:
+        axles = profile.get("axles") or [{} for _ in wheel_counts]
+        if len(axles) == len(wheel_counts):
+            profile["axles"] = [
+                {**axle, "wheel": True, "wheel_count_per_side": count}
+                if type(count) is int and count in (1, 2)
+                and axle.get("wheel") is not False
+                and axle.get("wheel_count_per_side") in (None, count)
+                else axle
+                for axle, count in zip(axles, wheel_counts)
+            ]
     if profile["kind"] is None and profile.get("body") in {"sedan", "hatch", "wagon", "suv", "coupe", "convertible"}:
         profile["kind"] = "passenger"
     # This path is only for identified motor vehicles. Unknown class still
@@ -375,6 +387,22 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
         existing.append(item)
 
     verified_doors = verified_door_positions(normalized["profile"], getattr(vehicle, "vin_details", None), hint)
+    wheels = hint.get("axle_wheels_per_side") or []
+    axles = normalized["profile"].get("axles") or []
+    verified_wheels = {
+        f"axle:{number}:{side}:wheel:{index}"
+        for number, (axle, count) in enumerate(zip(axles, wheels), 1)
+        if len(axles) == len(wheels) and type(count) is int and count in (1, 2)
+        and axle.get("wheel") is True and axle.get("wheel_count_per_side") == count
+        for side in ("L", "R") for index in range(1, count + 1)
+    }
+
+    def mark_topology(row):
+        if row["master_key"] == "door" and row["placement"] in verified_doors:
+            row["verified_topology"] = "reviewed_door_count"
+        elif row["master_key"] in ("wheel", "tire") and row["placement"] in verified_wheels:
+            row["verified_topology"] = "reviewed_wheel_count"
+
     seed = read_seed(SEED)
     if saved:
         products = saved["payload"]["categories"]
@@ -403,8 +431,7 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
 
     report = generate(normalized["profile"])
     for row in report["positions"]:
-        if row["master_key"] == "door" and row["placement"] in verified_doors:
-            row["verified_topology"] = "reviewed_door_count"
+        mark_topology(row)
     if reference:
         match_key = {k: (identity or {}).get(k) for k in ("kind", "manufacturer_id", "model_id", "car_id")}
         reference = reference_profile(match_key, vehicle.year, normalized["profile"],
@@ -417,8 +444,7 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
         for item in candidate["positions"]:
             item["source_article_candidates"] = []
             item["oem_status"] = "reference_topology_only"
-            if item["master_key"] == "door" and item["placement"] in verified_doors:
-                item["verified_topology"] = "reviewed_door_count"
+            mark_topology(item)
         projection = {**reference, **candidate, "source_cross_reference_candidate_count": 0, "reference_only": True}
     return {**report, "status": "preview", "profile": normalized, "reference_projection": projection,
             "existing_plan_row_count": len(rows),

@@ -130,11 +130,16 @@ class ConstructionInput(Input):
     kind: Literal["passenger", "lcv", "heavy_truck"] | None = None
     body: Literal["sedan", "hatch", "suv", "coupe", "wagon", "van", "pickup", "tractor", "truck", "convertible"] | None = None
     side_doors: Literal[2, 4] | None = None
+    axle_wheels_per_side: Annotated[
+        list[Annotated[int, Field(strict=True, ge=1, le=2)] | None], Field(min_length=1, max_length=12)
+    ] | None = None
 
     @model_validator(mode="after")
     def supported_topology(self):
         if self.body == "coupe" and self.side_doors == 4:
             raise ValueError("Купе має двоє бічних дверей")
+        if self.axle_wheels_per_side is not None and self.kind != "heavy_truck":
+            raise ValueError("Конфігурація коліс на осях потребує класу вантажного автомобіля")
         if self.kind == "heavy_truck" and self.body not in (None, "tractor", "truck"):
             raise ValueError("Оберіть кузов вантажного автомобіля")
         if self.kind == "passenger" and self.body in ("tractor", "truck"):

@@ -28,7 +28,7 @@ export function PlanReady({counts, construction = false}: {counts?: {categories:
   </div>;
 }
 
-export type ConstructionFacts = {kind?: string; body?: string; side_doors?: number};
+export type ConstructionFacts = {kind?: string; body?: string; side_doors?: number; axle_wheels_per_side?: (number|null)[]};
 const bodyOptions = {
   sedan: 'Седан', hatch: 'Хетчбек', suv: 'Позашляховик', coupe: 'Купе', wagon: 'Універсал',
   convertible: 'Кабріолет', van: 'Фургон', pickup: 'Пікап', tractor: 'Сідельний тягач', truck: 'Вантажний автомобіль',
@@ -50,6 +50,23 @@ export function ConstructionFields({value, onChange, disabled, showKind = true}:
         <option value="">Невідомо</option>{bodies.map(body => <option key={body} value={body}>{bodyOptions[body]}</option>)}
       </select>
     </label>
+    {value.kind === 'heavy_truck' && <>
+      <label>Кількість осей
+        <select value={value.axle_wheels_per_side?.length || ''} disabled={disabled} onChange={e=>{
+          const count=Number(e.target.value);
+          onChange({...value, axle_wheels_per_side: count ? Array.from({length:count}, (_,index)=>value.axle_wheels_per_side?.[index]??null) : undefined});
+        }}>
+          <option value="">Невідомо</option>
+          {Array.from({length:12}, (_,index)=><option key={index+1} value={index+1}>{index+1}</option>)}
+        </select>
+      </label>
+      {value.axle_wheels_per_side?.map((count,index)=><label key={index}>Вісь {index+1} · коліс з кожного боку
+        <select value={count??''} disabled={disabled} onChange={e=>onChange({...value,
+          axle_wheels_per_side:value.axle_wheels_per_side?.map((prior,axis)=>axis===index?Number(e.target.value)||null:prior)})}>
+          <option value="">Невідомо</option><option value="1">1</option><option value="2">2</option>
+        </select>
+      </label>)}
+    </>}
     {value.body && ['sedan', 'hatch', 'suv', 'wagon', 'convertible'].includes(value.body) && <label>Бічні двері
       <select value={value.side_doors || ''} disabled={disabled} onChange={e => onChange({...value, side_doors: Number(e.target.value) || undefined})}>
         <option value="">Невідомо</option><option value="2">2</option><option value="4">4</option>
