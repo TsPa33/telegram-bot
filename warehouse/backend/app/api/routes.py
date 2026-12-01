@@ -656,6 +656,20 @@ def vin_catalogue_candidates(
     return search_candidates(CatalogueAdapter(), manufacturer=manufacturer, model=model, after=after)
 
 
+@router.get("/vehicles/vin/decode", tags=["Vehicles"])
+def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(min_length=17, max_length=17)):
+    """Compatibility route: free public lookup only, never spends provider tokens."""
+    import re
+    value = vin.strip().upper()
+    if not re.fullmatch('[A-HJ-NPR-Z0-9]{17}', value):
+        raise HTTPException(422, 'VIN має складатися з 17 символів без I, O, Q')
+    from app.services.vin_lookup import lookup
+    from app.services.vin_resolution import issue_context
+    decoded = lookup(value, public_only=True)
+    response.headers["Cache-Control"] = "no-store"
+    return {**decoded, "resolution_context": issue_context(decoded, who)}
+
+
 @router.post("/vehicles/vin/decode", tags=["Vehicles"])
 def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(min_length=17, max_length=17)):
     """Authenticated, read-only VIN lookup. Uncertain fields require user confirmation."""

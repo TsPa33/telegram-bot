@@ -101,6 +101,7 @@ KNOWN_ROUTES = frozenset({
     ('GET', '/api/v1/vehicles/vin/source-models'),
     ('GET', '/api/v1/vehicles/vin/source-modifications'),
     ('GET', '/api/v1/vehicles/vin/catalogue-candidates'),
+    ('GET', '/api/v1/vehicles/vin/decode'),
     ('POST', '/api/v1/vehicles/vin/decode'),
     ('GET', '/api/v1/vehicles/vin/resolution'),
     ('GET', '/api/v1/vehicles/vin/resolution-graph'),
