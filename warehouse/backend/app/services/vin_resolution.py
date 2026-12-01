@@ -445,7 +445,7 @@ def graph_preview(adapter, candidate):
     return graph_plan(adapter, candidate)
 
 
-def persist_graph(db, vehicle, envelope, *, readiness, retain_existing_plan=False):
+def persist_graph(db, vehicle, envelope, *, readiness, retain_existing_plan=False, refresh=False):
     from app.services.dismantling_plan_v3 import generator_basis
 
     payload = envelope["payload"]
@@ -463,7 +463,7 @@ def persist_graph(db, vehicle, envelope, *, readiness, retain_existing_plan=Fals
         ),
     }
     saved = catalogue.persist(db, vehicle, envelope, allow_partial=readiness != "exact",
-                              retain_existing_plan=retain_existing_plan)
+                              retain_existing_plan=retain_existing_plan, replace_selection=refresh)
     if "article_graph" in saved:
         initialize_graph_oem(db, vehicle, saved)
     return saved
@@ -495,7 +495,10 @@ def initialize_graph_oem(db, vehicle, saved):
             DismantlingItem.vehicle_id == vehicle.id,
             DismantlingItem.source == "carpot.catalogue.v1")):
         product = products.get(catalogue.row_product_id(row))
-        if not product or row.id in refs or not auto_oem.eligible_row(row):
+        previous = refs.get(row.id)
+        if (not product or not auto_oem.eligible_row(row)
+                or previous and (previous.get("status") != auto_oem.AUTO_STATUS
+                                 or auto_oem.valid_reference(vehicle, row, previous))):
             continue
         offers = saved_articles(product, saved, oem_manufacturer_id=payload["manufacturer_id"])
         alternatives = auto_oem.choices(offers, row=row, product=product)

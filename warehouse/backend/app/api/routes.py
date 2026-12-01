@@ -388,7 +388,10 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
     graph_sha = values.pop("catalogue_graph_sha")
     excluded = {"intake_request_key"} | {field for field in ("construction", "catalogue_model")
                                         if getattr(data, field) is None}
-    request_sha = digest(data.model_dump(mode="json", exclude=excluded)) if request_key else None
+    request_exclusions = dict.fromkeys(excluded, True)
+    if data.construction is not None and data.construction.axle_wheels_per_side is None:
+        request_exclusions["construction"] = {"axle_wheels_per_side"}
+    request_sha = digest(data.model_dump(mode="json", exclude=request_exclusions)) if request_key else None
     if existing := intake_replay(db, who.workspace_account_id, request_key, request_sha):
         return vehicle_view(db, existing, who.workspace_account_id)
     resolution = data.vin_resolution

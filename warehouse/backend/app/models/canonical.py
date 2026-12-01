@@ -100,3 +100,14 @@ class CanonicalMapping(Base):
         ForeignKeyConstraint(['variant_id','type_id','placement_id'],['canonical_variants.id','canonical_variants.type_id','canonical_variants.placement_id']),
         CheckConstraint("source_kind IN ('base','v2') AND quality IN ('verified_rule','verified_owner','review','unprocessed')",name='ck_canonical_mapping_quality'),
         CheckConstraint("(quality IN ('review','unprocessed') AND type_id IS NULL AND placement_id IS NULL AND variant_id IS NULL) OR (quality IN ('verified_rule','verified_owner') AND type_id IS NOT NULL AND placement_id IS NOT NULL)",name='ck_canonical_mapping_target'),)
+
+
+class MasterCatalogueBinding(Base):
+    """Append-only publication of Master Catalogue 0.46 function evidence."""
+
+    __tablename__ = "master_catalogue_bindings"
+
+    type_id: Mapped[str] = mapped_column(ForeignKey("canonical_types.id"), primary_key=True)
+    master_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
+    manifest_sha: Mapped[str] = mapped_column(String(64), nullable=False)
+    prd: Mapped[list[dict]] = mapped_column(JSON, nullable=False)

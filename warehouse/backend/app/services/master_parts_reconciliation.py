@@ -78,6 +78,39 @@ def physical_key(master_key, placement):
     return "master:" + digest([master_key, placement])[:48]
 
 
+def expand_source_ids(seed, products, known, published=None):
+    """An exact canonical alias is enough to block a second physical proposal."""
+    from app.services.master_catalogue_runtime import KEY, part_type
+
+    type_to_products = {}
+    anchors_by_product = {}
+    for row in products:
+        canonical = part_type(known, row)
+        if canonical:
+            product_id = row["product_id"]
+            type_to_products.setdefault(canonical.id, set()).add(product_id)
+            declared = (canonical.provenance or {}).get(KEY, {}).get("prd", [])
+            for ref in [*declared, *((published or {}).get(canonical.id, []))]:
+                anchors_by_product.setdefault(ref["product_id"], set()).add(canonical.id)
+
+    def seed_anchors(entry):
+        return {type_id for pid in entry["prd_ids"] for type_id in anchors_by_product.get(pid, ())}
+
+    anchors = Counter(
+        type_id for entry in seed for type_id in seed_anchors(entry)
+    )
+    result = []
+    for entry in seed:
+        ids = set(entry["prd_ids"])
+        anchors_for_entry = seed_anchors(entry)
+        if len(anchors_for_entry) == 1:
+            canonical_id = next(iter(anchors_for_entry))
+            if anchors[canonical_id] == 1:
+                ids.update(type_to_products[canonical_id])
+        result.append({**entry, "prd_ids": sorted(ids)})
+    return result
+
+
 def reconcile(saved, profile, *, existing_rows=(), seed=None):
     """Construct a non-destructive projection, never a persisted receipt plan."""
     identity = pinned_identity(saved)
@@ -193,6 +226,23 @@ def reported_topology(base, details):
     return p
 
 
+def verified_door_positions(profile, details, hint):
+    """Return only the door positions corroborated by a reviewed count."""
+    if profile.get("kind") != "passenger":
+        return set()
+    reported = reported_topology({"kind": "passenger", "body": profile.get("body")}, details)
+    confirmed = reported.get("side_doors")
+    count = hint.get("side_doors")
+    if type(count) is int and count in (2, 4):
+        manual = ["FL", "FR"] + (["RL", "RR"] if count == 4 else [])
+        if confirmed is not None and confirmed != manual:
+            return set()
+        confirmed = manual
+    if confirmed is None or profile.get("side_doors") != confirmed:
+        return set()
+    return {"door:" + side for side in confirmed}
+
+
 def construction_reference(vehicle, *, source_model_id=None):
     """A reviewed model-year profile is usable without a parts identity."""
     from app.services.vin_resolution_policy import key
@@ -228,6 +278,18 @@ def construction_profile(vehicle, base, hint):
     if not profile.get("side_doors") and hint.get("side_doors"):
         profile["side_doors"] = ["FL", "FR"] + (["RL", "RR"] if hint["side_doors"] == 4 else [])
     profile = reported_topology(profile, details)
+    wheel_counts = hint.get("axle_wheels_per_side")
+    if profile.get("kind") == "heavy_truck" and wheel_counts:
+        axles = profile.get("axles") or [{} for _ in wheel_counts]
+        if len(axles) == len(wheel_counts):
+            profile["axles"] = [
+                {**axle, "wheel": True, "wheel_count_per_side": count}
+                if type(count) is int and count in (1, 2)
+                and axle.get("wheel") is not False
+                and axle.get("wheel_count_per_side") in (None, count)
+                else axle
+                for axle, count in zip(axles, wheel_counts)
+            ]
     if profile["kind"] is None and profile.get("body") in {"sedan", "hatch", "wagon", "suv", "coupe", "convertible"}:
         profile["kind"] = "passenger"
     # This path is only for identified motor vehicles. Unknown class still
@@ -254,6 +316,7 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
     from app.services.dismantling_plan_v3 import generator_basis
     from app.services.master_parts_oracle_profile import oracle_profile
     from app.services.master_parts_managed import master_ref
+    from app.services.master_catalogue_runtime import bindings
 
     state = vehicle.dismantling_v3 or {}
     basis = generator_basis(vehicle)
@@ -268,10 +331,19 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
             identity = pinned_identity(saved)
         except (ValueError, KeyError, TypeError):
             return {"status": "invalid_source_plan", "persisted": False}
-        if (locator.get("source") != "oracle" or locator.get("identity_fingerprint") != basis
-                or (locator.get("kind"), locator.get("manufacturer_id"), locator.get("model_id"),
-                    locator.get("source_modification_id")) !=
-                   (identity["kind"], identity["manufacturer_id"], identity["model_id"], identity["car_id"])):
+        selected = state.get("global_selection") or {}
+        pinned_selection = selected.get("identity_fingerprint") == basis and all(
+            selected.get(key) == identity[field] for key, field in (
+                ("manufacturer_id", "manufacturer_id"), ("model_id", "model_id"),
+                ("car_id", "car_id"), ("source_snapshot_sha", "snapshot_sha")
+            )
+        )
+        pinned_locator = (locator.get("source") == "oracle" and locator.get("identity_fingerprint") == basis
+                          and all(locator.get(key) == identity[field] for key, field in (
+                              ("kind", "kind"), ("manufacturer_id", "manufacturer_id"),
+                              ("model_id", "model_id"), ("source_modification_id", "car_id")
+                          )))
+        if not (pinned_locator or (not locator and pinned_selection)):
             return {"status": "unverified_vehicle_identity", "persisted": False}
 
     if locator.get("source") == "oracle" and locator.get("identity_fingerprint") == basis:
@@ -314,10 +386,40 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
             item.update(master_key=ref.get("master_key"), placement=ref.get("master_placement"))
         existing.append(item)
 
+    verified_doors = verified_door_positions(normalized["profile"], getattr(vehicle, "vin_details", None), hint)
+    wheels = hint.get("axle_wheels_per_side") or []
+    axles = normalized["profile"].get("axles") or []
+    verified_wheels = {
+        f"axle:{number}:{side}:wheel:{index}"
+        for number, (axle, count) in enumerate(zip(axles, wheels), 1)
+        if len(axles) == len(wheels) and type(count) is int and count in (1, 2)
+        and axle.get("wheel") is True and axle.get("wheel_count_per_side") == count
+        for side in ("L", "R") for index in range(1, count + 1)
+    }
+
+    def mark_topology(row):
+        if row["master_key"] == "door" and row["placement"] in verified_doors:
+            row["verified_topology"] = "reviewed_door_count"
+        elif row["master_key"] in ("wheel", "tire") and row["placement"] in verified_wheels:
+            row["verified_topology"] = "reviewed_wheel_count"
+
+    seed = read_seed(SEED)
+    if saved:
+        products = saved["payload"]["categories"]
+        known = bindings(db, products)
+        if known:
+            from app.models.canonical import MasterCatalogueBinding
+
+            published = dict(db.execute(
+                select(MasterCatalogueBinding.type_id, MasterCatalogueBinding.prd)
+                .where(MasterCatalogueBinding.type_id.in_({item.id for item in known.values()}))
+            ).all())
+            seed = expand_source_ids(seed, products, known, published)
+
     def generate(profile):
         if saved:
-            return reconcile(saved, profile, existing_rows=existing)
-        candidate = preview(read_seed(SEED), profile, existing_rows=existing)
+            return reconcile(saved, profile, existing_rows=existing, seed=seed)
+        candidate = preview(seed, profile, existing_rows=existing)
         return {**candidate, "version": VERSION, "identity": None,
                 "source_type_count": 0, "source_types_with_oem": 0, "source_rows_retained": 0,
                 "physical_candidate_count": len(candidate["positions"]),
@@ -328,6 +430,8 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
                 "stock_changed": False, "fitment_verified": False}
 
     report = generate(normalized["profile"])
+    for row in report["positions"]:
+        mark_topology(row)
     if reference:
         match_key = {k: (identity or {}).get(k) for k in ("kind", "manufacturer_id", "model_id", "car_id")}
         reference = reference_profile(match_key, vehicle.year, normalized["profile"],
@@ -340,6 +444,7 @@ def preview_for_vehicle(db, vehicle, *, adapter=None):
         for item in candidate["positions"]:
             item["source_article_candidates"] = []
             item["oem_status"] = "reference_topology_only"
+            mark_topology(item)
         projection = {**reference, **candidate, "source_cross_reference_candidate_count": 0, "reference_only": True}
     return {**report, "status": "preview", "profile": normalized, "reference_projection": projection,
             "existing_plan_row_count": len(rows),

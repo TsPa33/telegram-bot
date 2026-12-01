@@ -67,7 +67,10 @@ export default function GlobalCatalogueFlow({vehicle,onSaved}:{vehicle:Row;onSav
   const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},15000);
   return()=>{active=false;window.clearInterval(timer);};
  },[vehicle.id,revision]);
- const products:Row[]=saved?.payload?.categories||[];
+ const products:Row[]=(saved?.payload?.categories||[]).map((row:Row)=>{
+  const master=state.master_taxonomy?.[row.product_id];
+  return master?{...row,name_uk:master.name,category_path:[master.category,master.subcategory],mapping_reviewed_by:true}:row;
+ });
  const filtered=products.filter(p=>`${p.name_uk} ${p.name_source}`.toLowerCase().includes(q.toLowerCase()));
  return <section className="unified-flow" aria-label="Розбір автомобіля">
   <UniversalPlanGenerator vehicle={vehicle} revision={revision} onWorking={setWorking} onSaved={()=>{setRevision(n=>n+1);onSaved(vehicle)}}/>

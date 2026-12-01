@@ -7,12 +7,14 @@ export default function UniversalPlanGenerator({vehicle,revision,onSaved,onWorki
  const can=useCan(),who=useContext(TeamIdentity),guard=useRef(false),epoch=useRef(0);
  const [saved,setSaved]=useState<Row|null>(null),[phase,setPhase]=useState('loading'),[preview,setPreview]=useState<Row|null>(null),[error,setError]=useState(''),[sources,setSources]=useState<Row|null>(null);
  const [lastUpdate,setLastUpdate]=useState<Row|null>(null);
+ const [oracleAdded,setOracleAdded]=useState<number|null>(null);
  const storageKey='warehouse.catalogue.generate.2:'+JSON.stringify([who?.id,who?.workspace_account_id,vehicle.id]);
  const pending=useRef<Row|null>(null);
  useEffect(()=>{let active=true;epoch.current++;setPhase('loading');setError('');setPreview(null);setSources(null);setLastUpdate(null);onWorking?.(false);
   try{pending.current=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{pending.current=null}
   api(`/vehicles/${vehicle.id}/dismantling-v3`).then(r=>{if(active){setSaved(r);setPhase(r.total?'work':'start');onWorking?.(!!r.total)}}).catch(e=>{if(active){setError(e.message);setPhase('start')}});return()=>{active=false;epoch.current++};
  },[vehicle.id,revision,storageKey]);
+ useEffect(()=>{setOracleAdded(null)},[vehicle.id]);
  const base=`/vehicles/${vehicle.id}/dismantling-v3`;
  async function persist(report:Row){
   const ticket=epoch.current;setPhase('saving');
@@ -23,6 +25,21 @@ export default function UniversalPlanGenerator({vehicle,revision,onSaved,onWorki
   pending.current=null;try{sessionStorage.removeItem(storageKey)}catch{}
   const result=await api(base);if(ticket!==epoch.current)return;setSaved(result);setPreview(null);setLastUpdate(update);setPhase('result');onWorking?.(false);
  }
+ async function refreshOracle(){
+  if(guard.current)return;
+  guard.current=true;setError('');setOracleAdded(null);setPhase('generating');
+  const ticket=epoch.current;
+  try{
+   const result=await api(`/vehicles/${vehicle.id}/oracle-catalogue-refresh`,'POST',{});
+   if(ticket!==epoch.current)return;
+   setOracleAdded(result.added);
+   const updated=await api(base);
+   if(ticket!==epoch.current)return;
+   setSaved(updated);setPhase('work');onWorking?.(true);
+   if(result.refreshed)onSaved();
+  }catch(e){if(ticket===epoch.current){setError((e as Error).message);setPhase('work');}}
+  finally{guard.current=false;}
+ }
  async function generate(){if(guard.current)return;guard.current=true;setError('');const ticket=epoch.current;try{
   if(pending.current){await persist({});return;}
   setPhase('generating');const p=await api(base+'/preview','POST',{facts:[],universal:true});if(ticket!==epoch.current)return;
@@ -32,6 +49,7 @@ export default function UniversalPlanGenerator({vehicle,revision,onSaved,onWorki
  function view(){setPhase('work');onWorking?.(true);onSaved();}
  const sourceBacked=!!vehicle.dismantling_v3?.unified_catalogue;
  const planSources=saved?.plan_sources;
+ const oracleBacked=vehicle.dismantling_v3?.oracle_vehicle_identity?.parts_graph_verified===true;
  const addedItems:Row[]=lastUpdate?.added_items||[];
  const counts={positions:saved?.total||0,categories:new Set((saved?.items||[]).map((r:Row)=>r.category)).size,review:(saved?.items||[]).filter((r:Row)=>['unknown','possible'].includes(r.applicability)).length};
  const busy=['loading','generating','saving'].includes(phase);
@@ -41,7 +59,7 @@ export default function UniversalPlanGenerator({vehicle,revision,onSaved,onWorki
  {busy&&<div className="dv2-progress" role="status"><CarFront size={64} className="dv2-scanning" aria-hidden="true"/><h2>{phase==='loading'?'Відкриваємо перелік…':phase==='saving'?'Зберігаємо перелік…':'Підбираємо доступні запчастини…'}</h2><progress aria-label="Очікування відповіді"/></div>}
  {phase==='review'&&preview&&<div className="notice"><h3>Оновлення каталогу</h3><p>Нових: {preview.counts.new} · Наявних: {preview.counts.existing} · Потребують уточнення: {preview.counts.review}</p>{preview.local_catalogue?.matched>0&&<p>Локальний довідник · Відповідають автомобілю: {preview.local_catalogue.matched} · Збігаються з іншими рядками: {preview.local_catalogue.overlaps}</p>}{saved?.local_imports&&<small>В акаунті: {saved.local_imports.total} типів · {saved.local_imports.bindings} прив’язок</small>}<p>Наявні складські позиції та ручні рішення збережуться. Неоднозначні зіставлення залишаться для перевірки.</p><button className="primary" onClick={()=>void confirmUpdate()}>Підтвердити оновлення</button><button onClick={()=>{setPreview(null);setPhase(saved?.total?'work':'start')}}>Скасувати</button></div>}
  {phase==='result'&&<div className="dv2-result"><Check size={32}/><h2>Каталог автомобіля готовий</h2><p>{vehicle.manufacturer} {vehicle.model}</p><div className="dv2-summary"><span>Категорій: <b>{counts.categories}</b></span><span>Потенційних позицій: <b>{counts.positions}</b></span>{counts.review>0&&<span>Потребують уточнення: <b>{counts.review}</b></span>}</div>{lastUpdate?.before_total!=null&&<p>Було {lastUpdate.before_total} · Додано {addedItems.length} · Стало {lastUpdate.after_total}</p>}{addedItems.length>0&&<details><summary>Додані запчастини</summary><ul>{addedItems.map((item:Row)=><li key={item.id}>{[item.name,item.position,item.category,item.subcategory].filter(Boolean).join(' · ')}</li>)}</ul></details>}<small>Це перелік для перевірки, а не підтверджена фізична наявність.</small>{saved?.pending_count>0&&<p>Ще {saved?.pending_count} пропозицій потребують зіставлення; вони не додані до плану.</p>}<div><button className="primary" onClick={view}>Переглянути результати</button><button onClick={view}>Налаштувати запчастини</button></div></div>}
- {phase==='work'&&<div className="dv2-catalogue-tools"><span><Check size={16}/>План запчастин збережено</span>{planSources?.local>0&&<small>Локальний довідник: {planSources.local}</small>}{planSources?.master>0&&<small>Позиції Master: {planSources.master}{planSources.oracle>0&&<> · Типи Oracle: {planSources.oracle}</>}</small>}{(!sourceBacked||saved?.master_catalogue_enabled===true)&&<button disabled={vehicle.archived||!can('dismantling.manage')} onClick={()=>void generate()}><RefreshCw size={15}/>Оновити каталог</button>}{sourceBacked&&saved?.master_catalogue_enabled!==true&&<small>План сформовано з вибраної модифікації. Доповнення від інших джерел не додаються без перевірки збігів.</small>}{saved?.generator_stale&&<small>Характеристики змінилися — перелік потребує перевірки.</small>}</div>}
+ {phase==='work'&&<div className="dv2-catalogue-tools"><span><Check size={16}/>План запчастин збережено</span>{planSources?.local>0&&<small>Локальний довідник: {planSources.local}</small>}{planSources?.master>0&&<small>Позиції Master: {planSources.master}{planSources.oracle>0&&<> · Типи Oracle: {planSources.oracle}</>}</small>}{oracleBacked&&<button disabled={vehicle.archived||!can('dismantling.manage')||!can('vehicles.edit')||!can('catalog.view')} onClick={()=>void refreshOracle()}><RefreshCw size={15}/>Оновити джерельний каталог</button>}{oracleAdded!==null&&<small role="status">Додано джерельних позицій: {oracleAdded}</small>}{(!sourceBacked||saved?.master_catalogue_enabled===true)&&<button disabled={vehicle.archived||!can('dismantling.manage')} onClick={()=>void generate()}><RefreshCw size={15}/>Оновити каталог</button>}{sourceBacked&&saved?.master_catalogue_enabled!==true&&<small>План сформовано з вибраної модифікації. Доповнення від інших джерел не додаються без перевірки збігів.</small>}{saved?.generator_stale&&<small>Характеристики змінилися — перелік потребує перевірки.</small>}</div>}
  {who?.catalogue_platform_admin===true&&saved?.total>0&&<details className="dv2-sources" onToggle={e=>{if(e.currentTarget.open&&!sources)api(base+'/sources').then(setSources).catch(e=>setError(e.message))}}><summary>Джерела підбору</summary>{sources&&<><p>Унікальних позицій: {sources.total}</p>{Object.entries(sources.counts).map(([key,n])=><p key={key}>{({base:'Каталог CarPot',unknown:'Джерело не визначено',multiple_sources:'Кілька джерел'} as Record<string,string>)[key]||key}: {String(n)}</p>)}</>}</details>}
  </section>;
 }

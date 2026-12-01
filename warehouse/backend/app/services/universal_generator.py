@@ -24,11 +24,15 @@ def explicit_rule(rules,config):
     return dict(status=next(iter(effects)) if len(effects)==1 and not config['conflicts'] else 'unknown',missing=sorted(missing))
 
 
-def published_reference_rows(db,config):
+def published_reference_rows(db,config,*,confirmed_only=False):
     result=[];types={};allowed={}
     for t in db.scalars(select(CanonicalType).order_by(CanonicalType.id)):
         metadata=t.provenance or {}
         if not metadata.get('universal_publication'):continue
+        if confirmed_only and (
+                not metadata.get('declared_placements')
+                or explicit_rule(metadata.get('fitment_rules', []), config)['status'] != 'confirmed'):
+            continue
         types[t.id]=t
         allowed[t.id]={placement(dict(type_id=t.id,installation={**p,'side':p.get('side','unknown'),'position':p.get('position','unknown'),'mount':p.get('mount',[]),'ordinal':[p['ordinal']] if p.get('ordinal') else []}))['id'] for p in metadata.get('declared_placements',[]) or [dict(side='unknown',position='unknown',mount=[])]}
     if not types:return result
@@ -67,19 +71,30 @@ def exact_modification_rows(vehicle,config,db=None):
         for t in db.scalars(select(CanonicalType)):
             for ref in (t.provenance or {}).get('universal_sources',[]):
                 bindings.setdefault(ref['source_key'],[]).append(t)
+    from app.services.master_catalogue_runtime import bindings as master_bindings, part_type
+    master = master_bindings(db, payload['categories']) if db is not None else {}
+    reviewed = payload.get('taxonomy_status') == 'reviewed'
     result=[]
     for row in payload['categories']:
-        if row.get('kind')!='part' or payload.get('taxonomy_status')!='reviewed':continue
+        if row.get('kind')!='part':continue
         source_key=f"td1q2018:prd:{row['product_id']}"
         candidates=bindings.get(source_key,[])
         matches=[t for t in candidates if any(ref['source_key']==source_key and ref.get('source_sha')==row.get('source_prd_sha256') for ref in t.provenance['universal_sources'])]
         if candidates and not matches:gaps.append('Контрольна сума PRD відсутня або змінилася; канонічне зіставлення потребує перевірки.')
-        if len(matches)>1:
-            gaps.append('Неоднозначний зв’язок PRD із канонічним типом; потрібен перегляд.');continue
+        ambiguous = len(matches) > 1
+        if ambiguous:
+            gaps.append('Неоднозначний зв’язок PRD із канонічним типом; збережено джерельну позицію.')
+            matches = []
+        master_type = part_type(master, row) if not candidates else None
+        if not reviewed and (row.get('source_fitment_linked') is not True or not (matches or master_type)):
+            continue
         tid=matches[0].id if matches else sid('source-modification-type',str(payload['manufacturer_id']),str(row['product_id']))
         p=placement(dict(type_id=tid,installation={'side':'unknown','position':'unknown','mount':[]}))
-        path=row['category_path'];key=f"car:{payload['car_id']}:product:{row['product_id']}"
-        result.append(dict(canonical_type_id=tid,name=row['name_uk'],category=path[0],subcategory=path[1],placement=p,variants=[],source_refs=[dict(kind='global_modification',key=key,source_snapshot_sha=payload['source_snapshot_sha'],legacy_ref={'source':'carpot.catalogue.v1','catalog_key':key})],source_ref_count=1,offer_count=0,source_confirmed=True,applicability=assess(tid,{},configuration=config['values'],provenance=config['provenance'])))
+        if not reviewed and matches:
+            master_type = matches[0]
+        path=[master_type.category, master_type.subcategory] if master_type else row['category_path']
+        key=f"car:{payload['car_id']}:product:{row['product_id']}"
+        result.append(dict(canonical_type_id=tid,catalogue_type_id=master_type.id if master_type else tid,name=master_type.name if master_type else row['name_uk'],category=path[0],subcategory=path[1],placement=p,variants=[],source_refs=[dict(kind='global_modification',key=key,source_snapshot_sha=payload['source_snapshot_sha'],legacy_ref={'source':'carpot.catalogue.v1','catalog_key':key})],source_ref_count=1,offer_count=0,source_confirmed=True,applicability=assess(tid,{},configuration=config['values'],provenance=config['provenance'])))
     if len(result)<len(payload['categories']):gaps.append('Неузгоджені типи та витратні матеріали не видано за підтверджені фізичні деталі.')
     grouped={}
     for row in result:

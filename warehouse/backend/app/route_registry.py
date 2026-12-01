@@ -8,6 +8,7 @@ KNOWN_ROUTES = frozenset({
     ('POST','/api/v1/billing/returns'),
     ('POST', '/api/v1/vehicles/{id}/catalogue-selection'),
     ('POST', '/api/v1/vehicles/{id}/oracle-catalogue-selection'),
+    ('POST', '/api/v1/vehicles/{id}/oracle-catalogue-refresh'),
     ('GET', '/api/v1/vehicles/{id}/volvo-oem-preview'),
     ('PATCH', '/api/v1/vehicles/{id}/oem/{item_id}'),
     ('POST', '/api/v1/vehicles/{id}/volvo-oem-selection'),

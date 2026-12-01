@@ -69,6 +69,8 @@ def candidate_rows(report, *, basis):
         ref = dict(kind=KIND, key=physical_key(key, raw), master_key=key, master_placement=raw,
                    identity=report["identity"], vehicle_basis=basis,
                    reference_id=selected.get("reference_id"), position_label=label(raw))
+        if row.get("verified_topology"):
+            ref["verified_topology"] = row["verified_topology"]
         result.append(dict(canonical_type_id=tid, name=row["name_uk"], category=path[0], subcategory=path[1],
             placement=p, variants=[], source_refs=[ref], source_ref_count=1, offer_count=0,
             source_confirmed=False, applicability=dict(groups=["E"], required_fields=[],
@@ -106,9 +108,9 @@ def managed_rows(db, vehicle, config, *, independent_local=False):
     try:
         report = preview_for_vehicle(db, vehicle)
         if report.get("status") != "preview":
-            if independent_local:
-                return []
-            raise HTTPException(409, "Потрібна звірка джерельного каталогу перед доповненням")
+            # The independently pinned exact source remains visible when no
+            # construction profile can be obtained for this donor.
+            return []
         if profile_conflicts(report["profile"]["profile"], config["values"]):
             raise HTTPException(409, "Характеристики суперечать джерельному каталогу")
         reference = report.get("reference_projection")
@@ -168,12 +170,10 @@ def auto_supplement_new_donor(db, vehicle, who):
             if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": LOCK}):
                 raise HTTPException(409, "Catalogue publication lock")
             report = plan.make_preview(db, vehicle, who, PlanPreview(facts=[], universal=True))
-            if any(not any(r.get("kind") in (KIND, "local") for r in p["item"]["source"])
-                   for p in report["proposals"]):
-                raise HTTPException(409, "Master projection unavailable")
             safe, pending = plan.partial_plan(report, plan.rows_for(db, vehicle))
             safe = {**safe, "proposals": [p for p in safe["proposals"]
-                    if p["action"] == "new" and not p["target_id"] and not p["candidates"]]}
+                    if p["action"] == "new" and not p["target_id"] and not p["candidates"]
+                    and any(ref.get("kind") in (KIND, "local") for ref in p["item"]["source"])]}
             if safe["proposals"]:
                 request = PlanSave(facts=[], universal=True, confirm=True, token=report["token"],
                     request_key=uuid5(NAMESPACE_URL, "carpot.master.intake:" + vehicle.id))
