@@ -439,8 +439,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
                                                                 resolution.choice, who)
             # Keep the decoded observation in vin_details. The explicit
             # source selection resolves contradictory model names.
-            if vin_resolution.policy.model_relation(values["model"], candidate["model"]) != "compatible":
-                values["model"] = candidate["model"]
+            values["model"] = candidate["model"]
             can_prepare = "dismantling.manage" in who.permissions
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, candidate) if can_prepare else ("identity_only", None)
             if readiness == "identity_mismatch":
@@ -657,8 +656,8 @@ def vin_catalogue_candidates(
     return search_candidates(CatalogueAdapter(), manufacturer=manufacturer, model=model, after=after)
 
 
-@router.get("/vehicles/vin/decode", tags=["Vehicles"])
-def vehicle_vin_decode(who: Auth, response: Response, vin: str = Query(min_length=17, max_length=17)):
+@router.post("/vehicles/vin/decode", tags=["Vehicles"])
+def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(min_length=17, max_length=17)):
     """Authenticated, read-only VIN lookup. Uncertain fields require user confirmation."""
     import re
     value=vin.strip().upper()
@@ -666,7 +665,17 @@ def vehicle_vin_decode(who: Auth, response: Response, vin: str = Query(min_lengt
         raise HTTPException(422,'VIN має складатися з 17 символів без I, O, Q')
     from app.services.vin_lookup import lookup
     from app.services.vin_resolution import issue_context
+    from app.services.plan_parts_vin import lookup as paid_lookup
+    rows, cached = paid_lookup(db, who, value)
     decoded = lookup(value, public_only=True)
+    decoded["plan_parts_identities"] = rows
+    decoded["cached"] = cached
+    if rows and len({(r["manufacturer"], r["model"]) for r in rows}) == 1:
+        for field in ("manufacturer", "model"):
+            decoded["vehicle"][field] = rows[0][field]
+            decoded["field_sources"][field] = "Plan.Parts"
+            decoded["conflicts"].pop(field, None)
+            decoded["consistency_issues"].pop(field, None)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
 

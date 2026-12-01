@@ -87,7 +87,7 @@ def issue_context(decoded, who):
     return _sign("decode", {"vin": decoded["vin"], "observations": observations,
                             "details": {key: decoded[key] for key in (
                                 "vehicle", "field_sources", "diagnostics", "additional", "conflicts",
-                                "consistency_issues", "source", "observed_at") if key in decoded}}, who)
+                                "consistency_issues", "source", "observed_at", "plan_parts_identities") if key in decoded}}, who)
 
 
 def trusted_context(token, who, vin=None):
@@ -217,6 +217,33 @@ def _model_pages(adapter, maker, selected_model, model_after=0):
 def search(adapter, context, clarifications, who, *, selected_maker=None, selected_model=None, after=0, model_after=0):
     evidence = effective_evidence(context, clarifications)
     review = [field for field, observation in evidence.items() if observation["confidence"] == "conflict"]
+    direct = context["details"].get("plan_parts_identities", [])
+    if direct and not (selected_maker or selected_model or after or model_after):
+        candidates = []
+        for row in direct:
+            maker = {k: row[k] for k in ("kind", "manufacturer_id", "manufacturer")}
+            models, _ = _model_pages(adapter, maker, row["model_id"])
+            if not models:
+                continue
+            page = directory.source_page("modifications", source_id=row["model_id"], kind=row["kind"],
+                after=row["source_modification_id"] - 1, adapter=adapter)
+            variant = next((v for v in page["items"] if v["id"] == row["source_modification_id"]), None)
+            if variant and policy.model_relation(row["model"], models[0]["name"]) == "compatible":
+                candidate = _candidate(adapter, maker, models[0], variant)
+                if _eligible(evidence, candidate):
+                    candidates.append(candidate)
+        if candidates:
+            items = []
+            for candidate in candidates:
+                locator = {k: candidate[k] for k in ("kind", "manufacturer_id", "model_id", "source_modification_id")}
+                token = _sign("choice", {"locator": locator, "snapshot": _candidate_revision(candidate),
+                    "evidence": digest(evidence), "vin": context["vin"]}, who)
+                items.append({**locator, **{k: candidate[k] for k in ("model", "manufacturer", "modification", "construction_interval", "attributes_complete")},
+                    "matches": policy.compare(evidence, candidate), "choice": token})
+            complete = len(candidates) == len(direct) and all(c["attributes_complete"] for c in candidates)
+            return dict(items=items, models=[], questions=policy.needed_questions(evidence, candidates, clarifications.answers),
+                review=review, search_complete=complete, next_after=None, model_cursors=[], status="complete" if complete else "incomplete",
+                automatic=items[0]["choice"] if complete and len(items) == 1 and not review else None)
     make = evidence.get("manufacturer", {}).get("reported")
     if not make or not evidence.get("manufacturer", {}).get("value"):
         return dict(items=[], models=[], questions=[], review=review, search_complete=False,

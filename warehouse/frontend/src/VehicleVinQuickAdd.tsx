@@ -75,7 +75,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     setLoading(true);
     try{
       const decoded=await api<VinDecode>('/vehicles/vin/decode?vin='+encodeURIComponent(vin),
-        'GET',undefined,undefined,{signal:controller.signal});
+        'POST',undefined,undefined,{signal:controller.signal});
       if(!controller.signal.aborted)setResult(decoded);
     }catch(e){
       if(!controller.signal.aborted)setError((e as Error).message);
@@ -106,7 +106,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     const values:Row={
       intake_request_key:requestKey.current,
       manufacturer:manualSelection?.manufacturer||characteristics.manufacturer,
-      model:manualSelection?.model||characteristics.model||choice?.candidate.model,
+      model:manualSelection?.model||choice?.candidate.model||characteristics.model,
       year:year?Number(year):null,status:'planned',
     };
     if(valid)values.vin=vin;
