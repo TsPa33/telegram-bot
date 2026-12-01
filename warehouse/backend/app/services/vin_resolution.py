@@ -240,7 +240,7 @@ def search(adapter, context, clarifications, who, *, selected_maker=None, select
                     "evidence": digest(evidence), "vin": context["vin"]}, who)
                 items.append({**locator, **{k: candidate[k] for k in ("model", "manufacturer", "modification", "construction_interval", "attributes_complete")},
                     "matches": policy.compare(evidence, candidate), "choice": token})
-            complete = len(candidates) == len(direct) and all(c["attributes_complete"] for c in candidates)
+            complete = len(candidates) == len(direct)
             return dict(items=items, models=[], questions=policy.needed_questions(evidence, candidates, clarifications.answers),
                 review=review, search_complete=complete, next_after=None, model_cursors=[], status="complete" if complete else "incomplete",
                 automatic=items[0]["choice"] if complete and len(items) == 1 and not review else None)

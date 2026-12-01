@@ -432,6 +432,8 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
         evidence = vin_resolution.effective_evidence(context, resolution.clarifications)
         vin_resolution.validate_vehicle_fields(values, evidence)
         values["vin_details"] = vin_resolution.vehicle_details(context, evidence)
+        if context["details"].get("plan_parts_identities") and not resolution.choice:
+            raise HTTPException(422, "Підтвердьте модифікацію автомобіля перед додаванням")
         if resolution.choice:
             require_permission(who, "vehicles.create", "catalog.view")
             adapter = CatalogueAdapter()
@@ -442,6 +444,8 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             values["model"] = candidate["model"]
             can_prepare = "dismantling.manage" in who.permissions
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, candidate) if can_prepare else ("identity_only", None)
+            if context["details"].get("plan_parts_identities") and can_prepare and not stage13_plan:
+                raise HTTPException(409, "Каталог запчастин для визначеної модифікації недоступний. Повторіть перевірку")
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
             if resolution.graph_sha and (not stage13_plan

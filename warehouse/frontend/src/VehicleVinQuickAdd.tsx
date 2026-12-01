@@ -10,7 +10,7 @@ import './vin-intake.css';
 export type VinDecode={
   vin:string;source:string;vehicle:Row;message:string;resolution_context:string;
   field_sources?:Row;conflicts?:Row;consistency_issues?:Row;additional?:Row;
-  provider_status?:Row;provider_contributions?:Record<string,string[]>;cached?:boolean;
+  provider_status?:Row;provider_contributions?:Record<string,string[]>;cached?:boolean;plan_parts_identities?:unknown[];
 };
 const emptyClarifications:Clarifications={answers:{},reviewed:false};
 const reviewable=new Set(Object.keys(fieldLabels).filter(field=>field!=='trim'));
@@ -93,7 +93,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
   const hasGraph=choice?.graph.status==='exact'||choice?.graph.status==='partial';
   const ready=(manual||result)&&(!vin||valid)&&!!String(manualSelection?.manufacturer||characteristics.manufacturer||'').trim()
     &&!!String(manualSelection?.model||characteristics.model||choice?.candidate.model||'').trim()&&!checkingChoice&&
-    (canUseMaster||(manual?!!manualSelection||acceptBase:hasGraph||acceptBase));
+    (manual?(canUseMaster||!!manualSelection||acceptBase):(!!result?.plan_parts_identities?.length?(can('dismantling.manage')?hasGraph:!!choice):(canUseMaster||hasGraph||acceptBase)));
 
   async function create(){
     if(!ready||writing.current)return;
@@ -241,7 +241,8 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
         context={result.resolution_context} clarifications={clarifications} disabled={saving}
         onAnswer={(field,value)=>setAnswer(field,value==='unknown'?null:value)} onSelect={select} onPending={setCheckingChoice}/>}
       {hasGraph&&<PlanReady counts={choice?.graph.counts} construction={canUseMaster}/>}
-      {canUseMaster&&!hasGraph&&!checkingChoice&&characteristics.manufacturer&&characteristics.model&&
+      {!!result.plan_parts_identities?.length&&!hasGraph&&!checkingChoice&&can('dismantling.manage')&&<IntakeFeedback>Підтвердьте модифікацію та дочекайтеся готовності каталогу запчастин.</IntakeFeedback>}
+      {canUseMaster&&!result.plan_parts_identities?.length&&!hasGraph&&!checkingChoice&&characteristics.manufacturer&&characteristics.model&&
         <IntakeFeedback>Master сформує план за визначеними характеристиками автомобіля.</IntakeFeedback>}
       {!canUseMaster&&!hasGraph&&!checkingChoice&&<label className="vin-confirm"><input type="checkbox" checked={acceptBase}
         disabled={saving||checkingChoice} onChange={e=>{setAcceptBase(e.target.checked)}}/>
