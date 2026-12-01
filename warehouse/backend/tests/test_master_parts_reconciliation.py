@@ -1,10 +1,11 @@
 """Regression coverage for exact source graph / physical placement separation."""
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
 from app.services.catalogue_format import digest
-from app.services.master_parts_reconciliation import reconcile, linked_offers, physical_key
+from app.services.master_parts_reconciliation import expand_source_ids, reconcile, linked_offers, physical_key
 
 
 def entry(key, pids, hint="single"):
@@ -103,6 +104,25 @@ def test_missing_compact_graph_is_not_oem_proof():
     r = reconcile(s, profile(), seed=[entry("dashboard", [11])])
     assert r["source_types_with_oem"] == 0
     assert not r["positions"][0]["source_article_candidates"]
+
+
+def test_checksum_bound_alias_blocks_refining_a_generic_source_row():
+    from app.services.master_catalogue_runtime import KEY
+
+    source = saved()
+    source["payload"]["categories"][0]["source_prd_sha256"] = "b" * 64
+    repin(source)
+    seed = [entry("door", [7], "doors")]
+    canonical = SimpleNamespace(id="one", provenance={KEY: {"prd": [
+        {"product_id": 7, "source_sha": "a" * 64},
+        {"product_id": 10, "source_sha": "b" * 64},
+    ]}})
+    products = source["payload"]["categories"]
+    bound = expand_source_ids(seed, products, {(10, "b" * 64): canonical})
+    assert bound[0]["prd_ids"] == [7, 10]
+    assert seed[0]["prd_ids"] == [7]
+    assert all(row["state"] == "reconcile" for row in reconcile(source, profile(), seed=bound)["positions"])
+    assert expand_source_ids(seed, products, {(10, "c" * 64): canonical}) == seed
 
 
 def test_reference_profile_requires_exact_namespace_year_and_no_conflict():

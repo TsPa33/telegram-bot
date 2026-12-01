@@ -111,17 +111,32 @@ def preview(db,vehicle,workspace,facts=(),selected=None,now=None,*,universal_bas
     if universal_base and master_enabled:
         from app.services.master_parts_managed import managed_rows
         master=managed_rows(db,vehicle,config,independent_local=bool(scoped))
+    if universal_base:
+        from app.services.universal_generator import exact_modification_rows
+        state = vehicle.dismantling_v3 or {}
+        if master is None or state.get('global_selection'):
+            exact,source_gaps=exact_modification_rows(vehicle,config,db);gaps.extend(source_gaps)
     if master is not None:
-        rows=master
+        rows=[*master, *exact]
         gaps.append('Додаткові конструктивні позиції; джерельні рядки збережено, OEM не виводиться з геометрії.')
     elif universal_base:
-        from app.services.universal_generator import exact_modification_rows,published_reference_rows
-        exact,source_gaps=exact_modification_rows(vehicle,config,db);gaps.extend(source_gaps)
+        from app.services.universal_generator import published_reference_rows
         if exact:rows=exact
         else:
             references=published_reference_rows(db,config);known={r['placement']['id'] for r in rows}
             for row in references:
                 if row['placement']['id'] not in known:rows.append(row);known.add(row['placement']['id']);reference_added+=1
+    if exact or master is not None:
+        from app.services.universal_generator import published_reference_rows
+        from app.services.canonical_rules import norm
+        covered_types = {row.get('catalogue_type_id', row['canonical_type_id']) for row in rows}
+        covered_names = {norm(row['name']) for row in rows}
+        for row in published_reference_rows(db, config, confirmed_only=True):
+            # A generic source PRD and a precise rule position may denote
+            # the same physical part. Retain the already sourced item.
+            if row['canonical_type_id'] not in covered_types and norm(row['name']) not in covered_names:
+                rows.append(row)
+                reference_added += 1
     if master is None and not exact and (not published or universal_base):
         from app.services.canonical_catalogue import base_inputs,constructive_inputs
         from app.services.canonical_rules import classify,placement,TYPES

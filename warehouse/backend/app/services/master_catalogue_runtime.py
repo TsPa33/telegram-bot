@@ -1,8 +1,10 @@
 """Staging reference bindings from reviewed Master types to exact PRD checksums."""
+from itertools import chain
+
 from sqlalchemy import select
 
 from app.config import is_staging
-from app.models.canonical import CanonicalType
+from app.models.canonical import CanonicalType, MasterCatalogueBinding
 
 KEY = "master_catalogue_046"
 
@@ -19,15 +21,21 @@ def bindings(db, categories):
         return {}
     matches = {}
     conflicts = set()
-    for canonical in db.scalars(select(CanonicalType).where(CanonicalType.provenance[KEY].as_string().is_not(None))):
-        meta = canonical.provenance.get(KEY, {})
-        for ref in meta.get("prd", []):
-            key = (ref["product_id"], ref["source_sha"])
-            if key not in wanted:
-                continue
-            if key in matches:
-                conflicts.add(key)
-            matches[key] = canonical
+    publication = db.execute(
+        select(CanonicalType, MasterCatalogueBinding.prd)
+        .join(MasterCatalogueBinding, MasterCatalogueBinding.type_id == CanonicalType.id)
+    )
+    legacy = db.scalars(select(CanonicalType).where(CanonicalType.provenance[KEY].as_string().is_not(None)))
+    legacy_refs = ((canonical, canonical.provenance[KEY].get("prd", [])) for canonical in legacy)
+    for canonical, refs in chain(publication, legacy_refs):
+        for ref in refs:
+            for source_sha in {ref["source_sha"], *ref.get("source_sha_aliases", [])}:
+                key = (ref["product_id"], source_sha)
+                if key not in wanted:
+                    continue
+                if key in matches and matches[key].id != canonical.id:
+                    conflicts.add(key)
+                matches[key] = canonical
     return {key: value for key, value in matches.items() if key not in conflicts}
 
 

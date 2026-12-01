@@ -772,12 +772,10 @@ def test_master_intake_creates_xc60_without_choosing_incompatible_oracle(logged,
     assert car["generation"] == "II"
     assert "oracle_vehicle_identity" not in car["dismantling_v3"]
     assert "unified_catalogue" not in car["dismantling_v3"]
-    assert car["dismantling_v3"]["master_intake"]["status"] == "supplemented"
+    assert car["dismantling_v3"]["master_intake"]["status"] == "no_safe_additions"
     plan = logged.get(f"/api/v1/vehicles/{car['id']}/dismantling-v3").json()
     assert plan["plan_sources"] == {"master": plan["total"], "oracle": 0}
-    assert plan["total"] > 50 and plan["counts"]["in_stock"] == 0
-    assert {row["position"] for row in plan["items"] if row["name"] == "Двері кузова"} == {
-        "передні ліві", "передні праві", "задні ліві", "задні праві"}
+    assert plan["total"] == 0 and plan["counts"]["in_stock"] == 0
     assert all(not row["source_confirmed"] for row in plan["items"])
     assert logged.post("/api/v1/vehicles", json={"vin": VIN, "manufacturer": "Volvo",
         "model": "XC60", "year": 2022, "vin_resolution": {"context": token}}).status_code == 409
@@ -799,7 +797,8 @@ def test_master_model_and_manual_share_physical_generation(logged, source, maste
         car = r.json()
         assert logged.post("/api/v1/vehicles", json=body).json()["id"] == car["id"]
         result = logged.get(f"/api/v1/vehicles/{car['id']}/dismantling-v3").json()
-        assert result["plan_sources"]["master"] == result["total"] > 25
+        assert result["plan_sources"]["master"] == result["total"] == 4
+        assert {i["position"] for i in result["items"]} == {"передні ліві", "передні праві", "задні ліві", "задні праві"}
         assert result["counts"]["in_stock"] == 0
         contents.append([(i["name"], i["position"]) for i in result["items"]])
     assert contents[0] == contents[1]
@@ -819,7 +818,55 @@ def test_master_fallback_keeps_explicit_oracle_snapshot_and_identity_guards(logg
     assert r.status_code == 201, r.text
     car = r.json()
     assert car["dismantling_v3"]["oracle_vehicle_identity"]["parts_graph_verified"] is False
-    assert car["dismantling_v3"]["master_intake"]["created"] > 0
+    assert car["dismantling_v3"]["master_intake"]["created"] == 0
+
+
+def test_master_combines_reviewed_door_geometry_and_verified_partial_source(logged, source, master_intake, monkeypatch):
+    from app.models.canonical import CanonicalType
+    from app.services import master_catalogue_runtime
+    from app.services.canonical_rules import type_record
+
+    monkeypatch.setattr(master_catalogue_runtime, "is_staging", lambda: True)
+    checksum = "b" * 64
+    with Session(engine()) as db:
+        db.add(CanonicalType(**type_record("Модуль керування", "Електрика", "Керування", {
+            master_catalogue_runtime.KEY: {"prd": [{"product_id": 41, "source_sha": checksum},
+                                                    {"product_id": 42, "source_sha": checksum}]},
+        })))
+        db.commit()
+    original_get = source.get
+
+    def source_with_checksums(path, params):
+        response = original_get(path, params)
+        if path.endswith("source-graph"):
+            envelope = response["plan"]
+            envelope["payload"]["kind"] = params["kind"]
+            for row in envelope["payload"]["categories"]:
+                row["source_prd_sha256"] = checksum
+            envelope["sha256"] = digest(envelope["payload"])
+        return response
+
+    source.get = source_with_checksums
+    request = {"vin_intake_mode": "catalogue", "manufacturer": MAKE, "model": "3 (F30)", "year": 2015,
+               "source_identity": {**ORACLE, "confirmed": True},
+               "construction": {"kind": "passenger", "body": "sedan", "side_doors": 4}}
+    created = logged.post("/api/v1/vehicles", json=request)
+    assert created.status_code == 201, created.text
+    car = created.json()
+    path = f"/api/v1/vehicles/{car['id']}/dismantling-v3"
+    report = logged.post(path + "/preview", json={"universal": True, "facts": []})
+    assert report.status_code == 200, report.text
+    proposals = report.json()["proposals"]
+    assert any(p["item"]["name"] == "Модуль керування" for p in proposals)
+    with Session(engine()) as db:
+        from app.services.master_parts_managed import master_ref
+
+        rows = db.scalars(select(DismantlingItem).where(DismantlingItem.vehicle_id == car["id"])).all()
+        assert {ref["master_placement"] for row in rows if (ref := master_ref(row))
+                and ref.get("verified_topology") == "reviewed_door_count"} == {"door:FL", "door:FR", "door:RL", "door:RR"}
+    plan = logged.get(path).json()
+    assert plan["plan_sources"] == {"master": 4, "oracle": 1}
+    assert plan["counts"]["in_stock"] == 0
 
 
 def test_compact_generation_labels_do_not_merge_other_models():
@@ -905,3 +952,50 @@ def test_source_receipt_diagnostic_preserves_stale_and_unbound_guards():
     v.year=2017
     assert not source_receipt_eligible(v,r)
     assert 'змінилися' in source_receipt_block_reason(v,r)
+
+
+def test_oracle_refresh_appends_and_preserves_existing_plan(logged, source):
+    from uuid import uuid4
+
+    request = {"intake_request_key": str(uuid4()), "vin_intake_mode": "catalogue",
+               "source_identity": {**ORACLE, "confirmed": True},
+               "catalogue_graph_sha": SHA, "manufacturer": MAKE, "model": "3 (F30)", "year": 2015}
+    created = logged.post("/api/v1/vehicles", json=request)
+    assert created.status_code == 201, created.text
+    vehicle_id = created.json()["id"]
+    with Session(engine()) as db:
+        original = db.scalar(select(DismantlingItem).where(DismantlingItem.vehicle_id == vehicle_id))
+        original_id = original.id
+        original.name = "Назва користувача"
+        db.add(DismantlingItem(account_id=original.account_id, vehicle_id=vehicle_id,
+            source="manual", catalog_key="manual:fixture", category_key="test", category_name="Категорія",
+            subcategory_key="test", subcategory_name="Підкатегорія", name="Ручна позиція", position="", quantity=1))
+        db.commit()
+
+    original_get = source.get
+    product = {"product_id": 43, "kind": "part", "name_source": "Extra component",
+               "article_count": 1, "source_fitment_linked": True}
+
+    def expanded(path, params):
+        reply = original_get(path, params)
+        if path.endswith("source-graph"):
+            payload = reply["plan"]["payload"]
+            payload["categories"].append(product)
+            reply["plan"]["sha256"] = digest(payload)
+        return reply
+
+    source.get = expanded
+    source.snapshot = "b" * 64
+    url = f"/api/v1/vehicles/{vehicle_id}/oracle-catalogue-refresh"
+    result = logged.post(url)
+    assert result.status_code == 200, result.text
+    assert result.json() == {"added": 1, "total": 2, "refreshed": True}
+    repeat = logged.post(url)
+    assert repeat.json() == {"added": 0, "total": 2, "refreshed": False}
+    source.get = original_get
+    source.snapshot = "c" * 64
+    assert logged.post(url).status_code == 409
+    with Session(engine()) as db:
+        assert db.get(DismantlingItem, original_id).name == "Назва користувача"
+        assert db.scalar(select(func.count()).select_from(DismantlingItem).where(DismantlingItem.vehicle_id == vehicle_id)) == 3
+        assert db.scalar(select(func.count()).select_from(Part)) == 0

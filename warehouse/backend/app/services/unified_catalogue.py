@@ -227,7 +227,7 @@ def has_plan_history(db, vehicle):
     ).limit(1)) for model in (DismantlingItem, Part, VehicleChecklistItem))
 
 
-def row_product_id(row):
+def row_product_ids(row):
     import re
 
     def parse(key):
@@ -235,7 +235,7 @@ def row_product_id(row):
         return int(match[1]) if match else None
 
     if row.source=='carpot.catalogue.v1':
-        return parse(row.catalog_key)
+        return {pid} if (pid := parse(row.catalog_key)) else set()
     source_refs=(getattr(row,'plan_v3',None) or {}).get('snapshot',{}).get('source',[])
     products=set()
     for ref in source_refs:
@@ -243,7 +243,53 @@ def row_product_id(row):
         if ref.get('kind')=='global_modification' and source.get('source')=='carpot.catalogue.v1':
             if (product:=parse(source.get('catalog_key'))):
                 products.add(product)
-    return next(iter(products)) if len(products)==1 else None
+    return products
+
+
+def row_product_id(row):
+    products = row_product_ids(row)
+    return next(iter(products)) if len(products) == 1 else None
+
+
+def plan_master_bindings(db, payload):
+    from app.services.master_catalogue_runtime import bindings
+
+    reviewed = payload.get('taxonomy_status') == 'reviewed'
+    return bindings(db, [
+        row for row in payload.get('categories', []) if reviewed or row.get('source_fitment_linked') is True
+    ])
+
+
+def display_source_taxonomy(db, payload, rows):
+    """Apply verified labels at read time while retaining edited row fields."""
+    from app.services.master_catalogue_runtime import part_type
+
+    known = plan_master_bindings(db, payload)
+    products = {row['product_id']: row for row in payload.get('categories', [])}
+    result = {}
+    for row in rows:
+        if row.source != 'carpot.catalogue.v1':
+            continue
+        product_id = row_product_id(row)
+        if row.catalog_key != f"car:{payload.get('car_id')}:product:{product_id}":
+            continue
+        product = products.get(product_id)
+        canonical = part_type(known, product) if product else None
+        if not canonical:
+            continue
+        path = product.get('category_path') or []
+        source_name = product.get('name_uk') or product.get('name_source') or 'Потребує уточнення'
+        source_category = (path[0] if path else None) or 'Потребує уточнення'
+        source_subcategory = (path[1] if len(path) > 1 else None) or 'Потребує уточнення'
+        category, subcategory = row.category_name, row.subcategory_name
+        if category == source_category and subcategory == source_subcategory:
+            category, subcategory = canonical.category, canonical.subcategory
+        result[product_id] = {
+            'name': canonical.name if row.name == source_name else row.name,
+            'category': category, 'subcategory': subcategory,
+            'type_id': canonical.id,
+        }
+    return result
 
 
 def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=False, retain_existing_plan=False):
@@ -267,9 +313,11 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
     )).all() if existing or retain_existing_plan else []
     from app.services.plan_item_binding import KEY, update_bindings
 
-    existing_products = {row_product_id(row) for row in existing_rows if existing or (
-        row.source=='carpot.catalogue.v1' and row.catalog_key.startswith(f"car:{payload['car_id']}:product:")
-    )}
+    existing_products = {
+        product for row in existing_rows if existing or (
+            row.source=='carpot.catalogue.v1' and row.catalog_key.startswith(f"car:{payload['car_id']}:product:")
+        ) for product in row_product_ids(row)
+    }
     # Only exact source rows can acquire a binding. Ambiguous duplicate PRDs
     # retain their existing workflow rows without assigning a new identity.
     rows_by_product = {}
@@ -298,10 +346,10 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
                 continue
             rows_by_product[pid] = row if pid not in rows_by_product else None
     rows_by_product = {pid: row for pid, row in rows_by_product.items() if pid and row is not None}
-    from app.services.master_catalogue_runtime import bindings, part_type
-    master_bindings = bindings(db, payload['categories']) if payload.get('taxonomy_status') == 'reviewed' else {}
+    from app.services.master_catalogue_runtime import part_type
+    master_bindings = plan_master_bindings(db, payload)
     for row in payload['categories']:
-        if row['product_id'] in existing_products or None in existing_products:
+        if row['product_id'] in existing_products:
             continue
         path=row.get('category_path') or []
         root=path[0] if len(path)>0 and path[0] else 'Потребує уточнення'

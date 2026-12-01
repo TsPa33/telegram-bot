@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import engine
-from app.models.catalogue import CatalogueOffer, CataloguePrice
+from app.models.catalogue import CatalogueOffer, CataloguePath, CataloguePrice
 from test_catalogue_v2 import confirm, counts, csv_bytes, original_fingerprints, plan, platform, row
 
 
@@ -61,6 +61,34 @@ def test_studio_price_initial_oem_catalogue_and_combined(platform, monkeypatch):
     assert counts()['catalogue_prices']==price_count+1
     with Session(engine()) as db:
         assert original_fingerprints(db)==before
+
+
+
+def test_studio_listing_context_keeps_classification_as_unverified_evidence(platform, monkeypatch):
+    import json
+    from app.models.canonical import CanonicalFitment
+
+    monkeypatch.setenv('WAREHOUSE_ENV', 'staging')
+    monkeypatch.setenv('WAREHOUSE_PUBLIC_ORIGIN', 'https://testserver')
+    platform.headers['Origin'] = 'https://testserver'
+    entry = row(model='XC60', source_record=json.dumps({
+        'association': 'listing_context_only',
+        'master_type_id': 'master-reference-uuid',
+        'classification_status': 'review_required',
+        'fitment_status': 'confirmed',
+    }))
+    with Session(engine()) as db:
+        before = original_fingerprints(db)
+    confirm(platform, plan(platform, submit(platform, 'prices', [entry])))
+    with Session(engine()) as db:
+        path = db.scalar(select(CataloguePath))
+        assert path.part_type_id is None
+        assert path.raw['source_evidence']['master_type_id'] == 'master-reference-uuid'
+        assert path.raw['source_evidence']['classification_status'] == 'review_required'
+        assert path.raw['source_evidence']['association'] == 'listing_context_only'
+        assert path.raw['source_evidence']['fitment_status'] == 'unverified'
+        assert db.scalar(select(CanonicalFitment)) is None
+        assert original_fingerprints(db) == before
 
 
 def test_studio_oem_conflict_is_preview_only(platform, monkeypatch):

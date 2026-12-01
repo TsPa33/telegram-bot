@@ -42,20 +42,24 @@ def listing(db,v):
             if op.type=='sale':sales[op.part_id]+=decrease
             else:other_decreases.add(op.part_id)
     generator_stale=bool(v.dismantling_v3.get('universal_generator') and v.dismantling_v3.get('generator_basis')!=generator_basis(v))
-    from app.services.unified_catalogue import saved_state
+    from app.services.unified_catalogue import display_source_taxonomy, row_product_id, saved_state
     payload=(saved_state(v) or {}).get('payload') or {}
     from app.services.plan_item_binding import recoverable_bindings
     recovered=recoverable_bindings(v,rows)
     source_products={p['product_id']:p for p in payload.get('categories',[])}
     from app.services.dismantling_source_navigation import display_path, source_navigation, group_display_categories
     navigation = source_navigation(v)
+    display = display_source_taxonomy(db, payload, rows)
     items=[]
     for r in rows:
         category, subcategory = display_path(r, navigation)
+        taxonomy = display.get(row_product_id(r), {}) if r.source == 'carpot.catalogue.v1' else {}
+        category = taxonomy.get('category', category)
+        subcategory = taxonomy.get('subcategory', subcategory)
         p=parts.get(r.part_id)
         source_receipt=source_receipt_eligible(v,r,source_products,recovered)
         operational='sold' if p and p.quantity==0 and sales[p.id]>=r.quantity and p.id not in other_decreases else 'received' if r.received_at else 'dismantled' if r.status=='dismantled' else 'not_dismantled'
-        items.append(dict(source_confirmed=not generator_stale and bool(r.plan_v3.get('snapshot',{}).get('source_confirmed')),sources=r.plan_v3.get('snapshot',{}).get('source',[]),id=r.id,name=r.name,position=r.position,category=category,subcategory=subcategory,included=r.included,inspection=inspection(r),reason=r.plan_v3.get('reason','' if r.included else 'Збережене виключення legacy'),operational_state=operational,protected=protected(r),part_archived=bool(p and p.archived),selectable=not v.archived and not protected(r) and (bool(r.plan_v3.get('placement_id')) or source_receipt),eligibility=eligibility(r,archived=v.archived or bool(p and p.archived),source_receipt=source_receipt),confirmation_source=r.plan_v3.get('inspection_source') or ('historical_workflow' if inspection(r)=='present' else None),quantity=r.quantity,part_id=r.part_id,applicability='unknown' if generator_stale else r.plan_v3.get('snapshot',{}).get('applicability_status','unknown'),canonical_part_type_id=r.plan_v3.get('canonical_part_type_id'),placement_id=r.plan_v3.get('placement_id'),reference_prices=r.plan_v3.get('snapshot',{}).get('reference_prices',[])))
+        items.append(dict(source_confirmed=not generator_stale and bool(r.plan_v3.get('snapshot',{}).get('source_confirmed')),sources=r.plan_v3.get('snapshot',{}).get('source',[]),id=r.id,name=taxonomy.get('name', r.name),position=r.position,category=category,subcategory=subcategory,included=r.included,inspection=inspection(r),reason=r.plan_v3.get('reason','' if r.included else 'Збережене виключення legacy'),operational_state=operational,protected=protected(r),part_archived=bool(p and p.archived),selectable=not v.archived and not protected(r) and (bool(r.plan_v3.get('placement_id')) or source_receipt),eligibility=eligibility(r,archived=v.archived or bool(p and p.archived),source_receipt=source_receipt),confirmation_source=r.plan_v3.get('inspection_source') or ('historical_workflow' if inspection(r)=='present' else None),quantity=r.quantity,part_id=r.part_id,applicability='unknown' if generator_stale else r.plan_v3.get('snapshot',{}).get('applicability_status','unknown'),canonical_part_type_id=taxonomy.get('type_id', r.plan_v3.get('canonical_part_type_id')),placement_id=r.plan_v3.get('placement_id'),reference_prices=r.plan_v3.get('snapshot',{}).get('reference_prices',[])))
     if navigation and any(any(ref.get('kind')=='local' for ref in i['sources']) for i in items):
         group_display_categories(items)
     items.sort(key=lambda i:(i['category'],i['subcategory'],i['name'],i['position'],i['id']))
@@ -63,7 +67,6 @@ def listing(db,v):
     from app.services.dismantling_catalog import scoped_catalogue_digest
     local_sha=scoped_catalogue_digest(db,v.account_id,v)
     from app.services.master_parts_managed import enabled as master_enabled, master_ref
-    from app.services.unified_catalogue import row_product_id
     plan_sources = {"master": sum(master_ref(r) is not None for r in rows),
                     "oracle": sum(row_product_id(r) in source_products for r in rows)}
     local_count = sum(any(ref.get('kind') == 'local' for ref in r.plan_v3.get('snapshot', {}).get('source', []))
@@ -260,6 +263,10 @@ def partial_plan(plan,existing):
         reason=None
         if p['id'] in deferred:reason=p.get('conflict') or ('Є кілька можливих збігів з існуючими деталями' if p['candidates'] else 'Позиції можуть означати одну фізичну деталь')
         if p['action']=='new' and contrary:reason='Кандидат суперечить відомим характеристикам; потрібне уточнення комплектації'
+        construction = [ref for ref in item.get('source', []) if ref.get('kind') == 'master_construction']
+        if (p['action'] == 'new' and not p['manual'] and construction
+                and not any(ref.get('verified_topology') for ref in construction)):
+            reason = reason or 'Для додавання конструктивної позиції підтвердьте її наявність'
         if reason:
             r=by_row.get(p['target_id'])
             # Keep an established exact identity untouched; only unresolved

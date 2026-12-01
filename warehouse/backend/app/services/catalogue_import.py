@@ -287,6 +287,18 @@ class Planner:
             raw = {key:row[key] for key in ('manufacturer','model','generation','year_from','year_to',
                                             'part_name','oem','side','position')}
             raw.update(category='',subcategory='',price_context=True)
+            source_context = row.get('source_record', {})
+            if source == 'aleto' and source_context.get('association') == 'listing_context_only':
+                # Keep the supplied observations available for review. This is
+                # provenance, with no canonical type or vehicle fitment link.
+                raw['source_evidence'] = {
+                    key: source_context.get(key, '') for key in (
+                        'archive_sha256', 'master_type_id', 'master_type_code',
+                        'classification_status', 'publication_status',
+                    )
+                }
+                raw['source_evidence']['fitment_status'] = 'unverified'
+                raw['source_evidence']['association'] = 'listing_context_only'
             path_key = digest(raw)
             path_id = stable(digest(['path',offer.id,model.id,path_key]))
             if path_id not in self.paths:
