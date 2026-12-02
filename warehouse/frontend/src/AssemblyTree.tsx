@@ -24,6 +24,17 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  const [photo,setPhoto]=useState('');
  const [reference,setReference]=useState<string|null>(null);
  const [checkout,setCheckout]=useState<Row|null>(null);
+ const [catalogueReference,setCatalogueReference]=useState<{id:string;data:Row}|null>(null);
+ const selectedItemId=selected?.id;
+ useEffect(()=>{
+  if(!selectedItemId||!can('catalog.view'))return;
+  const controller=new AbortController();
+  api<Row>(`/vehicles/${vehicle.id}/dismantling-v3/items/${selectedItemId}/references`,'GET',undefined,undefined,{signal:controller.signal})
+   .then(data=>{if(!controller.signal.aborted)setCatalogueReference({id:selectedItemId,data});})
+   .catch(()=>{if(!controller.signal.aborted)setCatalogueReference({id:selectedItemId,data:{}});});
+  return()=>controller.abort();
+ },[scope,revision,selectedItemId]);
+ const catalogueDetails=catalogueReference?.id===selectedItemId?catalogueReference?.data:null;
  useEffect(()=>{let active=true;setPhoto('');if(selected?.part_id)api(`/parts/${selected.part_id}/photos`).then(rows=>{if(active)setPhoto(rows[0]?.url||'')}).catch(()=>{});return()=>{active=false}},[selected?.part_id]);
  const [subcategory,setSubcategory]=useState(''),[category,setCategory]=useState(''),[status,setStatus]=useState('all'),[mode,setMode]=useState('tree'),[note,setNote]=useState('');
  const inspectorRef=useRef<HTMLDivElement>(null);
@@ -277,7 +288,19 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
 
     <p className="assembly-breadcrumb">{selected.category} › {selected.subcategory}{selected.position?` · ${selected.position}`:''} </p>
     <label className="assembly-oem-field">OEM <OemField key={selected.id} value={selected.stock_oem||selected.reference_oem||''} options={selected.oem_options||[]} editable={!vehicle.archived&&can(selected.stock_oem?'inventory.edit':'dismantling.manage')&&(!!selected.stock_oem||can('catalog.view'))} onChange={async n=>{if(selected.stock_oem&&selected.part_id){await api('/parts/'+selected.part_id+'/characteristics','PATCH',{expected:{oem_number:selected.stock_oem},values:{oem_number:n}});window.dispatchEvent(new Event('warehouse:inventory-changed'));}else{await api('/vehicles/'+vehicle.id+'/oem/'+selected.id,'PATCH',{expected_oem:selected.reference_oem,oem_number:n});}await load();}}/></label>
-    {!!selected.unconfirmed_oem_candidates?.length&&<details>
+    {!!catalogueDetails?.articles?.length&&<details>
+      <summary>Артикули · {catalogueDetails.articles.length}</summary>
+      <ul>{catalogueDetails.articles.map((item:Row)=><li key={`${item.supplier_id}:${item.article_number}`}>
+        {[item.article_number,item.brand].filter(Boolean).join(' · ')}
+      </li>)}</ul>
+    </details>}
+    {!!catalogueDetails?.price_references?.length&&<div className="assembly-price-references" aria-label="Довідкові ціни">
+      {catalogueDetails.price_references.map((item:Row)=><p key={JSON.stringify([item.variant_id,item.currency,item.condition,item.condition_details])}>
+        <strong>{item.label} · {item.average??item.median} {item.currency}</strong><br/>
+        <small>{item.offer_count} проп. · {({used:'Вживана',new:'Нова',unknown:'Стан невідомий',damaged:'Пошкоджена',refurbished:'Відновлена'} as Record<string,string>)[item.condition]??'Інший стан'}{item.oem?' · OEM '+item.oem:''}</small>
+      </p>)}
+    </div>}
+    {who?.catalogue_platform_admin===true&&!!selected.unconfirmed_oem_candidates?.length&&<details>
       <summary>Непідтверджені OEM інших модифікацій</summary>
       <ul>{Array.from(new Set<string>(selected.unconfirmed_oem_candidates.map((candidate:Row)=>candidate.oem_number))).map(number=><li key={number}>{number}</li>)}</ul>
     </details>}

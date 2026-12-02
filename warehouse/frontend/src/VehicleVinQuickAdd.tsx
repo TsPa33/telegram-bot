@@ -1,7 +1,7 @@
 import {useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {api,ApiError,type Row} from './api';
 import {Permit,TeamIdentity,useCan} from './permissions';
-import VinCataloguePicker,{fieldLabels,type Clarifications,type VinChoice} from './VinCataloguePicker';
+import VinCataloguePicker,{fieldLabels,type Clarifications,type VinChoice,type VinSourceIdentity} from './VinCataloguePicker';
 import VinDiagnostics from './VinDiagnostics';
 import OracleVehiclePicker,{type OracleVehicle} from './OracleVehiclePicker';
 import {ConstructionFields, type ConstructionFacts, DonorSummary, IntakeDisclosure, IntakeFeedback, ModelYearOptions, PlanReady, displacement, measurement, modificationName} from './DonorIntakePresentation';
@@ -10,7 +10,7 @@ import './vin-intake.css';
 export type VinDecode={
   vin:string;source:string;vehicle:Row;message:string;resolution_context:string;
   field_sources?:Row;conflicts?:Row;consistency_issues?:Row;additional?:Row;
-  provider_status?:Row;provider_contributions?:Record<string,string[]>;cached?:boolean;plan_parts_identities?:unknown[];
+  provider_status?:Row;provider_contributions?:Record<string,string[]>;cached?:boolean;plan_parts_identities?:VinSourceIdentity[];
 };
 const emptyClarifications:Clarifications={answers:{},reviewed:false};
 const reviewable=new Set(Object.keys(fieldLabels).filter(field=>field!=='trim'));
@@ -90,10 +90,12 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     ...clarifications.answers,
     ...(clarifications.model_correction?{model:clarifications.model_correction}:{}),
   };
+  const sourceRequired=!!result?.plan_parts_identities?.length;
+  const sourceUnavailable=choice?.graph.status==='unavailable';
   const hasGraph=choice?.graph.status==='exact'||choice?.graph.status==='partial';
-  const ready=(manual||result)&&(!vin||valid)&&!!String(manualSelection?.manufacturer||characteristics.manufacturer||'').trim()
+  const ready=(manual||result)&&(!vin||valid)&&!!String(manualSelection?.manufacturer||choice?.candidate.manufacturer||characteristics.manufacturer||'').trim()
     &&!!String(manualSelection?.model||characteristics.model||choice?.candidate.model||'').trim()&&!checkingChoice&&
-    (manual?(canUseMaster||!!manualSelection||acceptBase):(!!result?.plan_parts_identities?.length?(can('dismantling.manage')?hasGraph:!!choice):(canUseMaster||hasGraph||acceptBase)));
+    (manual?(manualSelection?.graph.status!=='unavailable'&&(canUseMaster||!!manualSelection||acceptBase)):(sourceRequired?(can('dismantling.manage')?hasGraph:!!choice):!sourceUnavailable&&(canUseMaster||hasGraph||acceptBase)));
 
   async function create(){
     if(!ready||writing.current)return;
@@ -105,7 +107,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     requestKey.current ||= crypto.randomUUID();
     const values:Row={
       intake_request_key:requestKey.current,
-      manufacturer:manualSelection?.manufacturer||characteristics.manufacturer,
+      manufacturer:manualSelection?.manufacturer||choice?.candidate.manufacturer||characteristics.manufacturer,
       model:manualSelection?.model||choice?.candidate.model||characteristics.model,
       year:year?Number(year):null,status:'planned',
     };
@@ -235,16 +237,16 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
         </form>
       </IntakeDisclosure>
       {!characteristics.manufacturer&&<IntakeFeedback>Для точного підбору запчастин доповніть характеристики автомобіля</IntakeFeedback>}
-      {characteristics.manufacturer&&can('catalog.view')&&<VinCataloguePicker
+      {(characteristics.manufacturer||sourceRequired)&&can('catalog.view')&&<VinCataloguePicker
         key={JSON.stringify([result.resolution_context,clarifications.reviewed,clarifications.model_correction,
           clarifications.answers.manufacturer,clarifications.answers.model,clarifications.answers.vehicle_type])}
-        context={result.resolution_context} clarifications={clarifications} disabled={saving}
+        context={result.resolution_context} sourceRequired={sourceRequired} clarifications={clarifications} disabled={saving}
         onAnswer={(field,value)=>setAnswer(field,value==='unknown'?null:value)} onSelect={select} onPending={setCheckingChoice}/>}
       {hasGraph&&<PlanReady counts={choice?.graph.counts} construction={canUseMaster}/>}
-      {!!result.plan_parts_identities?.length&&!hasGraph&&!checkingChoice&&can('dismantling.manage')&&<IntakeFeedback>Підтвердьте модифікацію та дочекайтеся готовності каталогу запчастин.</IntakeFeedback>}
-      {canUseMaster&&!result.plan_parts_identities?.length&&!hasGraph&&!checkingChoice&&characteristics.manufacturer&&characteristics.model&&
+      {sourceRequired&&!hasGraph&&!checkingChoice&&can('dismantling.manage')&&<IntakeFeedback>Підтвердьте модифікацію та дочекайтеся готовності каталогу запчастин.</IntakeFeedback>}
+      {canUseMaster&&!sourceRequired&&!sourceUnavailable&&!hasGraph&&!checkingChoice&&characteristics.manufacturer&&characteristics.model&&
         <IntakeFeedback>Master сформує план за визначеними характеристиками автомобіля.</IntakeFeedback>}
-      {!canUseMaster&&!hasGraph&&!checkingChoice&&<label className="vin-confirm"><input type="checkbox" checked={acceptBase}
+      {!canUseMaster&&!sourceRequired&&!sourceUnavailable&&!hasGraph&&!checkingChoice&&<label className="vin-confirm"><input type="checkbox" checked={acceptBase}
         disabled={saving||checkingChoice} onChange={e=>{setAcceptBase(e.target.checked)}}/>
         Додати з базовим каталогом без підтвердженого переліку запчастин</label>}
       <IntakeDisclosure label="Усі характеристики">
