@@ -30,9 +30,9 @@ SECTION_GROUPS = {
 
 
 def load_curated():
-    glossary = {k.casefold(): v for k, v in json.loads((DATA / "plan_parts_uk_glossary.json").read_text()).items()}
+    glossary = {k.casefold(): v for k, v in json.loads((DATA / "plan_parts_uk_glossary.json").read_text(encoding="utf-8")).items()}
     out = {}
-    for line in FILE.read_text().splitlines():
+    for line in FILE.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         pt, en, uk, where, kind = line.split("|")
@@ -40,7 +40,7 @@ def load_curated():
         out[int(pt)] = dict(en=en, uk=uk or glossary.get(en.casefold(), ""), section=SECTIONS[int(section)],
                             subcategory=SUBS[int(section)][int(sub)], kind=KIND_CODES[kind])
     # Reviewed Oracle names of the control vehicle fill the ids the Plan.parts catalogue does not carry.
-    for prd, (en, uk, section, sub) in json.loads((DATA / "xc90_107555_navigation.json").read_text()).items():
+    for prd, (en, uk, section, sub) in json.loads((DATA / "xc90_107555_navigation.json").read_text(encoding="utf-8")).items():
         if int(prd) not in out and section in SECTIONS and uk and sub:
             out[int(prd)] = dict(en=en, uk=uk, section=section, subcategory=sub, kind="part")
     return out

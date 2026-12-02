@@ -1,4 +1,7 @@
 """Data Engine: sources -> one Master Catalogue contract. Real rules and real fixtures, no mocks."""
+import os
+import subprocess
+import sys
 import csv
 import io
 import json
@@ -6,15 +9,18 @@ import re
 from copy import deepcopy
 from pathlib import Path
 
+import pytest
+
+from app.services import aleto_evidence, aleto_import
 from app.services import data_engine as de
 from app.services.canonical_rules import CATALOGUE_TYPES, PRD_TYPES, TYPES, classify
 from app.services.catalogue_carpot_sections import SECTIONS
 from app.services.plan_parts_catalogue import CURATED, KIND_CODES, SUBS
 
 FIXTURE = Path(__file__).parent / "fixtures" / "plan_parts_categories_volvo_9743_632.json"
-RESULTS = json.loads(FIXTURE.read_text())["data"]["results"]
-CONTROL = json.loads((FIXTURE.parent / "plan_parts_categories_xc90_107555.json").read_text())["data"]["results"]
-ORACLE = json.loads((FIXTURE.parent / "oracle_types_xc90_107555.json").read_text())["oracle"]
+RESULTS = json.loads(FIXTURE.read_text(encoding="utf-8"))["data"]["results"]
+CONTROL = json.loads((FIXTURE.parent / "plan_parts_categories_xc90_107555.json").read_text(encoding="utf-8"))["data"]["results"]
+ORACLE = json.loads((FIXTURE.parent / "oracle_types_xc90_107555.json").read_text(encoding="utf-8"))["oracle"]
 PROFILE = dict(fuel="petrol", drive="awd")
 
 
@@ -37,7 +43,7 @@ def test_every_source_type_is_accounted_for_and_nothing_is_lost():
     cat = build(dict(fuel="petrol", drive="awd"))
     ids = {r["source_id"] for bucket in ("included", "excluded", "unresolved") for r in cat[bucket]}
     sources = {r["pt_id"] for r in RESULTS} | {int(k) for k in json.loads(
-        (Path(de.__file__).parents[1] / "data" / "xc90_107555_navigation.json").read_text())}
+        (Path(de.__file__).parents[1] / "data" / "xc90_107555_navigation.json").read_text(encoding="utf-8"))}
     assert ids == sources
     s = cat["stats"]
     assert s["included"] + s["excluded"] + s["unresolved"] == s["source_types"] == len(sources)
@@ -255,6 +261,120 @@ def test_adapters_reject_malformed_source_rows_without_failing():
 
 
 def test_no_make_specific_rules_in_the_engine():
-    source = Path(de.__file__).read_text().casefold()
+    source = Path(de.__file__).read_text(encoding="utf-8").casefold()
     for brand in ("volvo", "bmw", "toyota", "renault", "daf", "audi", "skoda", "mercedes"):
         assert not re.search(r"\b" + brand + r"\b", source)
+
+
+# ---------------------------------------------------------------- acceptance package: real Aleto data, positions, applicability
+
+XC90 = dict(PROFILE, ktype=107555, engine_labels=["t6"], construction_reference="volvo-xc90-ii-2016-construction")
+
+
+@pytest.fixture(scope="module")
+def enriched():
+    base = de.build_catalogue(CONTROL, ORACLE, (), XC90)
+    offers = aleto_evidence.package_offers(aleto_import.load_package(aleto_import.BUNDLED_PACKAGE), "Volvo XC90")
+    rows, decisions = aleto_evidence.collect(offers, de.types_by_source_id(base), XC90, manufacturer="Volvo", model="XC90",
+                                             rows=[r for r in base["included"] if "duplicate_of" not in r])
+    return base, offers, rows, decisions, de.build_catalogue(CONTROL, ORACLE, rows, XC90)
+
+
+def by_id(cat):
+    return {r["source_id"]: r for r in cat["included"] if "duplicate_of" not in r}
+
+
+def test_wheel_stud_and_wheel_bolt_are_two_types_with_marked_conflicts():
+    rows = by_id(de.build_catalogue(CONTROL, ORACLE, (), PROFILE))
+    stud, bolt = rows[657], rows[2070]
+    assert (stud["name_uk"], bolt["name_uk"]) == ("Колісна шпилька", "Колісний болт")
+    assert stud["canonical_type_id"] != bolt["canonical_type_id"]
+    shared = {e["code"] for e in stud["oem"]} & {e["code"] for e in bolt["oem"]}
+    assert shared and all(e["status"] == "cross_type_conflict" for r in (stud, bolt) for e in r["oem"] if e["code"] in shared)
+
+
+def test_real_aleto_package_enriches_oem_without_changing_types_or_losing_data(enriched):
+    base, offers, rows, decisions, cat = enriched
+    before, after = base["stats"], cat["stats"]
+    assert after["oem"]["types_with_oem"] >= before["oem"]["types_with_oem"] + 50
+    for key in ("source_types", "included", "excluded", "unresolved", "canonical_types", "categories", "subcategories"):
+        assert before[key] == after[key]
+    assert de.verify_no_loss(CONTROL, ORACLE, cat, rows)["ok"]
+    assert len(decisions) == len(offers) and all(d["outcome"] for d in decisions)
+    assert sum(d["outcome"] == "used" for d in decisions) == len(rows)
+    old = by_id(base)
+    for sid, r in by_id(cat).items():  # Oracle evidence is never replaced or removed
+        assert {(e["code"], x) for e in old[sid]["oem"] for x in e["raw"]} <= {(e["code"], x) for e in r["oem"] for x in e["raw"]}
+        assert all(e["fitment"] == ("modification" if e["source"] == "oracle" else "generation") for e in r["oem"])
+    assert de.validate_contract(de.contract(cat)) == []
+    assert not re.search(r'"(price|currency|cost)', json.dumps(de.contract(cat)))
+
+
+def offer(title, oem="31400000", condition="Б/У"):
+    return dict(article="1", title=title, oem=oem, condition=condition, paths=[("Гальмівна система", "Супорти")])
+
+
+@pytest.mark.parametrize("title,extra,outcome", [
+    ("Супорт передній лівий Volvo XC90 16-26", {}, "used"),
+    ("Супорт передній лівий Volvo XC90 16-26", dict(condition="Новий аналог"), "aftermarket_analogue"),
+    ("Супорт передній лівий Volvo XC90 16-26", dict(oem=""), "no_oem"),
+    ("Супорт передній лівий Volvo XC90 16-26 T8", {}, "other_engine"),
+    ("Мотор супорта задній лівий Volvo XC90 16-26", {}, "used"),
+    ("Кронштейн супорта Volvo XC90 16-26", {}, "function_not_recognised"),
+    ("Чверть передня ліва Volvo XC90 16-23", {}, "other_place_than_type"),
+    ("Крило заднє праве Volvo XC90 16-23", {}, "other_place_than_type"),
+])
+def test_every_offer_gets_one_explicit_decision(enriched, title, extra, outcome):
+    base = enriched[0]
+    rows, decisions = aleto_evidence.collect([offer(title, **extra)], de.types_by_source_id(base), XC90, manufacturer="Volvo",
+                                             model="XC90", rows=[r for r in base["included"] if "duplicate_of" not in r])
+    assert [d["outcome"] for d in decisions] == [outcome] and len(rows) == (outcome == "used")
+
+
+def test_reviewed_title_beginnings_point_to_existing_catalogue_types():
+    known = set(CURATED) | {r["pt_id"] for r in CONTROL}
+    assert {sid for sid, _ in aleto_evidence.ALIASES.values()} <= known
+    assert aleto_evidence.head_source_id("кронштейн супорта") is None
+    assert aleto_evidence.head_source_id("поршень супорта") == 2248 and aleto_evidence.head_source_id("поршень") == 443
+
+
+def test_positions_come_from_master_names_and_titles_only(enriched):
+    rows = by_id(enriched[4])
+    places = lambda sid: {(p["position"], p["side"]) for p in rows[sid]["positions"]}
+    corners = {(a, s) for a in ("front", "rear") for s in ("left", "right")}
+    assert places(78) == corners and rows[78]["quantity"] == 4
+    assert places(259) == {("front", "left"), ("front", "right")} and places(290) == {("rear", "left"), ("rear", "right")}
+    # "rear view" and "reverse gear" are functions, not the rear axle
+    assert places(50) == {("unknown", "left"), ("unknown", "right")}
+    assert rows[807]["placement_status"] == "not_specified"
+    # no Master scheme or an incomplete one: the quantity stays unknown, pack marks are not a quantity
+    assert all(r["quantity"] is None for r in rows.values() if r["position_missing"])
+    assert rows[322]["quantity"] is None
+    assert all(p["evidence"] for r in rows.values() for p in r["positions"])
+    without = de.build_catalogue(CONTROL, ORACLE, (), PROFILE)
+    assert {e for r in without["included"] if "duplicate_of" not in r for p in r["positions"] for e in p["evidence"]} <= {"source_name"}
+
+
+def test_modification_and_vin_equipment_are_separate_and_missing_oem_never_blocks(enriched):
+    rows = by_id(enriched[4])
+    plan_only = [r for r in rows.values() if r["sources"] == ["plan.parts"]]
+    assert len(plan_only) == 301
+    status = {r["applicability_detail"]["modification"]["status"] for r in plan_only}
+    assert status == {"linked_single_source", "linked_with_market_evidence", "needs_vehicle_attribute"}
+    for r in rows.values():
+        detail = r["applicability_detail"]
+        assert detail["vin_configuration"]["status"] == "not_verified" and detail["blocks_receiving"] is False
+    assert [r["source_id"] for r in plan_only if r["attribute_conflicts"]] == [205, 249, 3990, 4401]
+    assert rows[188]["applicability_detail"]["vin_configuration"]["reasons"] == ["equipment:suspension_type"]
+    assert any(not r["oem"] for r in plan_only)
+
+
+def test_command_line_run_is_utf8_whatever_the_system_encoding(tmp_path):
+    source = tmp_path / "inputs.json"
+    source.write_text(json.dumps(dict(plan_parts=CONTROL, oracle=ORACLE, profile=XC90), ensure_ascii=False), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    run = subprocess.run([sys.executable, "-m", "app.services.data_engine", str(source), str(tmp_path / "out")],
+                         cwd=Path(de.__file__).parents[2], env=dict(env, PYTHONUTF8="0", LC_ALL="C", PYTHONCOERCECLOCALE="0"), capture_output=True)
+    assert run.returncode == 0, run.stderr.decode("utf-8", "replace")
+    payload = json.loads((tmp_path / "out" / "catalogue.json").read_text(encoding="utf-8"))
+    assert de.validate_contract(payload) == [] and any(t["name_uk"] == "Колісна шпилька" for t in payload["types"])

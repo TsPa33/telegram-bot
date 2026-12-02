@@ -9,48 +9,68 @@ Commits on `fix/master-catalogue-stabilization` (after the base): `75ef636` cura
 | Level | Component | Code |
 |---|---|---|
 | 1 sources | Oracle export, Plan.parts `categories?ktype=`, Aleto accumulated data | read-only inputs |
-| 2 adapters | `plan_parts_adapter`, `oracle_adapter` (+ packaged navigation fallback), `aleto_adapter` (OEM evidence only) | `app/services/data_engine.py` |
-| 3 Master Catalogue | one constructive type per function: PRD seed → curated vocabulary → shared classifier → existing type by name → new deterministic type | `canonical_rules.py`, `plan_parts_catalogue.py`, `data/plan_parts_catalogue_uk_v1.tsv` |
+| 2 adapters | `plan_parts_adapter`, `oracle_adapter` (+ packaged navigation fallback), `aleto_adapter` (evidence only, rows resolved by `aleto_evidence.collect`) | `app/services/data_engine.py`, `aleto_evidence.py`, `data/aleto_head_aliases_v1.tsv` |
+| 3 Master Catalogue | one constructive type per function: PRD seed → curated vocabulary → shared classifier → existing type by name → new deterministic type | `canonical_rules.py`, `plan_parts_catalogue.py`, `catalogue_positions.py`, `data/plan_parts_catalogue_uk_v1.tsv` |
 | 4 Warehouse | consumes contract only; never re-normalises names, never depends on prices | Codex |
 
-Plan.parts `pt_id` and Oracle PRD share one id space. The curated vocabulary (Ukrainian names, CarPot section/subcategory, kind) registers into the existing classifier (`CATALOGUE_TYPES`), so market titles and source types resolve to the same type ids. Regression on 22 740 market titles: 0 lost, 0 changed, 0 gained.
+Plan.parts `pt_id` and Oracle PRD share one id space. The curated vocabulary (Ukrainian names, CarPot section/subcategory, kind) registers into the existing classifier (`CATALOGUE_TYPES`), so market titles and source types resolve to the same type ids. Regression on 22 740 market titles: 0 lost, 0 changed, 0 gained; repeated for the acceptance package on 29 922 title/category rows with the same result.
 
 ## Rules
 
-* Excluded with a reason: consumables/fluids, workshop tools, tuning/irrelevant accessories, services, parts that contradict the vehicle profile (`fuel`, `drive`). Unknown profile attribute → included as "потребує перевірки".
-* Placement (side/position/mount) only from the source name; otherwise `not_specified`. Never inferred from trim.
+* Excluded with a reason: consumables/fluids, workshop tools, tuning/irrelevant accessories, services, parts that contradict the vehicle profile (`fuel`, `drive`, `transmission`, `mixture`). Unknown profile attribute → included as "потребує перевірки".
+* `placement` (side/position/mount) only from the source name; otherwise `not_specified`. "заднього виду" and "заднього ходу" name a function, not the rear axle.
+* `positions[]` are the physical places, each with its `evidence`: `source_name`, `master_construction` (Master placement scheme applied to the reviewed construction reference named in `vehicle_profile`), `market_title` (place stated in an Aleto title). The name limits the other two. `quantity` is the number of places and is set only when the Master scheme is complete; a pack mark such as `(16X)` is never a quantity. Missing facts are listed in `position_missing`.
+* Wheel Stud (657, "Колісна шпилька") and Wheel Bolt (2070, "Колісний болт") are two constructive types (owner decision). Shared OEM stays on both as `cross_type_conflict`.
 * OEM normalisation (`normalize_oem`): spaces/dots removed; `(16X)` stored as quantity; letter suffix (`S1`, `SK`, `(C)`) and `-0` on 8-digit numbers stored as suffix; `-d` on a ≤7-digit base joined; zero padding removed; non-numeric kept and flagged. **Every original string is kept** (`raw`).
 * OEM statuses: `source_linked` (own source link), `cross_type_conflict` (same code on a different function — never copied between types), `needs_review` (non-numeric/short). OEM scope is `type_only` unless the name states a placement.
 * Duplicate source ids of one function merge into one type; their OEM and ids move to it (`merged_source_ids`).
-* Aleto adds OEM only to the exact canonical type, with provenance; unverified matches are not promoted.
+* Aleto adds OEM and observed places only to an existing type: shared classifier first, then the reviewed table of title beginnings. Every offer gets one decision (`aleto_decisions.json`): used, analogue, other engine/powertrain/drive, another place than the type, no OEM, function outside the catalogue, not recognised. No prices, no analogue articles, no new types.
+* OEM `fitment`: `modification` (the Oracle article is linked to the vehicle) or `generation` (an Aleto offer of the model generation). A generation OEM is a candidate for the vehicle, not proof.
+* `applicability_detail.modification` (is the type linked to the K-Type) and `applicability_detail.vin_configuration` (equipment of one VIN, always `not_verified` here; `depends_on_equipment` true/false/null = not assessed) are separate. `blocks_receiving` is always false: a missing OEM or VIN check never blocks a type.
 
 ## Contract `carpot.catalogue.contract.v1`
 
 `contract(catalogue)` → `{contract, engine, vehicle_profile, types[], aliases[], excluded[], unresolved[], content_sha256}`.
-`types[]`: `canonical_type_id, name_uk, category, subcategory, kind, source_ids, merged_source_ids, sources, source_category, placement{side,position,mount,status}, applicability, unverified, oem[]`.
-`oem[]`: `code, raw[], qty[], suffixes[], source, level, source_ids, flags, status, scope, conflicts_with_types?, possible_variant_codes?`.
-`content_sha256` over the canonical JSON: the same input gives the same hash (idempotent publication); `validate_contract` rejects a wrong version, a tampered body, duplicate (type, placement), invalid OEM. Publication = write the validated payload as a new versioned snapshot and switch the active pointer in one transaction; rollback = switch back to the previous snapshot (the existing canonical snapshot mechanism). Warehouse code for that switch is Codex's layer.
+`types[]`: `canonical_type_id, name_uk, category, subcategory, kind, source_ids` (one integer: the primary source id)`, merged_source_ids, sources, source_category, placement{side,position,mount,status}, positions[]{position,side,mount,unit,label_uk,evidence,oem}, quantity, position_missing, applicability, unverified, applicability_detail{modification,vin_configuration,blocks_receiving}, oem[]`.
+`oem[]`: `code, raw[], qty[], suffixes[], source, also_from?, level, source_ids, flags, status, scope, fitment, articles?, offers?, title_years?, conflicts_with_types?, possible_variant_codes?`.
+`content_sha256` over the canonical JSON: the same input gives the same hash (idempotent publication); `validate_contract` rejects a wrong version, a tampered body, duplicate (type, placement), invalid OEM, positions or applicability. The fields added in engine `v1.1` are additive; the contract version is unchanged and had no consumer before. Publication = write the validated payload as a new versioned snapshot and switch the active pointer in one transaction; rollback = switch back to the previous snapshot (the existing canonical snapshot mechanism). Warehouse code for that switch is Codex's layer.
 
-CLI: `python -m app.services.data_engine INPUTS.json OUT_DIR` → `catalogue.json/.csv`, `excluded_and_unresolved.csv`, `oem_normalization.csv`, `no_loss_proof.json`, `stats.json`.
+CLI: `python -m app.services.data_engine INPUTS.json OUT_DIR` → `catalogue.json/.csv`, `positions.csv`, `excluded_and_unresolved.csv`, `oem_normalization.csv`, `no_loss_proof.json`, `stats.json`; with `aleto_offers` in the input also `aleto_decisions.json` and `stats_before_aleto.json`. All files are read and written as explicit UTF-8, so `PYTHONUTF8` is not needed.
 
 ## Control vehicle (ktype 107555, T6 AWD petrol)
 
-450 source types (Plan.parts 445, Oracle 113, shared 108, only Plan.parts 337, only Oracle 5) → 412 included (405 primary + 7 duplicates), 38 excluded (accessory 14, fluids 13, tools 7, services 2, incompatible with vehicle 2), 0 unresolved; 12 categories, 56 subcategories, 405 constructive types, 405 placements (none stated in names), 0 new types.
+450 source types (Plan.parts 445, Oracle 113, shared 108, only Plan.parts 337, only Oracle 5) → 412 included (405 primary + 7 duplicates), 38 excluded (accessory 14, fluids 13, tools 7, services 2, incompatible with vehicle 2), 0 unresolved, 0 new types. No source id and no source OEM string is lost (`no_loss_proof.json`).
 
-OEM: 372 distinct source strings → 301 distinct normalised codes (334 type-code links). Types with OEM 77 (confirmed 70), without OEM 328. Statuses: `source_linked` 272, `cross_type_conflict` 61, `needs_review` 1 (`FBOE7`). Quantity marks 5, suffixes 10, zero padding 1, merged spellings 65. No source id and no source OEM string is lost (`no_loss_proof.json`).
+Acceptance run with real Aleto data: 7 262 offers linked to the 2016+ generation (4 485 from the packaged `aleto/v1`, 2 777 more from the later local parser database, which is not in the repository). 1 644 used, 4 474 function not recognised, 583 function outside this catalogue, 280 analogues, 234 other engine/powertrain/drive, 43 another place, 4 without OEM.
 
-Applicability: 301 "Лише Plan.parts, потребує підтвердження", 99 "Підтверджено Oracle і Plan.parts", 5 "Підтверджено Oracle".
+| | before Aleto | after Aleto |
+|---|---|---|
+| categories / subcategories / constructive types | 12 / 56 / 405 | 12 / 56 / 405 |
+| physical positions (types with positions) | 78 (45) | 187 (83) |
+| types with a proven quantity | 39 | 38 |
+| types with OEM | 77 | 168 |
+| of them with OEM linked to the modification / generation only | 77 / 0 | 77 / 91 |
+| types without OEM | 328 | 237 |
+| distinct normalised OEM codes | 301 | 741 |
+| conflicting codes / types with a conflict | 28 / 14 | 32 / 20 |
+| OEM links `needs_review` | 1 | 80 |
+| excluded | 38 | 38 |
+
+Quantity drops by one because the market shows a third-row cabin blower (2669) next to the single unit of the Master scheme.
+
+Applicability to the modification: 99 confirmed by Oracle and Plan.parts, 5 by Oracle, 85 linked by K-Type with market evidence of the generation, 212 linked by K-Type only, 4 need a vehicle attribute (205 carburettor; 249, 3990, 4401 manual transmission). Dependence on equipment: 52 yes, 47 no, 306 not assessed.
 
 ## Tests
 
-`warehouse/backend/tests/test_data_engine.py`: 22 tests on the real control-vehicle data and the 632-type fixture (no mocks): counts, no-loss proof, exclusions with reasons, profile-driven diesel/AWD decisions, placement only from names, OEM normalisation and conflicts, duplicate merge, exact-type OEM, idempotent hash, tamper detection, CSV columns, no make-specific words in the engine. 22 passed locally; CI status is reported with the PR.
+`warehouse/backend/tests/test_data_engine.py`: 36 tests on the real control-vehicle data, the packaged Aleto data and the 632-type fixture (no mocks). New: wheel stud/bolt, real Aleto enrichment without loss, one decision per offer, positions and quantity, modification versus VIN equipment, CLI in a non-UTF-8 environment. They run without a database: `python -m pytest -q tests/test_data_engine.py --noconftest`. The full `warehouse-full` suite needs PostgreSQL and runs in CI.
 
 ## Limits
 
-* Aleto OEM enrichment is implemented and tested but not run: it needs an owner-run read-only extraction of verified mappings.
-* Plan.parts-only types (301) stay "потребує підтвердження" until Oracle or Aleto confirms.
-* No Plan.parts category data for BMW/Toyota/Renault/DAF was available; the engine has no make-specific rules (tested) and was also run on the 632-type heavy-vehicle fixture (576 primary types, no unresolved, no loss).
-* 28 distinct OEM codes (61 links) sit on more than one function (e.g. wheel bolt ids 657/2070, valve stem ring/set, sensor group 31355973/31405340/31432308); they are flagged `cross_type_conflict` and never copied between types. Source names of ids 657 ("Wheel Stud" / "Болт крепления колеса") and 2070 ("Wheel Bolt") are an open owner decision.
+* 237 types have no OEM and 322 have no proven physical place: the sources do not state them, and the Master has no placement scheme for most of them.
+* A generation-level OEM can differ by year, trim or engine when the title does not say so. VIN equipment is not verified for any type.
+* Likely the same function under two source ids, kept apart until the owner decides: 1914 mirror glass / 1915 mirror element, 950 / 1180 shock absorber mounts. 31368143 sits on the main (1260) and the auxiliary (1351) water pump and is marked as a conflict.
+* 583 offers have a recognised function that this catalogue does not contain (`outside_type` in `aleto_decisions.json`); they create no types.
+* No Plan.parts category data for BMW/Toyota/Renault/DAF was available; the engine has no make-specific rules (tested) and was also run on the 632-type heavy-vehicle fixture (576 primary types, no unresolved, no loss). The reviewed title beginnings are written for Aleto titles.
 * The 12 CarPot categories / 61 subcategories are used as-is; 11 reviewed Oracle subcategories are finer.
 
 ## Rollback

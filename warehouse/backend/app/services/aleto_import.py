@@ -1,6 +1,7 @@
 """Validated, additive Aleto reference import; the caller owns commit/rollback."""
 import argparse
 from collections import Counter
+from contextlib import closing
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import hashlib
@@ -19,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.models import Account, Category
 from app.models.aleto import AletoModel, AletoOffer, AletoPrice, AletoApplication, AletoTaxonomy
 
-DICTIONARY = json.loads((Path(__file__).resolve().parents[1] / 'data/aleto_subcategories_uk.json').read_text())
+DICTIONARY = json.loads((Path(__file__).resolve().parents[1] / 'data/aleto_subcategories_uk.json').read_text(encoding='utf-8'))
 BUNDLED_DIR = Path(__file__).resolve().parents[1] / 'data/aleto/v1'
 BUNDLED_PACKAGE = BUNDLED_DIR / 'catalogue.sqlite3.gz'
 MAX_PACKAGE_BYTES = 64 * 1024 * 1024
@@ -81,13 +82,14 @@ def load_package(path):
             unpacked.write_bytes(raw)
             data = load_package(unpacked)
         if path == BUNDLED_PACKAGE.resolve():
-            manifest = json.loads((BUNDLED_DIR / 'manifest.json').read_text())
+            manifest = json.loads((BUNDLED_DIR / 'manifest.json').read_text(encoding='utf-8'))
             actual = {'offers': len(data['offers']), 'applications': len(data['applications']), 'taxonomy_paths': len(data['paths'])}
             if (data['sha256'] != manifest['sha256'] or actual != manifest['counts']
                     or hashlib.sha256(path.read_bytes()).hexdigest() != manifest['compressed_sha256']):
                 raise ValueError('Bundled catalogue checksum or counts mismatch')
         return data
-    with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as conn:
+    # The sqlite3 context manager does not close; Windows then cannot remove the unpacked copy.
+    with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as conn:
         conn.row_factory = sqlite3.Row
         conn.execute('PRAGMA query_only=ON')
         if conn.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or conn.execute('PRAGMA foreign_key_check').fetchall():
@@ -283,7 +285,7 @@ def main():
         report.update(mode='apply' if args.apply else 'dry-run', committed=args.apply)
         payload = json.dumps(report, ensure_ascii=False, indent=2)
         if args.report:
-            args.report.write_text(payload + '\n')
+            args.report.write_text(payload + '\n', encoding='utf-8')
         print(payload)
     except (ValueError, sqlite3.Error, OSError, EOFError) as exc:
         parser.exit(1, f'Import rejected: {exc}\n')

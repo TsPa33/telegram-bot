@@ -7,8 +7,8 @@ from uuid import uuid5,NAMESPACE_URL
 from app.services.catalogue_format import digest
 from app.services.aleto_import import CATEGORY_ALIASES
 DATA=Path(__file__).resolve().parents[1]/'data'
-BASE=json.loads((DATA/'dismantling_catalog.json').read_text())
-RULES=json.loads((DATA/'canonical_rules_v1_5.json').read_text())
+BASE=json.loads((DATA/'dismantling_catalog.json').read_text(encoding='utf-8'))
+RULES=json.loads((DATA/'canonical_rules_v1_5.json').read_text(encoding='utf-8'))
 from app.services.canonical_terms import extract_terms,conditions_match,DIRECTION_FORMS,COSMETIC_FORMS
 
 def norm(s):return ' '.join(re.sub(r'[^\w]+',' ',unicodedata.normalize('NFKC',s or '').casefold()).split())
@@ -183,7 +183,7 @@ def variant(source,result,place):
 # Pin executable normalization as well as vocabulary; old publications are never
 # silently reinterpreted after a parser/Unicode change.
 # Universal templates extend constructive functions without changing existing IDs.
-UNIVERSAL=json.loads((DATA/'canonical_universal_v2c.json').read_text())
+UNIVERSAL=json.loads((DATA/'canonical_universal_v2c.json').read_text(encoding='utf-8'))
 UNIVERSAL_TYPES={}
 for rule in UNIVERSAL['types']:
     record=type_record(rule['name'],rule['category'],rule['subcategory'],rule['provenance'])
@@ -194,7 +194,7 @@ for rule in UNIVERSAL['types']:
         LEX.setdefault(surface({'title':rule['name']})['phrase'],[]).append({**rule,'aliases':[rule['name']],'categories':[rule['category']],'subcategories':[rule['subcategory']],'type_id':record['id']})
 
 # Extra UA/RU function names for common parts. Types stay functions only; no new catalogue.
-SYNONYMS=json.loads((DATA/'canonical_synonyms_v1.json').read_text())
+SYNONYMS=json.loads((DATA/'canonical_synonyms_v1.json').read_text(encoding='utf-8'))
 
 def _register(record,rule,aliases):
     for alias in aliases:
@@ -227,7 +227,7 @@ def _unique_type(name):
     found=[tid for tid,t in TYPES.items() if norm(t['name'])==norm(name)]
     return found[0] if len(found)==1 else None
 
-for _line in SEED_FILE.read_text().splitlines():
+for _line in SEED_FILE.read_text(encoding='utf-8').splitlines():
     if not _line.strip() or _line.startswith('#'):continue
     _key,_name,_path,_prds=_line.split('|')[:4]
     _root,_,_sub=_path.partition('/')
