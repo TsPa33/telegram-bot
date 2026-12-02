@@ -132,8 +132,17 @@ def category_chain(db, account_id, source, category_key, category, subcategory_k
     if leaf is not None:
         if leaf.archived or leaf.kind != 'part':
             raise HTTPException(409, CATEGORY_CHANGED)
-        sub = _parent_node(db, account_id, leaf, 'subcategory')
-        return _parent_node(db, account_id, sub, 'category'), sub, leaf
+        # Older imports filed many part nodes directly under one shared category,
+        # without a subcategory. That stored placement is a valid catalogue state:
+        # keep it instead of demanding the path the current catalogue would build.
+        parent = db.get(Category, leaf.parent_id) if leaf.parent_id else None
+        if parent is None or parent.account_id != account_id or parent.archived:
+            raise HTTPException(409, CATEGORY_CHANGED)
+        if parent.kind == 'category':
+            return parent, None, leaf
+        if parent.kind != 'subcategory':
+            raise HTTPException(409, CATEGORY_CHANGED)
+        return _parent_node(db, account_id, parent, 'category'), parent, leaf
     sub_key = 'subcategory:' + category_key + ':' + subcategory_key
     if source == 'aleto.v1':
         sub = owned(db, Category, sub_key.split(':')[-1], account_id, active=True)
@@ -217,7 +226,8 @@ def receipt(db, row, data, account_id, *, confirmed=False):
             raise HTTPException(409, 'Позиція вже має залишок. Перевірте складські операції.')
     else:
         part = Part(account_id=account_id, vehicle_id=row.vehicle_id, name=name,
-                    category_id=root.id, subcategory_id=sub.id, checklist_category_id=leaf.id)
+                    category_id=root.id, subcategory_id=sub.id if sub is not None else None,
+                    checklist_category_id=leaf.id)
         db.add(part)
         record(db, account_id, part, 'part_create', 'Позиція розбору перед явним надходженням', {})
     from app.services.auto_oem import receipt_oem
@@ -354,7 +364,7 @@ def batch(db,vehicle_id,account_id,data):
     rows=list(db.scalars(stmt.order_by(DismantlingItem.id).limit(1001).with_for_update()))
     if len(rows)>1000:raise HTTPException(422,'Звузьте категорію або пошук: не більше 1000 деталей за одну операцію')
     if not rows:return {'updated':0,'skipped':data.expected_count,'total':0}
-    if len(rows)!=data.expected_count or selection_digest(data.action,[row.id for row in rows])!=data.selection_token:raise HTTPException(409,'Вибір змінився. Оновіть список і підтвердьте кількість знову.')
+    if len(rows)!=data.expected_count or selection_digest(data.action,[row.id for row in rows])!=data.selection_token:raise HTTPException(409,'Вибір змінився. Оновіть список і підтвердіть кількість знову.')
     # The same transaction and row locks as v1. No hidden chunking/partial receipts.
     from types import SimpleNamespace
     action=SimpleNamespace(**{**data.model_dump(),'ids':[r.id for r in rows]})
@@ -376,6 +386,6 @@ def add_stock(db, vehicle_id, account_id, data):
     if not rows:
         return {'updated':0,'skipped':data.expected_count,'total':0}
     if len(rows)!=data.expected_count or selection_digest('add',[r.id for r in rows])!=data.selection_token:
-        raise HTTPException(409,'Вибір змінився. Оновіть список і підтвердьте кількість знову.')
+        raise HTTPException(409,'Вибір змінився. Оновіть список і підтвердіть кількість знову.')
     updated=sum(int(receipt(db,row,data,account_id,confirmed=True)) for row in rows)
     return {'updated':updated,'skipped':len(rows)-updated,'total':len(rows)}
