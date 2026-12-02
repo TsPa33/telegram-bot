@@ -21,9 +21,11 @@ async def lifespan(app):
     oem_stop,oem_thread=start_oem_worker()
     from app.services.model_reference_photos import start_worker as start_model_photo_worker
     photo_stop,photo_thread=start_model_photo_worker()
+    from app.services.catalogue_articles import start_worker as start_article_worker
+    article_stop,article_thread=start_article_worker()
     try:yield
     finally:
-        stop.set();oem_stop.set();photo_stop.set()
+        stop.set();oem_stop.set();photo_stop.set();article_stop.set()
         if photo_thread:
             import asyncio
             await asyncio.to_thread(photo_thread.join,2)
