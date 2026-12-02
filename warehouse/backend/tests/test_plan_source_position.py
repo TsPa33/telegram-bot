@@ -36,3 +36,26 @@ def test_declared_side_of_the_source_row_is_used():
     product = {'name_uk': 'Амортизатор'}
     assert _same_position(row('Амортизатор', 'задній'), product, offer('Амортизатор Volvo', position='rear'))
     assert not _same_position(row('Амортизатор', 'задній'), product, offer('Амортизатор Volvo', position='front'))
+
+
+def test_shared_code_needs_the_stock_relevance_proof(monkeypatch):
+    from app.services import plan_source_references as module
+
+    vehicle = SimpleNamespace(manufacturer='Volvo', model='XC90 II', generation='II', year=2016,
+                              engine=None, fuel_type=None, transmission=None)
+    candidate = {'properties': {'part_name': 'Датчик', 'condition': 'б/у'}}
+    seen = {}
+
+    def relevance(part, ctx, source):
+        seen['part'], seen['ctx'] = part, ctx
+        return seen['answer']
+
+    monkeypatch.setattr(module.price_guidance, 'exact_oem_relevance', relevance)
+    seen['answer'] = ([], None)
+    assert module._function_proven(vehicle, row('Датчик температури'), candidate)
+    assert seen['part'].name == 'Датчик температури'
+    assert seen['ctx']['values']['model'] == 'XC90 II'
+    seen['answer'] = (['Не уточнено engine'], None)
+    assert not module._function_proven(vehicle, row('Датчик температури'), candidate)
+    seen['answer'] = (None, 'function_conflict')
+    assert not module._function_proven(vehicle, row('Датчик температури'), candidate)
