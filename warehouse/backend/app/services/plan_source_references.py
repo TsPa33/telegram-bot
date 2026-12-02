@@ -64,6 +64,24 @@ def _same_position(row, product, source):
     return True
 
 
+def _function_proven(vehicle, row, candidate):
+    """Shared OEM code: accept the offer only when the stock-card relevance rules prove the same part.
+
+    A code that several products of the plan share cannot identify one of them by itself.
+    The same exact-OEM relevance used for stock cards (manufacturer, model, generation,
+    configuration, year, function, installation, condition known) decides instead of a
+    second, weaker rule. Any remaining difference rejects the offer.
+    """
+    condition = price_guidance.CONDITIONS.get(
+        price_guidance.identity(candidate["properties"].get("condition")), "unknown")
+    values = {key: getattr(vehicle, key, None) for key in (
+        "manufacturer", "model", "generation", "year", "engine", "fuel_type", "transmission")}
+    differences, reason = price_guidance.exact_oem_relevance(
+        SimpleNamespace(name=row.name, condition=condition),
+        {"values": values, "placement": None, "type_id": None, "provenance": {}}, candidate)
+    return reason is None and not differences
+
+
 def references(db, vehicle, row):
     snapshot = row.plan_v3.get("snapshot", {})
     current = vehicle.dismantling_v3 or {}
@@ -93,6 +111,9 @@ def references(db, vehicle, row):
     }
     codes = codes_by_product[product_id].difference(
         *(values for pid, values in codes_by_product.items() if pid != product_id))
+    shared_only = not codes
+    if shared_only:
+        codes = codes_by_product[product_id]
     candidates, truncated = price_guidance.exact_oem_sources(
         db, [SimpleNamespace(oem_number=code) for code in sorted(codes)], vehicle.account_id)
     if truncated:
@@ -100,7 +121,8 @@ def references(db, vehicle, row):
     confirmed = defaultdict(list)
     for candidate in candidates:
         code = price_guidance.oem(candidate["properties"].get("oem"))
-        if (code in codes and _same_vehicle(vehicle, candidate) and _same_position(row, product, candidate)):
+        if (code in codes and _same_vehicle(vehicle, candidate) and _same_position(row, product, candidate)
+                and (not shared_only or _function_proven(vehicle, row, candidate))):
             confirmed[code].append({"kind": candidate["kind"], "offer_id": candidate["offer_id"],
                                     "provider": candidate["provider"], "article": candidate["article"],
                                     "confirmed": True})
