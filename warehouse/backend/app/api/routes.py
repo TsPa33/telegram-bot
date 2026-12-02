@@ -681,14 +681,22 @@ def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(mi
 @router.post("/vehicles/vin/decode", tags=["Vehicles"])
 def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(min_length=17, max_length=17)):
     """Authenticated, read-only VIN lookup. Uncertain fields require user confirmation."""
+    import os
     import re
     value=vin.strip().upper()
     if not re.fullmatch('[A-HJ-NPR-Z0-9]{17}',value):
         raise HTTPException(422,'VIN має складатися з 17 символів без I, O, Q')
     from app.services.vin_lookup import lookup
     from app.services.vin_resolution import issue_context
-    from app.services.plan_parts_vin import lookup as paid_lookup
-    rows, cached = paid_lookup(db, who, value)
+    from app.permissions import require_permission
+    from app.services import plan_parts_vin
+    require_permission(who, "vehicles.create", "catalog.view")
+    if os.getenv("PLAN_PARTS_ENABLED", "").lower() == "true":
+        rows, cached = plan_parts_vin.lookup(db, who, value)
+    else:
+        rows = plan_parts_vin.cached_identities(db, value)
+        cached = rows is not None
+        rows = rows or []
     decoded = lookup(value, public_only=True)
     decoded["plan_parts_identities"] = rows
     decoded["cached"] = cached

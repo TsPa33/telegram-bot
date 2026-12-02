@@ -14,8 +14,8 @@ try{
  for(const name of ['UX QA starter','UX QA filter']){const p=await post('/parts',{name,vehicle_id:v.id,selling_price:'100.00',currency:'UAH'});partRows.push(p);await post('/parts/'+p.id+'/operations',{type:'receipt',quantity:2,reason:'Isolated UX QA'});}
  const page=await c.newPage();page.setDefaultTimeout(20000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/inventory');await expect(page.getByRole('navigation',{name:'Категорії складу'})).toBeVisible();
- await expect(page.locator('.stock-v2-main')).toBeVisible();
+ await page.goto('/inventory');await page.locator('summary').filter({hasText:'Категорії запчастин'}).click();await expect(page.getByRole('navigation',{name:'Категорії складу'})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Таблиця складських запчастин'})).toBeVisible();
  const menu=page.locator('#warehouse-sidebar'),main=page.locator('.main');
  const aligned=async()=>{await expect.poll(async()=>{const a=await menu.boundingBox(),b=await main.boundingBox();return Math.abs(a.x+a.width-b.x);},{message:'No sidebar overlay after layout transition'}).toBeLessThan(2);};
  await page.getByRole('button',{name:'Увімкнути автоматичне меню',exact:true}).click();
@@ -32,7 +32,7 @@ try{
  await page.goto('/settings?section=general');await expect(page.getByRole('region',{name:'Оформлення'})).toBeVisible();
  for(const style of ['forest','onyx','gold']){await page.locator('.theme-switch select').selectOption(style);await expect(page.locator('html')).toHaveAttribute('data-night-style',style);await page.reload();await expect(page.locator('html')).toHaveAttribute('data-night-style',style);await expect(page.locator('html')).toHaveAttribute('data-theme','dark');}
  await page.goto('/settings?section=payments');await expect(page.getByRole('region',{name:'Оплати'})).toContainText('недоступне');
- for(const width of [1440,1920,390]){await page.setViewportSize({width,height:1000});await page.goto('/inventory');await expect(page.locator('.stock-v2-main')).toBeVisible();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Inventory overflow '+width);await page.screenshot({path:output+'/inventory-'+width+'.png',animations:'disabled'});}
+ for(const width of [1440,1920,390]){await page.setViewportSize({width,height:1000});await page.goto('/inventory');await expect(page.getByRole('region',{name:'Таблиця складських запчастин'})).toBeVisible();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Inventory overflow '+width);await page.screenshot({path:output+'/inventory-'+width+'.png',animations:'disabled'});}
 
  // Actual orders/buyer identity on the disposable PostgreSQL fixture.
  const buyer1=await post('/buyers',{name:'QA Покупець Один',phone:'0501112233'});
@@ -96,7 +96,7 @@ try{
  const front=await post('/parts',{name:'Бампер (передній)',vehicle_id:v.id,selling_price:'100.00',currency:'UAH'});
  for(const [p,q] of [[rear,1],[front,6]])await post('/parts/'+p.id+'/operations',{type:'receipt',quantity:q,reason:'Isolated assembly QA'});
  await page.goto('/inventory');
- const openPart=async(name)=>{const row=page.locator('article.ui3-part').filter({has:page.getByRole('button',{name,exact:true})});await row.focus();await row.press('Enter');};
+ const openPart=async(name)=>{await page.getByRole('article',{name,exact:true}).press('Enter');};
  const assembly=page.getByRole('region',{name:'Керування фізичним вузлом'});
  const expandAssembly=async()=>{
   const toggle=assembly.getByRole('button',{name:'Керувати вузлом'});

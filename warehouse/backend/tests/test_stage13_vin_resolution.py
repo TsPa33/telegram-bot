@@ -124,6 +124,24 @@ def lookup_context(logged, monkeypatch, result=None):
     return response.json()["resolution_context"], calls
 
 
+def test_post_vin_decode_uses_public_lookup_when_paid_source_is_disabled(logged, source, monkeypatch):
+    from app.services import plan_parts_vin
+
+    monkeypatch.setenv("PLAN_PARTS_ENABLED", "false")
+    monkeypatch.setattr(plan_parts_vin, "lookup", lambda *args: pytest.fail("Paid VIN lookup attempted"))
+    monkeypatch.setattr(vin_lookup, "lookup", lambda vin, *, public_only: decoded(vin))
+
+    result = logged.post("/api/v1/vehicles/vin/decode", params={"vin": VIN})
+    assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "no-store"
+    assert result.json()["plan_parts_identities"] == []
+    page = logged.get("/api/v1/vehicles/vin/resolution", headers={
+        "X-Vin-Context": result.json()["resolution_context"],
+    })
+    assert page.status_code == 200, page.text
+    assert page.json()["items"][0]["source_modification_id"] == 900
+
+
 def test_ranks_numeric_series_without_hiding_models_or_requesting_graph(source):
     identity = who()
     page = resolution.search(source, context(identity), VinClarifications(), identity)

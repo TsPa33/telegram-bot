@@ -81,7 +81,7 @@ try{
  const buyer=await post('/buyers',{name:'DV2 Integrated Buyer',phone:'0509998877'});
  await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'День',exact:true}).click();
  await page.goto('/inventory?vehicle_id='+v.id);
- const firstRow=page.locator('article.ui3-part').filter({has:page.getByRole('button',{name:'Дії '+first.name,exact:true})});
+ const firstRow=page.getByRole('article',{name:first.name,exact:true});
  await firstRow.getByRole('button',{name:'Дії '+first.name,exact:true}).click();
  await page.getByRole('menuitem',{name:'Оформити замовлення',exact:true}).click();
  const checkoutDialog=page.getByRole('dialog',{name:'Оформити замовлення'});
