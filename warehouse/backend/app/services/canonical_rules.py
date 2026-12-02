@@ -279,5 +279,35 @@ for _phrase,_rules in LEX.items():
     for _rule in _rules:
         if not any(r['type_id']==_rule['type_id'] for r in TOKEN_INDEX.setdefault(_key,[])):TOKEN_INDEX[_key].append(_rule)
 
+# Plan.parts / Oracle generic part types (curated Ukrainian catalogue, shared with the Data Engine).
+# Same rule as the Master seed: a function that already exists keeps its identifier; a new type is
+# created only when neither the exact phrase nor the token set is known. Ambiguity is skipped, never forced.
+from app.services.plan_parts_catalogue import CURATED as _CURATED, SECTION_GROUPS as _GROUPS, FILE as _CATALOGUE_FILE
+CATALOGUE_TYPES={}
+
+def _complete(phrase,key):
+    # The token set may stand in for the phrase only when it dropped nothing but stop/attribute words.
+    return len(key)>=2 and key=={t.translate(_FOLD) for t in phrase.split() if t not in STOP_WORDS and t not in ATTRIBUTE_WORDS}
+
+for _sid,_row in sorted(_CURATED.items()):
+    if _row['kind'] not in ('part','kit') or not _row['uk']:continue
+    _phrase=surface({'title':_row['uk']})['phrase']
+    if not _phrase:continue
+    _key=token_key(_phrase)
+    _known={r['type_id'] for r in LEX.get(_phrase,[])}|{r['type_id'] for r in TOKEN_INDEX.get(_key,[])}
+    if len(_known)>1:continue
+    if _known:
+        CATALOGUE_TYPES[_sid]=next(iter(_known));continue
+    _tid=_unique_type(_row['uk'])
+    if _tid is None:
+        _record=type_record(_row['uk'],_row['section'],_row['subcategory'],{'source':'plan_parts_catalogue_uk_v1','evidence':'Plan.parts/Oracle generic type; function only, no fitment'})
+        TYPES.setdefault(_record['id'],_record);_tid=_record['id']
+        _group,_cats=_GROUPS[_row['section']]
+        _rule={'name':_row['uk'],'category':_group,'subcategory':_row['subcategory'],'categories':_cats,'applicability':{'groups':['E'],'required_fields':[]},'aliases':[_row['uk']],'type_id':_tid}
+        LEX.setdefault(_phrase,[]).append(_rule)
+        if _complete(_phrase,_key):
+            TOKEN_INDEX.setdefault(_key,[]).append(_rule)
+    CATALOGUE_TYPES[_sid]=_tid
+
 from hashlib import sha256
-RULE_FINGERPRINT=digest([RULES,UNIVERSAL,SYNONYMS,'token-index.v2',sha256(SEED_FILE.read_bytes()).hexdigest(),sha256(Path(__file__).read_bytes()).hexdigest(),sha256((Path(__file__).parent/'canonical_terms.py').read_bytes()).hexdigest(),unicodedata.unidata_version])
+RULE_FINGERPRINT=digest([RULES,UNIVERSAL,SYNONYMS,'token-index.v2',sha256(SEED_FILE.read_bytes()).hexdigest(),sha256(_CATALOGUE_FILE.read_bytes()).hexdigest(),sha256((Path(__file__).parent/'plan_parts_catalogue.py').read_bytes()).hexdigest(),sha256((DATA/'xc90_107555_navigation.json').read_bytes()).hexdigest(),sha256(Path(__file__).read_bytes()).hexdigest(),sha256((Path(__file__).parent/'canonical_terms.py').read_bytes()).hexdigest(),unicodedata.unidata_version])
