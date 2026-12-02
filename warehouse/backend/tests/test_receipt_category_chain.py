@@ -104,3 +104,51 @@ def test_bulk_receipt_survives_part_node_filed_under_another_path(logged, xc90):
     again = logged.post(path(xc90) + '/actions', json={'ids': ids, 'action': 'receipt', 'quantity': 1})
     assert again.status_code == 200 and again.json()['updated'] == 0
     assert logged.get('/api/v1/parts').json()['total'] == 33
+
+
+def test_part_nodes_filed_directly_under_a_shared_category_are_kept(xc90):
+    account = xc90['account_id']
+    with Session(engine()) as db:
+        shared = Category(account_id=account, source='local.test', external_key='category:shared',
+                          name='Спільна категорія', kind='category')
+        db.add(shared)
+        db.flush()
+        for key, name in (('part:p1', 'Стартер'), ('part:p2', 'Генератор')):
+            db.add(Category(account_id=account, source='local.test', external_key=key, name=name,
+                            kind='part', parent_id=shared.id))
+        db.flush()
+        for key in ('part:p1', 'part:p2'):
+            root, sub, leaf = chain(db, account, 'local.test', 'new-cat', 'Електрика', 'new-sub', 'Запуск', key, 'ignored')
+            assert root.id == shared.id and sub is None and leaf.external_key == key
+        db.commit()
+    with Session(engine()) as db:
+        assert db.scalar(select(func.count()).select_from(Category).where(Category.account_id == account)) == 3
+
+
+def test_bulk_receipt_with_part_nodes_filed_directly_under_a_category(logged, xc90):
+    assert logged.post(path(xc90) + '/start').status_code == 200
+    rows = logged.get(path(xc90)).json()['items']
+    assert len(rows) == 33
+    with Session(engine()) as db:
+        shared = Category(account_id=xc90['account_id'], source=rows[0]['source'], external_key='category:shared-legacy',
+                          name='Стара спільна категорія', kind='category')
+        db.add(shared)
+        db.flush()
+        for row in rows[:10]:
+            db.add(Category(account_id=xc90['account_id'], source=row['source'], external_key='part:' + row['catalog_key'],
+                            name='Стара деталь', kind='part', parent_id=shared.id))
+        db.commit()
+        shared_id = shared.id
+    ids = [row['id'] for row in rows]
+    assert logged.post(path(xc90) + '/actions', json={'ids': ids, 'action': 'dismantled'}).status_code == 200
+    first = logged.post(path(xc90) + '/actions', json={'ids': ids, 'action': 'receipt', 'quantity': 1})
+    assert first.status_code == 200, first.text
+    assert first.json()['updated'] == 33
+    parts = logged.get('/api/v1/parts').json()
+    assert parts['total'] == 33
+    by_id = {row['id']: row for row in logged.get(path(xc90)).json()['items']}
+    legacy = logged.get('/api/v1/parts/' + by_id[rows[0]['id']]['part_id']).json()
+    assert legacy['category_id'] == shared_id and not legacy.get('subcategory_id')
+    again = logged.post(path(xc90) + '/actions', json={'ids': ids, 'action': 'receipt', 'quantity': 1})
+    assert again.status_code == 200 and again.json()['updated'] == 0
+    assert logged.get('/api/v1/parts').json()['total'] == 33
