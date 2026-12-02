@@ -261,11 +261,17 @@ def partial_plan(plan,existing):
         variants=item.get('variants',[])
         contrary=item['applicability_status']=='incompatible' or bool(a.get('conflicting_fields')) or bool(variants and all(v.get('applicability',{}).get('conflicting_fields') for v in variants))
         reason=None
-        if p['id'] in deferred:reason=p.get('conflict') or ('Є кілька можливих збігів з існуючими деталями' if p['candidates'] else 'Позиції можуть означати одну фізичну деталь')
-        if p['action']=='new' and contrary:reason='Кандидат суперечить відомим характеристикам; потрібне уточнення комплектації'
+        reason_code=None
+        if p['id'] in deferred:
+            reason_code = 'duplicate' if len(links[p['id']]) and not p['candidates'] else 'identity_conflict'
+            reason=p.get('conflict') or ('Є кілька можливих збігів з існуючими деталями' if p['candidates'] else 'Позиції можуть означати одну фізичну деталь')
+        if p['action']=='new' and contrary:
+            reason_code = 'incompatible_modification'
+            reason='Кандидат суперечить відомим характеристикам; потрібне уточнення комплектації'
         construction = [ref for ref in item.get('source', []) if ref.get('kind') == 'master_construction']
         if (p['action'] == 'new' and not p['manual'] and construction
                 and not any(ref.get('verified_topology') for ref in construction)):
+            reason_code = reason_code or 'missing_physical_position'
             reason = reason or 'Для додавання конструктивної позиції підтвердьте її наявність'
         if reason:
             r=by_row.get(p['target_id'])
@@ -275,7 +281,7 @@ def partial_plan(plan,existing):
                 safe.append(p)  # Proven unique identity: reuse only, never create another overlapping row.
                 continue
             pending.append(dict(id=p['id'],name=item['name'],category=item['category'],subcategory=item['subcategory'],
-                installation_position=item['installation_position'],reason=reason,candidates=p['candidates'],overlap_ids=p['overlap_ids'],
+                installation_position=item['installation_position'],reason=reason,reason_code=reason_code,candidates=p['candidates'],overlap_ids=p['overlap_ids'],
                 needs='Уточніть комплектацію або перевірте фізичну тотожність та позицію; можна повернутися пізніше',status='pending_review'))
             continue
         safe.append(p)
@@ -295,9 +301,9 @@ def quick(db,v,who,data):
     return persist_plan(db,v,who,data,selected,sha,partial=True,pending=pending)
 
 
-def persist_plan(db,v,who,data,plan,sha,*,partial=False,pending=None):
+def persist_plan(db,v,who,data,plan,sha,*,partial=False,pending=None,audit=True):
     added=[]
-    previous_vehicle=snapshot(v);revision=v.dismantling_v3.get('revision',0)+1;existing={r.id:r for r in rows_for(db,v)};counts=Counter();changes=[]
+    previous_vehicle=snapshot(v) if audit else None;revision=v.dismantling_v3.get('revision',0)+1;existing={r.id:r for r in rows_for(db,v)};counts=Counter();changes=[]
     for proposal in plan['proposals']:
         if proposal['action'] not in ('new','link'):continue
         item=proposal['item'];target=proposal['target_id'];r=existing.get(target)
@@ -317,7 +323,7 @@ def persist_plan(db,v,who,data,plan,sha,*,partial=False,pending=None):
                     and digest(r.plan_v3.get('snapshot')) == digest(item)):
                 counts['unchanged'] += 1
                 continue
-            before=snapshot(r);counts['linked' if not r.plan_v3 else 'updated']+=1
+            before=snapshot(r) if audit else None;counts['linked' if not r.plan_v3 else 'updated']+=1
         r.plan_v3={**r.plan_v3,'placement_id':item['id'],'canonical_part_type_id':item['canonical_part_type_id'],'inspection':inspection(r),'reason':r.plan_v3.get('reason','' if r.included else 'Збережене виключення legacy'),'snapshot':item,'mapping_reason':proposal['reason'] if proposal['manual'] else r.plan_v3.get('mapping_reason',''),'mapping_decision':proposal['action'] if proposal['manual'] else r.plan_v3.get('mapping_decision'),'revision':revision}
         changes.append((r,before))
     skipped=dict(v.dismantling_v3.get('skipped',{}))
@@ -329,9 +335,10 @@ def persist_plan(db,v,who,data,plan,sha,*,partial=False,pending=None):
     drafts={pid:r for pid,r in drafts.items() if pid in pending_ids}
     v.dismantling_v3={**v.dismantling_v3,**dict(trial_input=plan['trial_input'],configuration_source_id=plan['configuration_source_id'],vehicle_basis=basis(v),catalogue_revision=plan['catalogue_revision'],skipped=skipped,version=VERSION,revision=revision,configuration=plan['configuration'],catalogue_snapshot=plan['catalogue_snapshot'],local_catalogue_sha=plan['local_catalogue_sha'],preview_token=plan['token']), 'generator_basis':generator_basis(v) if data.universal else v.dismantling_v3.get('generator_basis'),'generator_status':plan['catalogue_status'].get('generator') if data.universal else v.dismantling_v3.get('generator_status'),'universal_generator':bool(data.universal),'pending_review':pending if partial else [],'review_drafts':drafts}
     db.flush() # One batch assigns defaults and validates rows before audit snapshots.
-    with db.no_autoflush:
-        for r,before in changes:record(db,v.account_id,r,'dismantling_v3_bind','Підтверджено зіставлення/оновлення довідника; рішення і склад не змінено',before,flush_before=False)
-        record(db,v.account_id,v,'dismantling_v3_save','Явно збережено індивідуальний план без оприбуткування',previous_vehicle,flush_before=False)
+    if audit:
+        with db.no_autoflush:
+            for r,before in changes:record(db,v.account_id,r,'dismantling_v3_bind','Підтверджено зіставлення/оновлення довідника; рішення і склад не змінено',before,flush_before=False)
+            record(db,v.account_id,v,'dismantling_v3_save','Явно збережено індивідуальний план без оприбуткування',previous_vehicle,flush_before=False)
     result=dict(saved=True,revision=revision,**counts)
     if partial:
         result.update(created=counts['created'], reused=counts['linked']+counts['updated']+counts['unchanged'],

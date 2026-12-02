@@ -506,9 +506,9 @@ def select_existing_oracle(id: str, data: ExistingOracleSelection, db: DB, who: 
 
 
 @router.post('/{id}/oracle-catalogue-refresh')
-def refresh_oracle_catalogue(id: str, db: DB, who: Auth):
-    """Append new rows from the already confirmed Oracle modification."""
-    from app.services import vin_resolution
+def refresh_oracle_catalogue(id: str, db: DB, who: Auth, dry_run: bool = False):
+    """Preview or append a graph for a pinned identity or an existing VIN receipt."""
+    from app.services import master_parts_managed, vin_resolution
     from app.services.dismantling_plan_v3 import generator_basis
     from app.services.master_parts_reconciliation import linked_offers
 
@@ -518,25 +518,30 @@ def refresh_oracle_catalogue(id: str, db: DB, who: Auth):
     identity = state.get('oracle_vehicle_identity') or {}
     previous = service.saved_state(vehicle)
     basis = generator_basis(vehicle)
-    if (not previous or not identity.get('parts_graph_verified')
-            or identity.get('identity_fingerprint') != basis or service.needs_review(vehicle)):
+    adapter = service.CatalogueAdapter()
+    if (identity and identity.get('identity_fingerprint') != basis) or service.needs_review(vehicle):
         raise HTTPException(409, "Підтвердьте актуальну модифікацію Oracle перед оновленням")
-    readiness, envelope = vin_resolution.graph_preview(service.CatalogueAdapter(), identity)
+    if not identity and not previous and not state.get('global_selection'):
+        identity = vin_resolution.recover_cached_identity(db, vehicle, adapter)
+    if not identity:
+        raise HTTPException(409, "Оберіть модифікацію автомобіля перед оновленням каталогу")
+
+    readiness, envelope = vin_resolution.graph_preview(adapter, identity)
     if not envelope:
         raise HTTPException(503, "Джерельний каталог недоступний. Збережений план доступний")
     payload = envelope['payload']
-    old_payload = previous['payload']
-    if any(payload.get(field) != old_payload.get(field) for field in ('car_id', 'model_id', 'manufacturer_id', 'kind')):
+    old_payload = previous['payload'] if previous else {}
+    if previous and any(payload.get(field) != old_payload.get(field) for field in ('car_id', 'model_id', 'manufacturer_id', 'kind')):
         raise HTTPException(409, "Джерельна модифікація змінилася. Потрібна звірка")
     try:
         service.validate_plan(payload)
         if 'article_graph' in envelope:
             linked_offers(envelope)
-        elif 'article_graph' in previous:
+        elif previous and 'article_graph' in previous:
             raise ValueError("missing previous article graph")
     except (ValueError, KeyError, TypeError):
         raise HTTPException(503, "Не вдалося перевірити оновлення джерельного каталогу") from None
-    old_products = {row['product_id'] for row in old_payload['categories']}
+    old_products = {row['product_id'] for row in old_payload.get('categories', [])}
     products = {row['product_id'] for row in payload['categories']}
     if not old_products <= products:
         raise HTTPException(409, "У джерелі бракує збережених позицій. План потребує звірки")
@@ -544,20 +549,39 @@ def refresh_oracle_catalogue(id: str, db: DB, who: Auth):
     vehicle = owned(db, Vehicle, id, who.workspace_account_id, lock=True, active=True)
     db.refresh(vehicle)
     current = service.saved_state(vehicle)
-    if not current or generator_basis(vehicle) != basis or service.needs_review(vehicle):
+    current_state = vehicle.dismantling_v3 or {}
+    if generator_basis(vehicle) != basis or service.needs_review(vehicle):
         raise HTTPException(409, "Дані автомобіля змінилися. Повторіть оновлення")
-    current_payload = current['payload']
-    if (payload['source_snapshot_sha'] == current_payload['source_snapshot_sha']
+    current_payload = current['payload'] if current else {}
+    if (payload['source_snapshot_sha'] == current_payload.get('source_snapshot_sha')
             and payload.get('article_graph_sha') == current_payload.get('article_graph_sha')
             and service.compact_payload(payload)['categories'] == current_payload['categories']):
-        return dict(added=0, total=len(products), refreshed=False)
-    if current['sha256'] != previous['sha256']:
+        if dry_run:
+            return dict(added=0, total=len(products), refreshed=False)
+        supplemental = master_parts_managed.refresh_supplement(db, vehicle, who)
+        db.commit()
+        return dict(added=supplemental['created'], total=len(products),
+                    refreshed=bool(supplemental['created'] or supplemental.get('updated')))
+    if ((current or {}).get('sha256') != (previous or {}).get('sha256')
+            or any(current_state.get(key) != state.get(key) for key in ('oracle_vehicle_identity', 'global_selection'))):
         raise HTTPException(409, "Дані автомобіля змінилися. Повторіть оновлення")
-    if payload['source_snapshot_sha'] == old_payload['source_snapshot_sha']:
+    if payload['source_snapshot_sha'] == old_payload.get('source_snapshot_sha'):
         raise HTTPException(409, "Джерело змінило дані без нової версії. План потребує звірки")
-    vin_resolution.persist_graph(db, vehicle, envelope, readiness=readiness, refresh=True)
+    if dry_run:
+        return dict(added=0, prospective_source_products=len(products - old_products), total=len(products),
+                    restored_identity=not bool(state.get('oracle_vehicle_identity')), refreshed=False,
+                    source_modification_id=identity['source_modification_id'])
+    vehicle.dismantling_v3 = {
+        **{key: value for key, value in current_state.items() if key != 'unified_base'},
+        **({'legacy_base_plan': True} if current_state.get('unified_base') else {}),
+        'oracle_vehicle_identity': {**identity, 'identity_fingerprint': basis},
+    }
+    vin_resolution.persist_graph(db, vehicle, envelope, readiness=readiness,
+                                 refresh=bool(previous), retain_existing_plan=True, audit=False)
+    supplemental = master_parts_managed.refresh_supplement(db, vehicle, who)
     db.commit()
-    return dict(added=len(products - old_products), total=len(products), refreshed=True)
+    return dict(added=len(products - old_products) + supplemental['created'],
+                total=len(products), refreshed=True)
 
 
 from app.schemas.orders import Key

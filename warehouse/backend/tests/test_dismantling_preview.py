@@ -106,8 +106,12 @@ def test_comparable_prices_do_not_mix_oem_condition_dates_or_duplicates(platform
     rows.append(row('cosmetic',part_name='Генератор Volvo XC40 подряпини',category='Електрика',subcategory='Генератори',side='',position='',oem='COMPARABLE-OEM',condition='used-tested',price_uah='999',price_usd=''))
     market(platform,rows);build(platform)
     data=run(platform,vehicle).json();g=next(i for i in data['items'] if i['name']=='Генератор')
-    assert len(g['reference_prices'])==1
-    p=g['reference_prices'][0];assert p['offer_count']==3 and p['minimum']=='10.00' and p['median']=='20.00' and p['maximum']=='30.00' and p['currency']=='UAH'
+    prices = g['reference_prices']
+    p = next(price for price in prices if price['offer_count'] == 3)
+    assert p['minimum']=='10.00' and p['median']=='20.00' and p['maximum']=='30.00' and p['currency']=='UAH'
+    assert p['average'] == '20.00'
+    assert all(price['confidence'] == 'low' for price in prices if price is not p)
+    assert not any(price['historical'] for price in prices)
     assert g['selling_price'] is None
 
 
@@ -159,3 +163,25 @@ def test_conflicting_fitment_evidence_never_becomes_possible_or_confirmed():
     from app.services.dismantling_preview import status_for
     result=status_for({'compatibility':{'status':'unknown','evidence_ids':['positive','negative']}},{'groups':['A'],'missing_or_unverified':[],'conflicting_fields':[]},{'reviewed':True,'conflicts':[],'values':{},'provenance':{}})
     assert result[0]=='unknown'
+
+
+def test_two_prices_and_unknown_condition_and_currency_are_separate(platform, vehicle, monkeypatch):
+    monkeypatch.setattr('app.services.dismantling_preview.utcnow', lambda: datetime(2026, 10, 28, tzinfo=timezone.utc))
+    setup_vehicle(vehicle)
+    context = dict(part_name='Генератор Volvo XC40', category='Електрика', subcategory='Генератори',
+                   side='', position='', oem='PRICE-TEST', observed_at='2026-10-26T12:00:00Z')
+    market(platform, [
+        row('one', **context, condition='new', price_uah='10', price_usd='5'),
+        row('two', **context, condition='нова', price_uah='30', price_usd=''),
+        row('unknown', **context, condition='', price_uah='70', price_usd=''),
+    ])
+    build(platform)
+    result = run(platform, vehicle)
+    assert result.status_code == 200, result.text
+    prices = next(item['reference_prices'] for item in result.json()['items'] if item['name'] == 'Генератор')
+    grouped = {(price['condition'], price['currency']): price for price in prices}
+    assert grouped['new', 'UAH']['offer_count'] == 2
+    assert grouped['new', 'UAH']['average'] == '20.00'
+    assert grouped['new', 'USD']['offer_count'] == 1
+    assert grouped['unknown', 'UAH']['average'] == '70.00'
+    assert all(price['confidence'] == 'low' for price in prices)

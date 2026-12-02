@@ -173,7 +173,7 @@ def auto_supplement_new_donor(db, vehicle, who):
             safe, pending = plan.partial_plan(report, plan.rows_for(db, vehicle))
             safe = {**safe, "proposals": [p for p in safe["proposals"]
                     if p["action"] == "new" and not p["target_id"] and not p["candidates"]
-                    and any(ref.get("kind") in (KIND, "local") for ref in p["item"]["source"])]}
+                    and any(ref.get("kind") in (KIND, "local", "v1", "v2") for ref in p["item"]["source"])]}
             if safe["proposals"]:
                 request = PlanSave(facts=[], universal=True, confirm=True, token=report["token"],
                     request_key=uuid5(NAMESPACE_URL, "carpot.master.intake:" + vehicle.id))
@@ -193,3 +193,41 @@ def auto_supplement_new_donor(db, vehicle, who):
         logging.getLogger(__name__).exception("Master intake savepoint rolled back")
     vehicle.dismantling_v3 = {**(vehicle.dismantling_v3 or {}), "master_intake": outcome}
     return outcome
+
+
+def refresh_supplement(db, vehicle, who):
+    """Apply only safe additions and exact updates under the caller's vehicle lock."""
+    if not enabled():
+        return {"created": 0, "updated": 0}
+    from uuid import uuid4
+    from sqlalchemy import text
+    from fastapi import HTTPException
+    from app.schemas.dismantling_v3 import PlanPreview, PlanSave
+    from app.services import dismantling_plan_v3 as plan
+    from app.services.catalogue_import import LOCK
+
+    if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": LOCK}):
+        raise HTTPException(409, "Каталог оновлюється; повторіть після завершення")
+    report = plan.make_preview(db, vehicle, who, PlanPreview(facts=[], universal=True))
+    rows = plan.rows_for(db, vehicle)
+    safe, pending = plan.partial_plan(report, rows)
+    by_id = {row.id: row for row in rows}
+    selected = []
+    for proposal in safe["proposals"]:
+        item = proposal["item"]
+        sources = {ref["kind"] for ref in item["source"]}
+        if proposal["action"] == "new" and not proposal["candidates"]:
+            if sources & {KIND, "local", "v1", "v2"}:
+                selected.append(proposal)
+        elif proposal["action"] == "link":
+            row = by_id[proposal["target_id"]]
+            old = row.plan_v3.get("snapshot", {})
+            if (row.plan_v3.get("placement_id") == item["id"] and not plan.protected(row)
+                    and row.status != "dismantled" and old != item):
+                selected.append(proposal)
+    if not selected:
+        return {"created": 0, "updated": 0}
+    request = PlanSave(facts=[], universal=True, confirm=True, token=report["token"], request_key=uuid4())
+    _, sha = plan.replay(db, vehicle, who, request, "catalogue_refresh")
+    return plan.persist_plan(db, vehicle, who, request, {**safe, "proposals": selected},
+                             sha, partial=True, pending=pending, audit=False)

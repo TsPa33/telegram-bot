@@ -441,13 +441,16 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
                                                                 resolution.choice, who)
             # Keep the decoded observation in vin_details. The explicit
             # source selection resolves contradictory model names.
+            values["manufacturer"] = candidate["manufacturer"]
             values["model"] = candidate["model"]
             can_prepare = "dismantling.manage" in who.permissions
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, candidate) if can_prepare else ("identity_only", None)
-            if context["details"].get("plan_parts_identities") and can_prepare and not stage13_plan:
-                raise HTTPException(409, "Каталог запчастин для визначеної модифікації недоступний. Повторіть перевірку")
+            if can_prepare and readiness == "unavailable":
+                raise HTTPException(503, "Каталог запчастин для визначеної модифікації недоступний. Повторіть перевірку")
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
+            if context["details"].get("plan_parts_identities") and can_prepare and not stage13_plan:
+                raise HTTPException(409, "Для визначеної модифікації немає доступного каталогу запчастин")
             if resolution.graph_sha and (not stage13_plan
                     or stage13_plan["payload"]["source_snapshot_sha"] != resolution.graph_sha):
                 raise HTTPException(409, "Версія графа запчастин змінилася. Перевірте вибір ще раз")
@@ -455,7 +458,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
                 allow_upgrade=can_prepare and readiness != "unsupported")
         elif resolution.graph_sha:
             raise HTTPException(422, "Оберіть модифікацію перед перевіркою графа")
-        if not stage13_plan and not (resolution.accept_base_catalogue or construction_enabled):
+        if not stage13_plan and not (oracle_identity or resolution.accept_base_catalogue or construction_enabled):
             raise HTTPException(422, "Підтвердьте модифікацію з каталогом запчастин або явно погодьте базовий каталог")
     if resolution:
         intake_state = {"vin_intake": "reviewed"}
@@ -485,7 +488,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, oracle_identity)
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
-            if not stage13_plan and not construction_enabled:
+            if not stage13_plan and (readiness == "unavailable" or not construction_enabled):
                 if readiness in ("unavailable", "unsupported", "identity_only"):
                     raise HTTPException(503, "Каталог запчастин тимчасово недоступний. Спробуйте ще раз або додайте автомобіль вручну")
                 raise HTTPException(409, "Для обраної модифікації запчастин у каталозі не знайдено")

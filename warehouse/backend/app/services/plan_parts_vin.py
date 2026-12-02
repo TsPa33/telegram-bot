@@ -51,22 +51,35 @@ def _lock(db, value):
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
 
 
+def _receipts(vin):
+    context_hash = hashlib.sha256(("carpot/vin/v1:" + vin).encode()).hexdigest()
+    return select(PlanPartsResponse).where(PlanPartsResponse.resource == "vin",
+                                           PlanPartsResponse.context_hash == context_hash)
+
+
+def cached_identities(db, vin):
+    """Read the shared identity only. This path never reserves or spends tokens."""
+    saved = db.scalar(_receipts(vin).where(PlanPartsResponse.http_status == 200,
+        PlanPartsResponse.body.is_not(None)).order_by(PlanPartsResponse.created_at.desc()).limit(1))
+    if not saved:
+        return None
+    if hashlib.sha256(saved.body).hexdigest() != saved.sha256:
+        raise HTTPException(503, UNAVAILABLE)
+    try:
+        return parse(saved.body, vin)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise HTTPException(503, UNAVAILABLE) from None
+
+
 def lookup(db, who, vin, transport=None):
     from app.permissions import require_permission
     require_permission(who, "vehicles.create", "catalog.view")
     ctx = hashlib.sha256(("carpot/vin/v1:" + vin).encode()).hexdigest()
     _lock(db, "vin:" + vin)
-    query = select(PlanPartsResponse).where(PlanPartsResponse.resource == "vin",
-                                            PlanPartsResponse.context_hash == ctx)
-    saved = db.scalar(query.where(PlanPartsResponse.http_status == 200,
-                                  PlanPartsResponse.body.is_not(None)).order_by(PlanPartsResponse.created_at.desc()).limit(1))
-    if saved:
-        if hashlib.sha256(saved.body).hexdigest() != saved.sha256:
-            raise HTTPException(503, UNAVAILABLE)
-        try:
-            return parse(saved.body, vin), True
-        except (ValueError, TypeError, KeyError, AttributeError):
-            raise HTTPException(503, UNAVAILABLE) from None
+    rows = cached_identities(db, vin)
+    if rows is not None:
+        return rows, True
+    query = _receipts(vin)
     if db.scalar(query.where(PlanPartsResponse.status.in_(["pending", "uncertain"])).limit(1)):
         raise HTTPException(503, UNAVAILABLE)
     key = os.getenv("PLAN_PARTS_API_KEY", "").strip()

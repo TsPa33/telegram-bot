@@ -2,8 +2,9 @@ from fastapi import APIRouter,HTTPException,Query
 from sqlalchemy import text
 from app.api.catalogue import DB,Auth
 from app.api.secure_route import SecureRoute
-from app.models import Vehicle
+from app.models import Vehicle, DismantlingItem
 from app.services.inventory import owned
+from app.permissions import require_permission
 from app.services import dismantling_plan_v3 as service
 from app.schemas.dismantling_v3 import PlanPreview,PlanSave,PlanDecision,PlanQuick,BulkSelection,BulkCommand
 from app.services.catalogue_import import LOCK
@@ -16,6 +17,18 @@ def read(id:str,db:DB,who:Auth):
         from app.services.dismantling_catalog import import_summary
         result['local_imports'] = import_summary(db, who.workspace_account_id)
     return result
+@router.get('/api/v1/vehicles/{id}/dismantling-v3/items/{item_id}/references')
+def item_references(id: str, item_id: str, db: DB, who: Auth):
+    from app.services.plan_source_references import references
+
+    require_permission(who, 'vehicles.view', 'catalog.view')
+    vehicle = owned(db, Vehicle, id, who.workspace_account_id)
+    item = owned(db, DismantlingItem, item_id, who.workspace_account_id)
+    if item.vehicle_id != vehicle.id:
+        raise HTTPException(404, 'Позицію автомобіля не знайдено')
+    return references(db, vehicle, item)
+
+
 @router.post('/api/v1/vehicles/{id}/dismantling-v3/preview')
 def preview(id:str,data:PlanPreview,db:DB,who:Auth):return service.make_preview(db,owned(db,Vehicle,id,who.workspace_account_id),who,data)
 @router.post('/api/v1/vehicles/{id}/virtual-dismantling/coverage-preview')

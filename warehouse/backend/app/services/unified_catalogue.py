@@ -292,7 +292,7 @@ def display_source_taxonomy(db, payload, rows):
     return result
 
 
-def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=False, retain_existing_plan=False):
+def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=False, retain_existing_plan=False, audit=True):
     """Persist potential types only. Existing plan/manual data never overwritten."""
     from sqlalchemy import select
     from fastapi import HTTPException
@@ -307,7 +307,7 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
         raise HTTPException(409, 'Автомобіль вже має план або складську історію. Наявні рішення збережено.')
     payload = envelope['payload']
     validate_plan(payload)
-    before = snapshot(vehicle)
+    before = snapshot(vehicle) if audit else None
     existing_rows = db.scalars(select(DismantlingItem).where(
         DismantlingItem.account_id==vehicle.account_id,DismantlingItem.vehicle_id==vehicle.id
     )).all() if existing or retain_existing_plan else []
@@ -376,8 +376,9 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
     if "article_graph" in original_envelope:
         envelope["article_graph"] = original_envelope["article_graph"]
     vehicle.dismantling_v3 = {**(vehicle.dismantling_v3 or {}), 'unified_catalogue': envelope, KEY: bindings}
-    record(db, vehicle.account_id, vehicle, 'unified_catalogue_save',
-           'Збережено потенційний план Catalogue; склад не змінено', before)
+    if audit:
+        record(db, vehicle.account_id, vehicle, 'unified_catalogue_save',
+               'Збережено потенційний план Catalogue; склад не змінено', before)
     db.flush()
     return envelope
 
