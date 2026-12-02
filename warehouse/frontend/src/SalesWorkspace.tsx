@@ -1,3 +1,5 @@
+import InventoryProductViews from './components/inventory/InventoryProductViews';
+import {useStockPhotos} from './components/inventory/useStockPhotos';
 import InventorySelectionEditor from "./InventorySelectionEditor";
 import StockCategoryRail from "./StockCategoryRail";
 import StockAssemblyPanel from "./StockAssemblyPanel";
@@ -50,7 +52,8 @@ export default function SalesWorkspace(props:WorkspaceProps) {
 }
 function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inventoryVehicles,onHistory}:{quick?:boolean;notify:Notify;accountId:string;grouped?:boolean;inventoryVehicles?:Row[]|null;onHistory?:()=>void}) {
  const mobile=useMobileSearch();useKeyboardViewport(mobile&&quick);
- const can=useCan(),pricingIdentity=useContext(TeamIdentity);const canBulkPrice=pricingIdentity?.role==='DIRECTOR'&&can('parts.change_price');
+ const can=useCan(),pricingIdentity=useContext(TeamIdentity);
+ const productViewKey='warehouse.product-view:'+JSON.stringify([accountId,pricingIdentity?.workspace_account_id||accountId]);
  const navigate=useNavigate(),[orderPart,setOrderPart]=useState<Row|null>(null);
  const [params,setParams]=useSearchParams(),vehicle=params.get('vehicle_id')||'';
  const [smart,setSmart]=useState(false);
@@ -123,16 +126,13 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
  const [pricingSelected,setPricingSelected]=useState<string[]>([]);
  useEffect(()=>{setPricingSelected([]);setSelectionEdit('');},[pricingIdentity?.workspace_account_id,accountId]);
  const market=useMarketPrices(rows.filter(p=>!p.catalogue_only).map(p=>p.id));
+ const readPhotos=useStockPhotos(productViewKey,quick?[]:rows,!quick&&current);
+ const photoSaved=(id:string)=>setPhotoRevisions(old=>({...old,[id]:(old[id]||0)+1}));
  const priceLabel=(p:Row)=>p.selling_price==null?'Вказати ціну':money(p.selling_price,p.currency||'UAH');
- const canSelect=canBulkPrice||can('inventory.adjust_quantity')||can('inventory.edit')||can('inventory.archive');
+ const canSelect=can('parts.change_price')||can('inventory.adjust_quantity')||can('inventory.edit')||can('inventory.archive');
  const select=(ids:string[],checked:boolean)=>setPricingSelected(old=>checked?[...new Set([...old,...ids])]:old.filter(id=>!ids.includes(id)));
- const actions=(p:Row)=><PartActionMenu part={p} onSale={()=>{setDetail(null);setOrderPart(p);}} onPrice={()=>{setDetail(null);setPrice(p);}} onNotes={()=>{setDetail(null);setNotes(p);}} onInspection={()=>{setDetail(null);setInspection(p);}} onAction={type=>openAction(p,type)} onDetail={()=>openDetail(p)} onOem={()=>openDetail(p,'oem')} onColor={()=>openDetail(p,'color')} onEdit={()=>{setDetail(null);setEdit(p);}} onArchive={()=>{setDetail(null);setArchive(p);}} onHistory={()=>{setDetail(null);setHistory(p);}} compact/>;
+ const actions=(p:Row,productCard=false)=><PartActionMenu part={p} iconOnly={productCard} onPreview={productCard?()=>selectPreview(p.id):undefined} onSale={()=>{setDetail(null);setOrderPart(p);}} onPrice={()=>{setDetail(null);setPrice(p);}} onNotes={()=>{setDetail(null);setNotes(p);}} onInspection={()=>{setDetail(null);setInspection(p);}} onAction={type=>openAction(p,type)} onDetail={()=>openDetail(p)} onOem={()=>openDetail(p,'oem')} onColor={()=>openDetail(p,'color')} onEdit={()=>{setDetail(null);setEdit(p);}} onArchive={()=>{setDetail(null);setArchive(p);}} onHistory={()=>{setDetail(null);setHistory(p);}} compact/>;
  useEffect(()=>{const refresh=()=>lookups.reload();window.addEventListener('warehouse:categories-changed',refresh);return()=>window.removeEventListener('warehouse:categories-changed',refresh);},[]);
- const renderInventoryPart=(p:Row,inspect=false)=><InventoryPartRow dashboard active={previewId===p.id} onPreview={()=>selectPreview(p.id)} part={p} categories={categories} vehicle={vehicles.find(v=>v.id===p.vehicle_id)} market={market.rows[p.id]} marketError={market.error} selected={pricingSelected.includes(p.id)} canSelect={canSelect} onSelect={checked=>select([p.id],checked)} onOpen={()=>openDetail(p)} onSaved={updated} actions={<>{inspect&&can('parts.inspect')&&<button type="button" className="r115-inspect-button" onClick={()=>setInspection(p)}>Перевірити</button>}{actions(p)}</>} photo={<SearchPartPhoto id={p.id} name={p.name} revision={photoRevisions[p.id]||0}/>}/>;
- const categoryCounts=new Map<string,number>(),locationCounts=new Map<string,number>();
- for(const p of rows){const categoryId=String(p.category_id||'');categoryCounts.set(categoryId,(categoryCounts.get(categoryId)||0)+1);const loc=String(p.location||'').trim();locationCounts.set(loc,(locationCounts.get(loc)||0)+1);}
- const categorySummary=[...categoryCounts].sort((a,b)=>b[1]-a[1]);
- const locationSummary=[...locationCounts].sort((a,b)=>b[1]-a[1]);
  const previewPanel=<SearchPartPreview part={previewPart} vehicle={previewVehicle}
       category={categories.find(c=>c.id===previewPart?.category_id)}
       subcategory={categories.find(c=>c.id===previewPart?.subcategory_id)}
@@ -144,7 +144,7 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
       onEdit={()=>{if(previewPart){setDetail(null);setEdit(previewPart);}}}
       onSaved={updated}
       photoRevision={photoRevisions[previewPart?.id||'']||0}
-      onPhotoSaved={id=>setPhotoRevisions(old=>({...old,[id]:(old[id]||0)+1}))}
+      onPhotoSaved={photoSaved} readPhotos={quick?undefined:readPhotos} guidance={quick?undefined:market}
       onNotes={()=>{if(previewPart)setNotes(previewPart);}} onInspection={()=>{if(previewPart)setInspection(previewPart);}} onSell={()=>{if(previewPart)setOrderPart(previewPart);}}/>;
  const content=<>
   {!quick&&<header className="r115-heading"><div><h1>Склад</h1><p>{waiting?'Завантаження…':error?'Не вдалося завантажити склад':`Усі запчастини на складі · ${data?.total||0} позицій`}</p></div><div className="r115-top-actions">{can('inventory.create')&&<button className="primary" onClick={()=>setEdit({condition:'used',currency:'UAH',vehicle_id:vehicle})}><Plus size={16}/> Додати запчастину</button>}<button disabled={exportBusy||waiting||!!error} onClick={async()=>{setExportBusy(true);setExportError('');try{const exportQuery=new URLSearchParams(query);exportQuery.delete('offset');exportQuery.delete('limit');const items=await all('/parts?'+exportQuery);const cell=(v:unknown)=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';const csv=[['Запчастина','Донор','Залишок','Резерв','OEM','Артикул','Виробник','Моя ціна','Валюта'],...items.map(p=>[p.name,vehicles.find(v=>v.id===p.vehicle_id)?.number||'',p.quantity,p.reserved_quantity,p.oem_number,p.article_number,p.article_brand,p.selling_price,p.currency])].map(r=>r.map(cell).join(';')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='carpot-stock.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setExportError((e as Error).message);}finally{setExportBusy(false);}}}>{exportBusy?'Експортуємо…':'Експорт'}</button></div></header>}
@@ -152,7 +152,14 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
 
   {!!pendingRequests.length&&<div className="notice" role="status">Є операції без підтвердженого результату. {pendingRequests.map(p=><button key={p.partId+p.type} onClick={async()=>{try{setAction({part:await api('/parts/'+p.partId),type:p.type,key:p.body.request_key});}catch(e){setPendingError((e as Error).message);}}}>Перевірити: {actionLabels[p.type]||'операцію'}</button>)}</div>}
   {pendingError&&<p role="alert" className="error">{pendingError}</p>}
-  {!quick&&<section className="stock-compact-filters" aria-label="Фільтри складу"><input type="search" aria-label="Пошук запчастин" placeholder="Назва, OEM або артикул…" value={q} onChange={e=>setQ(e.target.value)}/><select aria-label="Стан запчастини" value={condition} onChange={e=>{setCondition(e.target.value);setPage(0);}}><option value="">Стан: усі</option>{['unknown','used','new','damaged','refurbished'].map(v=><option key={v} value={v}>{labels[v]}</option>)}</select><label className="check-inline"><input type="checkbox" checked={!showZero} onChange={e=>{setShowZero(!e.target.checked);setPage(0);}}/>Тільки в наявності</label><details><summary>Ще фільтри</summary><label>Автомобіль-донор<select aria-label="Автомобіль пошуку" value={vehicle} onChange={e=>{setParams(e.target.value?{vehicle_id:e.target.value}:{});setPage(0);}}><option value="">Усі автомобілі</option>{vehicles.map(v=><option key={v.id} value={v.id}>{v.manufacturer} {v.model} · {v.year} · №{v.number}</option>)}</select></label></details></section>}
+  {!quick&&<section className="stock-compact-filters" aria-label="Фільтри складу"><input type="search" aria-label="Пошук запчастин" placeholder="Назва, OEM або артикул…" value={q} onChange={e=>setQ(e.target.value)}/><select aria-label="Стан запчастини" value={condition} onChange={e=>{setCondition(e.target.value);setPage(0);}}><option value="">Стан: усі</option>{['unknown','used','new','damaged','refurbished'].map(v=><option key={v} value={v}>{labels[v]}</option>)}</select><label className="check-inline"><input type="checkbox" checked={!showZero} onChange={e=>{setShowZero(!e.target.checked);setPage(0);}}/>Тільки в наявності</label><details><summary>Ще фільтри</summary><label>Автомобіль-донор<select aria-label="Автомобіль пошуку" value={vehicle} onChange={e=>{setParams(e.target.value?{vehicle_id:e.target.value}:{});setPage(0);}}><option value="">Усі автомобілі</option>{vehicles.map(v=><option key={v.id} value={v.id}>{v.manufacturer} {v.model} · {v.year} · №{v.number}</option>)}</select></label></details>
+   {can('catalog.view') && <details className="inventory-category-control">
+    <summary>Категорії запчастин</summary>
+    <StockCategoryRail categories={categories} facets={current&&data&&'category_facets' in data?data.category_facets:undefined}
+      category={category} subcategory={sub} canBrowse total={current?data?.total||0:0}
+      onSelect={(cat,next)=>{setCategory(cat);setSub(next);setPage(0);setPreviewId('');setPricingSelected([]);}}/>
+   </details>}
+  </section>}
 
   {quick&&<PartsSearchControls beforeControls={<PartsQuickCategories categories={categories} selected={category} smart={smart} onSelect={id=>{setSmart(false);setCategory(id);setPage(0);setPreviewId('');setSuggestion(-1);}}/>} smart={smart} ready={smartReady} brand={brand} model={model} vehicle={vehicle} condition={condition} stock={!showZero} vehicles={vehicles} brands={brands} models={models} onMode={value=>{setSmart(value);if(value)setCategory('');setPage(0);setSuggestion(-1);}} onSearch={()=>{setTerm(q);setPage(0);setFocused(false);setSuggestion(-1);if(mobile&&document.activeElement instanceof HTMLElement)document.activeElement.blur();}} onChange={(key,value)=>{setPage(0);if(key==='brand'){setBrand(value);setModel('');setParams({});}if(key==='model'){setModel(value);setParams({});}if(key==='vehicle'){const donor=vehicles.find(v=>v.id===value);if(donor){setBrand(donor.manufacturer);setModel(donor.model);}setParams(value?{vehicle_id:value}:{});}if(key==='condition')setCondition(value);if(key==='stock')setShowZero(value!=='true');if(key==='reset'){setBrand('');setModel('');setCondition('');setCategory('');setShowZero(false);setParams({});}}}>
    <div className="seller-autocomplete"><div className="search-input-shell">{mobile&&<Search size={19} aria-hidden="true"/>}<label><span className={mobile?'search-label-hidden':''}>Назва, OEM або артикул</span><input type={quick&&smart?'search':undefined} maxLength={smart?160:undefined} role={quick?'combobox':'searchbox'} aria-label="Пошук запчастин" aria-expanded={quick?optionsOpen:undefined} aria-autocomplete={quick?'list':undefined} aria-controls={quick?'part-suggestions':undefined} aria-activedescendant={suggestion>=0?`suggestion-${suggestion}`:undefined} placeholder="Назва, OEM або артикул" value={q} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{
@@ -167,7 +174,42 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
   {error&&!quick&&<button className="secondary" onClick={reload}>Повторити завантаження</button>}
   {error&&quick&&<button type="button" className="secondary" onClick={reload}>Повторити пошук</button>}
   {current&&(data as Row)?.clarification&&<p role="status">{(data as Row).clarification}</p>}
-  {!quick&&<><PriceReferenceToolbar/><details className="stock-quick-actions" open={quickActionsOpen} onToggle={e=>setQuickActionsOpen(e.currentTarget.open)}><summary>Швидкі дії · Вибрано: {pricingSelected.length}</summary><div><button disabled={!current||!rows.length} onClick={()=>select(rows.map(p=>p.id),true)}>Вибрати сторінку</button><button disabled={!pricingSelected.length} onClick={()=>setPricingSelected([])}>Зняти вибір</button>{[['quantity','Змінити кількість','inventory.adjust_quantity'],['price','Оновити ціну','parts.change_price'],['numbers','Призначити OEM / артикул','inventory.edit'],['category','Змінити категорію','inventory.edit']].filter(([, ,permission])=>can(permission)).map(([mode,label])=><button key={mode} disabled={!pricingSelected.length||mode==='category'&&!can('catalog.view')} onClick={()=>setSelectionEdit(mode)}>{label}</button>)}{can('inventory.archive')&&<button className="destructive" disabled={!pricingSelected.length||pricingSelected.length>100} onClick={()=>setStockBulk(true)}>Архівувати</button>}</div></details><div className={"part-preview-layout stock-v2-layout"+(previewPart?" has-preview":"")}><StockCategoryRail categories={categories} facets={current&&data&&'category_facets' in data?data.category_facets:undefined} category={category} subcategory={sub} canBrowse={can('catalog.view')} total={current?data?.total||0:0} onSelect={(cat,next)=>{setCategory(cat);setSub(next);setPage(0);setPreviewId('');setPricingSelected([]);}}/><section className="r115-inventory-table stock-compact-table stock-v2-main" aria-label="Таблиця складських запчастин"><InventoryTableHead dashboard/>{rows.map(p=><div className="stock-row-wrap" key={p.id}>{renderInventoryPart(p)}</div>)}{!waiting&&!error&&!rows.length&&<Empty title="Нічого не знайдено">Змініть фільтри або автомобіль.</Empty>}<footer className="stock-pagination"><label>На сторінці<select aria-label="Позицій на сторінці" value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(0);}}>{[25,50,100].map(n=><option key={n}>{n}</option>)}</select></label><span role="status">{current&&data?.total?`${page*pageSize+1}–${Math.min((page+1)*pageSize,data.total)} із ${data.total}`:'0 позицій'}</span><button disabled={!current||page===0} onClick={()=>setPage(n=>n-1)}>Попередня</button><button disabled={!current||(page+1)*pageSize>=(data?.total||0)} onClick={()=>setPage(n=>n+1)}>Наступна</button></footer></section>{previewPart?previewPanel:<aside className="stock-v2-empty" aria-label="Картка запчастини"><Boxes size={32}/><strong>Картка запчастини</strong><p>Виберіть деталь, щоб переглянути її дані та доступні дії.</p></aside>}</div></>}
+  {!quick&&<>
+   <PriceReferenceToolbar/>
+   {canSelect&&<details className="stock-quick-actions" open={quickActionsOpen} onToggle={e=>setQuickActionsOpen(e.currentTarget.open)}>
+    <summary>Швидкі дії · Вибрано: {pricingSelected.length}</summary>
+    <div>
+     <button type="button" disabled={!pricingSelected.length} onClick={()=>setPricingSelected([])}>Зняти вибір</button>
+     {[
+      ['quantity','Змінити кількість','inventory.adjust_quantity'], ['price','Оновити ціну','parts.change_price'],
+      ['numbers','Призначити OEM / артикул','inventory.edit'], ['category','Змінити категорію','inventory.edit'],
+     ].filter(([, ,permission])=>can(permission)).map(([mode,label])=>(
+      <button type="button" key={mode} disabled={!pricingSelected.length||mode==='category'&&!can('catalog.view')}
+        onClick={()=>setSelectionEdit(mode)}>{label}</button>
+     ))}
+     {can('inventory.archive')&&<button type="button" className="destructive"
+      disabled={!pricingSelected.length||pricingSelected.length>100} onClick={()=>setStockBulk(true)}>Архівувати</button>}
+    </div>
+   </details>}
+   <div className={"part-preview-layout inventory-card-layout"+(previewPart?" has-preview":"")}>
+    <section className="stock-compact-table inventory-card-main" aria-label="Таблиця складських запчастин">
+     <InventoryProductViews key={productViewKey} preferenceKey={productViewKey} rows={rows} vehicles={vehicles}
+      categories={categories} market={market} canReadMarket={can('catalog.view')} canEditPrice={can('parts.change_price')}
+      canSelect={canSelect} selected={pricingSelected} previewId={previewId} photoRevisions={photoRevisions}
+      readPhotos={readPhotos} onSelect={select} onOpen={openDetail} onPreview={selectPreview} onPrice={setPrice}
+      onSaved={updated} actions={part=>actions(part,true)}/>
+     {!waiting&&!error&&!rows.length&&<Empty title="Нічого не знайдено">Змініть фільтри або автомобіль.</Empty>}
+     <footer className="stock-pagination">
+      <label>На сторінці<select aria-label="Позицій на сторінці" value={pageSize}
+        onChange={e=>{setPageSize(Number(e.target.value));setPage(0);}}>{[25,50,100].map(n=><option key={n}>{n}</option>)}</select></label>
+      <span role="status">{current&&data?.total?`${page*pageSize+1}–${Math.min((page+1)*pageSize,data.total)} із ${data.total}`:'0 позицій'}</span>
+      <button type="button" disabled={!current||page===0} onClick={()=>setPage(n=>n-1)}>Попередня</button>
+      <button type="button" disabled={!current||(page+1)*pageSize>=(data?.total||0)} onClick={()=>setPage(n=>n+1)}>Наступна</button>
+     </footer>
+    </section>
+    {previewPart&&previewPanel}
+   </div>
+  </>}
 
   {quick&&<section className="ui4-results" aria-label="Результати пошуку">
    <p className="ui4-count" role="status">{!searchEnabled?'Введіть назву, OEM або артикул':waiting?'Пошук…':error?'Результати недоступні':`Знайдено ${data?.total||0} результатів`}</p>
@@ -196,7 +238,7 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
   {price&&<PriceDialog part={price} onClose={()=>setPrice(null)} onSaved={row=>{updated(row);setPrice(null);notify('Ціну збережено');}}/>}
   {action&&<OperationDialog action={action} onClose={()=>setAction(null)} onSaved={row=>{updated(row);setAction(null);notify('Операцію проведено');}}/>}
   {edit&&<Modal title={edit.id?'Картка запчастини':'Нова запчастина'} onClose={()=>setEdit(null)}><RecordForm fields={partFields(vehicles,categories).filter(f=>quick||f.key!=='location').filter(f=>!({unit_cost:'parts.view_cost',selling_price:'parts.change_price',currency:'parts.change_price',internal_notes:'parts.notes',condition:'parts.inspect',availability:'parts.inspect',location:'inventory.transfer',vehicle_id:'vehicles.view',category_id:'catalog.view',subcategory_id:'catalog.view'} as Record<string,string>)[f.key]||can(({unit_cost:'parts.view_cost',selling_price:'parts.change_price',currency:'parts.change_price',internal_notes:'parts.notes',condition:'parts.inspect',availability:'parts.inspect',location:'inventory.transfer',vehicle_id:'vehicles.view',category_id:'catalog.view',subcategory_id:'catalog.view'} as Record<string,string>)[f.key]))} initial={edit} onSave={async body=>{if(!quick&&edit.id)body.location=(await api('/parts/'+edit.id)).location||'';const row=await api('/parts'+(edit.id?'/'+edit.id:''),edit.id?'PUT':'POST',body);updated(row);setEdit(null);setDetail(row);notify('Картку збережено');}}/></Modal>}
-  {detail&&<Modal className="stock-part-dialog r1-part-dialog" title={detail.name} onClose={()=>setDetail(null)}><PartDetail part={detail} initialEdit={detailEdit} editVersion={detailEditVersion} onSaved={updated} onChanged={async()=>updated(await api('/parts/'+detail.id))} actions={<>{actions(detail)}{can('orders.create')&&can('orders.view')&&<button onClick={()=>{setDetail(null);setOrderPart({...detail,donor_snapshot:vehicles.find(v=>v.id===detail.vehicle_id)});}}>Оформити замовлення</button>}</>}/></Modal>}
+  {detail&&<Modal className="stock-part-dialog r1-part-dialog" title={detail.name} onClose={()=>setDetail(null)}><PartDetail part={detail} initialEdit={detailEdit} editVersion={detailEditVersion} onSaved={updated} onPhotoSaved={()=>photoSaved(detail.id)} onChanged={async()=>updated(await api('/parts/'+detail.id))} actions={<>{actions(detail)}{can('orders.create')&&can('orders.view')&&<button onClick={()=>{setDetail(null);setOrderPart({...detail,donor_snapshot:vehicles.find(v=>v.id===detail.vehicle_id)});}}>Оформити замовлення</button>}</>}/></Modal>}
   {history&&<Modal title={`Історія: ${history.name}`} onClose={()=>setHistory(null)}><StockHistory partId={history.id}/></Modal>}
   {archive&&<Confirm destructive title="Архівувати запчастину?" text="Архівування — не продаж. Історія й залишки зберігаються; позиція буде доступна в архіві." onClose={()=>setArchive(null)} onConfirm={async()=>{await api('/archive/parts/'+archive.id,'POST');if(detail?.id===archive.id)setDetail(null);setArchive(null);window.dispatchEvent(new Event('warehouse:inventory-changed'));}}/>}
  </>;

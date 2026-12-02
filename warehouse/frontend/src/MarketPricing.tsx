@@ -6,9 +6,29 @@ import './pricing.css';
 export const pricesChanged=()=>{window.dispatchEvent(new Event('warehouse:prices-changed'));window.dispatchEvent(new Event('warehouse:inventory-changed'));};
 export function useMarketPrices(ids:string[]){
  const can=useCan(),key=[...new Set(ids)].sort().join(','),[rows,setRows]=useState<Record<string,Row>>({}),[error,setError]=useState(''),[generation,setGeneration]=useState(0);
+ const enabled=storedPriceReferenceEnabled&&can('catalog.view')&&!!key;
+ const requestKey=JSON.stringify([key,generation]);
+ const [resolved,setResolved]=useState('');
  useEffect(()=>{const refresh=()=>setGeneration(n=>n+1);window.addEventListener('warehouse:prices-changed',refresh);return()=>window.removeEventListener('warehouse:prices-changed',refresh);},[]);
- useEffect(()=>{let active=true;setError('');setRows({});if(!storedPriceReferenceEnabled||!key||!can('catalog.view')){setRows({});return;}const timer=setTimeout(async()=>{try{const found:Record<string,Row>={};const all=key.split(',');for(let i=0;i<all.length;i+=200){const r=await api('/pricing/guidance','POST',{ids:all.slice(i,i+200)});if(!active)return;for(const row of r.items)found[row.part_id]=row;}if(active)setRows(found);}catch(e){if(active){setRows({});setError((e as Error).message);}}},100);return()=>{active=false;clearTimeout(timer);};},[key,generation,can('catalog.view')]);
- return {rows,error,refresh:()=>setGeneration(n=>n+1)};
+ useEffect(()=>{
+  let active=true;setError('');setRows({});
+  if(!enabled){setResolved('');return;}
+  const timer=setTimeout(async()=>{
+   try{
+    const found:Record<string,Row>={};const all=key.split(',');
+    for(let i=0;i<all.length;i+=200){
+     const r=await api('/pricing/guidance','POST',{ids:all.slice(i,i+200)});
+     if(!active)return;
+     for(const row of r.items)found[row.part_id]=row;
+    }
+    if(active)setRows(found);
+   }catch(e){if(active){setRows({});setError((e as Error).message);}}
+   finally{if(active)setResolved(requestKey);}
+  },100);
+  return()=>{active=false;clearTimeout(timer);};
+ },[key,requestKey,enabled]);
+ const loading=enabled&&resolved!==requestKey;
+ return {rows:loading?{}:rows,error:loading?'':error,loading,refresh:()=>setGeneration(n=>n+1)};
 }
 export function SellerPriceEditor({part,initialOpen=false,compact=false,onSaved,deferRefresh=false}:{part:Row;initialOpen?:boolean;compact?:boolean;onSaved?:(row:Row)=>void;deferRefresh?:boolean}){
  const can=useCan(),identity=useContext(TeamIdentity),scope=JSON.stringify([identity?.id,identity?.workspace_account_id||identity?.id,part.id]),storage='warehouse.seller-price.1:'+scope;
