@@ -2,7 +2,7 @@
 
 Base: `1e38e0e48397111dfdbced9540a54784b9b6350b` (PR #605). Production, stock data, prices, Codex design: untouched. Nothing deployed.
 
-Commits on `fix/master-catalogue-stabilization` (after the base): `75ef636` curated catalogue data and loader, `d8f6be0` vocabulary registration, `6bb0756` synonyms restored to base, `fe00dc3` engine, `cc704fd` tests, `12b094e` + `dbcde48` control-vehicle fixtures. Every pushed file was compared byte-for-byte with the verified local copy.
+Commits on `fix/master-catalogue-stabilization` (after the base): `75ef636` curated catalogue data and loader, `d8f6be0` vocabulary registration, `6bb0756` synonyms restored to base, `fe00dc3` engine, `cc704fd` tests, `12b094e` + `dbcde48` control-vehicle fixtures. Every pushed code/data file was compared byte-for-byte with the verified local copy.
 
 ## Architecture (no second catalogue)
 
@@ -37,7 +37,7 @@ CLI: `python -m app.services.data_engine INPUTS.json OUT_DIR` → `catalogue.jso
 
 450 source types (Plan.parts 445, Oracle 113, shared 108, only Plan.parts 337, only Oracle 5) → 412 included (405 primary + 7 duplicates), 38 excluded (accessory 14, fluids 13, tools 7, services 2, incompatible with vehicle 2), 0 unresolved; 12 categories, 56 subcategories, 405 constructive types, 405 placements (none stated in names), 0 new types.
 
-OEM: 372 distinct source strings → 301 distinct normalised codes. Types with OEM 77 (confirmed 70), without 334. Statuses: `source_linked` 272, `cross_type_conflict` 61, `needs_review` 1 (`FBOE7`). Quantity marks 5, suffixes 10, zero padding 1, merged spellings 65. No source id and no source OEM string is lost (`no_loss_proof.json`).
+OEM: 372 distinct source strings → 301 distinct normalised codes (334 type-code links). Types with OEM 77 (confirmed 70), without OEM 328. Statuses: `source_linked` 272, `cross_type_conflict` 61, `needs_review` 1 (`FBOE7`). Quantity marks 5, suffixes 10, zero padding 1, merged spellings 65. No source id and no source OEM string is lost (`no_loss_proof.json`).
 
 Applicability: 301 "Лише Plan.parts, потребує підтвердження", 99 "Підтверджено Oracle і Plan.parts", 5 "Підтверджено Oracle".
 
@@ -50,7 +50,7 @@ Applicability: 301 "Лише Plan.parts, потребує підтверджен
 * Aleto OEM enrichment is implemented and tested but not run: it needs an owner-run read-only extraction of verified mappings.
 * Plan.parts-only types (301) stay "потребує підтвердження" until Oracle or Aleto confirms.
 * No Plan.parts category data for BMW/Toyota/Renault/DAF was available; the engine has no make-specific rules (tested) and was also run on the 632-type heavy-vehicle fixture (576 primary types, no unresolved, no loss).
-* 61 OEM codes sit on more than one function (e.g. wheel bolt ids 657/2070, valve stem ring/set, sensor group 31355973/31405340/31432308); they are flagged `cross_type_conflict` and never copied between types. Source names of ids 657 ("Wheel Stud" / "Болт крепления колеса") and 2070 ("Wheel Bolt") are an open owner decision.
+* 28 distinct OEM codes (61 links) sit on more than one function (e.g. wheel bolt ids 657/2070, valve stem ring/set, sensor group 31355973/31405340/31432308); they are flagged `cross_type_conflict` and never copied between types. Source names of ids 657 ("Wheel Stud" / "Болт крепления колеса") and 2070 ("Wheel Bolt") are an open owner decision.
 * The 12 CarPot categories / 61 subcategories are used as-is; 11 reviewed Oracle subcategories are finer.
 
 ## Rollback
