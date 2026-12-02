@@ -132,10 +132,21 @@ def classify(source,aliases=()):
         return dict(quality='verified_owner',type_id=chosen['type_id'],installation=installation,features={**parsed['features'],'owner_reviewed_descriptor':parsed['phrase']},evidence=evidence)
     if not parsed['phrase']:return dict(quality='unprocessed',reason='No functional name',evidence=evidence)
     lexical=LEX.get(parsed['phrase'],[])
+    match_basis='exact_phrase'
+    if not lexical:
+        # Same words in another order, plus brand/part-number noise: still the same function.
+        lexical=TOKEN_INDEX.get(token_key(parsed['phrase']),[]);match_basis='token_set'
     category=CATEGORY_ALIASES.get(source.get('category',''),source.get('category',''))
     rules=[r for r in lexical if norm(category) in {norm(c) for c in r['categories']} and
         (not r.get('subcategories') or norm(source.get('subcategory','')) in {norm(x) for x in r['subcategories']} or
          (r['name']=='Паливна форсунка' and parsed['features'].get('fuel_labels')))]
+    if (not rules and lexical and len({r['type_id'] for r in lexical})==1 and all(r['name']!='Паливна форсунка' for r in lexical)
+            and (norm(category) not in CATEGORY_UNIVERSE or norm(category) in {norm(c) for r in lexical for c in r['categories']}
+                 or any(norm(r.get('category'))in FAMILY.get(norm(category),()) or norm(r.get('subcategory'))in FAMILY.get(norm(category),()) for r in lexical))):
+        # A taxonomy the rules do not know (stock sections, market groups) or a subcategory spelled
+        # differently cannot contradict the function. A known category that disagrees still goes to review.
+        rules=[lexical[0]];match_basis+='_relaxed_context'
+    if rules and match_basis!='exact_phrase':evidence['match_basis']=match_basis
     if len(rules)!=1:return dict(quality='review' if lexical else 'unprocessed',reason='Function/context disagreement' if lexical and not rules else 'No unique exact functional rule',evidence=evidence)
     rule=rules[0]
     position=parsed['position']
@@ -182,5 +193,45 @@ for rule in UNIVERSAL['types']:
         # Only a complete Ukrainian technical name in its explicit category context.
         LEX.setdefault(surface({'title':rule['name']})['phrase'],[]).append({**rule,'aliases':[rule['name']],'categories':[rule['category']],'subcategories':[rule['subcategory']],'type_id':record['id']})
 
+# Extra UA/RU function names for common parts. Types stay functions only; no new catalogue.
+SYNONYMS=json.loads((DATA/'canonical_synonyms_v1.json').read_text())
+
+def _register(record,rule,aliases):
+    for alias in aliases:
+        phrase=surface({'title':alias})['phrase']
+        if phrase and not any(r['type_id']==record['id'] for r in LEX.get(phrase,[])):
+            LEX.setdefault(phrase,[]).append({**rule,'aliases':list(aliases),'type_id':record['id']})
+
+for rule in SYNONYMS['types']:
+    record=type_record(rule['name'],rule['category'],rule['subcategory'],{'source':SYNONYMS['version'],'evidence':SYNONYMS['provenance']})
+    TYPES.setdefault(record['id'],record)
+    _register(record,{k:v for k,v in rule.items() if k!='aliases'},[rule['name'],*rule['aliases']])
+
+for item in SYNONYMS['synonyms']:
+    targets=[tid for tid,t in TYPES.items() if t['name']==item['type'] and (item.get('category') is None or t['category']==item['category'])]
+    if len(targets)!=1:continue
+    base=next((r for rules in LEX.values() for r in rules if r['type_id']==targets[0]),None)
+    if base:_register(TYPES[targets[0]],{k:v for k,v in base.items() if k not in ('aliases','type_id')},item['aliases'])
+
+CATEGORY_UNIVERSE={norm(c) for rules in LEX.values() for r in rules for c in r['categories']}
+ALIAS_VOCAB={token for phrase in LEX for token in phrase.split()}
+
+FAMILY={norm(section):{norm(x) for x in groups} for section,groups in SYNONYMS['category_families'].items()}
+
+def _noise(token):
+    # Latin brands/models, letter+digit codes and long part numbers carry no function. Short plain
+    # numbers are kept, so an unexplained figure still blocks an automatic type.
+    return bool(re.fullmatch(r'[a-z]+',token) or re.fullmatch(r'\d{5,}',token) or (re.search(r'\d',token) and re.search(r'[^\W\d_]',token)))
+
+def token_key(phrase):
+    return frozenset(t for t in phrase.split() if t in ALIAS_VOCAB or not _noise(t))
+
+TOKEN_INDEX={}
+for _phrase,_rules in LEX.items():
+    _key=frozenset(_phrase.split())
+    if not _key:continue
+    for _rule in _rules:
+        if not any(r['type_id']==_rule['type_id'] for r in TOKEN_INDEX.setdefault(_key,[])):TOKEN_INDEX[_key].append(_rule)
+
 from hashlib import sha256
-RULE_FINGERPRINT=digest([RULES,UNIVERSAL,sha256(Path(__file__).read_bytes()).hexdigest(),sha256((Path(__file__).parent/'canonical_terms.py').read_bytes()).hexdigest(),unicodedata.unidata_version])
+RULE_FINGERPRINT=digest([RULES,UNIVERSAL,SYNONYMS,'token-index.v1',sha256(Path(__file__).read_bytes()).hexdigest(),sha256((Path(__file__).parent/'canonical_terms.py').read_bytes()).hexdigest(),unicodedata.unidata_version])
