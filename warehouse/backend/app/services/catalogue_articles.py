@@ -72,6 +72,10 @@ def backfill_vehicle(engine, account_id, vehicle_id):
         parts = {p.id: p for p in db.scalars(select(Part).where(
             Part.vehicle_id == vehicle_id, Part.account_id == account_id, Part.archived.is_(False)).with_for_update())}
         filled = sum(int(fill_article(db, vehicle, row, parts[row.part_id])) for row in rows if row.part_id in parts)
+        from app.services.catalogue_categories import refile_vehicle
+        moved = refile_vehicle(db, vehicle)
+        if moved:
+            log.info('Catalogue categories refiled vehicle=%s cards=%d', vehicle_id, moved)
         db.commit()
         return filled
 
