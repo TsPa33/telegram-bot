@@ -114,7 +114,10 @@ def context(db,parts,account):
             and str(ref['legacy_ref'].get('source','')).startswith('local.')
             and tid==sid('local-scoped-type',ref['legacy_ref']['source'][6:],ref['legacy_ref'].get('catalog_key'))
             for ref in refs))
-        if not tid or local_synthetic:
+        # Master and local rows carry identifiers of their own namespace. The function is resolved
+        # through the same classifier as market offers, so all sources meet in one canonical type.
+        master_namespace=any(ref.get('kind')=='master_construction' for ref in refs)
+        if not tid or local_synthetic or master_namespace:
             classified=classify(dict(title=p.name,category=categories.get(p.category_id,''),subcategory=categories.get(p.subcategory_id,''),manufacturer=values.get('manufacturer',''),model=values.get('model',''),position=d.position if d else ''))
             if classified.get('type_id') and classified.get('quality') in ('verified_rule','verified_owner'):
                 tid=classified['type_id']
