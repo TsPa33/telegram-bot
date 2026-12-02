@@ -26,9 +26,9 @@ Producer: `warehouse/backend/app/services/data_engine.py` (`contract`, engine `c
 | `name_uk`, `category`, `subcategory` | string | display as is |
 | `kind` | string | `part` or `kit` |
 | `source_category` | string | category name of the source, for reference only |
-| `source_ids` | **one integer** | primary Plan.parts `pt_id` = Oracle PRD (the name is plural for historical reasons) |
+| `source_ids` | **one integer or null** | primary Plan.parts `pt_id` = Oracle PRD (the name is plural for historical reasons); null when the Master type has no such id. Use `canonical_type_id` as the key |
 | `merged_source_ids` | integer[] | further source ids of the same function |
-| `sources` | string[] | `oracle`, `plan.parts` |
+| `sources` | string[] | `oracle`, `plan.parts`; `["aleto"]` alone = a Master type seen only on the market of this generation |
 | `placement` | `{side, position, mount[], status}` | only what the source name says; part of the row key |
 | `positions[]` | see below | physical places to offer in the UI; empty = not known, let the user choose |
 | `quantity` | integer or null | number of places; null = not proven, never replace it with 1 |
@@ -42,9 +42,11 @@ The unique key of a row is `canonical_type_id` + `placement.side` + `placement.p
 
 **`positions[]`**: `position` (`front`/`rear`/`unknown`), `side` (`left`/`right`/`unknown`), `mount[]` (`upper`/`lower`/`inner`/`outer`), `unit` (integer or null), `label_uk`, `evidence[]` (`source_name`, `master_construction`, `market_title`), `oem[]` (codes whose offers state this place).
 
+**A code in `positions[].oem` carries no confirmation.** It only says where a market offer places the part. Look up its `status` in `types[].oem[]` and treat it by that status; `validate_contract` guarantees that the entry exists. Never store it as a confirmed OEM of the place.
+
 **`applicability_detail`** holds two independent answers:
 
-* `modification.status`: `confirmed` (Oracle and Plan.parts), `confirmed_single_source` (Oracle), `linked_with_market_evidence` and `linked_single_source` (Plan.parts K-Type only), `needs_vehicle_attribute`, `unknown`.
+* `modification.status`: `confirmed` (Oracle and Plan.parts), `confirmed_single_source` (Oracle), `linked_with_market_evidence` and `linked_single_source` (Plan.parts K-Type only), `needs_vehicle_attribute`, `unknown` (nothing links the type to the modification; always so for `sources: ["aleto"]`).
 * `vin_configuration.status` is always `not_verified`; `depends_on_equipment` is `true`, `false` or `null` (not assessed), with `reasons[]`. A VIN decision belongs to Warehouse.
 * `blocks_receiving` is always `false`.
 

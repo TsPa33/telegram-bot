@@ -42,6 +42,7 @@ SOURCE_LABEL = {("oracle", "plan.parts"): "Підтверджено Oracle і Pl
 # Plan.parts answers `categories?ktype=`, so a type in that answer is linked to the modification itself. What stays
 # open is the equipment of one VIN, and that is a separate question for every type, whatever its source.
 KTYPE_LABEL = "Прив’язано до K-Type у Plan.parts"
+MARKET_LABEL = "Лише ринок цього покоління, потребує підтвердження"
 KTYPE_MARKET_LABEL = "Прив’язано до K-Type у Plan.parts, деталь цього покоління є на ринку"
 
 # A vehicle attribute that a source type clearly presupposes. Unknown vehicle attribute -> unconfirmed,
@@ -52,6 +53,8 @@ REQUIRES = (
     ("drive", "awd", re.compile(r"transfer case|multi-plate clutch|all-wheel", re.I)),
     ("transmission", "manual", re.compile(r"manual transmission", re.I)),
     ("mixture", "carburettor", re.compile(r"carburett?or", re.I)),
+    ("brakes", "drum", re.compile(r"^brake shoe set$", re.I)),
+    ("steering", "hydraulic", re.compile(r"^hydraulic pump, steering|servo pump", re.I)),
 )
 # Same words in another system (air conditioning, parking heater) do not presuppose the attribute.
 REQUIRES_EXCEPT = re.compile(r"expansion valve|parking heater|auxiliary heater|preheat", re.I)
@@ -126,7 +129,7 @@ def collect_oem(raw_codes, source, level, source_id):
         if not n["code"] or "empty" in n["flags"]:
             continue
         e = entries.setdefault(n["code"], dict(code=n["code"], raw=[], qty=[], suffixes=[], source=source, level=level,
-                                               source_ids=[source_id], flags=[]))
+                                               source_ids=[source_id] if source_id else [], flags=[]))
         for key, value in (("raw", n["raw"]), ("qty", n["qty"]), ("suffixes", n["suffix"])):
             if value and value not in e[key]:
                 e[key].append(value)
@@ -254,14 +257,15 @@ def aleto_oem(items, source_id):
 def applicability(row, profile, market):
     """Two separate answers: is the type linked to the modification, and what is known about one VIN's equipment."""
     ktype = (profile or {}).get("ktype")
-    evidence = [{"oracle": "oracle_modification", "plan.parts": "plan_parts_ktype" if ktype else "plan_parts_type"}[s] for s in row["sources"]]
+    names = {"oracle": "oracle_modification", "plan.parts": "plan_parts_ktype" if ktype else "plan_parts_type"}
+    evidence = [names[s] for s in row["sources"] if s in names]
     if market:
         evidence.append("market_generation")
     if row["attribute_conflicts"]:
         modification = "needs_vehicle_attribute"
     elif "oracle" in row["sources"]:
         modification = "confirmed" if len(row["sources"]) > 1 else "confirmed_single_source"
-    elif not ktype:
+    elif not ktype or "plan.parts" not in row["sources"]:
         modification = "unknown"
     else:
         modification = "linked_with_market_evidence" if market else "linked_single_source"
@@ -367,7 +371,15 @@ def triage(entry, profile=None):
                             oem=oem, oem_raw_count=len((oracle or {}).get("oem", [])))
 
 
-def build_catalogue(plan_parts_rows, oracle_rows, aleto_rows=(), profile=None):
+def market_row(item):
+    """An existing Master type proven only by market offers. Nothing links it to the modification, so it stays unverified."""
+    return dict(source_id=item["source_id"], sources=["aleto"], name_en="", name_uk=item["name_uk"], section=item["section"],
+                subcategory=item["subcategory"], kind="part", source_category="", source_oem_raw=[],
+                canonical_type_id=item["canonical_type_id"], identity="market_addition", side="unknown", position="unknown", mount=[],
+                placement_status="not_specified", applicability=MARKET_LABEL, unverified=True, attribute_conflicts=[], oem=[], oem_raw_count=0)
+
+
+def build_catalogue(plan_parts_rows, oracle_rows, aleto_rows=(), profile=None, additions=()):
     plan = plan_parts_adapter(plan_parts_rows)
     oracle = oracle_adapter(oracle_rows) if oracle_rows is not None else oracle_navigation_adapter()
     merged = merge_sources(plan, oracle)
@@ -392,6 +404,14 @@ def build_catalogue(plan_parts_rows, oracle_rows, aleto_rows=(), profile=None):
             target["merged_source_ids"] = sorted({*target.get("merged_source_ids", []), r["source_id"]})
             target["oem_raw_count"] += r["oem_raw_count"]
     before = {r["source_id"]: len(r["oem"]) for r in primary.values()}
+    present = {r["canonical_type_id"] for r in included}
+    for item in additions:
+        if item["canonical_type_id"] in present or item["source_id"] in merged:
+            raise ValueError("addition repeats a catalogue type: " + item["name_uk"])
+        present.add(item["canonical_type_id"])
+        row = market_row(item)
+        included.append(row)
+        primary[item["canonical_type_id"]] = row
     # Aleto: OEM evidence only, attached to the exact canonical type, never across types.
     by_type = defaultdict(list)
     for item in aleto_adapter(aleto_rows):
@@ -453,7 +473,7 @@ def verify_no_loss(plan_parts_rows, oracle_rows, catalogue, aleto_rows=()):
     plan = plan_parts_adapter(plan_parts_rows)
     oracle = oracle_adapter(oracle_rows) if oracle_rows is not None else oracle_navigation_adapter()
     src_ids = {i["id"] for i in [*plan, *oracle]}
-    placed = Counter(r["source_id"] for b in ("included", "excluded", "unresolved") for r in catalogue[b])
+    placed = Counter(r["source_id"] for b in ("included", "excluded", "unresolved") for r in catalogue[b] if r["sources"] != ["aleto"])
     kept = {x for r in catalogue["included"] if "duplicate_of" not in r for e in r["oem"] for x in e["raw"]}
     kept |= {x for b in ("excluded", "unresolved") for r in catalogue[b] for x in r.get("source_oem_raw", [])}
     kept |= {x for r in catalogue["included"] if "duplicate_of" in r for x in r.get("source_oem_raw", [])}
@@ -479,6 +499,7 @@ def stats(merged, included, excluded, unresolved):
         categories=len({r["section"] for r in primary}), subcategories=len({(r["section"], r["subcategory"]) for r in primary}),
         canonical_types=len({r["canonical_type_id"] for r in primary}),
         placements=len({(r["canonical_type_id"], r["side"], r["position"], tuple(r["mount"])) for r in primary}),
+        market_additions=sum(1 for r in primary if r["identity"] == "market_addition"),
         new_types=sum(1 for r in primary if r["identity"] == "new_type"),
         positions=dict(
             physical_positions=sum(len(r["positions"]) for r in primary),
@@ -542,6 +563,8 @@ def validate_contract(payload):
                        or not p.get("evidence") for p in places)
                 or len({(p["position"], p["side"], tuple(p["mount"]), p["unit"]) for p in places}) != len(places)):
             errors.append(f"invalid positions on {t.get('canonical_type_id')}")
+        elif {c for p in places for c in p["oem"]} - {o.get("code") for o in t.get("oem", [])}:
+            errors.append(f"position OEM without a status on {t.get('canonical_type_id')}")
         if t.get("applicability_detail", {}).get("blocks_receiving") is not False:
             errors.append(f"invalid applicability on {t.get('canonical_type_id')}")
         for o in t.get("oem", []):
@@ -553,6 +576,17 @@ def validate_contract(payload):
     return errors
 
 
+SOURCE_ORDER = ("oracle", "plan.parts", "aleto")
+
+
+def sort_key(r):
+    return r["section"], r["subcategory"], r["name_uk"], r["source_id"] or 0, r["canonical_type_id"]
+
+
+def marked(entry):
+    return entry["code"] + {"source_linked": "", "generation_candidate": "?"}.get(entry["status"], "*")
+
+
 def to_csv(catalogue):
     """OEM marks: none = linked to the modification, "?" = generation candidate, "*" = conflict or needs review."""
     out = io.StringIO()
@@ -561,10 +595,11 @@ def to_csv(catalogue):
                 "ID джерела", "Канонічний тип", "Кількість місць", "Залежить від комплектації", "Комплектація VIN"])
     equipment = {True: "так", False: "ні", None: "не оцінено"}
     for r in sorted((r for r in catalogue["included"] if "duplicate_of" not in r),
-                    key=lambda r: (r["section"], r["subcategory"], r["name_uk"], r["source_id"])):
+                    key=sort_key):
         place = "; ".join(p["label_uk"] for p in r["positions"]) or "не визначено"
-        w.writerow([r["section"], r["subcategory"], r["name_uk"], place, "; ".join(o["code"] + {"source_linked": "", "generation_candidate": "?"}.get(o["status"], "*") for o in r["oem"]),
-                    "+".join([*r["sources"], *(["aleto"] if r["market_offers"] else [])]), r["applicability"], r["source_id"], r["canonical_type_id"],
+        w.writerow([r["section"], r["subcategory"], r["name_uk"], place, "; ".join(map(marked, r["oem"])),
+                    "+".join(sorted({*r["sources"], *(["aleto"] if r["market_offers"] else [])}, key=SOURCE_ORDER.index)), r["applicability"],
+                    r["source_id"] or "", r["canonical_type_id"],
                     r["quantity"] if r["quantity"] is not None else "не визначено",
                     equipment[r["applicability_detail"]["vin_configuration"]["depends_on_equipment"]], "не перевірено"])
     return out.getvalue()
@@ -576,10 +611,11 @@ def positions_csv(catalogue):
     w = csv.writer(out, lineterminator="\n")
     w.writerow(["ID джерела", "Категорія", "Підкатегорія", "Запчастина", "Місце", "Вісь", "Сторона", "Рівень", "Докази місця", "OEM цього місця",
                 "Бракує даних"])
-    for r in sorted((r for r in catalogue["included"] if "duplicate_of" not in r), key=lambda r: (r["section"], r["subcategory"], r["name_uk"], r["source_id"])):
-        head = [r["source_id"], r["section"], r["subcategory"], r["name_uk"]]
+    for r in sorted((r for r in catalogue["included"] if "duplicate_of" not in r), key=sort_key):
+        codes = {e["code"]: marked(e) for e in r["oem"]}
+        head = [r["source_id"] or "", r["section"], r["subcategory"], r["name_uk"]]
         for p in r["positions"]:
-            w.writerow([*head, p["label_uk"], p["position"], p["side"], "+".join(p["mount"]), "+".join(p["evidence"]), "; ".join(p["oem"]), ", ".join(r["position_missing"])])
+            w.writerow([*head, p["label_uk"], p["position"], p["side"], "+".join(p["mount"]), "+".join(p["evidence"]), "; ".join(codes[c] for c in p["oem"]), ", ".join(r["position_missing"])])
         if not r["positions"]:
             w.writerow([*head, "не визначено", "unknown", "unknown", "", "", "", ", ".join(r["position_missing"])])
     return out.getvalue()
@@ -591,7 +627,7 @@ def oem_csv(catalogue):
     w = csv.writer(out, lineterminator="\n")
     w.writerow(["ID джерела", "Запчастина", "OEM (нормалізований)", "Оригінальні значення джерела", "Кількість (з позначки)",
                 "Суфікс", "Джерело", "Статус", "Конфлікт з типами", "Прапорці", "Також із", "Рівень застосовності"])
-    for r in sorted((r for r in catalogue["included"] if "duplicate_of" not in r), key=lambda r: r["source_id"]):
+    for r in sorted((r for r in catalogue["included"] if "duplicate_of" not in r), key=lambda r: (r["source_id"] is None, r["source_id"] or 0, r["name_uk"])):
         for e in r["oem"]:
             w.writerow([r["source_id"], r["name_uk"], e["code"], " | ".join(e["raw"]), ",".join(map(str, e["qty"])),
                         ",".join(e["suffixes"]), e["source"], e["status"], ",".join(e.get("conflicts_with_types", [])),
@@ -614,7 +650,7 @@ def excluded_csv(catalogue):
 
 def types_by_source_id(catalogue):
     """Every included source id (duplicates too) -> its canonical type."""
-    return {r["source_id"]: r["canonical_type_id"] for r in catalogue["included"]}
+    return {r["source_id"]: r["canonical_type_id"] for r in catalogue["included"] if r["source_id"]}
 
 
 def _write_json(path, value):
@@ -635,14 +671,18 @@ def main(argv=None):
     out = Path(args[1])
     out.mkdir(parents=True, exist_ok=True)
     profile, aleto, market = data.get("profile"), data.get("aleto") or (), data.get("aleto_offers")
+    additions = ()
     if market:
         base = build_catalogue(data.get("plan_parts"), data.get("oracle"), (), profile)
+        names = dict(manufacturer=market["manufacturer"], model=market["model"])
+        additions, outside = aleto_evidence.select_additions(market["offers"], types_by_source_id(base), profile or {}, **names)
+        wider = build_catalogue(data.get("plan_parts"), data.get("oracle"), (), profile, additions)
         aleto, decisions = aleto_evidence.collect(market["offers"], types_by_source_id(base), profile or {},
-                                                  rows=[r for r in base["included"] if "duplicate_of" not in r],
-                                                  manufacturer=market["manufacturer"], model=market["model"])
+                                                  rows=[r for r in wider["included"] if "duplicate_of" not in r], **names)
+        _write_json(out / "aleto_outside_types.json", outside)
         aleto_evidence.write_decisions(out / "aleto_decisions.json", decisions)
         _write_json(out / "stats_before_aleto.json", base["stats"])
-    cat = build_catalogue(data.get("plan_parts"), data.get("oracle"), aleto, profile)
+    cat = build_catalogue(data.get("plan_parts"), data.get("oracle"), aleto, profile, additions)
     payload = contract(cat)
     problems = validate_contract(payload)
     if problems:

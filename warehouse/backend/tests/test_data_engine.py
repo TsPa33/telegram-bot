@@ -370,7 +370,7 @@ def test_modification_and_vin_equipment_are_separate_and_missing_oem_never_block
     for r in rows.values():
         detail = r["applicability_detail"]
         assert detail["vin_configuration"]["status"] == "not_verified" and detail["blocks_receiving"] is False
-    assert [r["source_id"] for r in plan_only if r["attribute_conflicts"]] == [205, 249, 3990, 4401]
+    assert [r["source_id"] for r in plan_only if r["attribute_conflicts"]] == [12, 70, 205, 249, 3990, 4401, 8313]
     assert rows[188]["applicability_detail"]["vin_configuration"]["reasons"] == ["equipment:suspension_type"]
     assert any(not r["oem"] for r in plan_only)
 
@@ -384,3 +384,78 @@ def test_command_line_run_is_utf8_whatever_the_system_encoding(tmp_path):
     assert run.returncode == 0, run.stderr.decode("utf-8", "replace")
     payload = json.loads((tmp_path / "out" / "catalogue.json").read_text(encoding="utf-8"))
     assert de.validate_contract(payload) == [] and any(t["name_uk"] == "Колісна шпилька" for t in payload["types"])
+
+
+# ---------------------------------------------------------------- functions the sources do not list (bounded package)
+
+CONTROL_VEHICLE = dict(XC90, year=2016, transmission="automatic", mixture="direct_injection", brakes="disc", steering="electric")
+
+
+@pytest.fixture(scope="module")
+def widened(enriched):
+    names = dict(manufacturer="Volvo", model="XC90")
+    base = de.build_catalogue(CONTROL, ORACLE, (), CONTROL_VEHICLE)
+    additions, report = aleto_evidence.select_additions(enriched[1], de.types_by_source_id(base), CONTROL_VEHICLE, **names)
+    wider = de.build_catalogue(CONTROL, ORACLE, (), CONTROL_VEHICLE, additions)
+    rows, decisions = aleto_evidence.collect(enriched[1], de.types_by_source_id(base), CONTROL_VEHICLE, **names,
+                                             rows=[r for r in wider["included"] if "duplicate_of" not in r])
+    return base, additions, report, rows, decisions, de.build_catalogue(CONTROL, ORACLE, rows, CONTROL_VEHICLE, additions)
+
+
+def test_parts_that_contradict_the_control_vehicle_are_excluded_only_with_a_proven_attribute():
+    incompatible = lambda cat: {r["source_id"] for r in cat["excluded"] if r["reason"] == "incompatible_with_vehicle"}
+    extra = incompatible(de.build_catalogue(CONTROL, ORACLE, (), CONTROL_VEHICLE)) - incompatible(de.build_catalogue(CONTROL, ORACLE, (), PROFILE))
+    assert extra == {12, 70, 205, 249, 3990, 4401, 8313}
+
+
+def test_outside_types_join_only_as_existing_unverified_master_types(widened):
+    base, additions, report, rows, _, cat = widened
+    assert len(additions) >= 20 and all(a["canonical_type_id"] in TYPES for a in additions)
+    present = {r["canonical_type_id"] for r in base["included"]}
+    assert not present & {a["canonical_type_id"] for a in additions}
+    primary = [r for r in cat["included"] if "duplicate_of" not in r]
+    assert len({r["canonical_type_id"] for r in primary}) == len(primary)
+    names = [r["name_uk"] for r in primary]
+    assert len(set(names)) == len(names)
+    for r in primary:
+        if r["sources"] == ["aleto"]:
+            assert r["unverified"] and r["applicability_detail"]["modification"]["status"] == "unknown"
+            assert r["oem"] and all(e["status"] != "source_linked" and e["fitment"] == "generation" for e in r["oem"])
+    by_decision = {x["name_uk"]: x["decision"] for x in report}
+    assert by_decision["Скло дверей"] == by_decision["Накладка бампера"] == "same_as" and by_decision["Підкермовий перемикач"] == "hold"
+    assert all(x["proving_offers"] >= aleto_evidence.MIN_OFFERS for x in report if x["decision"] == "add")
+    assert "not reviewed" not in {x["note"] for x in report}
+    assert de.verify_no_loss(CONTROL, ORACLE, cat, rows)["ok"] and de.validate_contract(de.contract(cat)) == []
+    with pytest.raises(ValueError):
+        de.build_catalogue(CONTROL, ORACLE, (), CONTROL_VEHICLE, [*additions, additions[0]])
+
+
+def test_outside_type_needs_independent_offers_for_this_vehicle(widened):
+    known = de.types_by_source_id(widened[0])
+
+    def decide(*titles, **extra):
+        offers = [dict(offer(t, **extra), article=str(i), paths=[("Підвіска", "Стабілізатор")]) for i, t in enumerate(titles)]
+        return [r["decision"] for r in aleto_evidence.select_additions(offers, known, CONTROL_VEHICLE, manufacturer="Volvo", model="XC90")[1]]
+
+    good = "Стабілізатор передній Volvo XC90 16-26"
+    assert decide(good, good) == ["add"]
+    assert decide(good) == ["insufficient_evidence"]
+    for other in ("Стабілізатор передній Volvo XC90 19-26", "Стабілізатор передній Volvo XC60 16-26", "Стабілізатор передній Volvo XC90 16-26 T8"):
+        assert decide(good, other) == ["insufficient_evidence"]
+    assert decide(good, good, condition="Новий аналог") == decide(good, good, oem="") == ["insufficient_evidence"]
+
+
+def test_position_oem_is_never_readable_as_confirmed_without_its_status(widened):
+    cat = widened[5]
+    payload = deepcopy(de.contract(cat))
+    for t in payload["types"]:
+        status = {e["code"]: e for e in t["oem"]}
+        for p in t["positions"]:
+            assert all(status[c]["status"] != "source_linked" or status[c]["fitment"] == "modification" for c in p["oem"])
+    for row in list(csv.reader(io.StringIO(de.positions_csv(cat))))[1:]:
+        for code in filter(None, row[9].split("; ")):
+            r = next(r for r in cat["included"] if r["name_uk"] == row[3] and "duplicate_of" not in r)
+            entry = next(e for e in r["oem"] if e["code"] == code.rstrip("?*"))
+            assert code == de.marked(entry)
+    next(p for t in payload["types"] for p in t["positions"])["oem"].append("00000001")
+    assert any(e.startswith("position OEM without a status") for e in de.validate_contract(payload))

@@ -16,6 +16,8 @@ from app.services.canonical_rules import TYPES, classify, surface
 
 VERSION = "carpot.aleto-evidence.v1"
 ALIASES_FILE = Path(__file__).resolve().parents[1] / "data" / "aleto_head_aliases_v1.tsv"
+OUTSIDE_FILE = ALIASES_FILE.with_name("aleto_outside_types_v1.tsv")
+MIN_OFFERS = 2  # independent offers that prove one function on the vehicle generation
 # Flags that keep an OEM at "needs_review" unless better evidence for the same number exists.
 WEAK_FLAGS = ("title_names_other_model", "engine_code_unproven")
 
@@ -36,7 +38,20 @@ def load_aliases(path=ALIASES_FILE):
     return out
 
 
+def load_outside(path=OUTSIDE_FILE):
+    out = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            tid, action, sid, section, subcategory, engine, name, note = line.split("|")
+            if tid in out or tid not in TYPES or TYPES[tid]["name"] != name or action not in ("add", "same_as", "hold"):
+                raise ValueError("invalid outside type: " + line)
+            out[tid] = dict(action=action, source_id=int(sid) if sid else None, section=section, subcategory=subcategory,
+                            needs_engine=engine == "engine", note=note)
+    return out
+
+
 ALIASES = load_aliases()
+OUTSIDE = load_outside()
 
 
 def head_source_id(phrase):
@@ -82,13 +97,60 @@ def contradicts_construction(rows, place):
         for r in rows)
 
 
+def title_years(title):
+    found = re.search(r"\b(\d\d)\s*[-–]\s*(\d\d)\b", title)
+    return (int(found[1]), int(found[2])) if found else None
+
+
+def shared_types(offer, base):
+    return {r["type_id"] for c, s in offer["paths"] for r in [classify(dict(base, category=c, subcategory=s))] if r.get("type_id")}
+
+
+def select_additions(offers, types_by_source_id, profile, *, manufacturer, model):
+    """Existing Master types outside the catalogue that independent offers prove for this vehicle's generation.
+
+    An offer counts when its title names the model, its years cover the vehicle year, nothing contradicts the
+    powertrain, the part is original with an OEM and, for engine-dependent functions, the engine is named.
+    Returns (catalogue additions, one report row per outside type).
+    """
+    known = set(types_by_source_id.values())
+    year = (profile.get("year") or 0) % 100
+    counted, seen = defaultdict(set), defaultdict(int)
+    for offer in offers:
+        oem = (offer.get("oem") or "").strip()
+        base = dict(title=offer["title"], manufacturer=manufacturer, model=model, oem=oem, article=offer["article"])
+        shared, parsed = shared_types(offer, base), surface(base)
+        if shared & known or types_by_source_id.get(head_source_id(parsed["phrase"])):
+            continue  # the catalogue already has this function
+        for tid in shared:
+            seen[tid] += 1
+            f, years = parsed["features"], title_years(offer["title"])
+            if (tid in OUTSIDE and oem and year and years and years[0] <= year <= years[1]
+                    and "аналог" not in (offer.get("condition") or "").casefold()
+                    and model.casefold() in f["title_models"] and powertrain_problem(f, profile) == (None, None)
+                    and (f.get("engine_labels") or not OUTSIDE[tid]["needs_engine"])):
+                counted[tid].add(offer["article"])
+    additions, report = [], []
+    for tid in sorted(seen, key=lambda t: (TYPES[t]["name"], t)):
+        rule = OUTSIDE.get(tid) or dict(action="hold", source_id=None, section="", subcategory="", note="not reviewed")
+        decision = rule["action"]
+        if decision == "add" and len(counted[tid]) < MIN_OFFERS:
+            decision = "insufficient_evidence"
+        if decision == "add":
+            additions.append(dict(canonical_type_id=tid, source_id=rule["source_id"], name_uk=TYPES[tid]["name"],
+                                  section=rule["section"], subcategory=rule["subcategory"]))
+        report.append(dict(canonical_type_id=tid, name_uk=TYPES[tid]["name"], offers=seen[tid], proving_offers=len(counted[tid]),
+                           decision=decision, source_id=rule["source_id"], note=rule["note"]))
+    return additions, report
+
+
 def collect(offers, types_by_source_id, profile, *, manufacturer, model, rows=()):
     """offers: {article, title, oem, condition, paths: [(category, subcategory)]}.
 
     rows: primary catalogue rows, so an offer for another place than the type names is rejected with a reason.
     Returns (evidence rows for the Data Engine, decisions: one row per offer).
     """
-    in_catalogue = set(types_by_source_id.values())
+    in_catalogue = {*types_by_source_id.values(), *(r["canonical_type_id"] for r in rows)}
     evidence, decisions = [], []
     rows_of_type = defaultdict(list)
     for r in rows:
@@ -96,8 +158,7 @@ def collect(offers, types_by_source_id, profile, *, manufacturer, model, rows=()
     for offer in sorted(offers, key=lambda o: o["article"]):
         title, oem = offer["title"], (offer.get("oem") or "").strip()
         base = dict(title=title, manufacturer=manufacturer, model=model, oem=oem, article=offer["article"])
-        shared = {r["type_id"] for c, s in offer["paths"] for r in [classify(dict(base, category=c, subcategory=s))]
-                  if r.get("type_id")}
+        shared = shared_types(offer, base)
         parsed = surface(base)
         usable = shared & in_catalogue
         head = types_by_source_id.get(head_source_id(parsed["phrase"]))
@@ -109,7 +170,11 @@ def collect(offers, types_by_source_id, profile, *, manufacturer, model, rows=()
         elif head:
             type_id, basis = head, "reviewed_title_beginning"
         else:
-            reason = "function_outside_catalogue" if shared else "function_not_recognised"
+            same = {types_by_source_id.get(OUTSIDE[t]["source_id"]) for t in shared if t in OUTSIDE and OUTSIDE[t]["action"] == "same_as"}
+            if len(same) == len(shared) == 1 and None not in same:
+                type_id, basis = next(iter(same)), "reviewed_same_function"
+            else:
+                reason = "function_outside_catalogue" if shared else "function_not_recognised"
         # Contradictory words ("left/right") leave the place unknown instead of picking one.
         place = dict(position="unknown", side="unknown", mount=[]) if parsed["conflicts"] else dict(
             position=parsed["position"], side=parsed["side"], mount=parsed["mount"])
@@ -131,11 +196,11 @@ def collect(offers, types_by_source_id, profile, *, manufacturer, model, rows=()
                               outcome="used" if type_id and not reason else reason, flags=flags,
                               outside_type=TYPES[min(shared)]["name"] if reason == "function_outside_catalogue" else ""))
         if type_id and not reason:
-            years = re.search(r"\b(\d\d)\s*[-–]\s*(\d\d)\b", title)
+            years = title_years(title)
             evidence.append(dict(
                 type_id=type_id, oem=oem, article=offer["article"], basis=basis, flags=flags,
                 placement=place,
-                years=[years.group(0).replace(" ", "")] if years else []))
+                years=["%02d-%02d" % years] if years else []))
     return evidence, decisions
 
 
