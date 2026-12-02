@@ -458,7 +458,8 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
                 allow_upgrade=can_prepare and readiness != "unsupported")
         elif resolution.graph_sha:
             raise HTTPException(422, "Оберіть модифікацію перед перевіркою графа")
-        if not stage13_plan and not (oracle_identity or resolution.accept_base_catalogue or construction_enabled):
+        identity_only = oracle_identity and oracle_identity["catalogue_readiness"] == "identity_only"
+        if not (stage13_plan or identity_only or resolution.accept_base_catalogue or construction_enabled):
             raise HTTPException(422, "Підтвердьте модифікацію з каталогом запчастин або явно погодьте базовий каталог")
     if resolution:
         intake_state = {"vin_intake": "reviewed"}
