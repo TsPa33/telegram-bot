@@ -292,13 +292,16 @@ try{
   assert.equal(manualResponse.status(),201,await manualResponse.text());
   const matchedManual=await manualResponse.json();
   await expect(dialog).not.toBeVisible();
+  const snapshots=new Set();
   for(const vehicle of [donor,catalogueDonor,matchedManual]){
     const vehiclePlan=await json(`/vehicles/${vehicle.id}/dismantling-v3`);
     assert.deepEqual(names(vehiclePlan.items),names(plan.items));
     const graph=await json(`/vehicles/${vehicle.id}/global-dismantling`);
-    assert.equal(graph.selection.source_snapshot_sha,'a'.repeat(64));
+    assert.match(graph.saved.sha256,/^[a-f0-9]{64}$/);
+    snapshots.add(graph.saved.sha256);
     assert.equal((await json(`/parts?vehicle_id=${vehicle.id}`)).total,0);
   }
+  assert.equal(snapshots.size,1);
 
   await page.goto(`/vehicles?donor=${donor.id}`);
   const selected=page.getByRole('checkbox',{name:'Вибрати всі за поточними фільтрами',exact:true});
@@ -377,7 +380,7 @@ try{
   await brandFilter.selectOption('aster mobility');
   await expect(brandFilter.getByRole('option',{name:/^aster mobility$/i})).toHaveCount(1);
   await modelFilter.selectOption('3 (f30)');
-  await expect(modelFilter.getByRole('option',{name:/^3 series$/i})).toHaveCount(1);
+  await expect(modelFilter.getByRole('option',{name:/^3 \(f30\)$/i})).toHaveCount(1);
   const yearFilter=page.getByRole('combobox',{name:'Фільтр року'});
   await expect(yearFilter.locator('option[value="2015"]')).toHaveCount(1);
   await expect(yearFilter.locator('option[value="2017"]')).toHaveCount(1);
