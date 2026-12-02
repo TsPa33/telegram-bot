@@ -145,7 +145,7 @@ def test_oem_is_attached_only_to_the_exact_type_and_with_its_source():
     cat = build(aleto=evidence)
     disc = next(r for r in cat["included"] if r["name_en"] == "Brake Disc")
     caliper = next(r for r in cat["included"] if r["name_en"] == "Brake Caliper")
-    assert [(o["code"], o["source"], o["status"]) for o in disc["oem"]] == [("31471034", "aleto", "source_linked")]
+    assert [(o["code"], o["source"], o["status"]) for o in disc["oem"]] == [("31471034", "aleto", "generation_candidate")]
     assert caliper["oem"] == other["oem"]
     assert "99999999" not in json.dumps(cat["included"])
     assert cat["stats"]["oem"]["types_with_oem"] == base["stats"]["oem"]["types_with_oem"] + 1
@@ -306,6 +306,12 @@ def test_real_aleto_package_enriches_oem_without_changing_types_or_losing_data(e
     for sid, r in by_id(cat).items():  # Oracle evidence is never replaced or removed
         assert {(e["code"], x) for e in old[sid]["oem"] for x in e["raw"]} <= {(e["code"], x) for e in r["oem"] for x in e["raw"]}
         assert all(e["fitment"] == ("modification" if e["source"] == "oracle" else "generation") for e in r["oem"])
+        assert all(e["status"] != "source_linked" for e in r["oem"] if e["fitment"] == "generation")
+        assert r["unverified"] == old[sid]["unverified"]
+    assert after["oem"]["types_with_confirmed_oem"] <= before["oem"]["types_with_confirmed_oem"]
+    promoted = deepcopy(de.contract(cat))
+    next(e for t in promoted["types"] for e in t["oem"] if e["status"] == "generation_candidate")["status"] = "source_linked"
+    assert any(x.startswith("invalid OEM") for x in de.validate_contract(promoted))
     assert de.validate_contract(de.contract(cat)) == []
     assert not re.search(r'"(price|currency|cost)', json.dumps(de.contract(cat)))
 

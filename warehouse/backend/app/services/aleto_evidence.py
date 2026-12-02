@@ -150,4 +150,4 @@ def package_offers(package, model):
 
 
 def write_decisions(path, decisions):
-    Path(path).write_text(json.dumps(decisions, ensure_ascii=False, indent=1), encoding="utf-8")
+    Path(path).write_text(json.dumps(decisions, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
