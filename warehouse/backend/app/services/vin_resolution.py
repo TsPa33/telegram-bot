@@ -87,7 +87,7 @@ def issue_context(decoded, who):
     return _sign("decode", {"vin": decoded["vin"], "observations": observations,
                             "details": {key: decoded[key] for key in (
                                 "vehicle", "field_sources", "diagnostics", "additional", "conflicts",
-                                "consistency_issues", "source", "observed_at") if key in decoded}}, who)
+                                "consistency_issues", "source", "observed_at", "plan_parts_identities") if key in decoded}}, who)
 
 
 def trusted_context(token, who, vin=None):
@@ -214,9 +214,72 @@ def _model_pages(adapter, maker, selected_model, model_after=0):
     return models, after
 
 
+_LOCATOR_FIELDS = ("kind", "manufacturer_id", "model_id", "source_modification_id")
+
+
+def _direct_candidate(adapter, identity):
+    maker_page = directory.manufacturer_page(
+        adapter, kind=identity["kind"], after=identity["manufacturer_id"] - 1, limit=1)
+    maker = next((row for row in maker_page["items"] if row["id"] == identity["manufacturer_id"]), None)
+    if not maker or directory.maker_key(maker["name"]) != directory.maker_key(identity["manufacturer"]):
+        return None
+    maker = {"kind": identity["kind"], "manufacturer_id": maker["id"], "manufacturer": maker["name"]}
+    models, _ = _model_pages(adapter, maker, identity["model_id"])
+    if not models or policy.model_relation(identity["model"], models[0]["name"]) != "compatible":
+        return None
+    page = directory.source_page("modifications", source_id=identity["model_id"], kind=identity["kind"],
+                                 after=identity["source_modification_id"] - 1, adapter=adapter)
+    variant = next((row for row in page["items"] if row["id"] == identity["source_modification_id"]), None)
+    return _candidate(adapter, maker, models[0], variant) if variant else None
+
+
+def _directory_revision(candidate):
+    return digest({key: candidate[key] for key in (*_LOCATOR_FIELDS, "manufacturer", "model",
+                   "modification", "model_period", "variant_period", "construction_interval")})
+
+
+def _direct_eligible(evidence, candidate):
+    return not any(match == "mismatch" for field, match in policy.compare(evidence, candidate).items()
+                   if field in _AUTO_CONFLICTS)
+
+
+
 def search(adapter, context, clarifications, who, *, selected_maker=None, selected_model=None, after=0, model_after=0):
     evidence = effective_evidence(context, clarifications)
     review = [field for field, observation in evidence.items() if observation["confidence"] == "conflict"]
+    direct = context["details"].get("plan_parts_identities", [])
+    if direct:
+        candidates = []
+        missing = False
+        for row in direct:
+            candidate = _direct_candidate(adapter, row)
+            if candidate is None:
+                missing = True
+            elif _direct_eligible(evidence, candidate):
+                candidates.append(candidate)
+        items = []
+        for candidate in candidates:
+            locator = {key: candidate[key] for key in _LOCATOR_FIELDS}
+            token = _sign("choice", {"locator": locator, "snapshot": _directory_revision(candidate),
+                                     "evidence": digest(evidence), "vin": context["vin"]}, who)
+            items.append({**locator, **{key: candidate[key] for key in (
+                "model", "manufacturer", "modification", "construction_interval", "attributes_complete"
+            )}, "matches": policy.compare(evidence, candidate), "choice": token})
+        critical_review = [field for field in review if field in _AUTO_CONFLICTS]
+        questions = policy.needed_questions(evidence, candidates, clarifications.answers)
+        for field in critical_review:
+            if any(question["field"] == field for question in questions):
+                continue
+            observation = evidence[field]
+            options = list(dict.fromkeys(value for value in (
+                observation["reported"], observation.get("alternative")
+            ) if value and _value(field, value) is not None))
+            if options:
+                questions.append({"field": field, "options": options})
+        return dict(items=items, models=[], questions=questions,
+                    review=review, search_complete=not missing, next_after=None, model_cursors=[],
+                    status="incomplete" if missing else "complete",
+                    automatic=items[0]["choice"] if len(items) == 1 and not missing and not critical_review else None)
     make = evidence.get("manufacturer", {}).get("reported")
     if not make or not evidence.get("manufacturer", {}).get("value"):
         return dict(items=[], models=[], questions=[], review=review, search_complete=False,
@@ -317,6 +380,16 @@ def selected_candidate(adapter, context, clarifications, token, who):
     if signed["vin"] != context["vin"] or signed["evidence"] != digest(evidence):
         raise HTTPException(409, "Характеристики змінилися. Повторіть вибір модифікації")
     locator = signed["locator"]
+    direct = context["details"].get("plan_parts_identities")
+    if direct:
+        identity = next((row for row in direct if all(row[key] == locator[key] for key in _LOCATOR_FIELDS)), None)
+        candidate = _direct_candidate(adapter, identity) if identity else None
+        if not candidate or signed["snapshot"] != _directory_revision(candidate):
+            raise HTTPException(409, "Дані модифікації змінилися. Повторіть вибір")
+        if not _direct_eligible(evidence, candidate) or any(
+                item["confidence"] == "conflict" for field, item in evidence.items() if field in _AUTO_CONFLICTS):
+            raise HTTPException(409, "Модифікація суперечить характеристикам VIN. Уточніть дані та повторіть вибір")
+        return candidate, evidence
     make = evidence.get("manufacturer", {}).get("reported") or ""
     makers = directory.manufacturer_choices(make, adapter, kinds=(locator["kind"],))
     maker = next((row for row in makers["items"] if all(row[field] == locator[field]
@@ -393,6 +466,33 @@ def validate_saved_evidence(vehicle, entry):
         raise HTTPException(409, "Модифікація суперечить збереженим характеристикам VIN")
 
 
+def recover_cached_identity(db, vehicle, adapter):
+    from app.services.plan_parts_vin import cached_identities
+
+    if not vehicle.vin:
+        return None
+    identities = cached_identities(db, vehicle.vin.strip().upper())
+    if not identities:
+        return None
+    details = vehicle.vin_details or {}
+    stored = details.get("characteristics") or {}
+    fields = {**stored, **{key: getattr(vehicle, key) for key in (
+        "manufacturer", "model", "year", "generation", "engine_code", "engine_displacement_l",
+        "fuel_type", "drive_type", "transmission") if getattr(vehicle, key, None)}}
+    evidence = {key: {"value": _value(key, value), "reported": value}
+                for key, value in fields.items() if key in _AUTO_CONFLICTS}
+    candidates = [_direct_candidate(adapter, item) for item in identities]
+    if not all(candidates):
+        return None
+    compatible = [candidate for candidate in candidates
+                  if directory.maker_key(vehicle.manufacturer) == directory.maker_key(candidate["manufacturer"])
+                  and policy.model_relation(vehicle.model, candidate["model"]) == "compatible"
+                  and _direct_eligible(evidence, candidate)]
+    if len(compatible) != 1:
+        return None
+    return source_identity(compatible[0], "identity_only", allow_upgrade=True)
+
+
 def source_identity(candidate, readiness, *, allow_upgrade):
     return {**{field: candidate[field] for field in ("kind", "manufacturer_id", "model_id",
              "source_modification_id", "model", "modification", "construction_interval")},
@@ -426,7 +526,10 @@ def graph_plan(adapter, identity):
             if (not isinstance(graph.get("items"), list) or not isinstance(graph.get("product_links"), dict)
                     or digest(graph) != payload.get("article_graph_sha")):
                 raise catalogue.CatalogueUnavailable("invalid_article_graph")
-            return "partial", {**reply["plan"], "article_graph": graph, "counts": reply["counts"]}
+            from app.services.master_parts_reconciliation import linked_offers
+            envelope = {**reply["plan"], "article_graph": graph, "counts": reply["counts"]}
+            linked_offers(envelope)
+            return "partial", envelope
         linked = [row for row in payload["categories"]
                   if row.get("source_fitment_linked") is True and row.get("article_count", 0) > 0
                   and row.get("kind") != "equipment"]
@@ -437,7 +540,7 @@ def graph_plan(adapter, identity):
         if not exact:
             payload = {**payload, "categories": linked, "coverage": "partial", "coverage_verified": False}
         return "exact" if exact else "partial", {"payload": payload, "sha256": digest(payload)}
-    except (catalogue.CatalogueUnavailable, KeyError, TypeError, AttributeError):
+    except (catalogue.CatalogueUnavailable, KeyError, TypeError, AttributeError, ValueError):
         return "unavailable", None
 
 
@@ -445,7 +548,7 @@ def graph_preview(adapter, candidate):
     return graph_plan(adapter, candidate)
 
 
-def persist_graph(db, vehicle, envelope, *, readiness, retain_existing_plan=False, refresh=False):
+def persist_graph(db, vehicle, envelope, *, readiness, retain_existing_plan=False, refresh=False, audit=True):
     from app.services.dismantling_plan_v3 import generator_basis
 
     payload = envelope["payload"]
@@ -463,7 +566,7 @@ def persist_graph(db, vehicle, envelope, *, readiness, retain_existing_plan=Fals
         ),
     }
     saved = catalogue.persist(db, vehicle, envelope, allow_partial=readiness != "exact",
-                              retain_existing_plan=retain_existing_plan, replace_selection=refresh)
+                              retain_existing_plan=retain_existing_plan, replace_selection=refresh, audit=audit)
     if "article_graph" in saved:
         initialize_graph_oem(db, vehicle, saved)
     return saved

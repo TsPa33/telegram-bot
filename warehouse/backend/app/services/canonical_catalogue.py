@@ -1,6 +1,6 @@
 """Explicit v3 normalization publications; old catalogue/stock tables are read-only."""
 from collections import Counter
-from sqlalchemy import select,text
+from sqlalchemy import or_,select,text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import aliased
 from fastapi import HTTPException
@@ -29,10 +29,10 @@ def constructive_inputs():
         for tid,r in UNIVERSAL_TYPES.items() if tid not in represented]
 
 
-def global_inputs(db,model_ids=None):
+def global_inputs(db,model_ids=None,*,extra_path_ids=()):
     model,brand=aliased(Entity),aliased(Entity)
     stmt=select(Path,Offer,model,brand,Source).join(Offer,Offer.id==Path.offer_id).join(model,model.id==Path.model_id).join(brand,brand.id==model.parent_id).join(Source,Source.id==Offer.source_id).where(Path.raw.op('->>')('price_context').is_distinct_from('true')).order_by(Path.id)
-    if model_ids is not None:stmt=stmt.where(Path.model_id.in_(model_ids))
+    if model_ids is not None:stmt=stmt.where(or_(Path.model_id.in_(model_ids),Path.id.in_(extra_path_ids)))
     result=base_inputs()+constructive_inputs()
     for path,offer,m,b,provider in db.execute(stmt):
         r=path.raw;p=offer.properties

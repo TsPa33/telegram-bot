@@ -140,16 +140,21 @@ def tree(db,account,vehicle):
     assembly_parents={e.parent_item_id for e in edges}
     from app.services.dismantling_source_navigation import display_path, source_navigation
     navigation = source_navigation(v)
+    from app.services.unified_catalogue import display_source_taxonomy, row_product_id, saved_state
+    saved_payload = (saved_state(v) or {}).get('payload', {})
+    taxonomy = display_source_taxonomy(db, saved_payload, list(nodes.values()))
     items=[]
     for n in nodes.values():
         category, subcategory = display_path(n, navigation)
+        display = taxonomy.get(row_product_id(n), {}) if n.source == 'carpot.catalogue.v1' else {}
+        category, subcategory = display.get('category', category), display.get('subcategory', subcategory)
         p=parts.get(n.part_id)
         ref=refs.get(n.id)
         from app.services.auto_oem import CANDIDATES_KEY,options,valid_reference
         valid=bool(ref and valid_reference(v,n,ref)) if refs else False
         oem_view=dict(stock_oem=p.oem_number if p else '',reference_oem=ref['oem_number'] if valid else '',reference_oem_stale=bool(ref and not valid),oem_options=options(p.oem_provenance) if p and p.oem_number else options(ref) if valid else [])
         oem_view['unconfirmed_oem_candidates']=(v.dismantling_v3 or {}).get(CANDIDATES_KEY,{}).get(n.id,[])
-        items.append(dict(**oem_view,id=n.id,name=n.name,position=n.position or '',installation_position=(n.plan_v3 or {}).get('snapshot',{}).get('installation_position') or {},placement_id=(n.plan_v3 or {}).get('placement_id'),plan_parent_id=(n.plan_v3 or {}).get('assembly_reference_parent_id'),category=category,subcategory=subcategory,parent_id=attached.get(n.id),part_id=n.part_id,
+        items.append(dict(**oem_view,id=n.id,name=display.get('name', n.name),position=n.position or '',installation_position=(n.plan_v3 or {}).get('snapshot',{}).get('installation_position') or {},placement_id=(n.plan_v3 or {}).get('placement_id'),plan_parent_id=(n.plan_v3 or {}).get('assembly_reference_parent_id'),category=category,subcategory=subcategory,parent_id=attached.get(n.id),part_id=n.part_id,
             completeness='incomplete' if n.id in affected and (n.assembly_completeness is not None or n.id in assembly_parents) else n.assembly_completeness,consumed_operation_id=n.assembly_consumed_operation_id,consumed_type=consumed_types.get(n.assembly_consumed_operation_id) or (last_stock.get(p.id) if p and p.quantity==0 and n.id not in attached else None),
             presence='absent' if 'absent' in inspection_issues(n,p) else 'damaged' if 'damaged' in inspection_issues(n,p) else 'present' if n.part_id or n.status=='dismantled' else n.plan_v3.get('inspection','unchecked'),condition=p.condition if p else n.condition,note=n.plan_v3.get('inspection_note',''),planned_quantity=n.quantity,individually_tracked=bool(p and p.individually_tracked),archived=bool(p and p.archived),quantity=p.quantity if p else 0,reserved=p.reserved_quantity if p else 0,
             standalone=bool(p and p.available_quantity>0 and p.assortment_enabled and not p.archived and n.id not in attached and not n.assembly_consumed_operation_id)))

@@ -432,6 +432,8 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
         evidence = vin_resolution.effective_evidence(context, resolution.clarifications)
         vin_resolution.validate_vehicle_fields(values, evidence)
         values["vin_details"] = vin_resolution.vehicle_details(context, evidence)
+        if context["details"].get("plan_parts_identities") and not resolution.choice:
+            raise HTTPException(422, "Підтвердьте модифікацію автомобіля перед додаванням")
         if resolution.choice:
             require_permission(who, "vehicles.create", "catalog.view")
             adapter = CatalogueAdapter()
@@ -439,12 +441,16 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
                                                                 resolution.choice, who)
             # Keep the decoded observation in vin_details. The explicit
             # source selection resolves contradictory model names.
-            if vin_resolution.policy.model_relation(values["model"], candidate["model"]) != "compatible":
-                values["model"] = candidate["model"]
+            values["manufacturer"] = candidate["manufacturer"]
+            values["model"] = candidate["model"]
             can_prepare = "dismantling.manage" in who.permissions
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, candidate) if can_prepare else ("identity_only", None)
+            if can_prepare and readiness == "unavailable":
+                raise HTTPException(503, "Каталог запчастин для визначеної модифікації недоступний. Повторіть перевірку")
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
+            if context["details"].get("plan_parts_identities") and can_prepare and not stage13_plan:
+                raise HTTPException(409, "Для визначеної модифікації немає доступного каталогу запчастин")
             if resolution.graph_sha and (not stage13_plan
                     or stage13_plan["payload"]["source_snapshot_sha"] != resolution.graph_sha):
                 raise HTTPException(409, "Версія графа запчастин змінилася. Перевірте вибір ще раз")
@@ -452,7 +458,8 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
                 allow_upgrade=can_prepare and readiness != "unsupported")
         elif resolution.graph_sha:
             raise HTTPException(422, "Оберіть модифікацію перед перевіркою графа")
-        if not stage13_plan and not (resolution.accept_base_catalogue or construction_enabled):
+        identity_only = oracle_identity and oracle_identity["catalogue_readiness"] == "identity_only"
+        if not (stage13_plan or identity_only or resolution.accept_base_catalogue or construction_enabled):
             raise HTTPException(422, "Підтвердьте модифікацію з каталогом запчастин або явно погодьте базовий каталог")
     if resolution:
         intake_state = {"vin_intake": "reviewed"}
@@ -482,7 +489,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, oracle_identity)
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
-            if not stage13_plan and not construction_enabled:
+            if not stage13_plan and (readiness == "unavailable" or not construction_enabled):
                 if readiness in ("unavailable", "unsupported", "identity_only"):
                     raise HTTPException(503, "Каталог запчастин тимчасово недоступний. Спробуйте ще раз або додайте автомобіль вручну")
                 raise HTTPException(409, "Для обраної модифікації запчастин у каталозі не знайдено")
@@ -658,7 +665,21 @@ def vin_catalogue_candidates(
 
 
 @router.get("/vehicles/vin/decode", tags=["Vehicles"])
-def vehicle_vin_decode(who: Auth, response: Response, vin: str = Query(min_length=17, max_length=17)):
+def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(min_length=17, max_length=17)):
+    """Compatibility route: free public lookup only, never spends provider tokens."""
+    import re
+    value = vin.strip().upper()
+    if not re.fullmatch('[A-HJ-NPR-Z0-9]{17}', value):
+        raise HTTPException(422, 'VIN має складатися з 17 символів без I, O, Q')
+    from app.services.vin_lookup import lookup
+    from app.services.vin_resolution import issue_context
+    decoded = lookup(value, public_only=True)
+    response.headers["Cache-Control"] = "no-store"
+    return {**decoded, "resolution_context": issue_context(decoded, who)}
+
+
+@router.post("/vehicles/vin/decode", tags=["Vehicles"])
+def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(min_length=17, max_length=17)):
     """Authenticated, read-only VIN lookup. Uncertain fields require user confirmation."""
     import re
     value=vin.strip().upper()
@@ -666,7 +687,17 @@ def vehicle_vin_decode(who: Auth, response: Response, vin: str = Query(min_lengt
         raise HTTPException(422,'VIN має складатися з 17 символів без I, O, Q')
     from app.services.vin_lookup import lookup
     from app.services.vin_resolution import issue_context
+    from app.services.plan_parts_vin import lookup as paid_lookup
+    rows, cached = paid_lookup(db, who, value)
     decoded = lookup(value, public_only=True)
+    decoded["plan_parts_identities"] = rows
+    decoded["cached"] = cached
+    if rows and len({(r["manufacturer"], r["model"]) for r in rows}) == 1:
+        for field in ("manufacturer", "model"):
+            decoded["vehicle"][field] = rows[0][field]
+            decoded["field_sources"][field] = "Plan.Parts"
+            decoded["conflicts"].pop(field, None)
+            decoded["consistency_issues"].pop(field, None)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
 

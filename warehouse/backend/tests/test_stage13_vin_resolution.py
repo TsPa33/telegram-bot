@@ -1019,3 +1019,170 @@ def test_master_uses_only_declared_wheel_counts_for_truck(logged, master_intake)
         assert all(master_ref(row)["verified_topology"] == "reviewed_wheel_count" for row in rows)
         assert not any(master_ref(row)["master_placement"].startswith("axle:2:") for row in rows)
         assert db.scalar(select(func.count()).select_from(Part)) == 0
+
+
+def test_paid_identity_is_canonical_and_ignores_noncritical_conflict(source):
+    paid = {**ORACLE, "manufacturer": MAKE.upper(), "model": "3 Series"}
+    result = decoded()
+    result["vehicle"] = {"manufacturer": MAKE.upper(), "model": "3 Series", "year": 2015}
+    result["plan_parts_identities"] = [paid]
+    result["conflicts"] = {"doors": {"primary": "4", "secondary": "5"}}
+    identity = who()
+    ctx = context(identity, result)
+    source.outage.add("attributes")
+    page = resolution.search(source, ctx, VinClarifications(), identity)
+    assert page["automatic"]
+    assert page["questions"] == []
+    assert page["items"][0]["manufacturer"] == MAKE
+    assert page["items"][0]["model"] == "3 (F30)"
+    source.outage.clear()
+    candidate, _ = resolution.selected_candidate(source, ctx, VinClarifications(), page["automatic"], identity)
+    assert candidate["source_modification_id"] == 900
+    assert candidate["attributes_complete"]
+
+    source.outage.add("source-graph")
+    assert resolution.graph_preview(source, candidate) == ("unavailable", None)
+    assert candidate["source_modification_id"] == 900
+
+
+def test_paid_selection_stays_in_namespace_and_checks_critical_conflicts(source):
+    paid = {**ORACLE, "manufacturer": MAKE, "model": "3 Series"}
+    result = decoded(fuel_type="")
+    result["plan_parts_identities"] = [paid, {**paid, "source_modification_id": 901}]
+    identity = who()
+    ctx = context(identity, result)
+    page = resolution.search(source, ctx, VinClarifications(), identity)
+    assert {item["source_modification_id"] for item in page["items"]} == {900, 901}
+    assert page["automatic"] is None
+    clarified = VinClarifications(answers={"fuel_type": "diesel"})
+    page = resolution.search(source, ctx, clarified, identity)
+    assert page["automatic"]
+    assert [item["source_modification_id"] for item in page["items"]] == [900]
+    assert [item["source_modification_id"] for item in resolution.search(
+        source, ctx, clarified, identity, selected_model=702)["items"]] == [900]
+
+    result["plan_parts_identities"] = [paid]
+    result["conflicts"] = {"fuel_type": {"primary": "petrol", "secondary": "diesel"}}
+    ctx = context(identity, result)
+    page = resolution.search(source, ctx, VinClarifications(), identity)
+    assert page["automatic"] is None
+    with pytest.raises(HTTPException) as conflict:
+        resolution.selected_candidate(source, ctx, VinClarifications(), page["items"][0]["choice"], identity)
+    assert conflict.value.status_code == 409
+
+    source.makers["passenger"][0]["name"] = "Different manufacturer"
+    page = resolution.search(source, ctx, clarified, identity)
+    assert page["items"] == []
+
+
+def test_legacy_vin_refresh_dry_run_and_apply_leave_stock_and_history_untouched(logged, source, monkeypatch):
+    from app.models import Operation
+    from app.services import plan_parts_vin
+
+    cached = {**ORACLE, "manufacturer": MAKE, "model": "3 Series"}
+    monkeypatch.setattr(plan_parts_vin, "cached_identities", lambda db, vin: [cached] if vin == VIN else None)
+    monkeypatch.setattr(plan_parts_vin, "lookup", lambda *args: pytest.fail("paid lookup invoked"))
+    created = logged.post("/api/v1/vehicles", json={
+        "manufacturer": MAKE, "model": "3 Series", "year": 2015, "vin": VIN,
+    })
+    assert created.status_code == 201, created.text
+    vehicle_id = created.json()["id"]
+    with Session(engine()) as db:
+        vehicle = db.get(Vehicle, vehicle_id)
+        vehicle.dismantling_v3 = {"unified_base": True}
+        existing = DismantlingItem(account_id=vehicle.account_id, vehicle_id=vehicle.id,
+            source="manual", catalog_key="manual:legacy", category_key="test", category_name="Категорія",
+            subcategory_key="test", subcategory_name="Підкатегорія", name="Демонтовано", position="", status="dismantled")
+        db.add(existing)
+        db.commit()
+        existing_id = existing.id
+        operations = db.scalar(select(func.count()).select_from(Operation))
+
+    url = f"/api/v1/vehicles/{vehicle_id}/oracle-catalogue-refresh"
+    preview = logged.post(url + "?dry_run=true")
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["source_modification_id"] == 900
+    with Session(engine()) as db:
+        assert db.get(Vehicle, vehicle_id).dismantling_v3 == {"unified_base": True}
+        assert db.scalar(select(func.count()).select_from(DismantlingItem)) == 1
+
+    assert logged.post(url).json() == {"added": 1, "total": 1, "refreshed": True}
+    assert logged.post(url).json() == {"added": 0, "total": 1, "refreshed": False}
+    with Session(engine()) as db:
+        assert db.get(Vehicle, vehicle_id).dismantling_v3["oracle_vehicle_identity"]["source_modification_id"] == 900
+        assert db.get(DismantlingItem, existing_id).status == "dismantled"
+        assert db.scalar(select(func.count()).select_from(Part)) == 0
+        assert db.scalar(select(func.count()).select_from(Operation)) == operations
+        assert db.scalar(select(func.count()).select_from(DismantlingItem)) == 2
+
+
+def test_plan_position_prices_use_imported_offer_when_oracle_proves_product(logged, source):
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from uuid import uuid4
+
+    from app.models.catalogue import CatalogueApplication, CatalogueEntity, CatalogueOffer
+    from app.models.catalogue import CataloguePath, CataloguePrice, CatalogueSource
+
+    original = source.get
+
+    def live(path, params):
+        reply = original(path, params)
+        if path.endswith("source-graph"):
+            payload = reply["plan"]["payload"]
+            payload["categories"] = payload["categories"][:1]
+            payload["kind"] = params["kind"]
+            graph = {"items": [[12, "ARTICLE-41", "Fixture supplier", ["OEM-41"]]],
+                     "product_links": {"41": [0]}}
+            payload["article_graph_sha"] = digest(graph)
+            reply["source_scope"] = "oracle_vehicle_prd_article_oem"
+            reply["article_graph"] = graph
+            reply["counts"] = {"positions": 1}
+            reply["plan"]["sha256"] = digest(payload)
+        return reply
+
+    source.get = live
+    created = logged.post("/api/v1/vehicles", json={
+        "intake_request_key": str(uuid4()), "vin_intake_mode": "catalogue",
+        "source_identity": {**ORACLE, "confirmed": True}, "catalogue_graph_sha": SHA,
+        "manufacturer": MAKE, "model": "3 (F30)", "year": 2015,
+    })
+    assert created.status_code == 201, created.text
+    vehicle_id = created.json()["id"]
+    with Session(engine()) as db:
+        supplier_id, make_id, model_id = [str(uuid4()) for _ in range(3)]
+        db.add_all([
+            CatalogueSource(id=supplier_id, name="aleto"),
+            CatalogueEntity(id=make_id, kind="manufacturer", name=MAKE,
+                            normalized_name=MAKE.lower(), identity_key="make"),
+            CatalogueEntity(id=model_id, kind="model", parent_id=make_id, parent_kind="manufacturer",
+                            name="3 (F30)", normalized_name="3 (f30)", identity_key="model"),
+        ])
+        db.flush()
+        for side, amount in (("unknown", "75.00"), ("left", "999.00")):
+            offer_id = str(uuid4())
+            observed = datetime.now(timezone.utc)
+            db.add(CatalogueOffer(id=offer_id, source_id=supplier_id, source_article=side,
+                observed_at=observed, properties={"part_name": "Двигун", "oem": "OEM41",
+                                                  "condition": "", "source_url": "https://aleto.ua/"}))
+            db.flush()
+            db.add(CatalogueApplication(offer_id=offer_id, model_id=model_id))
+            db.flush()
+            db.add_all([
+                CataloguePath(id=str(uuid4()), offer_id=offer_id, model_id=model_id, path_key=side,
+                              raw={"price_context": True, "side": side, "year_from": 2015, "year_to": 2015}),
+                CataloguePrice(id=str(uuid4()), offer_id=offer_id, observed_at=observed,
+                               price_uah=Decimal(amount), source_url="https://aleto.ua/"),
+            ])
+        item_id = db.scalar(select(DismantlingItem.id).where(DismantlingItem.vehicle_id == vehicle_id))
+        db.commit()
+
+    result = logged.get(f"/api/v1/vehicles/{vehicle_id}/dismantling-v3/items/{item_id}/references")
+    assert result.status_code == 200, result.text
+    assert result.json()["articles"][0]["article_number"] == "ARTICLE-41"
+    prices = result.json()["price_references"]
+    assert len(prices) == 1
+    assert prices[0]["average"] == "75.00"
+    assert prices[0]["condition"] == "unknown"
+    assert prices[0]["offer_count"] == 1
+    assert "aleto" not in result.text

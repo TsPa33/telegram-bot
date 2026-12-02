@@ -3,9 +3,12 @@ import {api} from './api';
 import {IntakeDisclosure, IntakeFeedback, ModelYearOptions, modificationName} from './DonorIntakePresentation';
 
 export type Clarifications={answers:Record<string,string|null>;reviewed:boolean;model_correction?:string};
-type Candidate={
+export type VinSourceIdentity={
   kind:'passenger'|'commercial'; manufacturer_id:number; model_id:number;
-  source_modification_id:number; model:string; modification:string;
+  source_modification_id:number; manufacturer:string; model:string;
+};
+type Candidate=VinSourceIdentity & {
+  modification:string;
   construction_interval?:string; choice:string; matches:Record<string,string>;
 };
 type SourceModel=Pick<Candidate,'kind'|'manufacturer_id'|'model_id'|'model'|'construction_interval'>;
@@ -39,9 +42,9 @@ const readinessLabels:Record<string,string>={
 const modelKey=(row:SourceModel)=>[row.kind,row.manufacturer_id,row.model_id].join(':');
 
 export default function VinCataloguePicker({
-  context,clarifications,disabled,onAnswer,onSelect,onPending,
+  context,clarifications,disabled,sourceRequired,onAnswer,onSelect,onPending,
 }:{
-  context:string;clarifications:Clarifications;disabled:boolean;
+  context:string;clarifications:Clarifications;disabled:boolean;sourceRequired:boolean;
   onAnswer:(field:string,value:string|null)=>void;
   onSelect:(value:VinChoice|null)=>void;
   onPending:(value:boolean)=>void;
@@ -112,7 +115,10 @@ export default function VinCataloguePicker({
         setGraph(result);
         onSelect({candidate:choice,graph:result});
       })
-      .catch(e=>{if(!controller.signal.aborted){setGraphError((e as Error).message);onSelect(null)}});
+      .catch(e=>{if(!controller.signal.aborted){
+        setGraphError((e as Error).message);
+        onSelect({candidate:choice,graph:{status:'unavailable',source_snapshot_sha:null}});
+      }});
     return ()=>controller.abort();
   },[context,clarificationHeader,clarifications.reviewed,choice,graphRetry,onSelect]);
 
@@ -145,6 +151,7 @@ export default function VinCataloguePicker({
     {page?.status==='unavailable'&&<IntakeFeedback kind="error">Довідник модифікацій тимчасово недоступний.</IntakeFeedback>}
     {page&&page.status!=='unavailable'&&!choice&&
       <IntakeFeedback>Для точного підбору запчастин доповніть характеристики автомобіля</IntakeFeedback>}
+    {page?.status==='incomplete'&&sourceRequired&&!items.length&&<p role="status">Не вдалося підтвердити модифікацію за VIN у каталозі.</p>}
     {page?.search_complete&&!items.length&&<p role="status">Сумісних модифікацій не знайдено.</p>}
     {models.length>1&&(scope||multipleModels||!page?.search_complete||!items.length)&&<label>Модель із довідника
       <select value={scope?modelKey(scope):''} disabled={disabled||busy} onChange={e=>{
@@ -190,7 +197,9 @@ export default function VinCataloguePicker({
     {!scope&&models.length===1&&page&&!page.search_complete&&<button type="button" disabled={disabled||busy}
       onClick={()=>{resetChoice();setScope(models[0]);setCursor(0)}}>Переглянути всі модифікації моделі</button>}
     {choice&&!graph&&!graphError&&<IntakeFeedback kind="loading">Перевіряємо доступність запчастин…</IntakeFeedback>}
-    {graph&&graph.status!=='exact'&&<p role="status">{readinessLabels[graph.status]||readinessLabels.unavailable}</p>}
+    {graph&&graph.status!=='exact'&&<p role="status">{sourceRequired && !graph.source_snapshot_sha && graph.status!=='identity_only'
+      ? (graph.status==='unavailable' ? 'Каталог запчастин тимчасово недоступний.' : 'Каталог запчастин для цієї модифікації недоступний.')
+      : readinessLabels[graph.status]||readinessLabels.unavailable}</p>}
     {graph?.status==='unavailable'&&<button type="button" disabled={disabled}
       onClick={()=>{onSelect(null);onPending(true);setGraphRetry(n=>n+1)}}>Перевірити каталог ще раз</button>}
     {graphError&&<><IntakeFeedback kind="error">{graphError}</IntakeFeedback><button type="button" disabled={disabled} onClick={()=>{

@@ -95,11 +95,28 @@ def candidates(db,query,workspace=None,offset=0,limit=100,configuration=None,inc
     if state.policy.get('rules_sha')!=RULE_FINGERPRINT:raise HTTPException(409,'Версію правил змінено; власник має опублікувати нову нормалізацію')
     brand=aliased(Entity)
     models=list(db.scalars(select(Entity).join(brand,brand.id==Entity.parent_id).where(Entity.kind=='model',Entity.normalized_name==identity(query['model']),brand.normalized_name==identity(query['manufacturer']))))
-    sources=global_inputs(db,None if include_rule_sources else [m.id for m in models])
     aliases=[dict(id=a.id,type_id=a.type_id,criteria=a.criteria,enabled=a.enabled) for a in db.scalars(select(Alias).where(Alias.id.in_(state.policy.get('alias_ids',[]))))]
-    mapping={m.source_key:m for m in db.scalars(select(Mapping).where(Mapping.snapshot_sha==state.snapshot_sha))}
+    matching_assertions = defaultdict(list)
+    for assertion in db.scalars(select(Fitment)):
+        if all(identity(assertion.criteria.get(key, '')) == identity(query[key]) for key in ('manufacturer', 'model')):
+            matching_assertions[assertion.variant_id].append(assertion)
+    fitment_paths = select(Mapping.catalogue_path_id).where(
+        Mapping.snapshot_sha == state.snapshot_sha,
+        Mapping.catalogue_path_id.is_not(None),
+        Mapping.variant_id.in_(matching_assertions),
+    )
+    sources = global_inputs(db, [model.id for model in models],
+                            extra_path_ids=fitment_paths if include_rule_sources else ())
+    if workspace:
+        sources += legacy_inputs(db, workspace, query)
+    relevant_keys = {source['key'] for source in sources if source['kind'] in ('v2', 'base')}
+    mapping = {}
+    keys = sorted(relevant_keys)
+    for start in range(0, len(keys), 500):
+        stmt = select(Mapping).where(Mapping.snapshot_sha == state.snapshot_sha,
+                                     Mapping.source_key.in_(keys[start:start + 500]))
+        mapping.update((record.source_key, record) for record in db.scalars(stmt))
     types={t.id:t for t in db.scalars(select(Type))}
-    if workspace:sources+=legacy_inputs(db,workspace,query)
     v2_ids={s['offer_id'] for s in sources if s['kind']=='v2'};v1_ids={s['offer_id'] for s in sources if s['kind']=='v1'}
     observations=defaultdict(list)
     for cls,kind,ids in [(Price,'v2',v2_ids),(AletoPrice,'v1',v1_ids)]:
@@ -108,8 +125,7 @@ def candidates(db,query,workspace=None,offset=0,limit=100,configuration=None,inc
             stmt=select(cls).where(cls.offer_id.in_(keys[start:start+500]))
             if kind=='v1':stmt=stmt.where(cls.account_id==workspace)
             for p in db.scalars(stmt):observations[(kind,p.offer_id)].append(p)
-    assertions=defaultdict(list)
-    for a in db.scalars(select(Fitment)):assertions[a.variant_id].append(a)
+    assertions = matching_assertions
     groups={};unmapped=[]
     for source in sources:
         if source['kind'] in ('base','v2'):
@@ -136,7 +152,11 @@ def candidates(db,query,workspace=None,offset=0,limit=100,configuration=None,inc
         if source['kind'] not in ('base','local'):
             v=variant(source,outcome,p);v['applicability']=assess(t.id,query,outcome['features'],(configuration or {}).get('values'),(configuration or {}).get('provenance'));v['compatibility']=compatibility(source,query,assertions[v['id']],outcome['features'])
             if include_rule_sources:
-                v['_sources']=group['variants'].get(v['id'],{}).get('_sources',[])+[{'kind':source['kind'],'offer_id':source.get('offer_id')}]
+                v['_sources']=group['variants'].get(v['id'],{}).get('_sources',[])+[{
+                    'kind':source['kind'], 'offer_id':source['offer_id'], 'provider':source['provider'],
+                    'article':source['article'],
+                    'confirmed':v['compatibility']['status']=='confirmed' and not v['applicability']['conflicting_fields'],
+                }]
                 v['candidate_rule_evidence']=[dict(id=a.id,status=a.status,criteria=a.criteria,explanation=a.evidence) for a in sorted(assertions[v['id']],key=lambda a:(a.created_at,a.id)) if all(identity(a.criteria.get(k,''))==identity(query[k]) for k in ('manufacturer','model'))]
             group['variants'][v['id']]=v;group['offer_keys'].add((source['provider'],source['article']))
             group['compatibilities'].append(v['compatibility'])
@@ -154,7 +174,7 @@ def candidates(db,query,workspace=None,offset=0,limit=100,configuration=None,inc
         result.append({**{k:v for k,v in group.items() if k not in ('observations','offer_keys','qualities','variants','source_refs')},
             'variants':list(group['variants'].values()),'offer_count':len(group['offer_keys']),'quality':sorted(group['qualities']),
             'applicability':assess(group['canonical_type_id'],query,configuration=(configuration or {}).get('values'),provenance=(configuration or {}).get('provenance')),'compatibility':status,'compatibility_scope':'at_least_one_variant','fitment_note':'Variant-level evidence applies only to the stated criteria; no equipment inference',
-            'reference_prices':prices,'source_refs':group['source_refs'][:50],'source_ref_count':len(group['source_refs']),
+            'reference_prices':prices,'source_refs':group['source_refs'] if include_rule_sources else group['source_refs'][:50],'source_ref_count':len(group['source_refs']),
             'source_refs_truncated':len(group['source_refs'])>50,'selling_price':None})
     result.sort(key=lambda r:(r['category'],r['subcategory'],r['name'],r['placement']['id']))
     return {'items':result[offset:offset+limit],'total':len(result),'unmapped':unmapped[:50],'unmapped_total':len(unmapped),

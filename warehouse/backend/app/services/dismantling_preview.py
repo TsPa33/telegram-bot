@@ -2,9 +2,11 @@
 from fastapi import HTTPException
 from collections import Counter,defaultdict
 from datetime import datetime,timezone,timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from statistics import median
 from sqlalchemy import select
 from app.models.catalogue import CatalogueOffer,CataloguePrice
+from app.models.aleto import AletoOffer,AletoPrice
 from app.models.canonical import CanonicalFitment
 from app.services.canonical_rules import surface
 from app.services.canonical_candidates import candidates
@@ -12,7 +14,7 @@ from app.services.canonical_applicability import assess
 from app.services.vehicle_configuration import latest,resolve,baseline
 
 VERSION='carpot.dismantling.preview.2a.1'
-PRICE_VERSION='carpot.comparable-prices.1'
+PRICE_VERSION='carpot.comparable-prices.2'
 RULES=[dict(id=key,version=VERSION,source=source,explanation=explanation) for key,source,explanation in [
  ('constructive-function','canonical_rules_v1_5.json','Глобальна функція є кандидатом, а не доказом встановлення'),
  ('powertrain-constraints','canonical_rules_v1_5.json applicability','Підтверджений несумісний тип силової установки позначає кандидата, не видаляючи його'),
@@ -46,33 +48,65 @@ def configuration(db,vehicle,workspace,facts,selected):
     result=resolve(vehicle,prior+facts,{k:v+len(prior) for k,v in selected.items()})
     return {**result,'reviewed':False,'persisted':False,'saved_configuration_status':saved['status'] if saved else None}
 
-def price_summaries(db,variants,now):
-    """Separate comparable variant/condition/currency cohorts; latest per offer only."""
-    ids={s['offer_id'] for v in variants for s in v.get('_sources',[]) if s['kind']=='v2'}
-    offers={};observations=defaultdict(list)
-    keys=sorted(ids)
-    for start in range(0,len(keys),500):
-        for o in db.scalars(select(CatalogueOffer).where(CatalogueOffer.id.in_(keys[start:start+500]))):offers[o.id]=o
-        for p in db.scalars(select(CataloguePrice).where(CataloguePrice.offer_id.in_(keys[start:start+500]),CataloguePrice.observed_at<=now,CataloguePrice.observed_at>=now-timedelta(days=90))):observations[p.offer_id].append(p)
-    result=[]
+def price_summaries(db, variants, now, *, workspace=None, confirmed_only=False):
+    """Keep comparable cohorts distinct and count each listing once."""
+    from app.services.price_guidance import CONDITIONS, latest_prices
+
+    offers, observations = {}, {}
+    for kind, model, prices in (("v2", CatalogueOffer, CataloguePrice), ("v1", AletoOffer, AletoPrice)):
+        if kind == "v1" and workspace is None:
+            continue
+        ids = sorted({ref["offer_id"] for v in variants for ref in v.get("_sources", [])
+                      if ref["kind"] == kind and (ref.get("confirmed") or not confirmed_only)})
+        for start in range(0, len(ids), 500):
+            query = select(model).where(model.id.in_(ids[start:start + 500]))
+            if kind == "v1":
+                query = query.where(model.account_id == workspace)
+            for offer in db.scalars(query):
+                offers[kind, offer.id] = offer
+        for key, row in latest_prices(db, prices, ids, now, workspace if kind == "v1" else None).items():
+            observations[kind, key] = row
+
+    result = []
+    cutoff = now - timedelta(days=90)
     for variant in variants:
-        if not variant.get('oem'):continue
-        cohorts=defaultdict(dict)
-        for source in variant.get('_sources',[]):
-            offer=offers.get(source.get('offer_id'))
-            if not offer:continue
-            condition=str(offer.properties.get('condition') or '').strip().casefold()
-            if not condition:continue
-            rows=observations.get(offer.id,[])
-            if not rows:continue
-            latest_row=max(rows,key=lambda p:(p.observed_at,p.id))
-            for currency,field in [('UAH','price_uah'),('USD','price_usd')]:
-                value=getattr(latest_row,field)
-                if value is not None and value>0:cohorts[(condition,tuple(surface({'title':offer.properties.get('part_name','')})['cosmetic']),currency)][offer.id]=(value,latest_row.observed_at)
-        for (condition,cosmetic,currency),rows in sorted(cohorts.items()):
-            if len(rows)<3:continue
-            values=[v for v,_ in rows.values()]
-            result.append(dict(variant_id=variant['id'],oem=variant['oem'],condition=condition,condition_details=list(cosmetic),currency=currency,offer_count=len(rows),minimum=str(min(values)),maximum=str(max(values)),median=str(median(values)),observed_at=max(t for _,t in rows.values()),label='Ринковий орієнтир',rule_version=PRICE_VERSION))
+        cohorts = defaultdict(dict)
+        for source in variant.get("_sources", []):
+            if confirmed_only and not source.get("confirmed"):
+                continue
+            key = (source["kind"], source["offer_id"])
+            offer, price = offers.get(key), observations.get(key)
+            if offer is None or price is None:
+                continue
+            if key[0] == "v2":
+                condition = offer.properties.get("condition")
+                name = offer.properties.get("part_name", "")
+            else:
+                condition, name = offer.condition, offer.title
+            condition = str(condition or "").strip().casefold()
+            condition = CONDITIONS.get(condition, condition or "unknown")
+            cosmetic = tuple(surface({"title": name})["cosmetic"])
+            for currency, value in (("UAH", price.price_uah), ("USD", price.price_usd)):
+                if value is None or not value.is_finite() or value <= 0:
+                    continue
+                cohort = cohorts[condition, cosmetic, currency]
+                listing = (source.get("provider"), source.get("article")) if source.get("provider") and source.get("article") else key
+                previous = cohort.get(listing)
+                if previous is None or price.observed_at > previous[1]:
+                    cohort[listing] = (value, price.observed_at)
+        for (condition, cosmetic, currency), rows in sorted(cohorts.items()):
+            current = [row for row in rows.values() if row[1] >= cutoff]
+            values = [value for value, _ in current or rows.values()]
+            count = len(values)
+            confidence = ("historical" if not current else "low" if count < 3 or condition == "unknown" else "market")
+            label = ("Історична довідкова ціна" if not current else "Довідкова ціна" if confidence == "low"
+                     else "Ринковий орієнтир")
+            result.append(dict(variant_id=variant["id"], oem=variant.get("oem"), condition=condition,
+                condition_details=list(cosmetic), currency=currency, offer_count=count, minimum=str(min(values)),
+                maximum=str(max(values)), median=str(median(values)),
+                average=str((sum(values) / count).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+                observed_at=max(t for _, t in current or rows.values()), historical=not current,
+                confidence=confidence, label=label, rule_version=PRICE_VERSION))
     return result
 
 def status_for(variant,assessment,config):
@@ -116,12 +150,32 @@ def preview(db,vehicle,workspace,facts=(),selected=None,now=None,*,universal_bas
         state = vehicle.dismantling_v3 or {}
         if master is None or state.get('global_selection'):
             exact,source_gaps=exact_modification_rows(vehicle,config,db);gaps.extend(source_gaps)
+    if exact or master is not None:
+        by_placement = {row['placement']['id']:row for row in rows}
+        matched = set()
+        for row in [*(master or []), *exact]:
+            evidence = by_placement.get(row['placement']['id'])
+            if evidence:
+                matched.add(row['placement']['id'])
+                row['variants'] = [v for v in evidence['variants'] if v['compatibility']['status'] == 'confirmed']
+        confirmed_additions = []
+        for row in rows:
+            if row['placement']['id'] in matched:
+                continue
+            variants = [v for v in row['variants'] if v['compatibility']['status'] == 'confirmed']
+            confirmed_offers = {(ref['kind'], ref['offer_id']) for variant in variants
+                                for ref in variant['_sources'] if ref['confirmed']}
+            if confirmed_offers:
+                refs = [ref for ref in row['source_refs'] if (ref['kind'], ref.get('offer_id')) in confirmed_offers]
+                confirmed_additions.append({**row, 'variants': variants, 'source_refs': refs[:50],
+                                            'source_ref_count': len(confirmed_offers),
+                                            'offer_count': len(confirmed_offers)})
     if master is not None:
-        rows=[*master, *exact]
+        rows=[*master, *exact, *confirmed_additions]
         gaps.append('Додаткові конструктивні позиції; джерельні рядки збережено, OEM не виводиться з геометрії.')
     elif universal_base:
         from app.services.universal_generator import published_reference_rows
-        if exact:rows=exact
+        if exact:rows=[*exact, *confirmed_additions]
         else:
             references=published_reference_rows(db,config);known={r['placement']['id'] for r in rows}
             for row in references:
@@ -184,7 +238,7 @@ def preview(db,vehicle,workspace,facts=(),selected=None,now=None,*,universal_bas
             row['category']=section or 'Потребує уточнення';row['subcategory']=subsection or 'Потребує уточнення'
         gaps.append('Повнота універсального PRD і заводська комплектація не підтверджені; це доступні типи, не OEM/BOM.')
     prices_by_variant=defaultdict(list)
-    for summary in price_summaries(db,[v for g in rows for v in g['variants']],now or utcnow()):prices_by_variant[summary['variant_id']].append(summary)
+    for summary in price_summaries(db,[v for g in rows for v in g['variants']],now or utcnow(), workspace=workspace, confirmed_only=bool(exact or master is not None)):prices_by_variant[summary['variant_id']].append(summary)
     evidence_ids={e for g in rows for v in g['variants'] for e in v.get('compatibility',{}).get('evidence_ids',[])}
     evidence_details={}
     keys=sorted(evidence_ids)

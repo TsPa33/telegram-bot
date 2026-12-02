@@ -28,10 +28,21 @@ function useDirectory(path: string) {
     request.current = controller;
     setView(old => ({path, items: after ? old.items : [], next: after ? old.next : null, loading: true, error: false}));
     try {
-      const page = await api<DirectoryPage>(path + '&after=' + after, 'GET', undefined, undefined, {signal: controller.signal});
+      const entries = new Map<number, Entry>();
+      let cursor: number | null = after;
+      const seen = new Set<number>();
+      while (cursor !== null) {
+        if (seen.has(cursor) || seen.size >= 1000) throw new Error('Invalid directory pagination');
+        seen.add(cursor);
+        const page: DirectoryPage = await api<DirectoryPage>(path + '&after=' + cursor, 'GET', undefined, undefined, {signal: controller.signal});
+        if (controller.signal.aborted) return;
+        for (const entry of page.items) entries.set(entry.id, entry);
+        if (page.next_after !== null && page.next_after <= cursor) throw new Error('Invalid directory cursor');
+        cursor = page.next_after;
+      }
       if (!controller.signal.aborted) {
-        setView(old => ({...old, items: after ? [...old.items, ...page.items] : page.items,
-          next: page.next_after, loading: false}));
+        setView(old => ({...old, items: [...new Map([... (after ? old.items : []), ...entries.values()].map(entry => [entry.id, entry])).values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id),
+          next: null, loading: false}));
       }
     } catch {
       if (!controller.signal.aborted) setView(old => ({...old, loading: false, error: true}));
@@ -134,7 +145,7 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
   const variants = useDirectory(model ? directory + 'modifications?kind=' + kind + '&model_id=' + model.id : '');
   const yearOptions = onYearChange ? productionYears(model, variant) : [];
   const validYear = /^\d{4}$/.test(year) && Number(year) >= 1886 && Number(year) <= 2100;
-  const yearMatches = !variant || inProductionYear(variant, year);
+  const yearMatches = !variant || (inProductionYear(variant, year) && (!model || inProductionYear(model, year)));
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(query), 250);
@@ -156,7 +167,7 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
       .then(result => {
         if (controller.signal.aborted) return;
         setGraph(result);
-        if (result.source_snapshot_sha || construction && ['absent', 'unavailable', 'unsupported', 'unverified'].includes(result.status)) onChange({manufacturer: maker.name, model: model.name, identity, graph: result});
+        if (result.source_snapshot_sha || construction && result.status !== 'identity_mismatch') onChange({manufacturer: maker.name, model: model.name, identity, graph: result});
       })
       .catch(() => {
         if (controller.signal.aborted) return;
@@ -189,7 +200,7 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
 
   function chooseVariant(value: Entry | null) {
     onChange(null);
-    if (year && onYearChange && !productionYears(model, value).includes(year)) onYearChange('');
+    if (year && year !== 'unknown' && onYearChange && !productionYears(model, value).includes(year)) onYearChange('');
     setVariant(value);
   }
 
@@ -229,11 +240,12 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
         page={models} disabled={disabled || !maker} hint={maker?undefined:'Спочатку оберіть марку'}
         year={year} searchable={!onYearChange} searchTerm={onYearChange ? modelFilter : undefined} compact={!!onYearChange}/>}
       {onYearChange && <label className="vin-year">Рік автомобіля
-        <select required value={year} disabled={disabled || !yearOptions.length} onChange={e => {
+        <select required value={year} disabled={disabled || !model} onChange={e => {
           onChange(null);
           onYearChange(e.target.value);
         }}>
           <option value="">{yearOptions.length ? 'Оберіть рік' : model ? 'Оберіть модифікацію' : 'Спочатку оберіть модель'}</option>
+          <option value="unknown">Невідомо</option>
           {yearOptions.map(option => <option key={option} value={option}>{option}</option>)}
         </select>
       </label>}
@@ -242,9 +254,6 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
         year={year} searchable={!onYearChange} searchTerm={onYearChange ? variantFilter : undefined}
         modelName={model?.name} wide={!!onYearChange} compact={!!onYearChange}/>}
     </div>
-    {onYearChange && variant && !yearOptions.length && <p role="status">
-      У каталозі відсутні роки виробництва. Цей автомобіль можна додати вручну.
-    </p>}
     {!variant && construction && model && maker && validYear && <>
       <DonorSummary title={[maker.name, model.name, year].join(' · ')}
         facts={[['Тип', kind === 'commercial' ? 'Комерційний' : 'Легковий']]}/>
@@ -262,7 +271,7 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
       {!yearMatches ? <IntakeFeedback>Оберіть модифікацію, яку випускали в указаному році.</IntakeFeedback> :
         !graph ? <IntakeFeedback kind="loading">Готуємо план розбору…</IntakeFeedback> :
         graph.source_snapshot_sha ? <PlanReady counts={graph.counts} construction={construction}/> :
-        construction && ['absent', 'unavailable', 'unsupported', 'unverified'].includes(graph.status) ?
+        construction && ['absent', 'unsupported', 'unverified'].includes(graph.status) ?
         <IntakeFeedback>Master сформує план за характеристиками обраної модифікації.</IntakeFeedback> :
         <IntakeFeedback kind={graph.status === 'absent' ? 'note' : 'error'}>
           <p>{graphMessage[graph.status] || graphMessage.unavailable}</p>
@@ -290,6 +299,8 @@ export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChang
   const writing = useRef(false);
   const validYear = /^\d{4}$/.test(year) && Number(year) >= 1886 && Number(year) <= 2100;
   const identity = selected || (useMaster && model);
+  const yearReady = validYear || (!!selected && year === 'unknown');
+  const graphReady = selected?.graph.status !== 'unavailable';
   useEffect(() => {
     setConstruction({});
     request.current = null;
@@ -297,7 +308,7 @@ export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChang
   }, [model?.kind, model?.model_id]);
   return <form className="vin-intake" aria-label="Автомобіль із каталогу" onSubmit={async e => {
     e.preventDefault();
-    if (!identity || !validYear || writing.current) return;
+    if (!identity || !yearReady || !graphReady || writing.current) return;
     writing.current = true;
     onSavingChange(true);
     setError('');
@@ -305,7 +316,7 @@ export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChang
     try {
       const row = await api('/vehicles', 'POST', {
         intake_request_key: request.current, vin_intake_mode: 'catalogue',
-        manufacturer: identity.manufacturer, model: identity.model, year: Number(year), status: 'planned',
+        manufacturer: identity.manufacturer, model: identity.model, year: validYear ? Number(year) : null, status: 'planned',
         ...(selected ? {source_identity: selected.identity, catalogue_graph_sha: selected.graph.source_snapshot_sha} :
           model ? {catalogue_model: {kind: model.kind, manufacturer_id: model.manufacturer_id, model_id: model.model_id},
             ...(Object.values(construction).some(Boolean) ? {construction} : {})} : {}),
@@ -326,11 +337,11 @@ export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChang
           showKind={model.kind === 'commercial'} disabled={saving}/>
       </IntakeDisclosure>}
       {error && <IntakeFeedback kind="error">{error}</IntakeFeedback>}
-      {selected && !validYear && <IntakeFeedback>Вкажіть рік цього автомобіля.</IntakeFeedback>}
+      {selected && !yearReady && <IntakeFeedback>Вкажіть рік цього автомобіля.</IntakeFeedback>}
     </div>
     <div className="vin-footer"><div className="vin-actions">
       <button type="button" disabled={saving} onClick={onBack}>Скасувати</button>
-      <button className="vin-submit" disabled={!identity || !validYear || saving}>{saving ? 'Зберігаємо…' : 'Додати автомобіль'}</button>
+      <button className="vin-submit" disabled={!identity || !yearReady || !graphReady || saving}>{saving ? 'Зберігаємо…' : 'Додати автомобіль'}</button>
     </div></div>
   </form>;
 }
