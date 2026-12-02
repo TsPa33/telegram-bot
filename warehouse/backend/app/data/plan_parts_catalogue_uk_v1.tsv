@@ -1,0 +1,611 @@
+# carpot.plan_parts_catalogue.uk.v1 — curated Ukrainian catalogue of Plan.parts generic part types (pt_id == Oracle PRD id space).
+# Columns: pt_id|name_en|name_uk (blank = use plan_parts_uk_glossary.json)|section.subcategory (index into catalogue_carpot_sections.SECTIONS/SUBCATEGORIES)|kind
+# kind: p part, k kit/set, c consumable or fluid, t workshop tool, a aftermarket/tuning accessory, v service. Function only: never fitment, position or OEM.
+5|Joint Kit, drive shaft||1.3|k
+12|Hydraulic Pump, steering|Насос гідропідсилювача керма|3.2|p
+13|Drive Shaft||1.3|p
+17|Exhaust Pipe||0.5|p
+19|Eyelid, front fog light|Вії протитуманної фари|8.0|p
+20|Cover, bumper|Накладка бампера|5.1|p
+21|Flap, tow hook|Заглушка буксирувального гака|5.1|p
+26|Exhaust System|Вихлопна система|0.5|p
+40|Gasket, intake/exhaust manifold|Прокладка впускного/випускного колектора|0.5|p
+47|Central Slave Cylinder, clutch|Центральний робочий циліндр зчеплення|1.1|p
+54|Bolt, brake disc|Болт гальмівного диска|4.0|p
+57|Sealing Cap, washer fluid reservoir|Кришка бачка омивача|8.3|p
+62|Direction Indicator|Покажчик повороту|8.0|p
+70|Brake Shoe Set||4.0|k
+74|Brake Booster||4.0|p
+108|Bulb, front fog light|Лампа протитуманної фари|8.0|p
+111|Bulb, stop light|Лампа стоп-сигналу|8.1|p
+113|Bulb, rear fog light|Лампа заднього протитуманного ліхтаря|8.1|p
+117|Bulb, interior light|Лампа освітлення салону|8.2|p
+118|Bulb, door light|Лампа освітлення дверей|8.2|p
+119|Bulb, boot light|Лампа освітлення багажника|8.2|p
+120|Bulb, engine bay light|Лампа підкапотного освітлення|8.2|p
+121|Bulb, instrument lighting|Лампа підсвічування панелі приладів|8.2|p
+122|Holding Bracket, brake hose|Кронштейн гальмівного шланга|4.2|p
+124|Cable Pull, parking brake|Трос стоянкового гальма|4.0|p
+131|Gasket, oil cooler|Прокладка масляного радіатора|0.0|p
+132|Gasket, oil pump|Прокладка масляного насоса|0.0|p
+133|Seal, oil filter|Ущільнення масляного фільтра|0.0|p
+139|Seal, thermostat|Ущільнення термостата|0.3|p
+141|Gasket, charger|Прокладка турбокомпресора|0.5|p
+143|Gasket, fuel pump||0.1|p
+147|Oil Seal, automatic transmission|Сальник автоматичної КПП|1.0|p
+148|Seal, fuel sender unit|Ущільнення датчика рівня палива|0.1|p
+152|Gasket Set, charger|Комплект прокладок турбокомпресора|0.5|k
+158|Throttle Body|Дросельна заслінка|0.5|p
+171|Washer-jet Pipe|Трубка форсунки омивача|5.4|p
+181|Exhaust Tip|Насадка вихлопної труби|0.5|p
+183|Expansion Valve, air conditioning|Розширювальний клапан кондиціонера|9.0|p
+190|Suspension Kit, springs/shock absorbers|Комплект підвіски (пружини/амортизатори)|2.2|k
+193|Bellow, drive shaft||1.3|p
+194|Bellow Kit, drive shaft|Комплект пильовиків привідного вала|1.3|k
+195|Bellow Kit, steering||3.0|k
+196|Trumpet Horn|Звуковий сигнал (труба)|7.2|p
+198|Suspension Strut||2.2|p
+204|Seal Ring, exhaust pipe|Ущільнювальне кільце вихлопної труби|0.5|p
+205|Gasket, carburettor flange|Прокладка фланця карбюратора|0.1|p
+208|Radiator Support|Телевізор (панель радіатора)|5.1|p
+234|Master Cylinder, clutch|Головний циліндр зчеплення|1.1|p
+236|Joint, drive shaft||1.3|p
+243|Glow Plug||0.2|p
+244|Ventilation Grille, bumper|Решітка вентиляції бампера|5.1|p
+248|Mounting, automatic transmission||1.0|p
+249|Mounting, manual transmission||1.0|p
+252|Rubber Buffer, muffler|Гумове кріплення глушника|0.5|p
+256|Spring, disc brake pad|Пружина гальмівної колодки|4.0|p
+258|Brake Master Cylinder||4.0|p
+259|Headlight||8.0|p
+271|Buffer, engine mounting|Буфер опори двигуна|0.0|p
+284|Tie Rod||3.1|p
+285|Centre Rod Assembly|Середня кермова тяга|3.1|p
+286|Steering Gear|Рульовий механізм|3.0|p
+289|Front Fog Light|Передня протитуманна фара|8.0|p
+290|Tail Light||8.1|p
+291|Rear Fog Light|Задній протитуманний ліхтар|8.1|p
+293|Licence Plate Light|Підсвічування номерного знака|8.1|p
+295|Wiper Motor||5.4|p
+297|Signal Horn|Звуковий сигнал|7.2|p
+300|Wiper Linkage||5.4|p
+301|Wiper Arm, window cleaning||5.4|p
+303|Washer Fluid Jet, window cleaning|Форсунка омивача скла|5.4|p
+306|Timing Belt||0.4|p
+307|Timing Belt Kit||0.4|k
+308|Tensioner Pulley, timing belt|Натяжний ролик ременя ГРМ|0.4|p
+310|Tensioner Pulley, V-ribbed belt||0.4|p
+312|Deflection/Guide Pulley, V-ribbed belt|Обвідний ролик поліклинового ременя|0.4|p
+313|Deflection Pulley/Guide Pulley, timing belt|Обвідний ролик ременя ГРМ|0.4|p
+314|Gasket, water pump||0.3|p
+316|Thermostat, coolant|Термостат|0.3|p
+317|Gasket, thermostat housing|Прокладка корпусу термостата|0.3|p
+331|Bushing, stabiliser bar|Втулка стабілізатора|2.0|p
+391|Tail Light Assembly|Задній ліхтар у зборі|8.1|p
+395|Axle Beam|Балка моста|2.1|p
+397|Expansion Tank, coolant||0.3|p
+399|Bellow, brake caliper guide||4.1|p
+405|Repair Kit, brake caliper||4.1|k
+407|Warning Contact, brake pad wear||4.3|p
+415|Hydraulic Unit, braking system|Гідроблок гальмівної системи|4.3|p
+417|Hydraulic Filter, steering|Гідравлічний фільтр кермового керування|3.2|p
+423|Interior Light|Плафон салону|8.2|p
+429|Catalytic Converter||0.5|p
+432|Rocker Arm, engine timing|Рокер ГРМ|0.0|p
+443|Piston|Поршень|0.0|p
+444|Piston Ring Kit|Комплект поршневих кілець|0.0|k
+449|Wing||5.0|p
+458|Fuel Pump||0.1|p
+467|Heat Exchanger, interior heating|Радіатор пічки|9.1|p
+468|Charge Air Cooler|Інтеркулер|0.5|p
+469|Oil Cooler, engine oil||0.0|p
+470|Radiator, engine cooling||0.3|p
+471|Evaporator, air conditioning|Випарник кондиціонера|9.0|p
+472|Radiator Grille|Решітка радіатора|5.1|p
+475|Radiator Hose|Патрубок радіатора|0.3|p
+476|Radiator Mounting|Кріплення радіатора|0.3|p
+489|Bulb Socket, headlight|Патрон лампи фари|8.0|p
+508|Fan, engine cooling|Вентилятор охолодження двигуна|0.3|p
+509|Clutch, radiator fan||0.3|p
+531|Bonnet||5.1|p
+533|Holder, engine mounting system|Кронштейн опори двигуна|0.0|p
+534|Hydraulic Filter, clutch|Гідравлічний фільтр зчеплення|1.1|p
+540|Tensioner Lever, V-ribbed belt|Важіль натяжника поліклинового ременя|0.4|p
+541|Belt Tensioner, V-ribbed belt|Натяжник поліклинового ременя|0.4|p
+542|V-ribbed Belt Set|Комплект поліклинового ременя|0.4|k
+545|Tensioner, timing belt|Натяжник ременя ГРМ|0.4|p
+547|Gasket, coolant pipe|Прокладка патрубка охолоджувальної рідини|0.3|p
+557|Gasket Set, oil cooler|Комплект прокладок масляного радіатора|0.0|k
+560|Full Gasket Kit, engine|Повний комплект прокладок двигуна|0.0|k
+561|Finger Follower, engine timing|Коромисло ГРМ|0.0|p
+566|Camshaft|Розподільний вал|0.0|p
+568|Gasket, timing case|Прокладка корпусу ланцюга/ременя ГРМ|0.0|p
+569|Gasket, timing case cover|Прокладка кришки ГРМ|0.0|p
+590|Housing, oil filter|Корпус масляного фільтра|0.0|p
+591|Gasket, oil filter housing||0.0|p
+597|Sealing Cap, oil filler neck|Кришка маслозаливної горловини|0.0|p
+599|Oil Dipstick|Щуп рівня оливи|0.0|p
+602|Cap, fuel tank|Кришка паливного бака|0.1|p
+605|Sender Unit, fuel tank|Датчик рівня палива|0.1|p
+609|Fuel Hose|Паливний шланг|0.1|p
+625|Gasket Set, automatic transmission|Комплект прокладок автоматичної КПП|1.0|k
+626|Shaft Seal, automatic transmission|Сальник вала автоматичної КПП|1.0|p
+628|Gasket, differential|Прокладка диференціала|1.2|p
+630|Shaft Seal, differential|Сальник диференціала|1.2|p
+633|Shaft Seal, transfer case|Сальник роздавальної коробки|1.0|p
+653|Wheel Hub||2.3|p
+655|Wheel Bearing|Підшипник маточини|2.3|p
+666|Gasket, vacuum pump||0.0|p
+676|Joint, steering shaft|Шарнір кермового вала|3.0|p
+677|Hydraulic Hose, steering|Гідравлічний шланг кермового керування|3.2|p
+680|Gasket, steering gear|Прокладка рульового механізму|3.0|p
+682|Solenoid Switch, starter|Втягувальне реле стартера|7.0|p
+689|Ignition Coil||0.2|p
+699|Control Unit, glow time|Блок керування свічками розжарювання|0.2|p
+700|Actuator, headlight levelling|Привід коректора фари|8.0|p
+743|Adjuster, drum brake|Регулятор барабанного гальма|4.0|p
+746|Licence Plate Holder|Рамка номерного знака|5.1|p
+754|Cross Member|Поперечина|2.0|p
+761|Boost Pressure Control Valve|Клапан регулювання тиску наддуву|0.5|p
+770|Repair Kit, tie rod|Ремкомплект кермової тяги|3.1|k
+772|Repair Kit, control arm|Ремкомплект важеля підвіски|2.0|k
+783|Repair Kit, expander|Ремкомплект розширювача|4.0|k
+791|Actuator, central locking system|Привід центрального замка|5.2|p
+792|Electric Motor, radiator fan||0.3|p
+793|Electric Motor, interior blower|Електродвигун вентилятора салону|9.2|p
+795|Washer Fluid Pump, headlight cleaning|Насос омивача фар|8.3|p
+805|Oil Pressure Switch||0.0|p
+806|Stop Light Switch|Вимикач стоп-сигналу|8.1|p
+829|Sensor, oil temperature|Датчик температури оливи|0.0|p
+832|Sensor, interior temperature|Датчик температури в салоні|9.3|p
+833|Sensor, crankshaft pulse||0.2|p
+839|Connector, washer-fluid pipe|З'єднувач трубки омивача|8.3|p
+840|Valve, washer-fluid pipe|Клапан трубки омивача|8.3|p
+842|Cap, wiper arm|Ковпачок важеля склоочисника|5.4|p
+845|Spoiler|Спойлер|5.1|p
+901|Quarter Panel|Задня чверть кузова|5.0|p
+919|Dust Cover Kit, shock absorber|Пильовик амортизатора (комплект)|2.2|k
+937|Control Flap, air supply|Заслінка подачі повітря|0.5|p
+938|Bumper||5.1|p
+939|Mounting Bracket, bumper|Кронштейн бампера|5.1|p
+943|Bumper Cover, trailer hitch|Накладка бампера під фаркоп|5.1|p
+950|Mounting, shock absorber|Опора амортизатора|2.2|p
+992|Gasket, heat exchanger|Прокладка теплообмінника|0.3|p
+994|Pipe, heat exchanger|Трубка теплообмінника|9.1|p
+999|Water Recirculation Pump, parking heater|Циркуляційний насос автономного опалювача|9.1|p
+1002|Trim/Protection Strip, bumper|Молдинг бампера|5.1|p
+1009|Bracket, brake caliper|Кронштейн гальмівного супорта|4.1|p
+1050|Pipe Connector, exhaust system|З'єднувач труб вихлопної системи|0.5|p
+1056|Clamping Piece, exhaust system|Хомут вихлопної системи|0.5|p
+1059|Mount, exhaust system|Кріплення вихлопної системи|0.5|p
+1087|Impact Absorber, bumper|Абсорбер бампера|5.1|p
+1097|Repair Kit, stabiliser bush|Ремкомплект втулки стабілізатора|2.0|k
+1102|Seal Ring, cylinder head cover bolt|Ущільнювальне кільце болта кришки головки|0.0|p
+1108|Belt Pulley, alternator|Шків генератора|7.0|p
+1111|Relay, fuel pump|Реле паливного насоса|7.3|p
+1127|Mounting Kit, exhaust system|Монтажний комплект вихлопної системи|0.5|k
+1129|Valve, exhaust gas recirculation||0.5|p
+1134|Pressure Converter, exhaust control|Перетворювач тиску відпрацьованих газів|0.5|p
+1137|EGR Valve, exhaust control|Клапан EGR (керування відпрацьованими газами)|0.5|p
+1145|EGR Valve||0.5|p
+1147|Spider Assembly, drive shaft|Хрестовина привідного вала|1.3|p
+1172|Bulb, clearance/end outline marker light|Лампа габаритного вогню|8.1|p
+1182|Rubber Buffer, suspension|Відбійник підвіски|2.2|p
+1184|Spring Mounting|Кріплення пружини|2.2|p
+1186|Sensor, exterior temperature|Датчик зовнішньої температури|7.2|p
+1189|Sensor, speed|Датчик швидкості|7.2|p
+1193|Door Window|Скло дверей|5.4|p
+1213|Repair Kit, inner tie rod|Ремкомплект внутрішньої кермової тяги|3.1|k
+1216|Tappet|Штовхач клапана|0.0|p
+1236|Magnetic Clutch, air conditioning compressor|Електромагнітна муфта компресора кондиціонера|9.0|p
+1238|Bonnet Cable|Трос відкривання капота|5.2|p
+1256|Soot/Particulate Filter, exhaust system|Сажовий фільтр|0.5|p
+1271|Valve keeper|Сухар клапана|0.0|p
+1280|Washer Fluid Jet, headlight cleaning|Форсунка омивача фар|8.3|p
+1288|Sensor, coolant level|Датчик рівня охолоджувальної рідини|0.3|p
+1289|Sensor, engine oil level|Датчик рівня моторної оливи|0.0|p
+1300|Spring Seat|Опорна чашка пружини|2.2|p
+1305|Valve, air control (intake air)|Клапан керування повітрям|0.5|p
+1330|Splash Guard, brake disc|Захисний кожух гальмівного диска|4.0|p
+1334|Mounting, stabiliser bar|Кріплення стабілізатора|2.0|p
+1337|Accessory Kit, parking brake shoes||4.0|k
+1343|Armrest|Підлокітник|6.3|p
+1347|Cargo Area Cover|Шторка багажного відсіку|6.3|p
+1351|Auxiliary Water Pump (cooling water circuit)|Додатковий водяний насос|0.3|p
+1353|Engine Compartment Noise Insulation|Шумоізоляція моторного відсіку|0.0|p
+1360|Pressure Switch, air conditioning|Датчик тиску кондиціонера|9.0|p
+1361|Door Lock||5.2|p
+1362|Tailgate Lock|Замок кришки багажника|5.2|p
+1365|Bonnet Lock|Замок капота|5.2|p
+1366|Fuel Filler Cap Lock|Замок кришки паливного бака|5.2|p
+1373|Exterior Door Handle|Зовнішня ручка дверей|5.2|p
+1382|Fuel Feed Unit||0.1|p
+1384|Control Unit, airbag|Блок керування подушками безпеки|10.0|p
+1385|Control Unit, heating/ventilation|Блок керування опаленням і вентиляцією|9.3|p
+1387|Control Unit, lights|Блок керування освітленням|8.0|p
+1390|Alternator Freewheel Clutch|Муфта вільного ходу генератора|7.0|p
+1402|Sensor, engine speed|Датчик обертів двигуна|0.2|p
+1415|Intake Manifold Module|Модуль впускного колектора|0.5|p
+1420|Suspension, propshaft|Підвіска карданного вала|1.4|p
+1427|Joint, propshaft|Хрестовина карданного вала|1.4|p
+1431|Ballast, gas discharge lamp|Блок розпалу газорозрядної лампи|8.0|p
+1502|Accessory Kit, brake shoes||4.0|k
+1530|Pinion, starter|Шестірня стартера|7.0|p
+1533|Cylinder Head Bolt|Болт головки блока циліндрів|0.0|p
+1560|Liner, wheelhouse|Підкрилок|5.0|p
+1566|Support, bumper|Опора бампера|5.1|p
+1590|Axle Nut, drive shaft|Гайка півосі|1.3|p
+1591|Intake Hose, air filter|Впускний шланг повітряного фільтра|0.5|p
+1594|Bush, starter shaft|Втулка валу стартера|7.0|p
+1597|Mounting and Bolting Kit, control/trailing arm|Комплект кріплення важеля підвіски|2.0|k
+1600|Hose, crankcase ventilation|Шланг вентиляції картера|0.0|p
+1613|Threaded Sleeve, suspension strut|Різьбова втулка стійки підвіски|2.2|p
+1614|Bushing, axle cross member|Сайлентблок балки моста|2.1|p
+1616|Mounting, manual transmission support|Опора КПП (підтримувальна)|1.0|p
+1626|Rolling Bearing, suspension strut support mount|Підшипник опори стійки підвіски|2.2|p
+1629|Pedal Pad, brake pedal|Накладка педалі гальма|4.0|p
+1632|Repair Kit, suspension strut support mount|Ремкомплект опори стійки підвіски|2.2|k
+1633|Repair Kit, gear shift lever|Ремкомплект важеля перемикання передач|1.0|k
+1635|Bolt, charger mounting|Болт кріплення турбокомпресора|0.5|p
+1637|Vibration Damper, V-ribbed belt|Демпфер поліклинового ременя|0.4|p
+1641|Deflection Pulley/Guide Pulley, V-belt|Обвідний ролик клинового ременя|0.4|p
+1644|Valve Guide|Напрямна клапана|0.0|p
+1668|Actuator, air conditioning||9.3|p
+1701|Adjuster, braking system|Регулятор гальмівної системи|4.0|p
+1703|Sliding Shoe, window regulator|Повзунок склопідіймача|5.2|p
+1709|Mounting, transfer case|Опора роздавальної коробки|1.0|p
+1724|Seal, brake caliper piston|Ущільнення поршня гальмівного супорта|4.1|p
+1750|Relay, glow plug system|Реле свічок розжарювання|7.3|p
+1761|Switch, window regulator|Кнопка склопідіймача|5.2|p
+1778|Hose, transmission oil cooler|Шланг радіатора КПП|1.0|p
+1792|Thermostat Housing|Корпус термостата|0.3|p
+1800|Screw Plug, crankcase|Зливна пробка картера|0.0|p
+1915|Mirror Glass, exterior mirror|Дзеркальний елемент зовнішнього дзеркала|5.3|p
+1925|Holder, throttle control lever|Тримач важеля дросельної заслінки|0.5|p
+1928|Actuator, throttle valve|Привід дросельної заслінки|0.5|p
+2062|Pedal Travel Sensor, brake pedal|Датчик ходу педалі гальма|4.3|p
+2064|Axle Bolt, drive shaft|Болт півосі|1.3|p
+2066|Angled Ball Joint, steering push rod|Кутовий шарнір кермової тяги|3.1|p
+2067|Repair Kit, stabiliser coupling rod|Ремкомплект стійки стабілізатора|2.0|k
+2069|Bracket, stabiliser mounting|Кронштейн кріплення стабілізатора|2.0|p
+2085|Actuator, blending flap|Привід змішувальної заслінки|9.3|p
+2109|Bearing, propshaft centre bearing|Проміжний підшипник карданного вала|1.4|p
+2126|Bulb, position/end outline marker light|Лампа габаритного вогню|8.1|p
+2170|Guide Sleeve, brake caliper|Напрямна втулка гальмівного супорта|4.1|p
+2181|Holder, carbon brushes|Щіткотримач|7.0|p
+2182|Freewheel Gear, starter|Бендикс стартера|7.0|p
+2187|Armature, starter|Якір стартера|7.0|p
+2189|Holder, carbon brushes|Щіткотримач|7.0|p
+2201|Sensor, oil temperature|Датчик температури оливи|0.0|p
+2234|Charger, charging (supercharged/turbocharged)|Турбокомпресор|0.5|p
+2248|Piston, brake caliper|Поршень гальмівного супорта|4.1|p
+2268|Protective Cap, alternator|Захисний ковпачок генератора|7.0|p
+2296|Spring, brake caliper|Пружина гальмівного супорта|4.1|p
+2322|Water Tank, radiator|Бачок радіатора|0.3|p
+2391|Series Resistor, blower|Додатковий резистор вентилятора|9.2|p
+2408|Injector Nozzle, expansion valve|Форсунка розширювального клапана|9.0|p
+2412|Sensor, park distance control|Датчик парктроніка|7.2|p
+2413|Cable Set, park distance control|Комплект проводів парктроніка|7.1|k
+2420|Mounting Kit, charger|Монтажний комплект турбокомпресора|0.5|k
+2444|Boot Liner/cargo liner|Килимок багажника|6.3|p
+2513|Accessory Kit, brake caliper||4.1|k
+2669|Interior Blower|Вентилятор салону|9.2|p
+2700|Seal, oil dipstick|Ущільнення щупа оливи|0.0|p
+2797|Bulb, auxiliary stop light|Лампа додаткового стоп-сигналу|8.1|p
+2905|Control/Trailing Arm Kit, wheel suspension|Комплект важелів підвіски|2.0|k
+2914|Coil, magnetic clutch (compressor)|Котушка електромагнітної муфти компресора|9.0|p
+2927|Glow Plug, auxiliary heater|Свічка розжарювання додаткового опалювача|9.1|p
+2967|Camber Correction Screw|Болт регулювання розвалу|2.1|p
+2975|Resistor, interior blower|Резистор вентилятора салону|9.2|p
+2980|Support Frame/Subframe|Підрамник|2.0|p
+2985|Glow Plug, parking heater|Свічка розжарювання автономного опалювача|9.1|p
+2988|Adapter, wiper blade|Адаптер щітки склоочисника|5.4|p
+2991|Bulb, door open warning light|Лампа попередження про відкриті двері|8.2|p
+2992|Bulb, rear fog/tail light|Лампа заднього протитуманного/габаритного ліхтаря|8.1|p
+2999|Bulb, climate control|Лампа підсвічування клімат-контролю|8.2|p
+3002|Bulb, glove compartment light|Лампа підсвічування бардачка|8.2|p
+3004|Bulb, reading light|Лампа підсвічування для читання|8.2|p
+3005|Bulb, door entry light|Лампа підсвічування порогу дверей|8.2|p
+3015|Shaft Seal, drive shaft|Сальник привідного вала|1.3|p
+3043|Bush, shock absorber|Втулка амортизатора|2.2|p
+3068|Torque Converter|Гідротрансформатор|1.0|p
+3096|Water Pump & Timing Belt Kit|Комплект водяного насоса та ременя ГРМ|0.3|k
+3103|Steering|Кермове управління|3.0|p
+3104|Wheel Suspension|Підвіска колеса|2.0|p
+3106|Gasket, automatic transmission oil sump|Прокладка піддона автоматичної КПП|1.0|p
+3108|Gasket, washer fluid pump/washer fluid reservoir||8.3|p
+3145|Equalising reservoir, hydraulic oil (power steering)|Бачок гідропідсилювача керма|3.2|p
+3174|Indicator Set|Комплект покажчиків|8.0|k
+3193|Bulb, direction indicator/end outline marker light|Лампа покажчика повороту/габариту|8.1|p
+3213|Belt Pulley, crankshaft|Шків колінчастого вала|0.4|p
+3219|Coolant Flange||0.3|p
+3225|Manual Transmission Oil|Олива механічної КПП|11.2|c
+3226|Axle Gear Oil|Олива головної передачі|11.2|c
+3230|Rod/Strut, wheel suspension|Тяга підвіски|2.0|p
+3240|Fastening Bolt, control arm|Болт кріплення важеля|2.0|p
+3248|Gasket, coolant flange|Прокладка фланця охолоджувальної рідини|0.3|p
+3250|Mounting Kit, soot/particulate filter|Монтажний комплект сажового фільтра|0.5|k
+3251|Door Check||5.2|p
+3302|Intermediate Bearing, drive shaft|Проміжний підшипник привідного вала|1.3|p
+3305|Seal Ring, oil cooler (lubrication)|Ущільнювальне кільце масляного радіатора|0.0|p
+3314|Charge Air Hose|Патрубок наддувного повітря|0.5|p
+3321|Pulley Kit, timing belt|Комплект роликів ременя ГРМ|0.4|k
+3323|Cap, oil filter housing|Кришка корпусу масляного фільтра|0.0|p
+3353|Central Hydraulic Fluid|Центральна гідравлічна рідина|11.2|c
+3354|Power Steering Fluid|Рідина гідропідсилювача керма|11.2|c
+3358|Holder, air filter housing|Тримач корпусу повітряного фільтра|0.5|p
+3365|Protective Cap/Bellow, shock absorber|Пильовик/відбійник амортизатора|2.2|p
+3369|High Performance Brake Disc|Гальмівний диск (спортивний)|4.0|a
+3371|High Performance Brake Pad Set|Комплект гальмівних колодок (спортивний)|4.0|a
+3401|Hose, air supply|Шланг подачі повітря|0.5|p
+3405|Brake Kit, disc brake|Комплект дискового гальма|4.0|k
+3421|Transfer Case Oil|Олива роздавальної коробки|11.2|c
+3424|Shaft Seal, steering gear|Сальник рульового механізму|3.0|p
+3435|Front Muffler|Передній глушник|0.5|p
+3436|Centre Muffler|Середній глушник|0.5|p
+3437|Rear Muffler|Задній глушник|0.5|p
+3502|Oil Filter, differential|Масляний фільтр диференціала|1.2|p
+3520|Bearing, differential shaft|Підшипник диференціала|1.2|p
+3521|Bearing, drive shaft|Підшипник привідного вала|1.3|p
+3545|Control Unit, electric fan (engine cooling)|Блок керування вентилятором охолодження|0.3|p
+3547|Control, change-over flap (induction pipe)|Привід перемикання заслінок впускного колектора|0.5|p
+3548|Control, swirl flaps (induction pipe)|Привід вихрових заслінок впускного колектора|0.5|p
+3642|Boot-/Cargo Area Bag|Сумка багажного відсіку|6.3|a
+3675|Propshaft, axle drive|Карданний вал приводу моста|1.4|p
+3680|Bulb, cornering light|Лампа поворотного світла|8.0|p
+3695|Safety Belt|Ремінь безпеки|10.1|p
+3702|Crankshaft|Колінчастий вал|0.0|p
+3707|Gear Lever Knob|Рукоятка важеля КПП|1.0|p
+3726|Seal, turbine inlet (charger)|Ущільнення входу турбіни|0.5|p
+3727|Seal, turbine outlet|Ущільнення виходу турбіни|0.5|p
+3728|Gasket, oil inlet (charger)|Прокладка подачі оливи турбокомпресора|0.5|p
+3729|Gasket, oil outlet (charger)|Прокладка зливу оливи турбокомпресора|0.5|p
+3730|Seal Ring, oil outlet (charger)|Ущільнювальне кільце зливу оливи турбокомпресора|0.5|p
+3739|Oil Line, charger|Маслопровід турбокомпресора|0.5|p
+3743|Seal Ring, charger|Ущільнювальне кільце турбокомпресора|0.5|p
+3789|Hinge, fuel filler flap|Петля лючка паливного бака|5.2|p
+3795|Heating Element, engine preheater system|Нагрівальний елемент підігріву двигуна|0.3|p
+3796|Cable Set, engine preheating system|Комплект проводів системи підігріву двигуна|7.1|k
+3797|Cable Set, interior heating fan, (engine preheating system)|Комплект проводів вентилятора опалення салону|7.1|k
+3804|Mounting Kit, engine preheating system|Монтажний комплект підігріву двигуна|0.3|k
+3809|Shaft Seal, compressor shaft|Сальник валу компресора|9.0|p
+3811|Shaft Seal, power steering pump|Сальник насоса гідропідсилювача|3.2|p
+3815|Gasket, housing cover (crankcase)|Прокладка кришки картера|0.0|p
+3826|Control Valve, camshaft adjustment||0.0|p
+3843|Hydraulic Filter Kit, automatic transmission|Комплект гідравлічного фільтра автоматичної КПП|1.0|k
+3846|Roller Guide, sliding door|Ролик напрямної зсувних дверей|5.2|p
+3871|Mounting, engine||0.0|p
+3881|Clip, trim/protection strip|Кліпса молдингу|5.4|p
+3891|Seal Ring, injector|Ущільнювальне кільце форсунки|0.1|p
+3892|Seal, injector holder|Ущільнення тримача форсунки|0.1|p
+3894|Seal Kit, injector nozzle|Комплект ущільнень розпилювача форсунки|0.1|k
+3901|Nozzle and Holder Assembly|Форсунка в зборі|0.1|p
+3902|Injector Nozzle|Розпилювач форсунки|0.1|p
+3904|Injection Pump|Паливний насос високого тиску|0.1|p
+3905|Injector||0.1|p
+3908|Accelerator Pedal Unit|Блок педалі акселератора|0.0|p
+3914|Holder, injector|Тримач форсунки|0.1|p
+3916|High-pressure Pipe, injection system|Трубка високого тиску системи впорскування|0.1|p
+3918|High-pressure Pump|Паливний насос високого тиску|0.1|p
+3921|Knock Sensor|Датчик детонації|0.2|p
+3922|Oxygen Sensor|Лямбда-зонд|0.5|p
+3925|Air Pressure Sensor, altitude adaption|Датчик атмосферного тиску|7.2|p
+3926|Mass Air Flow Sensor||0.5|p
+3932|Repair Kit, common rail system|Ремкомплект системи Common Rail|0.1|k
+3933|Repair Kit, injection nozzle|Ремкомплект форсунки|0.1|k
+3937|Hose, fuel overflow|Шланг зливу палива|0.1|p
+3938|Sensor, exhaust gas temperature||0.5|p
+3942|Sensor, fuel pressure||0.1|p
+3943|Sensor, fuel temperature|Датчик температури палива|0.1|p
+3946|Sensor, camshaft position||0.2|p
+3956|Control Unit, engine management|Блок керування двигуном|7.2|p
+3964|Distributor Pipe, fuel|Паливна рампа|0.1|p
+3966|Heat Shield, injection system|Тепловий екран системи впорскування|0.1|p
+3971|Flexible Pipe, exhaust system|Гофра вихлопної системи|0.5|p
+3980|Seal Ring, charge air hose|Ущільнювальне кільце патрубка наддуву|0.5|p
+3981|Bolt, exhaust manifold|Болт випускного колектора|0.5|p
+3990|Gasket, manual transmission housing|Прокладка корпусу механічної КПП|1.0|p
+3996|Pressure Control Valve, common rail system|Клапан регулювання тиску системи Common Rail|0.1|p
+4051|Seal Ring, nozzle holder|Ущільнювальне кільце тримача форсунки|0.1|p
+4055|Filter Set|Комплект фільтрів|11.2|k
+4135|Ignitor, gas discharge lamp|Блок запалювання газорозрядної лампи|8.0|p
+4143|Sensor, suction pipe change-over flap|Датчик положення заслінки впускного колектора|0.5|p
+4145|Series Resistor, electric motor (radiator fan)|Додатковий резистор вентилятора радіатора|0.3|p
+4208|High Performance Brake Hose Set|Комплект гальмівних шлангів (спортивний)|4.2|a
+4220|Dashboard|Панель приладів (торпедо)|6.1|p
+4252|Bolt Set, crankshaft pulley|Комплект болтів шківа колінчастого вала|0.4|k
+4256|Engine Cover|Декоративна кришка двигуна|0.0|p
+4259|Seal Cap, camshaft|Заглушка розподільного вала|0.0|p
+4292|Lever, parking brake caliper|Важіль стоянкового гальма супорта|4.1|p
+4301|Manual Transmission|Механічна КПП|1.0|p
+4316|Seal Ring, injector shaft|Ущільнювальне кільце стовбура форсунки|0.1|p
+4321|Repair Kit, cable set|Ремонтний комплект проводки|7.1|k
+4336|Boot, propshaft|Пильовик карданного вала|1.4|p
+4369|Periphery Light, exterior mirror|Підсвічування зовнішнього дзеркала|5.3|p
+4386|Mounting Kit, park distance control sensor|Монтажний комплект датчика парктроніка|7.2|k
+4400|Tyre|Шина|2.4|p
+4401|Oil Cooler, manual transmission|Радіатор оливи механічної КПП|1.0|p
+4463|Adjustment Tool Set, valve timing|Інструмент для встановлення фаз ГРМ|11.3|t
+4471|Rack, steering gear|Рейка рульового механізму|3.0|p
+4506|Fuel Filter Spanner|Ключ паливного фільтра|11.3|t
+4510|Adjustment Tool Set, injector pump|Інструмент для регулювання ПНВТ|11.3|t
+4566|Puller, wheel hub|Знімач маточини|11.3|t
+4682|Parts Set, maintenance service|Комплект для технічного обслуговування|11.2|k
+4686|Drive plate, magnetic clutch (compressor)|Диск електромагнітної муфти компресора|9.0|p
+4731|Boot-/Cargo Area Tray|Піддон багажного відсіку|6.3|p
+4735|Mounting Set, suspension strut|Монтажний комплект стійки підвіски|2.2|k
+4826|Clock Spring, airbag|Шлейф подушки безпеки|10.0|p
+4831|Mounting, differential|Опора диференціала|1.2|p
+4844|Holder, park distance control sensor|Тримач датчика парктроніка|7.2|p
+4900|Connecting Cable, injector|Кабель форсунки|7.1|p
+4921|Parts Kit, automatic transmission oil change|Комплект для заміни оливи автоматичної КПП|11.2|k
+4935|Low Temperature Cooler, charge air cooler|Низькотемпературний радіатор інтеркулера|0.5|p
+4965|NOx Sensor, NOx catalytic converter|Датчик NOx|0.5|p
+4966|Tyre-Pressure Monitoring System|Система контролю тиску в шинах|7.2|p
+4967|Multifunctional Relay|Багатофункціональне реле|7.3|p
+4973|Core assembly, turbocharger|Картридж турбокомпресора|0.5|p
+4995|Tuning Module, engine performance increase|Модуль тюнінгу двигуна|7.2|a
+5001|Screw, injection nozzle holder|Гвинт тримача форсунки|0.1|p
+5004|Spacer Sleeve, suspension strut support mount|Розпірна втулка опори стійки підвіски|2.2|p
+5017|Crankshaft Bearing Set|Комплект корінних підшипників колінвала|0.0|k
+5039|Hydraulic Filter, multi-plate clutch (all-wheel drive)|Гідравлічний фільтр муфти повного приводу|1.3|p
+5119|Seat Frame Covering|Обшивка каркаса сидіння|6.0|p
+5172|Soot/Particulate Filter Cleaning|Очищення сажового фільтра|0.5|v
+5214|Bleeder Screw/Valve, wheel brake cylinder|Штуцер прокачування гальмівного циліндра|4.1|p
+5314|Screw Set, brake disc|Комплект гвинтів гальмівного диска|4.0|k
+5461|Silencer Insert, rear muffler|Вставка заднього глушника|0.5|p
+5472|Axle Mounting, front wheel|Опора переднього моста|2.0|p
+5656|Pressure Limiting Valve, common rail system|Клапан обмеження тиску системи Common Rail|0.1|p
+5685|Oil, multi-plate clutch (all-wheel drive)|Олива муфти повного приводу|11.2|c
+5688|Relay, level control|Реле регулювання рівня підвіски|7.3|p
+5753|Caster Shim, axle beam|Шайба регулювання кастера|2.1|p
+5786|Assortment, exhaust pressure sensor|Асортимент для датчика тиску вихлопу|7.2|k
+5872|Hose Connector Set, pressure sensor (soot/part. filter)|Комплект з'єднувачів датчика тиску сажового фільтра|0.5|k
+5882|Swirl Flap Set, intake manifold|Комплект вихрових заслінок впускного колектора|0.5|k
+6161|Marten Protection|Захист від гризунів|11.3|a
+6244|Repair Mount, exhaust system|Ремонтне кріплення вихлопної системи|0.5|p
+6328|Repair Kit, window regulator|Ремкомплект склопідіймача|5.2|k
+6347|Cable Repair Kit, headlight|Ремкомплект проводки фари|7.1|k
+6545|Wiper Arm Set, window cleaning||5.4|k
+7048|Mounting Tools, timing belt|Інструмент для монтажу ременя ГРМ|11.3|t
+7273|Repair Set, pressure line (soot/particulate filter)|Ремкомплект напірної лінії сажового фільтра|0.5|k
+7284|Cable Repair Kit, coolant temperature sensor|Ремкомплект проводки датчика температури охолоджувальної рідини|7.1|k
+7292|Cable Repair Kit, glow plug|Ремкомплект проводки свічки розжарювання|7.1|k
+7838|Sensor, headlight levelling|Датчик положення кузова (коректор фар)|8.0|p
+8024|Pressure Sensor, brake master cylinder|Датчик тиску головного гальмівного циліндра|4.3|p
+8090|Hoseline Set, leakage fuel|Комплект шлангів зворотного палива|0.1|k
+8147|Housing, air filter|Корпус повітряного фільтра|0.5|p
+8174|Air filter kit|Комплект повітряних фільтрів|11.2|k
+8175|Filter Set, cabin air|Комплект салонних фільтрів|11.2|k
+8251|Adjuster Set, drum brake|Комплект регуляторів барабанного гальма|4.0|k
+8264|Repair Sleeve, trans. output shaft (automatic transmission)|Ремонтна втулка вихідного вала автоматичної КПП|1.0|p
+8276|Sealing Ring, refrigerant line|Ущільнювальне кільце магістралі кондиціонера|9.0|p
+8412|Headlight Module|Модуль фари|8.0|p
+8453|Impact Sockets Set, track widening|Набір ударних головок розширення колії|11.3|t
+8459|Actuator, turbocharger|Привід турбокомпресора|0.5|p
+8532|Holding Tool, belt pulley|Утримувач шківа|11.3|t
+8915|Bearing, compressor shaft|Підшипник валу компресора|9.0|p
+9016|Sensor, level control|Датчик рівня підвіски|2.0|p
+9051|Seal, differential housing cover|Ущільнення кришки диференціала|1.2|p
+9227|Actuator, transfer case|Привід роздавальної коробки|1.0|p
+9346|Repair Kit, intake manifold module|Ремкомплект модуля впускного колектора|0.5|k
+9505|Pump, multi-plate clutch (all-wheel drive)|Насос муфти повного приводу|1.3|p
+9616|Retrofit Kit, blind spot assistant|Комплект дообладнання системи сліпих зон|10.2|a
+9797|Fuel Additive|Паливна присадка|11.2|c
+9888|Seal, camshaft adjustment|Ущільнення фазорегулятора|0.0|p
+9908|Car Key|Ключ автомобіля|7.2|p
+9909|Housing, car key|Корпус ключа автомобіля|7.2|p
+10011|Floor mats, rubber|Гумові килимки|6.3|p
+11834|windscreen adhesive|Клей лобового скла|11.3|c
+11835|activator, windscreen adhesive|Активатор клею лобового скла|11.3|c
+11836|primer|Праймер|11.3|c
+19462|Sensor Windscreen|Датчик лобового скла|7.2|p
+60060|Relay, air compressor (air suspension)|Реле компресора пневмопідвіски|7.3|p
+60064|Actuator, fuel filler flap|Привід лючка паливного бака|5.2|p
+60066|Parts Kit, multi-plate clutch oil change (all-wheel drive)|Комплект для заміни оливи муфти повного приводу|11.2|k
+60090|Bulb, side marker light|Лампа бокового габариту|8.1|p
+60094|Assembly Paste, diesel injector/glow plug|Монтажна паста форсунок і свічок розжарювання|11.3|c
+60113|Engine Oil Additive|Присадка до моторної оливи|11.2|c
+60139|Repair set, multi-plate clutch pump (all-wheel drive)|Ремкомплект насоса муфти повного приводу|1.3|k
+60194|Seal, oil cooler (automatic transmission)|Ущільнення радіатора автоматичної КПП|1.0|p
+60205|Connecting Cable, multimedia interface|Кабель мультимедійного інтерфейсу|7.1|p
+60269|Oil, automated manual transmission (AMT)|Олива роботизованої КПП|11.2|c
+60366|Bulb, high beam/daytime running light|Лампа дальнього світла/денних вогнів|8.0|p
+60367|Bulb, daylight running/position light|Лампа денних ходових вогнів|8.0|p
+60475|Fuse|Запобіжник|7.3|p
+60525|Tow hook|Буксирувальний гак|5.1|p
+60575|Water pump, cooling circuit electrical drive|Електричний водяний насос|0.3|p
+60576|Additive, soot/particulate filter regeneration|Присадка для регенерації сажового фільтра|11.2|c
+60640|Holder, fuel injector|Тримач паливної форсунки|0.1|p
+60649|Gasket Set, oil pump|Комплект прокладок масляного насоса|0.0|k
+60660|Window Adhesive|Клей для скла|11.3|c
+60663|Brake Service Paste|Мастило для гальмівних механізмів|11.2|c
+60771|Retrofit Kit, park distance control|Комплект дообладнання парктроніка|7.2|a
+60802|Seat Cover|Чохол сидіння|6.0|a
+60819|Adapter cable, car radio|Перехідний кабель автомагнітоли|7.1|a
+60820|Adapter frame, car radio|Перехідна рамка автомагнітоли|6.3|a
+61291|Repair Set, wash water line|Ремкомплект магістралі омивача|8.3|k
+61449|Rotor, brake disc|Ротор гальмівного диска|4.0|p
+50|Exterior Mirror|Зовнішнє дзеркало заднього виду|5.3|p
+100|Base, spotlight|Цоколь прожектора|8.0|p
+101|Base, headlight|Цоколь фари|8.0|p
+162|Sensor, oil pressure|Датчик тиску масла|0.0|p
+170|Pressure Converter|Перетворювач тиску|0.5|p
+324|Bellow, air suspension|Гофрований балон пневмопідвіски|2.2|p
+332|Compressor, compressed-air system|Компресор пневматичної системи|2.2|p
+339|Air Dryer, compressed-air system|Осушувач повітря пневматичної системи|2.2|p
+342|Valve, compressed-air system|Клапан пневматичної системи|2.2|p
+373|Connector, compressed-air line|З'єднувач пневматичної магістралі|2.2|p
+385|Suspension Strut, air suspension|Пневматична стійка підвіски|2.2|p
+530|Door, body|Двері|5.0|p
+546|Coolant Pipe|Патрубок системи охолодження (труба)|0.3|p
+740|Hinge, bonnet|Петля капота|5.2|p
+755|Wheelhouse|Колісна арка|5.0|p
+789|Control Element, exterior mirror|Регулятор положення зовнішнього дзеркала|5.3|p
+906|Ski Holder, roof rack|Тримач лиж на багажник|11.3|a
+924|Control, seat back adjustment|Механізм регулювання спинки сидіння|6.0|p
+977|Cylinder Head Cover|Кришка головки циліндра|0.0|p
+1047|Oil Cooler, automatic transmission|Масляний радіатор автоматичної коробки передач|1.0|p
+1113|Headlight Base|Цоколь фари|8.0|p
+1122|Body|Кузов|5.0|p
+1196|Headlight Cleaning System|Система очищення фар|8.3|p
+1264|Complete Engine|Двигун у зборі|0.0|p
+1284|Charcoal Filter, tank ventilation|Адсорбер паливних парів|0.1|p
+1319|Multiport Valve|Багатоходовий клапан|0.3|p
+1344|Entry threshold|Накладка порога|5.0|p
+1367|Steering Lock|Замок кермової колонки|3.0|p
+1411|Breather Valve, fuel tank|Клапан вентиляції паливного бака|0.1|p
+1507|Suspension Strut Mounting|Кріплення амортизаційної стійки|2.2|p
+1699|Mounting, leaf spring|Кріплення ресори|1.1|p
+2094|High-pressure Line, air conditioning|Трубка високого тиску кондиціонера|9.0|p
+2096|High/Low-pressure Line, air conditioning|Трубка високого/низького тиску кондиціонера|9.0|p
+2114|Gasket, crankcase ventilation|Прокладка вентиляції картера|0.0|p
+2466|Daytime Running Light|Денні ходові вогні|8.0|p
+2920|Control Valve, air conditioning compressor|Регулювальний клапан компресора кондиціонера|9.0|p
+2977|Holder Set, additional headlight|Комплект кріплення додаткової фари|8.0|k
+3067|Valve Unit, aut. transm. hydraulic unit|Клапанний блок гідроблока автоматичної коробки передач|1.0|p
+3238|Holder, control arm mounting|Тримач кріплення важеля підвіски|2.0|p
+3322|Pulley Kit, V-ribbed belt|Комплект шківів поліклинового ременя|0.4|k
+3370|High Performance Brake Kit|Комплект гальм (спортивний)|4.0|a
+3553|Pressure converter, turbocharger|Перетворювач тиску турбокомпресора|0.5|p
+3641|Sensor, washer fluid level|Датчик рівня рідини омивача|5.4|p
+3886|Valve, crankcase ventilation|Клапан вентиляції картера|0.0|p
+3927|Volume Air Flow Sensor|Витратомір повітря об'ємний|0.5|p
+4106|Camshaft Adjuster|Регулятор фаз розподільного вала|0.0|p
+4118|Air Suspension Strut|Пневматична амортизаційна стійка|2.2|p
+4119|Air Spring, suspension|Пневморесора підвіски|2.2|p
+4144|Pressure Sensor, brake booster|Датчик тиску вакуумного підсилювача гальм|4.3|p
+4146|Repair Set, vacuum pump (braking system)|Ремкомплект вакуумного насоса гальмівної системи|4.2|k
+4246|Emblem, hubcap|Емблема ковпака колеса|2.4|p
+4314|Divert-air Valve, charger|Перепускний клапан турбокомпресора|0.5|p
+4325|Membrane, crankcase ventilation|Мембрана вентиляції картера|0.0|p
+4488|Installer Set, shaft seal|Набір для встановлення сальників|11.2|t
+4570|Socket Wrench, bleeder screw/valve|Ключ-головка клапана прокачування|11.2|t
+4662|Tappet, high-pressure pump|Штовхач паливного насоса високого тиску|0.1|p
+4730|Auxiliary Direction Indicator|Додатковий покажчик повороту|8.1|p
+4768|Belt Pulley Set, crankshaft|Комплект шківа колінчастого вала|0.4|k
+4932|Control Element, parking brake caliper|Привід стоянкового гальма супорта|4.1|p
+4948|Seal Ring Set, injection valve|Комплект ущільнювальних кілець форсунки|0.1|k
+5029|Gas Spring, tray (boot/cargo bay)|Газовий упор полиці багажника|5.2|p
+5066|Mounting, wing holder|Кріплення крила|5.0|p
+5763|Control Unit, fuel pump|Блок керування паливним насосом|0.1|p
+5939|Adjustment/Control Element, parking brake|Регулятор стоянкового гальма|4.0|p
+6002|Pedal Pad Set|Комплект накладок на педалі|6.2|a
+6166|Multi-Function Switch|Багатофункціональний перемикач|7.1|p
+7413|Electric Motor, tailgate|Електродвигун привода кришки багажника|5.2|p
+7981|Oil Filter Wrench|Знімач масляного фільтра|11.2|t
+8257|Gasket, throttle body|Прокладка дросельної заслінки|0.5|p
+8313|Seal Set, servo pump|Комплект ущільнень насоса підсилювача керма|3.2|k
+9614|Seal Set, crankshaft|Комплект сальників колінчастого вала|0.0|k
+26152|Tuning-Module, gas pedal|Тюнінг-модуль педалі газу|11.3|a
+26156|Clip|Кліпса|11.1|p
+60571|Mudflap|Бризковик|5.1|p
+60793|Seal, resonator (charge air cooling)|Ущільнення резонатора наддувного повітря|0.5|p
+61032|Retrofit Kit, trailer hitch|Комплект дообладнання причіпного пристрою|11.0|a
+3069|Automatic Transmission Fluid|Олива автоматичної коробки передач|1.0|c
+3224|Engine Oil|Моторна олива|0.0|c
+3356|Antifreeze|Антифриз|0.3|c
+3357|Brake Fluid|Гальмівна рідина|4.2|c
+6331|Catalytic Converter Cleaning|Очищення каталізатора|0.5|v
+3792|Track Widening|Розширювачі колії|2.4|a
+1164|Accessory Kit, disc brake pad|Монтажний комплект колодок дискового гальма|4.0|k
