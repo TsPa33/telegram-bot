@@ -59,3 +59,16 @@ def test_shared_code_needs_the_stock_relevance_proof(monkeypatch):
     assert not module._function_proven(vehicle, row('Датчик температури'), candidate)
     seen['answer'] = (None, 'function_conflict')
     assert not module._function_proven(vehicle, row('Датчик температури'), candidate)
+
+
+def test_shared_code_proof_runs_the_real_relevance_rules_without_errors():
+    """The context given to the stock-card rules must carry every key they read."""
+    from app.services import plan_source_references as module
+
+    vehicle = SimpleNamespace(manufacturer='Volvo', model='XC90 II', generation='II', year=2016,
+                              engine=None, fuel_type=None, transmission=None)
+    candidate = {'properties': {'part_name': 'Датчик температури', 'condition': 'б/у'}, 'manufacturer': 'Volvo',
+                 'model': 'XC90 II', 'raw': {}, 'placement': {}}
+    assert module._function_proven(vehicle, row('Датчик температури'), candidate) in (True, False)
+    other = dict(candidate, manufacturer='BMW')
+    assert module._function_proven(vehicle, row('Датчик температури'), other) is False

@@ -77,7 +77,8 @@ def _function_proven(vehicle, row, candidate):
     values = {key: getattr(vehicle, key, None) for key in (
         "manufacturer", "model", "generation", "year", "engine", "fuel_type", "transmission")}
     differences, reason = price_guidance.exact_oem_relevance(
-        SimpleNamespace(name=row.name, condition=condition), {"values": values, "placement": None}, candidate)
+        SimpleNamespace(name=row.name, condition=condition),
+        {"values": values, "placement": None, "type_id": None, "provenance": {}}, candidate)
     return reason is None and not differences
 
 
