@@ -213,25 +213,71 @@ for item in SYNONYMS['synonyms']:
     base=next((r for rules in LEX.values() for r in rules if r['type_id']==targets[0]),None)
     if base:_register(TYPES[targets[0]],{k:v for k,v in base.items() if k not in ('aliases','type_id')},item['aliases'])
 
+# Master constructive types are the project's own reference list (166 functions with Oracle PRD ids).
+# They join the same vocabulary: one canonical type per function, with the Master key and every PRD id
+# resolving to it. A function that already exists keeps its identifier; nothing is renamed.
+SEED_FILE=DATA/'master_parts_seed_v02.tsv'
+SEED_ROOTS={'Двигун':'Силовий агрегат','Паливна система':'Силовий агрегат','Випуск':'Силовий агрегат','Трансмісія':'Силовий агрегат',
+ 'Охолодження':'Охолодження','Ходова':'Ходова частина','Кермове':'Ходова частина','Гальма':'Гальмівна система','Кузов':'Кузов','Кріплення':'Кузов',
+ 'Вантажне авто':'Кузов','Салон':'Салон','Клімат':'Салон','Електрика':'Електрика','Електропривод':'Електрика','Освітлення':'Освітлення','Безпека':'Безпека'}
+MASTER_TYPES={}
+PRD_TYPES={}
+
+def _unique_type(name):
+    found=[tid for tid,t in TYPES.items() if norm(t['name'])==norm(name)]
+    return found[0] if len(found)==1 else None
+
+for _line in SEED_FILE.read_text().splitlines():
+    if not _line.strip() or _line.startswith('#'):continue
+    _key,_name,_path,_prds=_line.split('|')[:4]
+    _root,_,_sub=_path.partition('/')
+    _category=SEED_ROOTS.get(_root)
+    if not _category:continue
+    _known={r['type_id'] for r in LEX.get(surface({'title':_name})['phrase'],[])}
+    if len(_known)>1:continue
+    _tid=next(iter(_known)) if _known else _unique_type(_name)
+    if _tid is None:
+        _record=type_record(_name,_category,_sub,{'source':'master_parts_seed_v02','evidence':'Master constructive type; function only, no fitment'})
+        TYPES.setdefault(_record['id'],_record);_tid=_record['id']
+        _register(_record,{'name':_name,'category':_category,'subcategory':_sub,'categories':[_category,_root],'applicability':{'groups':['E'],'required_fields':[]}},[_name])
+    else:
+        _base=next((r for rules in LEX.values() for r in rules if r['type_id']==_tid),None)
+        if _base:_register(TYPES[_tid],{k:v for k,v in _base.items() if k not in ('aliases','type_id')},[_name])
+    MASTER_TYPES[_key]=_tid
+    for _p in _prds.split(','):
+        if _p.strip().isdigit():PRD_TYPES.setdefault(int(_p),_tid)
+
 CATEGORY_UNIVERSE={norm(c) for rules in LEX.values() for r in rules for c in r['categories']}
 ALIAS_VOCAB={token for phrase in LEX for token in phrase.split()}
 
 FAMILY={norm(section):{norm(x) for x in groups} for section,groups in SYNONYMS['category_families'].items()}
+# A Master/market section root that names its own group (Клімат, Ходова, Гальма...) may hold the
+# canonical groups it maps to, in addition to the explicit families above.
+for _root,_group in SEED_ROOTS.items():
+    FAMILY.setdefault(norm(_root),set()).add(norm(_group))
+FAMILY.setdefault(norm('Клімат'),set()).update({norm('Охолодження'),norm('Електрика'),norm('Салон')})
 
 def _noise(token):
     # Latin brands/models, letter+digit codes and long part numbers carry no function. Short plain
     # numbers are kept, so an unexplained figure still blocks an automatic type.
     return bool(re.fullmatch(r'[a-z]+',token) or re.fullmatch(r'\d{5,}',token) or (re.search(r'\d',token) and re.search(r'[^\W\d_]',token)))
 
+# Function words and execution attributes never name the function. Russian spellings fold to the
+# Ukrainian letters so one alias serves both languages. Used for the token-set comparison only.
+STOP_WORDS=frozenset('з із у в на для під та і и с со по'.split())
+ATTRIBUTE_WORDS=frozenset('узкий узкая узкое вузький вузька широкий широкая широка hev phev підсвічуванням підсвічування подсветкой подсветка'.split())
+_FOLD=str.maketrans({'ы':'и','э':'е','ё':'е','ъ':None,'ї':'і','є':'е'})
+
 def token_key(phrase):
-    return frozenset(t for t in phrase.split() if t in ALIAS_VOCAB or not _noise(t))
+    return frozenset(t.translate(_FOLD) for t in phrase.split()
+                     if t not in STOP_WORDS and t not in ATTRIBUTE_WORDS and (t in ALIAS_VOCAB or not _noise(t)))
 
 TOKEN_INDEX={}
 for _phrase,_rules in LEX.items():
-    _key=frozenset(_phrase.split())
+    _key=token_key(_phrase)
     if not _key:continue
     for _rule in _rules:
         if not any(r['type_id']==_rule['type_id'] for r in TOKEN_INDEX.setdefault(_key,[])):TOKEN_INDEX[_key].append(_rule)
 
 from hashlib import sha256
-RULE_FINGERPRINT=digest([RULES,UNIVERSAL,SYNONYMS,'token-index.v1',sha256(Path(__file__).read_bytes()).hexdigest(),sha256((Path(__file__).parent/'canonical_terms.py').read_bytes()).hexdigest(),unicodedata.unidata_version])
+RULE_FINGERPRINT=digest([RULES,UNIVERSAL,SYNONYMS,'token-index.v2',sha256(SEED_FILE.read_bytes()).hexdigest(),sha256(Path(__file__).read_bytes()).hexdigest(),sha256((Path(__file__).parent/'canonical_terms.py').read_bytes()).hexdigest(),unicodedata.unidata_version])
