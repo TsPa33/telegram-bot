@@ -3,7 +3,7 @@ from collections import defaultdict
 from types import SimpleNamespace
 
 from app.services import price_guidance, unified_catalogue, vin_resolution_policy
-from app.services.auto_oem import placement_ok, position_tags
+from app.services.auto_oem import position_tags
 from app.services.dismantling_plan_v3 import generator_basis
 from app.services.dismantling_preview import price_summaries, utcnow
 from app.services.master_parts_reconciliation import linked_offers
@@ -51,7 +51,17 @@ def _same_position(row, product, source):
             actual.add(declared)
         if actual & axis and actual & axis != expected & axis:
             return False
-    return placement_ok(row, product, {"source_attributes": []})
+    # A side or position stated by the offer itself is evidence, just like the one in
+    # the catalogue type name. Previously only the type name counted, so every
+    # positional row (brake discs, calipers, shock absorbers...) lost all of its
+    # exact-OEM prices even when the offer named the same side. A row that needs a
+    # side which neither the offer nor the type states still fails.
+    type_tags = position_tags((product or {}).get("name_uk") or "")
+    for axis in ({"front", "rear"}, {"left", "right"}):
+        wanted = expected & axis
+        if wanted and not wanted.issubset((actual & axis) or (type_tags & axis)):
+            return False
+    return True
 
 
 def references(db, vehicle, row):
