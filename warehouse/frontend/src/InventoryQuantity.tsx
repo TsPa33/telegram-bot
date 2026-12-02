@@ -3,6 +3,7 @@ import { api, ApiError, type Row } from "./api";
 import {OrderComposer} from "./Orders";
 import { decreaseReason, decreaseReasons } from "./quantityReason";
 import { TeamIdentity, useCan } from "./permissions";
+const stockUnits = new Intl.NumberFormat('uk-UA');
 export default function InventoryQuantity({
   part: p,
   onSaved,
@@ -71,7 +72,7 @@ export default function InventoryQuantity({
     }
   }
   return (
-    <div className="inventory-quantity" aria-label={"Залишок " + p.name}>
+    <div className="inventory-quantity" aria-label={"Залишок " + p.name} aria-busy={busy}>
       <div>
         <button
           type="button"
@@ -90,7 +91,7 @@ export default function InventoryQuantity({
         >
           −
         </button>
-        <button type="button" aria-label={"Змінити кількість " + p.name} disabled={busy||!!pending||p.archived||!can("inventory.adjust_quantity")} onClick={()=>{setMode("correction");setQuantity(String(p.quantity));setReason("");setReasonChoice("skip");}}>{p.quantity} шт.</button>
+        <button type="button" aria-label={"Змінити кількість " + p.name} disabled={busy||!!pending||p.archived||!can("inventory.adjust_quantity")} onClick={()=>{setMode("correction");setQuantity(String(p.quantity));setReason("");setReasonChoice("skip");}}>{stockUnits.format(p.quantity)} шт.</button>
         <button
           type="button"
           aria-label={"Додати 1 шт. " + p.name}

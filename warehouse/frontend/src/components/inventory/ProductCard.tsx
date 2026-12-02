@@ -1,6 +1,8 @@
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode, type Ref } from 'react';
 import { Box, Check, Copy, ImageOff, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { money } from '../../api';
+import { partRowInteraction } from '../../partRowInteraction';
 import type { inventoryStockKind } from '../../inventoryPresentation';
 import './product-card.css';
 
@@ -52,9 +54,13 @@ export type InventoryProduct = {
 export type ProductCardProps = {
   product: InventoryProduct;
   view: InventoryView;
+  photo?: ReactNode;
+  active?: boolean;
+  onPreview?: () => void;
   selection?: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean };
   open?: () => void;
   saleEditor?: ReactNode;
+  saleFooter?: ReactNode;
   quantityControls?: ReactNode;
   actions?: ReactNode;
 };
@@ -70,10 +76,10 @@ export const stockLabels: Record<StockKind, string> = {
   archived: 'Архівовано',
 };
 
-export function ProductPhoto({ src }: { src?: string }) {
+export function ProductPhoto({ src, observeRef }: { src?: string; observeRef?: Ref<HTMLSpanElement> }) {
   const [failed, setFailed] = useState<string>();
   return (
-    <span className="wpc-photo">
+    <span ref={observeRef} className="wpc-photo">
       {src && failed !== src ? (
         <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
       ) : (
@@ -175,7 +181,7 @@ function ProductStock({ stock, controls }: { stock: InventoryProduct['stock']; c
 }
 
 export const ProductCard = memo(function ProductCard({
-  product, view, selection, open, saleEditor, quantityControls, actions,
+  product, view, photo, active, onPreview, selection, open, saleEditor, saleFooter, quantityControls, actions,
 }: ProductCardProps) {
   const { name, donor, category, subcategory, condition, characteristics, description, sale } = product;
   const detailed = view === 'detailed';
@@ -183,7 +189,8 @@ export const ProductCard = memo(function ProductCard({
   const car = donor && [donor.name, donor.generation, donor.year, donor.number && `№ ${donor.number}`].filter(Boolean).join(' · ');
 
   return (
-    <article className={`wpc wpc-${view}`} aria-label={name} data-selected={selection?.checked || undefined}>
+    <article {...(onPreview && partRowInteraction(onPreview))} className={`wpc wpc-${view}`}
+      aria-label={name} data-selected={selection?.checked || undefined} data-active={active || undefined}>
       <div className="wpc-identity">
         {selection && (
           <label className="wpc-select">
@@ -191,10 +198,10 @@ export const ProductCard = memo(function ProductCard({
               aria-label={`Вибрати ${name}`} onChange={event => selection.onChange(event.target.checked)} />
           </label>
         )}
-        <ProductPhoto src={product.photo} />
+        {photo ?? <ProductPhoto src={product.photo} />}
         <div className="wpc-identification">
           <Heading className="wpc-name">{open ? <button type="button" onClick={open}>{name}</button> : name}</Heading>
-          {car && <small className="wpc-car">{donor.href ? <a href={donor.href}>{car}</a> : car}</small>}
+          {car && <small className="wpc-car">{donor.href ? <Link to={donor.href}>{car}</Link> : car}</small>}
           {(category || subcategory || condition) && (
             <small className="wpc-category">
               {category && subcategory ? `${category} / ${subcategory}` : category || subcategory}
@@ -210,6 +217,7 @@ export const ProductCard = memo(function ProductCard({
         {saleEditor ?? (sale ? <strong>{money(sale.amount, sale.currency)}</strong> : (
           <span className="wpc-muted">{sale === undefined ? 'Доступ обмежено' : 'Ціну не встановлено'}</span>
         ))}
+        {saleFooter}
       </div>
       <ProductStock stock={product.stock} controls={quantityControls} />
       {actions && <div className="wpc-actions">{actions}</div>}

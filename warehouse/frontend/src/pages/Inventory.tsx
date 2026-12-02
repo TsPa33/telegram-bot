@@ -587,10 +587,10 @@ export function StockForm({ part, onDone }: { part: Row; onDone: () => void }) {
     </>
   );
 }
-export function PartDetail({part,onChanged,onSaved,actions,initialEdit,editVersion}:{part:Row;onChanged:()=>void;onSaved?:(row:Row)=>void;actions?:import('react').ReactNode;initialEdit?:'oem'|'color';editVersion?:number}){
- return <PartCard part={part} onSaved={onSaved} actions={actions} initialEdit={initialEdit} editVersion={editVersion} tools={<PartLegacyTools part={part} onChanged={onChanged}/>}/>;
+export function PartDetail({part,onChanged,onSaved,onPhotoSaved,actions,initialEdit,editVersion}:{part:Row;onChanged:()=>void;onSaved?:(row:Row)=>void;onPhotoSaved?:()=>void;actions?:import('react').ReactNode;initialEdit?:'oem'|'color';editVersion?:number}){
+ return <PartCard part={part} onSaved={onSaved} actions={actions} initialEdit={initialEdit} editVersion={editVersion} tools={<PartLegacyTools part={part} onChanged={onChanged} onPhotoSaved={onPhotoSaved}/>}/>;
 }
-function PartLegacyTools({ part, onChanged }: { part: Row; onChanged: () => void }) {
+function PartLegacyTools({ part, onChanged, onPhotoSaved }: { part: Row; onChanged: () => void; onPhotoSaved?: () => void }) {
   const can=useCan();
   const photos = useLoad(
       () => api<Row[]>(`/parts/${part.id}/photos`),
@@ -649,6 +649,7 @@ function PartLegacyTools({ part, onChanged }: { part: Row; onChanged: () => void
                 fd.append("file", file);
                 await api(`/parts/${part.id}/photos`, "POST", fd);
                 photos.reload();
+                onPhotoSaved?.();
               } catch (err) {
                 setError((err as Error).message);
               } finally {

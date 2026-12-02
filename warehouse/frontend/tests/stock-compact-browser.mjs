@@ -1,13 +1,433 @@
-import {chromium,expect as baseExpect} from '@playwright/test';import assert from 'node:assert/strict';import fs from 'node:fs';
-if(process.env.WAREHOUSE_E2E!=='1')throw Error('Synthetic local workspace required');const f=JSON.parse(fs.readFileSync('/tmp/vehicle-workspace-fixture.json'));assert(f.synthetic);const expect=baseExpect.configure({timeout:15000}),out='/tmp/carpot-stock-compact';fs.mkdirSync(out,{recursive:true});const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
-try{const c=await b.newContext({baseURL:'http://127.0.0.1:5223',viewport:{width:1440,height:1000}}),auth=await c.request.post('/api/v1/auth/login',{data:{email:f.email,password:f.password}});assert(auth.ok());const headers={'X-CSRF-Token':(await auth.json()).csrf_token,'X-Warehouse-Client':'5'};
-for(let i=0;i<27;i++){const r=await c.request.post('/api/v1/parts',{headers,data:{name:'Локальна деталь '+String(i).padStart(2,'0'),vehicle_id:f.vehicle.id,condition:'used',currency:'UAH',oem_number:'LOCAL-OEM-'+i,article_number:'LOCAL-ART-'+i,location:'Historical shelf '+i}});assert(r.ok(),await r.text());}
-const p=await c.newPage(),errors=[],paid=[],lists=[];p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.url().includes('/plan-parts/')&&r.method()==='POST')paid.push(r.url());if(r.url().includes('/api/v1/parts?'))lists.push(r.url());});await p.goto('/inventory');const table=p.getByRole('region',{name:'Таблиця складських запчастин'}),rows=table.locator('article.ui3-part');await expect(rows).toHaveCount(1);await expect(p.locator('h1')).toHaveText('Склад');await expect(p.locator('.r115-heading')).toContainText('1 позицій');await expect(p.locator('.r115-insights,.r115-summary,.r115-location-cell')).toHaveCount(0);await expect(table.locator('.stock-location-detail').first()).toBeHidden();const row=rows.first();await expect(row.locator('.ui3-donor a')).toHaveAttribute('href','/vehicles?donor='+f.vehicle.id);
-await row.getByRole('button',{name:/Додати 1 шт/}).click();await expect(row.locator('.inventory-quantity')).toContainText('2 шт.');await row.getByRole('button',{name:/Списати 1 шт/}).click();await row.getByLabel('Причина зміни залишку').fill('Локальна перевірка складу');await row.getByRole('button',{name:'Зберегти',exact:true}).click();await expect(row.locator('.inventory-quantity')).toContainText('1 шт.');
-await row.locator('.ui3-own button').first().click();await row.getByLabel('Моя ціна',{exact:true}).fill('123');await row.getByRole('button',{name:'Зберегти мою ціну',exact:true}).click();await expect(row.locator('.ui3-own')).toContainText(/123(?:\.00)? UAH/);
-await p.getByLabel('Тільки в наявності',{exact:true}).uncheck();await expect(rows).toHaveCount(25);await expect(p.locator('.stock-pagination')).toContainText('1–25 із 28');await p.getByRole('button',{name:'Вибрати сторінку',exact:true}).click();await expect(p.locator('.stock-quick-actions summary')).toContainText('25');await p.getByRole('button',{name:'Наступна',exact:true}).click();await expect(rows).toHaveCount(3);await expect(p.locator('.stock-pagination')).toContainText('26–28 із 28');await expect(p.locator('.stock-quick-actions summary')).toContainText('25');await p.getByRole('button',{name:'Вибрати сторінку',exact:true}).click();await expect(p.locator('.stock-quick-actions summary')).toContainText('28');await p.getByRole('button',{name:'Змінити категорію',exact:true}).click();await expect(p.getByRole('dialog')).toContainText('1 із 28');await p.getByRole('button',{name:'Пропустити позицію',exact:true}).click();await expect(p.getByRole('dialog')).toContainText('2 із 28');await p.getByRole('dialog').getByRole('button',{name:'Закрити',exact:true}).click();await p.getByRole('button',{name:'Зняти вибір',exact:true}).click();await p.getByLabel('Позицій на сторінці').selectOption('50');await expect(rows).toHaveCount(28);await p.getByLabel('Позицій на сторінці').selectOption('100');await expect(rows).toHaveCount(28);await p.getByLabel('Стан запчастини').selectOption('new');await expect(rows).toHaveCount(0);await p.getByLabel('Стан запчастини').selectOption('');await expect(rows).toHaveCount(28);
-await p.getByRole('searchbox',{name:'Пошук запчастин',exact:true}).fill('LOCAL-OEM-4');await expect(rows).toHaveCount(1);await expect(rows).toContainText('LOCAL-OEM-4');await rows.locator('input[type=checkbox]').check();await p.getByRole('button',{name:'Призначити OEM / артикул',exact:true}).click();const dialog=p.getByRole('dialog');await expect(dialog).toContainText('1 із 1');await dialog.getByLabel('OEM-номер',{exact:true}).fill('VERIFIED-LOCAL-OEM');await dialog.getByRole('button',{name:'Зберегти',exact:true}).click();await expect(dialog).toHaveCount(0);await p.getByRole('searchbox',{name:'Пошук запчастин',exact:true}).fill('VERIFIED-LOCAL-OEM');await expect(rows).toHaveCount(1);await p.getByRole('button',{name:'Архівувати',exact:true}).click();await expect(p.getByRole('dialog')).toBeVisible();await expect(p.getByRole('dialog').getByText('Нове місце зберігання')).toHaveCount(0);await p.getByRole('dialog').getByRole('button',{name:'Закрити',exact:true}).click();
-await p.getByRole('searchbox',{name:'Пошук запчастин',exact:true}).fill('');await expect(rows).toHaveCount(28);const downloadPromise=p.waitForEvent('download');await p.getByRole('button',{name:'Експорт',exact:true}).click();const download=await downloadPromise;assert.equal(download.suggestedFilename(),'carpot-stock.csv');const csv=fs.readFileSync(await download.path(),'utf8');assert(csv.includes('VERIFIED-LOCAL-OEM'));assert(csv.includes('UAH'));assert(!csv.includes('Historical shelf'));
-for(const width of [1440,390]){await p.setViewportSize({width,height:1000});await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(300);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width);if(width===390)await expect(p.locator('.stock-quick-actions')).not.toHaveAttribute('open','');const q=rows.first().locator('.inventory-quantity>div');const boxes=await q.locator('button').evaluateAll(a=>a.map(x=>{const r=x.getBoundingClientRect();return {top:r.top,width:r.width,height:r.height};}));assert(boxes.every(x=>Math.abs(x.top-boxes[0].top)<2),'horizontal quantity');assert((await rows.first().boundingBox()).height<(width===390?450:180),'compact row height');await p.screenshot({path:out+'/stock-'+width+'.png',fullPage:false});if(width===390){await rows.first().scrollIntoViewIfNeeded();await p.screenshot({path:out+'/stock-mobile-table.png',fullPage:false});}}
-const saved=await(await c.request.get('/api/v1/parts?vehicle_id='+f.vehicle.id+'&limit=100')).json();assert.equal(saved.total,28);const changed=saved.items.find(x=>x.oem_number==='VERIFIED-LOCAL-OEM');assert.equal(changed.location,'Historical shelf 4');const original=saved.items.find(x=>x.id===f.part);assert.equal(original.quantity,1);assert.equal(Number(original.selling_price),123);await p.reload();await expect(p.locator('.stock-compact-table')).toContainText(/123(?:\.00)? UAH/);assert.deepEqual(errors,[]);assert.deepEqual(paid,[]);assert(lists.some(url=>new URL(url).searchParams.get('limit')==='25'));fs.writeFileSync(out+'/results.json',JSON.stringify({server_pagination:true,cross_page_selection:true,filters:true,quantity:true,price:true,manual_oem:true,archive_confirmation:true,export:true,history_location_preserved:true,desktop_mobile:true,js_errors:errors,paid_requests:0},null,2));console.log('PASS inventory compact browser');
-}finally{await b.close();}
+import { chromium, expect } from '@playwright/test';
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const origin = new URL(process.env.WAREHOUSE_STOCK_ORIGIN ?? 'http://127.0.0.1:5223');
+if (process.env.WAREHOUSE_E2E !== '1' || origin.protocol !== 'http:' || origin.hostname !== '127.0.0.1') {
+  throw new Error('Run only with WAREHOUSE_E2E=1 and a loopback server connected to a dedicated Warehouse test DB');
+}
+
+const out = resolve(process.env.WAREHOUSE_STOCK_SCREENSHOTS ?? 'test-results/stock-product-cards');
+await mkdir(out, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.WAREHOUSE_CHROMIUM_PATH || undefined,
+  args: ['--no-sandbox'],
+});
+const modes = [['Список', 'compact'], ['Картки', 'standard'], ['Детальний вигляд', 'detailed']];
+const widths = [320, 390, 430, 768, 1024, 1366, 1920];
+const themes = ['light', 'onyx', 'gold', 'forest'];
+const password = 'local-stock-test-password';
+const photo = await readFile(new URL('./inventory-product-cards/assets/alternator.webp', import.meta.url));
+
+async function request(context, path, options = {}) {
+  return context.request.fetch(new URL('/api/v1' + path, origin).href, options);
+}
+
+async function body(context, path, options) {
+  const response = await request(context, path, options);
+  assert(response.ok(), `${path} ${response.status()}: ${await response.text()}`);
+  return response.json();
+}
+
+async function fixture(context) {
+  const register = await body(context, '/auth/register', {
+    method: 'POST', data: { name: 'Синтетичний склад', email: `stock-${crypto.randomUUID()}@example.test`, password },
+  });
+  const headers = { 'X-CSRF-Token': register.csrf_token, 'X-Warehouse-Client': '5' };
+  const post = (path, data) => body(context, path, { method: 'POST', headers, data });
+  const v = await post('/vehicles', { manufacturer: 'Volvo', model: 'XC90', generation: 'II', year: 2018 });
+  const secondVehicle = await post('/vehicles', { manufacturer: 'Toyota', model: 'Camry', year: 2020 });
+  await post('/categories/import', {
+    source: 'stock-card-e2e',
+    nodes: [
+      { key: 'electronics', name: 'Електрика', kind: 'category' },
+      { key: 'generators', parent_key: 'electronics', name: 'Генератори', kind: 'subcategory' },
+      { key: 'body', name: 'Кузов', kind: 'category' },
+    ],
+  });
+  const categoryRows = (await body(context, '/categories')).items;
+  const electrical = categoryRows.find(row => row.name === 'Електрика').id;
+  const generators = categoryRows.find(row => row.name === 'Генератори').id;
+  const bodyCategory = categoryRows.find(row => row.name === 'Кузов').id;
+  const create = data => post('/parts', { condition: 'used', currency: 'UAH', vehicle_id: v.id, ...data });
+  const receive = (part, quantity) => post('/parts/' + part.id + '/operations', {
+    type: 'receipt', quantity, reason: 'Stock card fixture', request_key: crypto.randomUUID(),
+  });
+
+  for (let i = 0; i < 26; ++i) {
+    await create({
+      name: 'Позиція ' + String(i).padStart(2, '0'), category_id: electrical,
+      oem_number: 'QA-OEM-' + i, article_number: 'QA-ART-' + i, location: 'Historical shelf ' + i,
+    });
+  }
+  const door = await create({
+    name: 'Передні праві двері в зборі з шумоізоляцією та проводкою склопідіймача',
+    category_id: bodyCategory, vehicle_id: secondVehicle.id,
+  });
+  const starter = await create({ name: 'Стартер', category_id: electrical, article_number: 'QA-STARTER', selling_price: '0' });
+  const part = await create({
+    name: 'Генератор', category_id: electrical, subcategory_id: generators, oem_number: '31419584',
+    article_number: 'QA-ALTERNATOR', location: 'Сектор A · Стелаж 04', selling_price: '4850.25',
+    description: 'Перевірено на стенді.', availability: 'present',
+  });
+  await receive(starter, 1);
+  await receive(part, 3);
+  const buyer = await post('/buyers', { name: 'Покупець QA', phone: '0505558877' });
+  return { part, door, starter, v, secondVehicle, bodyCategory, buyer, post };
+}
+
+function assertGeometry(page, width) {
+  return page.evaluate(() => {
+    const visible = [...document.querySelectorAll('.wpc')].filter(row => row.getClientRects().length);
+    const overflowing = visible.flatMap(row => [...row.querySelectorAll(
+      '.wpc-identity,.wpc-numbers,.wpc-market,.wpc-sale,.wpc-stock,.inventory-quantity',
+    )].filter(region => region.scrollWidth > region.clientWidth + 2).map(region => region.className));
+    return { root: document.documentElement.scrollWidth, overflowing };
+  }).then(({ root, overflowing }) => {
+    assert(root <= width + 1, `Viewport ${width} overflows to ${root}`);
+    assert.deepEqual(overflowing, [], `Card content overflows at ${width}`);
+  });
+}
+
+try {
+  const owner = await browser.newContext({ viewport: { width: 1366, height: 960 }, colorScheme: 'light', acceptDownloads: true });
+  const { part, door, starter, v, secondVehicle, bodyCategory, buyer, post } = await fixture(owner);
+  const getPart = id => body(owner, '/parts/' + id, { headers: { 'X-Warehouse-Client': '5' } });
+  const page = await owner.newPage();
+  const errors = [], reads = [], writes = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', req => {
+    const url = new URL(req.url());
+    if (!url.pathname.startsWith('/api/v1/')) return;
+    const entry = { method: req.method(), path: url.pathname, search: url.search, data: req.headers()['content-type']?.includes('application/json') ? req.postDataJSON() : undefined };
+    if (req.method() === 'GET' || url.pathname.endsWith('/pricing/guidance')) reads.push(entry);
+    else writes.push(entry);
+  });
+  const table = page.getByRole('region', { name: 'Таблиця складських запчастин' });
+  const layout = table.locator('.inventory-card-browser');
+  const cards = table.getByRole('article');
+  const card = name => table.getByRole('article', { name, exact: true });
+  const gen = card(part.name);
+  const qty = row => row.getByRole('button', { name: /^Змінити кількість/ });
+  const menu = row => row.getByRole('button', { name: /^Дії / });
+  const stock = row => row.locator('.wpc-stock');
+  const dialog = page.getByRole('dialog');
+  const search = page.getByRole('searchbox', { name: 'Пошук запчастин', exact: true });
+  const quick = page.locator('.stock-quick-actions');
+  const sort = table.getByRole('combobox', { name: 'Сортування на сторінці' });
+  const stockOnly = page.getByLabel('Тільки в наявності', { exact: true });
+  const pageLabel = table.locator('.stock-pagination');
+  const selectPage = table.getByRole('button', { name: 'Вибрати сторінку' });
+  const mode = async (label, id) => {
+    const button = table.getByRole('button', { name: label, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(layout).toHaveAttribute('data-view', id);
+  };
+  const close = target => target.getByRole('button', { name: 'Закрити', exact: true }).click();
+  const selectStockAction = async (row, name) => {
+    await menu(row).click();
+    await page.getByRole('menuitem', { name: 'Складські операції' }).click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+    await expect(dialog).toBeVisible();
+  };
+
+  await page.goto(new URL('/inventory', origin).href);
+  await expect(layout).toHaveAttribute('data-view', 'compact');
+  await expect(cards).toHaveCount(2);
+  await expect(gen.getByRole('link', { name: /Volvo XC90/ })).toHaveAttribute('href', '/vehicles?donor=' + v.id);
+  await expect(gen).toContainText('Генератори');
+  await expect(gen).toContainText('Сектор A');
+  await expect(gen.locator('.wpc-market')).toContainText('Немає перевірених пропозицій');
+  await expect(card(starter.name).locator('.wpc-sale')).toContainText('0,00');
+
+  const operations = '/api/v1/parts/' + part.id + '/operations';
+  await page.route('**' + operations, async route => {
+    // Commit through the test server and simulate a lost response at the browser.
+    const response = await route.fetch();
+    assert(response.ok());
+    await route.abort();
+  }, { times: 1 });
+  await gen.getByRole('button', { name: /^Додати 1 шт/ }).click();
+  await expect(stock(gen).getByRole('alert')).toBeVisible();
+  await expect(qty(gen)).toContainText('3 шт.');
+  await gen.getByRole('button', { name: 'Повторити збережений запит' }).click();
+  await expect(qty(gen)).toContainText('4 шт.');
+  const receipts = writes.filter(entry => entry.path === operations && entry.data?.type === 'receipt');
+  assert.equal(receipts.length, 2);
+  assert.equal(receipts[0].data.request_key, receipts[1].data.request_key);
+  assert.equal((await getPart(part.id)).quantity, 4);
+  await gen.getByRole('button', { name: /^Списати 1 шт/ }).click();
+  await expect(qty(gen)).toContainText('4 шт.');
+  await gen.getByLabel('Причина зменшення залишку').selectOption('other');
+  await gen.getByLabel('Причина зміни залишку').fill('Синтетичне списання');
+  await mode('Картки', 'standard');
+  await expect(gen.getByLabel('Причина зміни залишку')).toHaveValue('Синтетичне списання');
+  await gen.getByRole('button', { name: 'Зберегти', exact: true }).click();
+  await expect(qty(gen)).toContainText('3 шт.');
+
+  await mode('Детальний вигляд', 'detailed');
+  await expect(gen.locator('.wpc-specs')).toContainText('Перевірено на стенді.');
+  await qty(gen).click();
+  await gen.getByLabel('Новий залишок').fill('5');
+  await gen.getByLabel('Причина зміни залишку').fill('Синтетичне коригування');
+  await gen.getByRole('button', { name: 'Зберегти', exact: true }).click();
+  await expect(qty(gen)).toContainText('5 шт.');
+  await selectStockAction(gen, 'Зарезервувати');
+  await dialog.getByLabel('Кількість', { exact: true }).fill('2');
+  await dialog.getByRole('button', { name: 'Підтвердити', exact: true }).click();
+  await expect(stock(gen)).toContainText('Резерв 2');
+  await expect(stock(gen)).toContainText('Вільно 3');
+  await selectStockAction(gen, 'Зняти резерв');
+  await dialog.getByRole('button', { name: 'Підтвердити', exact: true }).click();
+  await expect(stock(gen)).toContainText('Резерв 1');
+
+  await gen.getByRole('button', { name: 'Змінити ціну · ' + part.name }).click();
+  const price = page.getByRole('dialog', { name: 'Ціна запчастини' });
+  await price.getByLabel('Моя ціна', { exact: true }).fill('5900.50');
+  await price.getByRole('button', { name: 'Зберегти мою ціну', exact: true }).click();
+  await expect(price).not.toBeVisible();
+  await expect(gen.locator('.wpc-sale')).toContainText(/5\s900,50/);
+  assert.equal(Number((await getPart(part.id)).selling_price), 5900.5);
+
+  await mode('Картки', 'standard');
+  const starterRow = card(starter.name);
+  await menu(starterRow).click();
+  await page.getByRole('menuitem', { name: 'Редагувати дані' }).click();
+  const editor = page.getByRole('dialog', { name: 'Картка запчастини', exact: true });
+  await editor.getByLabel(/^Назва запчастини/).fill('Стартер перевірений');
+  await editor.getByRole('button', { name: 'Зберегти', exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  assert.equal((await getPart(starter.id)).name, 'Стартер перевірений');
+  await close(page.getByRole('dialog', { name: 'Стартер перевірений', exact: true }));
+  await mode('Детальний вигляд', 'detailed');
+  await gen.getByRole('button', { name: part.name, exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Картка запчастини', exact: true })).toBeVisible();
+  await close(page.getByRole('dialog', { name: part.name, exact: true }));
+  await menu(gen).click();
+  await page.getByRole('menuitem', { name: 'Швидкий перегляд і фото' }).click();
+  const preview = page.locator('#search-part-preview');
+  await expect(preview).toBeVisible();
+  const revision = page.waitForResponse(response => response.url().includes('/parts/' + part.id + '/photos')
+    && response.request().method() === 'POST');
+  await preview.locator('input[type=file]').setInputFiles({ name: 'part.webp', mimeType: 'image/webp', buffer: photo });
+  assert.equal((await revision).status(), 201);
+  await expect(preview.locator('.ui12-photo-stage img')).toBeVisible();
+  await preview.getByRole('button', { name: 'Закрити швидкий перегляд' }).click();
+  await expect(gen.locator('.wpc-photo img')).toBeVisible();
+
+  // The current page, selection, sort and query are owned outside the presentation.
+  await mode('Список', 'compact');
+  await stockOnly.uncheck();
+  await expect(cards).toHaveCount(25);
+  await expect(pageLabel).toContainText('1–25 із 29');
+  await selectPage.click();
+  await expect(quick.locator('summary')).toContainText('25');
+  await table.getByRole('button', { name: 'Наступна', exact: true }).click();
+  await expect(cards).toHaveCount(4);
+  await expect(pageLabel).toContainText('26–29 із 29');
+  await expect(quick.locator('summary')).toContainText('25');
+  await sort.selectOption('name');
+  await mode('Картки', 'standard');
+  await mode('Детальний вигляд', 'detailed');
+  await expect(pageLabel).toContainText('26–29 із 29');
+  await expect(sort).toHaveValue('name');
+  await expect(quick.locator('summary')).toContainText('25');
+  await selectPage.click();
+  await expect(quick.locator('summary')).toContainText('29');
+  await quick.locator('summary').click();
+  await quick.getByRole('button', { name: 'Змінити категорію', exact: true }).click();
+  await expect(dialog).toContainText('1 із 29');
+  await dialog.getByRole('button', { name: 'Пропустити позицію' }).click();
+  await expect(dialog).toContainText('2 із 29');
+  await close(dialog);
+  await quick.getByRole('button', { name: 'Зняти вибір' }).click();
+  await mode('Список', 'compact');
+  for (const [size, count] of [['50', 29], ['100', 29], ['25', 25]]) {
+    await table.getByLabel('Позицій на сторінці').selectOption(size);
+    await expect(cards).toHaveCount(count);
+  }
+  await page.getByLabel('Стан запчастини', { exact: true }).selectOption('new');
+  await expect(cards).toHaveCount(0);
+  await page.getByLabel('Стан запчастини', { exact: true }).selectOption('');
+
+  const filters = page.getByRole('region', { name: 'Фільтри складу' });
+  await filters.getByText('Ще фільтри', { exact: true }).click();
+  await filters.getByLabel('Автомобіль пошуку').selectOption(secondVehicle.id);
+  await expect(card(door.name)).toBeVisible();
+  await expect(cards).toHaveCount(1);
+  await filters.getByLabel('Автомобіль пошуку').selectOption('');
+  await filters.locator('.inventory-category-control summary').click();
+  const categories = filters.getByRole('navigation', { name: 'Категорії складу' });
+  await categories.getByRole('button', { name: /^Кузов/ }).first().click();
+  await expect(card(door.name)).toBeVisible();
+  await expect(cards).toHaveCount(1);
+  assert(reads.some(entry => new URLSearchParams(entry.search).get('category_id') === bodyCategory));
+  await categories.getByRole('button', { name: /^Усі категорії/ }).click();
+  await filters.locator('.inventory-category-control summary').click();
+
+  for (const [query, name] of [['QA-ART-4', 'Позиція 04'], ['QA-OEM-4', 'Позиція 04'], [part.name, part.name]]) {
+    await search.fill(query);
+    await expect(cards).toHaveCount(1);
+    await expect(card(name)).toBeVisible();
+  }
+  await expect(gen.locator('.wpc-photo img')).toBeVisible();
+  await expect(gen.locator('.wpc-market')).toContainText('Немає перевірених пропозицій');
+  await gen.getByRole('checkbox').check();
+  const beforeModes = [reads.length, writes.length];
+  for (const [label, id] of modes) {
+    await mode(label, id);
+    await expect(gen.getByRole('checkbox')).toBeChecked();
+    await expect(search).toHaveValue(part.name);
+    await expect(sort).toHaveValue('name');
+  }
+  await page.waitForTimeout(250); // Allow debounced price reads to surface.
+  assert.deepEqual([reads.slice(beforeModes[0]), writes.slice(beforeModes[1])], [[], []], 'Warm mode switches cause no API requests');
+
+  await mode('Список', 'compact');
+  await search.fill('QA-OEM-4');
+  const testRow = card('Позиція 04');
+  await testRow.getByRole('checkbox').check();
+  await expect(gen).toHaveCount(0);
+  // Cross-filter selection stays selected; clear it explicitly before editing one record.
+  await quick.getByRole('button', { name: 'Зняти вибір' }).click();
+  await testRow.getByRole('checkbox').check();
+  await quick.getByRole('button', { name: 'Призначити OEM / артикул' }).click();
+  await expect(dialog).toContainText('1 із 1');
+  await dialog.getByLabel('OEM-номер', { exact: true }).fill('QA-VERIFIED-4');
+  await dialog.getByRole('button', { name: 'Зберегти', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await search.fill('QA-VERIFIED-4');
+  await expect(testRow).toContainText('QA-VERIFIED-4');
+  await quick.getByRole('button', { name: 'Архівувати', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Нове місце зберігання')).toHaveCount(0);
+  await close(dialog);
+  const exported = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Експорт', exact: true }).click();
+  const download = await exported;
+  assert.equal(download.suggestedFilename(), 'carpot-stock.csv');
+  const csv = await readFile(await download.path(), 'utf8');
+  assert(csv.includes('QA-VERIFIED-4') && csv.includes('UAH') && !csv.includes('Historical shelf'));
+  const edited = (await body(owner, '/parts?q=QA-VERIFIED-4')).items[0];
+  assert.equal(edited.location, 'Historical shelf 4');
+  await quick.getByRole('button', { name: 'Архівувати', exact: true }).click();
+  await dialog.getByRole('combobox', { name: /^Операція/ }).selectOption('archive');
+  await dialog.getByLabel(/^Причина/).fill('Синтетична архівація');
+  await dialog.getByRole('button', { name: 'Зберегти', exact: true }).click();
+  await expect(testRow).toHaveCount(0);
+  assert.equal((await getPart(edited.id)).archived, true);
+
+  // Review all themes/modes in the production shell with fixture records from the real API.
+  await search.fill('');
+  await expect(cards).toHaveCount(25);
+  await page.setViewportSize({ width: 320, height: 940 });
+  await expect(quick).toHaveAttribute('open', '');
+  for (const [label, id] of modes) {
+    await mode(label, id);
+    await assertGeometry(page, 320);
+  }
+  await quick.locator('summary').click();
+  await filters.getByText('Ще фільтри', { exact: true }).click();
+  const dismissal = page.getByRole('button', { name: 'Закрити повідомлення' });
+  if (await dismissal.isVisible()) await dismissal.click();
+  for (const theme of themes) {
+    await page.setViewportSize({ width: 1366, height: 960 });
+    if (theme === 'light') {
+      await page.getByRole('button', { name: 'День', exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: 'Ніч', exact: true }).click();
+      await page.getByRole('combobox', { name: 'Стиль нічного режиму' }).selectOption(theme);
+      await expect(page.locator('html')).toHaveAttribute('data-night-style', theme);
+    }
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width < 600 ? 940 : 960 });
+      for (const [label, id] of modes) {
+        await mode(label, id);
+        await expect(cards).toHaveCount(id === 'detailed' ? 1 : 25);
+        await assertGeometry(page, width);
+        if ([390, 1366].includes(width)) {
+          // Open the same photographed part for all detailed screenshots.
+          if (id === 'detailed') {
+            const picker = table.getByRole('combobox', { name: 'Запчастина для детального перегляду' });
+            if (width === 390) await picker.selectOption(part.id);
+            else await table.getByRole('complementary', { name: 'Запчастини на сторінці' })
+              .getByRole('button', { name: new RegExp(part.name) }).click();
+          }
+          await table.locator('.inventory-card-toolbar').evaluate(toolbar => {
+            if (innerWidth < 600) toolbar.scrollIntoView({ block: 'start' });
+            else window.scrollTo(0, 0);
+          });
+          await page.screenshot({ path: resolve(out, `${id}-${theme}-${width}.jpg`), quality: 88, animations: 'disabled' });
+        }
+      }
+    }
+  }
+  await page.setViewportSize({ width: 1366, height: 960 });
+  await page.reload();
+  await expect(layout).toHaveAttribute('data-view', 'detailed');
+
+  await search.fill(part.name);
+  await expect(gen).toBeVisible();
+  await menu(gen).click();
+  await page.getByRole('menuitem', { name: 'Оформити замовлення' }).click();
+  const sale = page.getByRole('dialog', { name: 'Оформити замовлення', exact: true });
+  await sale.getByRole('textbox', { name: 'Телефон покупця' }).fill(buyer.phone);
+  await sale.getByRole('button', { name: /Покупець QA/ }).click();
+  await sale.getByRole('combobox', { name: 'Дія з замовленням' }).selectOption('sell');
+  await sale.getByRole('checkbox', { name: /Підтверджую продаж і списання/ }).check();
+  await sale.getByRole('button', { name: 'Підтвердити продаж', exact: true }).click();
+  await expect(sale).not.toBeVisible();
+  const sold = await getPart(part.id);
+  assert.equal(sold.quantity, 4);
+  assert.equal(sold.reserved_quantity, 1);
+
+  const worker = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const email = `stock-reader-${crypto.randomUUID()}@example.test`;
+  await post('/team', { name: 'Перегляд складу', email, password, permissions: ['inventory.view'] });
+  const login = data => body(worker, '/auth/login', { method: 'POST', data });
+  const reader = await login({ email, password });
+  const nextPassword = password + '-updated';
+  await body(worker, '/auth/password', {
+    method: 'POST', headers: { 'X-CSRF-Token': reader.csrf_token },
+    data: { current_password: password, password: nextPassword },
+  });
+  const loggedIn = await login({ email, password: nextPassword });
+  const readerPage = await worker.newPage();
+  readerPage.on('pageerror', error => errors.push(error.message));
+  await readerPage.goto(new URL('/inventory', origin).href);
+  for (const [label, id] of modes) {
+    const toggle = readerPage.getByRole('button', { name: label, exact: true });
+    await toggle.click();
+    await expect(readerPage.locator('.inventory-card-browser')).toHaveAttribute('data-view', id);
+    const readerCard = readerPage.getByRole('article', { name: part.name, exact: true });
+    await expect(readerCard).toBeVisible();
+    await expect(readerCard.getByRole('button', { name: /^Додати 1 шт/ })).toBeDisabled();
+    await expect(readerCard.getByRole('checkbox')).toHaveCount(0);
+    await expect(readerCard.getByRole('button', { name: /^Змінити ціну/ })).toHaveCount(0);
+    await expect(readerCard.locator('.wpc-market')).toContainText('Доступ обмежено');
+    await menu(readerCard).click();
+    await expect(readerPage.getByRole('menuitem', { name: 'Архівувати' })).toHaveCount(0);
+    await readerPage.keyboard.press('Escape');
+  }
+  const denied = await request(worker, '/parts/' + part.id + '/operations', {
+    method: 'POST', headers: { 'X-CSRF-Token': loggedIn.csrf_token },
+    data: { type: 'receipt', quantity: 1, reason: 'Denied test', request_key: crypto.randomUUID() },
+  });
+  assert.equal(denied.status(), 403);
+  assert.equal((await getPart(part.id)).quantity, 4);
+  assert(reads.some(entry => new URLSearchParams(entry.search).get('limit') === '25'));
+  assert(writes.every(entry => !entry.path.includes('/plan-parts/') && !entry.path.endsWith('/market-reference')));
+  assert.deepEqual(errors, []);
+  await writeFile(resolve(out, 'results.json'), JSON.stringify({
+    viewThemeWidth: modes.length * themes.length * widths.length, screenshotCount: modes.length * themes.length * 2,
+    realStockOperations: true, persistedPrices: true, photoUpload: true, salesCheckout: true,
+    serverPagination: true, queryAndModeState: true, bulkSelection: true, readerPermission: true,
+    idempotentReceiptRetry: true, modeSwitchReads: 0, externalCatalogueWrites: 0, browserErrors: errors,
+  }, null, 2) + '\n');
+  console.log('PASS inventory product card integration across 84 combinations with real warehouse handlers');
+} finally {
+  await browser.close();
+}
