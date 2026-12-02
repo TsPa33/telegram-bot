@@ -64,6 +64,9 @@ def listing(db, vehicle_id, account_id):
             'sold_units': sold}
 
 
+CATEGORY_CHANGED = 'Категорію змінено або архівовано. Перевірте каталог перед оприбуткуванням.'
+
+
 def category_node(db, account_id, source, key, name, kind, parent_id=None, *, reason="Категорія локального розбору при явному оприбуткуванні", reuse_name=False):
     if source == 'aleto.v1' and kind in ('category', 'subcategory'):
         # Reuse the merged reference dictionary, preserving existing category IDs.
@@ -79,19 +82,77 @@ def category_node(db, account_id, source, key, name, kind, parent_id=None, *, re
         Category.source == source, Category.external_key == key))
     if node:
         if node.archived or node.kind != kind or node.parent_id != parent_id:
-            raise HTTPException(409, 'Категорію змінено або архівовано. Перевірте каталог перед оприбуткуванням.')
+            raise HTTPException(409, CATEGORY_CHANGED)
         return node
     if reuse_name and name:
-        matches = list(db.scalars(select(Category).where(Category.account_id==account_id,
+        # Deterministic: the oldest active sibling with the same name. A result that
+        # depends on how many equal names exist at this moment made a category tree
+        # that was valid for one receipt conflict with the next one.
+        match = db.scalar(select(Category).where(Category.account_id==account_id,
             Category.kind==kind,Category.parent_id==parent_id,Category.archived.is_(False),
-            func.lower(Category.name)==name.lower()).limit(2)))
-        if len(matches)==1:
-            return matches[0]
+            func.lower(Category.name)==name.lower()).order_by(Category.created_at,Category.id).limit(1))
+        if match is not None:
+            return match
     node = Category(account_id=account_id, source=source, external_key=key, name=name,
                     kind=kind, parent_id=parent_id)
     db.add(node)
     record(db, account_id, node, 'category_import', reason, {})
     return node
+
+
+def _stored_key(key):
+    if len(key) > 200:
+        from hashlib import sha256
+        return 'key-sha256:' + sha256(key.encode()).hexdigest()
+    return key
+
+
+def _keyed_node(db, account_id, source, key):
+    return db.scalar(select(Category).where(Category.account_id == account_id,
+        Category.source == source, Category.external_key == _stored_key(key)))
+
+
+def _parent_node(db, account_id, node, kind):
+    parent = db.get(Category, node.parent_id) if node.parent_id else None
+    if parent is None or parent.account_id != account_id or parent.archived or parent.kind != kind:
+        raise HTTPException(409, CATEGORY_CHANGED)
+    return parent
+
+
+def category_chain(db, account_id, source, category_key, category, subcategory_key, subcategory,
+                   leaf_key, leaf_name, *, reuse_root=False, reuse_sub=False):
+    """Resolve category -> subcategory -> part node once, for one receipt.
+
+    A node that is already stored under its key keeps its stored ancestors. The
+    path is therefore never recomputed from names, so the same base key cannot
+    conflict with itself after another equally named category appears. Archived or
+    retyped nodes still stop the receipt: the user's catalogue decisions are kept.
+    """
+    leaf = _keyed_node(db, account_id, source, leaf_key)
+    if leaf is not None:
+        if leaf.archived or leaf.kind != 'part':
+            raise HTTPException(409, CATEGORY_CHANGED)
+        sub = _parent_node(db, account_id, leaf, 'subcategory')
+        return _parent_node(db, account_id, sub, 'category'), sub, leaf
+    sub_key = 'subcategory:' + category_key + ':' + subcategory_key
+    if source == 'aleto.v1':
+        sub = owned(db, Category, sub_key.split(':')[-1], account_id, active=True)
+        if sub.kind != 'subcategory':
+            raise HTTPException(409, 'Ієрархію довідника Aleto змінено')
+        root = _parent_node(db, account_id, sub, 'category')
+    else:
+        sub = _keyed_node(db, account_id, source, sub_key)
+        if sub is not None:
+            if sub.archived or sub.kind != 'subcategory':
+                raise HTTPException(409, CATEGORY_CHANGED)
+            root = _parent_node(db, account_id, sub, 'category')
+        else:
+            root = category_node(db, account_id, source, 'category:' + category_key, category,
+                                 'category', reuse_name=reuse_root)
+            sub = category_node(db, account_id, source, sub_key, subcategory, 'subcategory',
+                                root.id, reuse_name=reuse_sub)
+    leaf = category_node(db, account_id, source, leaf_key, leaf_name, 'part', sub.id)
+    return root, sub, leaf
 
 
 def receipt(db, row, data, account_id, *, confirmed=False):
@@ -132,12 +193,11 @@ def receipt(db, row, data, account_id, *, confirmed=False):
         if (category,subcategory) != (row.category_name,row.subcategory_name):
             subcategory_key = 'oracle:'+digest((subcategory or '').casefold())
             leaf_key = 'oracle-receipt:'+digest([row.catalog_key,category_key,subcategory_key])
-    root = category_node(db,account_id,row.source,'category:'+category_key,category,'category',
-                         reuse_name=category_key!=row.category_key)
-    sub = category_node(db,account_id,row.source,'subcategory:'+category_key+':'+subcategory_key,
-                        subcategory,'subcategory',root.id,reuse_name=subcategory_key!=row.subcategory_key)
     name = row.name + (' · '+row.position if row.position else '')
-    leaf = category_node(db,account_id,row.source,leaf_key,name,'part',sub.id)
+    root, sub, leaf = category_chain(db, account_id, row.source, category_key, category,
+                                     subcategory_key, subcategory, leaf_key, name,
+                                     reuse_root=category_key!=row.category_key,
+                                     reuse_sub=subcategory_key!=row.subcategory_key)
     part = db.scalar(select(Part).where(Part.account_id == account_id, Part.vehicle_id == row.vehicle_id,
                                       Part.checklist_category_id == leaf.id).with_for_update())
     before = snapshot(row)
