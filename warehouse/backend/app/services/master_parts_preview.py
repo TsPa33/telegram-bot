@@ -136,3 +136,102 @@ def preview(entries,profile,source_rows=(),existing_rows=(),*,identity=None,posi
             positions.append(dict(master_key=key,placement=place,name_uk=entry['name_uk'],category_path=entry['category_path'],candidate_prd_ids=entry['prd_ids'],source_ids=source_ids,origin='construction_preview',state='existing' if marker in present else 'reconcile' if blocked else 'supplement_candidate',oem_candidates=codes,proposed_oem=codes[0] if len(codes)==1 else None,oem=None,article=None,fitment_verified=False))
     assert len({(r['master_key'],r['placement']) for r in positions})==len(positions)
     return {'version':VERSION,'source_rows':source_rows,'existing_rows':existing_rows,'positions':positions,'review':review,'excluded':excluded,'unmapped_source_ids':sorted(pid for pid in by_prd if pid is not None and pid not in mapped),'counts':dict(Counter(r['state'] for r in positions))}
+
+
+# ---------------------------------------------------------------- declarative rules (constructive engine)
+# Same construction model as above, but conditions and placements are data, keyed by stable type ID.
+
+def fact(profile, path):
+    """Value of a dotted fact path; None means unknown."""
+    value = profile
+    for part in path.split('.'):
+        value = value.get(part) if isinstance(value, dict) else None
+        if value is None:return None
+    return value
+
+def evaluate(expr, profile, conditions, _stack=()):
+    """Kleene evaluation. Returns (True | False | None, atoms that decided the result)."""
+    if 'ref' in expr:
+        name=expr['ref']
+        if name in _stack:raise ValueError('condition cycle: '+name)
+        return evaluate(conditions[name],profile,conditions,_stack+(name,))
+    if 'not' in expr:
+        value,why=evaluate(expr['not'],profile,conditions,_stack)
+        return (None if value is None else not value),why
+    for word,decisive in (('all',False),('any',True)):
+        if word in expr:
+            got=[evaluate(e,profile,conditions,_stack) for e in expr[word]]
+            for value,why in got:
+                if value is decisive:return decisive,why
+            undecided=[a for value,why in got if value is None for a in why]
+            if undecided:return None,_unique(undecided)
+            return (not decisive),_unique([a for _,why in got for a in why])
+    if 'axle' in expr:
+        axles=profile.get('axles'); name='axles.*.'+expr['axle']
+        if axles is None:return None,[{'fact':'axles','expected':expr['axle'],'actual':None}]
+        values=[a.get(expr['axle']) for a in axles]
+        value=True if True in values else None if None in values else False
+        return value,[{'fact':name,'expected':True,'actual':values}]
+    actual=fact(profile,expr['fact']); op=next(k for k in ('eq','in','gte','has_any') if k in expr); expected=expr[op]
+    atom={'fact':expr['fact'],'expected':expected if op!='gte' else '>=%s'%expected,'actual':actual}
+    if actual is None:return None,[atom]
+    value=actual==expected if op=='eq' else actual in expected if op=='in' else actual>=expected if op=='gte' else bool(set(actual)&set(expected))
+    return value,[atom]
+
+def _unique(atoms):
+    out=[]
+    for a in atoms:
+        if a not in out:out.append(a)
+    return out
+
+def place(spec, profile):
+    """Physical places for a declarative placement: (positions, missing facts, known locations without a count).
+
+    Nothing is assumed: a place is emitted only when the profile states how many parts there are and where.
+    """
+    if spec is None:return [],['placement_rule'],[]
+    kind=spec['type']
+    if kind=='one':return ['unit:1'],[],[]
+    if kind=='fixed':return list(spec['at']),[],[]
+    if kind=='known':
+        value=fact(profile,spec['fact'])
+        return (list(value),[],[]) if value is not None else ([],[spec['fact']],[])
+    if kind=='count':
+        value=fact(profile,spec['fact'])
+        return (['unit:%d'%i for i in range(1,value*spec.get('times',1)+1)],[],[]) if value is not None else ([],[spec['fact']],[])
+    if kind=='rear_closure':
+        value=profile.get('rear_closure')
+        if value is None:return [],['rear_closure'],[]
+        return {'none':[],'split':['rear:door:L','rear:door:R']}.get(value,['rear:'+value]),[],[]
+    if kind in ('doors','hinges'):
+        doors=profile.get('side_doors')
+        if doors is None:return [],['side_doors'],[]
+        if spec.get('feature'):
+            chosen=fact(profile,'door_features.'+spec['feature'])
+            if chosen is None:return [],['door_features.'+spec['feature']],['door:'+d for d in doors]
+            doors=chosen
+        if kind=='hinges' or spec.get('set')=='hinged':doors=[d for d in doors if d not in ('SL','SR')]
+        if kind=='doors':return ['door:'+d for d in doors],[],[]
+        hinges=profile.get('hinges_per_door') or {}; missing=['hinges_per_door.'+d for d in doors if d not in hinges]
+        if missing:return [],missing,['door:'+d for d in doors]
+        return ['door:%s:hinge:%d'%(d,i) for d in doors for i in range(1,hinges[d]+1)],[],[]
+    if kind!='axle':raise ValueError('unknown placement: '+kind)
+    axles=profile.get('axles')
+    if axles is None:return [],['axles'],[]
+    out=[]; missing=[]; known=[]
+    for i,a in enumerate(axles,1):
+        value=a.get(spec['feature']); prefix='axle:%d'%i
+        if value is None:missing.append('axles.%d.%s'%(i,spec['feature']));continue
+        if value is False:continue
+        if spec['split']=='axle':out.append(prefix);known.append(prefix);continue
+        known.extend(prefix+':'+s for s in SIDES); per=spec.get('per_side')
+        if spec['split']=='wheel':
+            per=a.get('wheel_count_per_side')
+            if per is None:missing.append('axles.%d.wheel_count_per_side'%i);continue
+            out.extend('%s:%s:wheel:%d'%(prefix,s,j) for s in SIDES for j in range(1,per+1));continue
+        if isinstance(per,str):
+            n=(a.get('per_side') or {}).get(per)
+            if n is None:missing.append('axles.%d.per_side.%s'%(i,per));continue
+            per=n
+        out.extend(['%s:%s'%(prefix,s) for s in SIDES] if per is None else ['%s:%s:%d'%(prefix,s,j) for s in SIDES for j in range(1,per+1)])
+    return out,missing,known

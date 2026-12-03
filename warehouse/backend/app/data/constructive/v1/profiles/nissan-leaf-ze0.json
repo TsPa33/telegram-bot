@@ -1,0 +1,219 @@
+{
+ "id": "nissan-leaf-ze0",
+ "title": "Nissan Leaf ZE0",
+ "identity": {
+  "oracle_model": 9010
+ },
+ "profile": {
+  "year_from": 2010,
+  "kind": "passenger",
+  "body": "hatch",
+  "side_doors": [
+   "FL",
+   "FR",
+   "RL",
+   "RR"
+  ],
+  "rear_closure": "liftgate",
+  "powertrain": "BEV",
+  "fuel": "none",
+  "fuel_system": "none",
+  "timing_drive": "none",
+  "ignition": "none",
+  "water_pump": "none",
+  "gearbox": "single_speed",
+  "drive": "fwd",
+  "clutch_actuation": "none",
+  "steering_gear": "rack",
+  "steering_assist": "electric",
+  "brake_medium": "hydraulic",
+  "brake_booster": "electromechanical",
+  "battery_cooling": "passive",
+  "ac_compressor_drive": "electric",
+  "ac_metering": "expansion_valve",
+  "wheel_fastening": "studs",
+  "axles": [
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": true,
+    "rack_steering": true,
+    "driven": true,
+    "halfshaft": true,
+    "cv_joint": true,
+    "disc_brakes": true,
+    "drum_brakes": false,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "abs": true,
+    "hydraulic_brakes": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "independent_suspension": true,
+    "rigid_beam": false,
+    "shock": true,
+    "hub": true,
+    "knuckle": true,
+    "subframe": true,
+    "stabilizer": true,
+    "ball_joint": true,
+    "hub_reduction": false,
+    "lift": false,
+    "floating_caliper": true,
+    "strut": true,
+    "parking_drum": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1,
+     "brake_hose": 1,
+     "steering_rod": 1,
+     "steering_end": 1,
+     "stabilizer_bush": 1,
+     "cv_joint": 2,
+     "cv_boot": 2,
+     "arm": 1,
+     "ball_joint": 1
+    }
+   },
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": false,
+    "rack_steering": false,
+    "driven": false,
+    "halfshaft": false,
+    "cv_joint": false,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "abs": true,
+    "hydraulic_brakes": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "shock": true,
+    "hub": true,
+    "hub_reduction": false,
+    "lift": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1
+    },
+    "floating_caliper": true,
+    "disc_brakes": true,
+    "drum_brakes": false,
+    "independent_suspension": false,
+    "rigid_beam": true,
+    "knuckle": false,
+    "subframe": false,
+    "ball_joint": false
+   }
+  ],
+  "counts": {
+   "traction_motors": 1,
+   "traction_inverters": 1,
+   "hv_batteries": 1,
+   "low_voltage_batteries": 1,
+   "wipers": 3
+  },
+  "positions": {
+   "bumper": [
+    "front",
+    "rear"
+   ],
+   "mirror": [
+    "L",
+    "R"
+   ],
+   "fender": [
+    "front:L",
+    "front:R"
+   ],
+   "headlamp": [
+    "L",
+    "R"
+   ],
+   "taillamp": [
+    "L",
+    "R"
+   ]
+  },
+  "door_features": {
+   "door_glass": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ],
+   "window_motor": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ]
+  },
+  "flags": {
+   "hood": true,
+   "grille": true,
+   "rear_glass": true,
+   "fixed_roof": true,
+   "low_voltage_battery": true,
+   "liquid_cooling": true,
+   "abs": true,
+   "airbag": true,
+   "power_windows": true,
+   "power_locks": true,
+   "hydropneumatic": false,
+   "king_pins": false,
+   "trilex": false,
+   "retarder": false,
+   "pto": false,
+   "cab_tilt": false,
+   "cab_suspension": false,
+   "exhaust_brake": false,
+   "ac": true,
+   "liquid_heater": true,
+   "hv_traction_cooling": true,
+   "airbag_passenger": true,
+   "propshaft": false,
+   "transfer_case": false,
+   "transaxle": true,
+   "shift_by_wire": true,
+   "brake_by_wire": true,
+   "esc": true,
+   "start_button": true,
+   "key_ignition": false,
+   "turbo": false,
+   "catalyst": false
+  }
+ },
+ "evidence": {
+  "*": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "kind": {
+   "level": "vehicle_record",
+   "source": "Oracle, модель 9010: одна модифікація"
+  },
+  "powertrain": {
+   "level": "vehicle_record",
+   "source": "Oracle, модель 9010: одна модифікація"
+  },
+  "fuel": {
+   "level": "vehicle_record",
+   "source": "Oracle, модель 9010: одна модифікація"
+  },
+  "flags.esc": {
+   "level": "regulation",
+   "source": "Регламент (ЄС) 661/2009: ESC"
+  }
+ },
+ "not_determined": [
+  "стоянкове гальмо: електричне чи педаль (залежить від року)",
+  "задній стабілізатор",
+  "додатковий догрівач",
+  "салонний фільтр",
+  "рік побудови"
+ ]
+}

@@ -1,0 +1,285 @@
+{
+ "id": "bmw-328i-f30",
+ "title": "BMW 328i (F30, N20)",
+ "identity": {
+  "ktype": 12470,
+  "engine": "N20 B20 A"
+ },
+ "profile": {
+  "year_from": 2011,
+  "kind": "passenger",
+  "body": "sedan",
+  "side_doors": [
+   "FL",
+   "FR",
+   "RL",
+   "RR"
+  ],
+  "rear_closure": "lid",
+  "powertrain": "ICE",
+  "fuel": "petrol",
+  "fuel_system": "direct_injection",
+  "cylinder_layout": "inline",
+  "valvetrain": "ohc",
+  "timing_drive": "chain",
+  "ignition": "coil_on_plug",
+  "water_pump": "electric",
+  "drive": "rwd",
+  "steering_gear": "rack",
+  "steering_assist": "electric",
+  "brake_medium": "hydraulic",
+  "parking_brake": "hand_lever",
+  "battery_cooling": "none",
+  "ac_compressor_drive": "belt",
+  "ac_metering": "expansion_valve",
+  "wheel_fastening": "bolts",
+  "axles": [
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": true,
+    "rack_steering": true,
+    "driven": false,
+    "halfshaft": false,
+    "cv_joint": false,
+    "disc_brakes": true,
+    "drum_brakes": false,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "abs": true,
+    "hydraulic_brakes": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "independent_suspension": true,
+    "rigid_beam": false,
+    "shock": true,
+    "hub": true,
+    "knuckle": true,
+    "subframe": true,
+    "stabilizer": true,
+    "ball_joint": true,
+    "hub_reduction": false,
+    "lift": false,
+    "floating_caliper": true,
+    "strut": true,
+    "parking_drum": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1,
+     "brake_hose": 1,
+     "steering_rod": 1,
+     "steering_end": 1,
+     "stabilizer_bush": 1,
+     "arm": 2
+    }
+   },
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": false,
+    "rack_steering": false,
+    "driven": true,
+    "halfshaft": true,
+    "cv_joint": true,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "abs": true,
+    "hydraulic_brakes": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "shock": true,
+    "hub": true,
+    "hub_reduction": false,
+    "lift": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1,
+     "stabilizer_bush": 1,
+     "cv_joint": 2,
+     "cv_boot": 2
+    },
+    "parking_drum": true,
+    "floating_caliper": true,
+    "strut": false,
+    "disc_brakes": true,
+    "drum_brakes": false,
+    "independent_suspension": true,
+    "rigid_beam": false,
+    "knuckle": true,
+    "subframe": true,
+    "stabilizer": true
+   }
+  ],
+  "counts": {
+   "cylinders": 4,
+   "cylinder_heads": 1,
+   "valve_covers": 1,
+   "camshafts": 2,
+   "intake_valves": 8,
+   "exhaust_valves": 8,
+   "spark_plugs": 4,
+   "ignition_coils": 4,
+   "injectors": 4,
+   "turbochargers": 1,
+   "wipers": 2,
+   "propshafts": 1,
+   "fuel_tanks": 1,
+   "low_voltage_batteries": 1
+  },
+  "positions": {
+   "bumper": [
+    "front",
+    "rear"
+   ],
+   "mirror": [
+    "L",
+    "R"
+   ],
+   "fender": [
+    "front:L",
+    "front:R"
+   ],
+   "headlamp": [
+    "L",
+    "R"
+   ],
+   "taillamp": [
+    "L",
+    "R"
+   ]
+  },
+  "door_features": {
+   "door_glass": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ],
+   "window_motor": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ],
+   "door_speaker": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ]
+  },
+  "flags": {
+   "hood": true,
+   "grille": true,
+   "rear_glass": true,
+   "fixed_roof": true,
+   "low_voltage_battery": true,
+   "liquid_cooling": true,
+   "abs": true,
+   "airbag": true,
+   "power_windows": true,
+   "power_locks": true,
+   "hydropneumatic": false,
+   "king_pins": false,
+   "trilex": false,
+   "retarder": false,
+   "pto": false,
+   "cab_tilt": false,
+   "cab_suspension": false,
+   "exhaust_brake": false,
+   "ac": true,
+   "cabin_filter": true,
+   "liquid_heater": true,
+   "turbo": true,
+   "intercooler": true,
+   "vvt": true,
+   "variable_lift": true,
+   "balance_shafts": true,
+   "oil_pump_chain": true,
+   "catalyst": true,
+   "evap": true,
+   "accessory_belt": true,
+   "v_belt": false,
+   "esc": true,
+   "start_button": true,
+   "key_ignition": false,
+   "propshaft": true,
+   "transfer_case": false,
+   "transaxle": false,
+   "door_speakers": true,
+   "airbag_passenger": true,
+   "airbag_side": true,
+   "airbag_curtain": true,
+   "scr": false,
+   "glow_ignition": false,
+   "wet_liners": false
+  }
+ },
+ "evidence": {
+  "*": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "year_from": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "kind": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "body": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "powertrain": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "fuel": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "fuel_system": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "drive": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "counts.cylinders": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "axles.1.driven": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "axles.2.driven": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "ignition": {
+   "level": "vehicle_record",
+   "source": "Oracle K-Type 12470, атрибути модифікації"
+  },
+  "flags.evap": {
+   "level": "regulation",
+   "source": "UNECE R83, випробування типу IV: випаровування палива"
+  },
+  "flags.esc": {
+   "level": "regulation",
+   "source": "Регламент (ЄС) 661/2009: ESC"
+  }
+ },
+ "not_determined": [
+  "механічна чи автоматична коробка: у записі Oracle поля немає",
+  "рік побудови",
+  "випускний колектор окремий чи разом із турбіною",
+  "підсилювач гальм",
+  "електросидіння, люк, протитуманні фари, парктронік"
+ ]
+}

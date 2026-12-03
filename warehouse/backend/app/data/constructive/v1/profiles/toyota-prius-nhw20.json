@@ -1,0 +1,332 @@
+{
+ "id": "toyota-prius-nhw20",
+ "title": "Toyota Prius NHW20",
+ "identity": {
+  "frame": "NHW20L-AHEEBW",
+  "engine": "1NZ-FXE",
+  "oracle_model": 5066
+ },
+ "profile": {
+  "year_from": 2003,
+  "kind": "passenger",
+  "body": "hatch",
+  "side_doors": [
+   "FL",
+   "FR",
+   "RL",
+   "RR"
+  ],
+  "rear_closure": "liftgate",
+  "powertrain": "HEV",
+  "fuel": "petrol",
+  "fuel_system": "port_injection",
+  "cylinder_layout": "inline",
+  "valvetrain": "ohc",
+  "timing_drive": "chain",
+  "ignition": "coil_on_plug",
+  "water_pump": "mechanical",
+  "gearbox": "ecvt",
+  "drive": "fwd",
+  "clutch_actuation": "none",
+  "steering_side": "left",
+  "steering_gear": "rack",
+  "steering_assist": "electric",
+  "brake_medium": "hydraulic",
+  "brake_booster": "electrohydraulic",
+  "parking_brake": "foot_pedal",
+  "battery_cooling": "air",
+  "ac_compressor_drive": "electric",
+  "ac_metering": "expansion_valve",
+  "wheel_fastening": "studs",
+  "axles": [
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": true,
+    "rack_steering": true,
+    "driven": true,
+    "halfshaft": true,
+    "cv_joint": true,
+    "disc_brakes": true,
+    "drum_brakes": false,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "abs": true,
+    "hydraulic_brakes": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "independent_suspension": true,
+    "rigid_beam": false,
+    "shock": true,
+    "hub": true,
+    "knuckle": true,
+    "subframe": true,
+    "stabilizer": true,
+    "ball_joint": true,
+    "hub_reduction": false,
+    "lift": false,
+    "floating_caliper": true,
+    "strut": true,
+    "parking_drum": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1,
+     "brake_hose": 1,
+     "steering_rod": 1,
+     "steering_end": 1,
+     "stabilizer_bush": 1,
+     "cv_joint": 2,
+     "cv_boot": 2,
+     "arm": 1,
+     "ball_joint": 1
+    }
+   },
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": false,
+    "rack_steering": false,
+    "driven": false,
+    "halfshaft": false,
+    "cv_joint": false,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "abs": true,
+    "hydraulic_brakes": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "shock": true,
+    "hub": true,
+    "hub_reduction": false,
+    "lift": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1
+    },
+    "disc_brakes": false,
+    "drum_brakes": true,
+    "independent_suspension": false,
+    "rigid_beam": true,
+    "knuckle": false,
+    "subframe": false,
+    "ball_joint": false
+   }
+  ],
+  "counts": {
+   "cylinders": 4,
+   "cylinder_heads": 1,
+   "valve_covers": 1,
+   "camshafts": 2,
+   "intake_valves": 8,
+   "exhaust_valves": 8,
+   "spark_plugs": 4,
+   "ignition_coils": 4,
+   "injectors": 4,
+   "traction_motors": 2,
+   "traction_inverters": 1,
+   "hv_batteries": 1,
+   "low_voltage_batteries": 1,
+   "fuel_tanks": 1
+  },
+  "positions": {
+   "bumper": [
+    "front",
+    "rear"
+   ],
+   "mirror": [
+    "L",
+    "R"
+   ],
+   "fender": [
+    "front:L",
+    "front:R"
+   ],
+   "headlamp": [
+    "L",
+    "R"
+   ],
+   "taillamp": [
+    "L",
+    "R"
+   ]
+  },
+  "door_features": {
+   "door_glass": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ],
+   "window_motor": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ]
+  },
+  "flags": {
+   "hood": true,
+   "grille": true,
+   "rear_glass": true,
+   "fixed_roof": true,
+   "low_voltage_battery": true,
+   "liquid_cooling": true,
+   "abs": true,
+   "airbag": true,
+   "power_windows": true,
+   "power_locks": true,
+   "hydropneumatic": false,
+   "king_pins": false,
+   "trilex": false,
+   "retarder": false,
+   "pto": false,
+   "cab_tilt": false,
+   "cab_suspension": false,
+   "exhaust_brake": false,
+   "ac": true,
+   "liquid_heater": true,
+   "turbo": false,
+   "intercooler": false,
+   "vvt": true,
+   "catalyst": true,
+   "evap": true,
+   "accessory_belt": true,
+   "v_belt": false,
+   "starter": false,
+   "alternator": false,
+   "belt_starter_generator": false,
+   "propshaft": false,
+   "transfer_case": false,
+   "transaxle": true,
+   "shift_by_wire": true,
+   "brake_by_wire": true,
+   "hv_traction_cooling": true,
+   "scr": false,
+   "dpf": false,
+   "glow_ignition": false,
+   "wet_liners": false,
+   "start_button": true,
+   "key_ignition": false
+  }
+ },
+ "evidence": {
+  "*": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "powertrain": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "fuel": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "timing_drive": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "gearbox": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "drive": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "steering_side": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "parking_brake": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "battery_cooling": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "ac_compressor_drive": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "brake_booster": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "axles.1.disc_brakes": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "axles.2.drum_brakes": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "axles.2.disc_brakes": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "axles.1.drum_brakes": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "counts.cylinders": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "counts.hv_batteries": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "counts.traction_inverters": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "flags.starter": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "flags.alternator": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "flags.shift_by_wire": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "flags.brake_by_wire": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "flags.hv_traction_cooling": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "flags.ac": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "flags.airbag": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "kind": {
+   "level": "vehicle_record",
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+  },
+  "flags.evap": {
+   "level": "regulation",
+   "source": "UNECE R83, випробування типу IV: випаровування палива"
+  }
+ },
+ "not_determined": [
+  "задній стабілізатор",
+  "рік побудови",
+  "кількість і місця подушок безпеки",
+  "салонний фільтр",
+  "омивач фар",
+  "протитуманні фари"
+ ]
+}

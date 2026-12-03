@@ -18,6 +18,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.models import Account, Category
+from app.services.canonical_base import CATEGORY_ALIASES
 from app.models.aleto import AletoModel, AletoOffer, AletoPrice, AletoApplication, AletoTaxonomy
 
 DICTIONARY = json.loads((Path(__file__).resolve().parents[1] / 'data/aleto_subcategories_uk.json').read_text(encoding='utf-8'))
@@ -25,13 +26,6 @@ BUNDLED_DIR = Path(__file__).resolve().parents[1] / 'data/aleto/v1'
 BUNDLED_PACKAGE = BUNDLED_DIR / 'catalogue.sqlite3.gz'
 MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 MODELS = {'Volvo XC40', 'Volvo XC60', 'Volvo XC90'}
-CATEGORY_ALIASES = {
-    'Інтер': 'Інтер’єр / салон', 'Интерьер / салон': 'Інтер’єр / салон', 'Салон': 'Інтер’єр / салон',
-    'Двигатель': 'Двигун', 'Двери': 'Двері', 'Электрика': 'Електрика',
-    'Тормозная система': 'Гальмівна система', 'Подвеска и рулевое': 'Підвіска та кермове управління',
-    'Підвіска і рульове': 'Підвіска та кермове управління', 'Трансмиссия': 'Трансмісія',
-    'Колёса': 'Колеса', 'Олія та рідини': 'Оливи та рідини', 'Масло и жидкости': 'Оливи та рідини',
-}
 CATEGORIES = {'Інтер’єр / салон', 'Двигун', 'Кузов', 'Двері', 'Електрика', 'Гальмівна система',
               'Підвіска та кермове управління', 'Трансмісія', 'Колеса', 'Оливи та рідини'}
 

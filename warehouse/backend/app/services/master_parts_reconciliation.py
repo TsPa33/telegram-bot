@@ -10,7 +10,7 @@ from copy import deepcopy
 import json
 import re
 
-from app.services.catalogue_format import digest
+from app.services.canonical_base import digest
 from app.services.master_parts_preview import preview, read_seed
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "master_parts_seed_v02.tsv"

@@ -1,0 +1,186 @@
+{
+ "id": "skoda-octavia-iii",
+ "title": "Škoda Octavia III",
+ "identity": {
+  "oracle_model": 11195
+ },
+ "profile": {
+  "year_from": 2012,
+  "kind": "passenger",
+  "side_doors": [
+   "FL",
+   "FR",
+   "RL",
+   "RR"
+  ],
+  "rear_closure": "liftgate",
+  "powertrain": "ICE",
+  "cylinder_layout": "inline",
+  "valvetrain": "ohc",
+  "steering_gear": "rack",
+  "steering_assist": "electric",
+  "brake_medium": "hydraulic",
+  "battery_cooling": "none",
+  "ac_compressor_drive": "belt",
+  "ac_metering": "expansion_valve",
+  "wheel_fastening": "bolts",
+  "axles": [
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": true,
+    "rack_steering": true,
+    "driven": true,
+    "halfshaft": true,
+    "cv_joint": true,
+    "disc_brakes": true,
+    "drum_brakes": false,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "abs": true,
+    "hydraulic_brakes": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "independent_suspension": true,
+    "rigid_beam": false,
+    "shock": true,
+    "hub": true,
+    "knuckle": true,
+    "subframe": true,
+    "stabilizer": true,
+    "ball_joint": true,
+    "hub_reduction": false,
+    "lift": false,
+    "floating_caliper": true,
+    "strut": true,
+    "parking_drum": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1,
+     "brake_hose": 1,
+     "steering_rod": 1,
+     "steering_end": 1,
+     "stabilizer_bush": 1,
+     "cv_joint": 2,
+     "cv_boot": 2,
+     "arm": 1,
+     "ball_joint": 1
+    }
+   },
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": false,
+    "rack_steering": false,
+    "abs": true,
+    "hydraulic_brakes": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "shock": true,
+    "hub": true,
+    "hub_reduction": false,
+    "lift": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1
+    }
+   }
+  ],
+  "counts": {
+   "cylinder_heads": 1,
+   "valve_covers": 1,
+   "camshafts": 2,
+   "turbochargers": 1,
+   "fuel_tanks": 1,
+   "low_voltage_batteries": 1
+  },
+  "positions": {
+   "bumper": [
+    "front",
+    "rear"
+   ],
+   "mirror": [
+    "L",
+    "R"
+   ],
+   "fender": [
+    "front:L",
+    "front:R"
+   ],
+   "headlamp": [
+    "L",
+    "R"
+   ],
+   "taillamp": [
+    "L",
+    "R"
+   ]
+  },
+  "door_features": {
+   "door_glass": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ]
+  },
+  "flags": {
+   "hood": true,
+   "grille": true,
+   "rear_glass": true,
+   "fixed_roof": true,
+   "low_voltage_battery": true,
+   "liquid_cooling": true,
+   "abs": true,
+   "airbag": true,
+   "power_windows": null,
+   "power_locks": true,
+   "hydropneumatic": false,
+   "king_pins": false,
+   "trilex": false,
+   "retarder": false,
+   "pto": false,
+   "cab_tilt": false,
+   "cab_suspension": false,
+   "exhaust_brake": false,
+   "liquid_heater": true,
+   "cabin_filter": true,
+   "turbo": true,
+   "intercooler": true,
+   "catalyst": true,
+   "transaxle": true,
+   "esc": true,
+   "wet_liners": false
+  }
+ },
+ "evidence": {
+  "*": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "kind": {
+   "level": "vehicle_record",
+   "source": "Oracle, модель 11195: 24 модифікації разом; спільний для всіх факт"
+  },
+  "flags.esc": {
+   "level": "regulation",
+   "source": "Регламент (ЄС) 661/2009: ESC"
+  }
+ },
+ "not_determined": [
+  "бензин, дизель чи газ",
+  "система впорскування",
+  "коробка передач",
+  "передній чи повний привід",
+  "ремінь чи ланцюг ГРМ",
+  "ліфтбек чи універсал",
+  "балка чи багатоважільна задня підвіска",
+  "задні гальма",
+  "кількість циліндрів",
+  "кондиціонер"
+ ]
+}
