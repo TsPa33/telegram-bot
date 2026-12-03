@@ -1,5 +1,6 @@
 import {Modal} from './components';
 import OemField from './OemField';
+import {PriceReference} from './PriceReference';
 import {CertaintyBadge} from './VehicleRefinement';
 import {OrderComposer} from './Orders';
 import {Link} from 'react-router-dom';
@@ -30,10 +31,12 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  useEffect(()=>{
   if(!selectedItemId||!can('catalog.view'))return;
   const controller=new AbortController();
-  api<Row>(`/vehicles/${vehicle.id}/dismantling-v3/items/${selectedItemId}/references`,'GET',undefined,undefined,{signal:controller.signal})
-   .then(data=>{if(!controller.signal.aborted)setCatalogueReference({id:selectedItemId,data});})
-   .catch(()=>{if(!controller.signal.aborted)setCatalogueReference({id:selectedItemId,data:{}});});
-  return()=>controller.abort();
+  let timer=0,attempts=0;
+  const read=()=>{api<Row>(`/vehicles/${vehicle.id}/dismantling-v3/items/${selectedItemId}/references`,'GET',undefined,undefined,{signal:controller.signal})
+   .then(data=>{if(controller.signal.aborted)return;setCatalogueReference({id:selectedItemId,data});if(data.market_reference?.status==='preparing'&&attempts++<20)timer=window.setTimeout(read,3000);})
+   .catch(()=>{if(!controller.signal.aborted)setCatalogueReference({id:selectedItemId,data:{}});});};
+  read();
+  return()=>{controller.abort();window.clearTimeout(timer);};
  },[scope,revision,selectedItemId]);
  const catalogueDetails=catalogueReference?.id===selectedItemId?catalogueReference?.data:null;
  useEffect(()=>{let active=true;setPhoto('');if(selected?.part_id)api(`/parts/${selected.part_id}/photos`).then(rows=>{if(active)setPhoto(rows[0]?.url||'')}).catch(()=>{});return()=>{active=false}},[selected?.part_id]);
@@ -292,7 +295,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
     {!!catalogueDetails?.catalogue_contract?.oem?.length&&<details>
       <summary>OEM каталогу · {catalogueDetails.catalogue_contract.oem.length}</summary>
       <ul>{catalogueDetails.catalogue_contract.oem.map((item:Row)=><li key={item.code}>
-        {item.code} · {({source_linked:'Зв’язок із модифікацією',generation_candidate:'Кандидат Aleto',cross_type_conflict:'Конфлікт типів',needs_review:'Потребує перевірки'} as Record<string,string>)[item.status]}
+        {item.code} · {({source_linked:'Зв’язок із модифікацією',generation_candidate:'Кандидат для покоління',cross_type_conflict:'Конфлікт типів',needs_review:'Потребує перевірки'} as Record<string,string>)[item.status]}
       </li>)}</ul>
     </details>}
     {!!catalogueDetails?.articles?.length&&<details>
@@ -301,6 +304,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
         {[item.article_number,item.brand].filter(Boolean).join(' · ')}
       </li>)}</ul>
     </details>}
+    {catalogueDetails?.market_reference&&<div className="assembly-price-references" aria-label="Ринковий орієнтир"><PriceReference value={catalogueDetails.market_reference}/></div>}
     {!!catalogueDetails?.price_references?.length&&<div className="assembly-price-references" aria-label="Довідкові ціни">
       {catalogueDetails.price_references.map((item:Row)=><p key={JSON.stringify([item.variant_id,item.currency,item.condition,item.condition_details])}>
         <strong>{item.label} · {item.average??item.median} {item.currency}</strong><br/>

@@ -163,9 +163,12 @@ def item_references(id: str, item_id: str, db: DB, who: Auth):
     if item.vehicle_id != vehicle.id:
         raise HTTPException(404, 'Позицію автомобіля не знайдено')
     origin = (item.plan_v3 or {}).get('catalogue_contract')
-    if origin:
-        return {'catalogue_contract': origin}
-    return references(db, vehicle, item)
+    result = {'catalogue_contract': origin} if origin else references(db, vehicle, item)
+    from app.price_engine import warehouse as price_engine
+    if price_engine.enabled():
+        # One reference instead of the previous price list; articles and OEM stay as they are.
+        result = {**result, 'price_references': [], 'market_reference': price_engine.for_plan_row(db, vehicle, item)}
+    return result
 
 
 @router.post('/api/v1/vehicles/{id}/dismantling-v3/preview')

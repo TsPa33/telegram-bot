@@ -1,6 +1,20 @@
 """Explicit allowlist for the ordinary market-reference response."""
 
 
+# An offer, recognised by its price, loses everything that names the market source.
+OFFER_SOURCE=("source","article","url","evidence_id","source_sha","observation_id","oem","condition_raw")
+
+
+def without_sources(value):
+    """Copy of a guidance or pricing report a client may see: prices and dates stay, the listing does not."""
+    if isinstance(value,list):
+        return [without_sources(v) for v in value]
+    if not isinstance(value,dict):
+        return value
+    hidden=OFFER_SOURCE if "amount" in value and "observed_at" in value else ()
+    return {k:without_sources(v) for k,v in value.items() if k not in hidden}
+
+
 def public_example(e, *, links=False):
     row={k:e[k] for k in ("amount","currency","observed_at") if k in e}
     if links and e.get("url"):

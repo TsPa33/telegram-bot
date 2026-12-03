@@ -56,3 +56,14 @@ test('market adapter forwards an existing verified cohort and omits source metad
   assert.deepEqual(presentStockMarket('UAH', guidance, 'failure', true, false), { state: 'error' });
   assert.deepEqual(presentStockMarket('UAH', guidance, '', false, false), { state: 'restricted' });
 });
+
+test('market adapter shows the reference of the price engine', () => {
+  const reference = { status: 'recommended', currency: 'UAH', recommended: '2300.00', minimum: '2000.00', maximum: '2500.00', offer_count: 3, confidence: 'medium', observed_to: '2026-11-29' };
+  const show = changes => presentStockMarket('UAH', { level: 'A', cohorts: [], reference: { ...reference, ...changes } }, '', true, false);
+  const shown = { state: 'verified', currency: 'UAH', recommended: '2300.00', range: ['2000.00', '2500.00'], offerCount: 3, updatedAt: '2026-11-29', note: undefined };
+  assert.deepEqual(show({}), shown);
+  assert.deepEqual(show({ status: 'limited', offer_count: 1 }), { ...shown, range: undefined, offerCount: 1, note: 'Мало пропозицій' });
+  assert.equal(show({ confidence: 'low' }).note, 'Достовірність низька');
+  assert.deepEqual(show({ status: 'preparing', recommended: null }), { state: 'loading' });
+  assert.deepEqual(show({ status: 'none', recommended: null }), { state: 'missing' });
+});

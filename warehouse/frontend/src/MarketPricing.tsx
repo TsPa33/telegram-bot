@@ -2,6 +2,7 @@ import {storedPriceReferenceEnabled} from './marketReferenceEnabled';
 import {useContext,useEffect,useRef,useState} from 'react';
 import {api,ApiError,labels,type Row} from './api';
 import {TeamIdentity,useCan} from './permissions';
+import {PriceReference} from './PriceReference';
 import './pricing.css';
 export const pricesChanged=()=>{window.dispatchEvent(new Event('warehouse:prices-changed'));window.dispatchEvent(new Event('warehouse:inventory-changed'));};
 export function useMarketPrices(ids:string[]){
@@ -21,7 +22,17 @@ export function useMarketPrices(ids:string[]){
      if(!active)return;
      for(const row of r.items)found[row.part_id]=row;
     }
-    if(active)setRows(found);
+    if(active){setRows({...found});setResolved(requestKey);}
+    // The first question about a model waits for the stored price base; only those rows are asked again.
+    for(let attempt=0;attempt<20;attempt++){
+     const pending=all.filter(id=>found[id]?.reference?.status==='preparing').slice(0,200);
+     if(!active||!pending.length)break;
+     await new Promise(done=>setTimeout(done,3000));
+     if(!active)return;
+     const r=await api('/pricing/guidance','POST',{ids:pending}).catch(()=>null);
+     for(const row of r?.items||[])found[row.part_id]=row;
+     if(active)setRows({...found});
+    }
    }catch(e){if(active){setRows({});setError((e as Error).message);}}
    finally{if(active)setResolved(requestKey);}
   },100);
@@ -51,7 +62,7 @@ export function MarketPriceCard({part,guidance,onSaved}:{part:Row;guidance?:Row;
  return <div className="market-pricing" aria-label={`Ціни ${part.id}`}>
   <div>
    <strong>Ринковий орієнтир</strong>
-   {!g?<small>Завантажуємо ціни…</small>:g.level==='D'?<small>Немає даних про ціни</small>:null}
+   {!g?<small>Завантажуємо ціни…</small>:g.reference?<PriceReference value={g.reference}/>:g.level==='D'?<small>Немає даних про ціни</small>:null}
    {g?.cohorts?.map((c:Row)=><div className="market-cohort" key={c.id}>
     {c.level==='A'?<><strong className="market-amount">{marketMoney(c.median,c.currency)}</strong>
      <small>{marketMoney(c.minimum,c.currency)} – {marketMoney(c.maximum,c.currency)} · Пропозицій: {c.offer_count}</small></>:

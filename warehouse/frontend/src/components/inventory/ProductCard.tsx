@@ -24,7 +24,7 @@ export type MarketReference =
       recommended?: Amount;
       range?: readonly [Amount, Amount];
       offerCount?: number;
-      updatedAt?: string;
+      updatedAt?: string; note?: string;
     };
 
 export type InventoryProduct = {
@@ -147,6 +147,7 @@ function ProductMarket({ market }: { market: MarketReference }) {
         <>
           {market.recommended != null && <strong title="Рекомендована ціна">{money(market.recommended, market.currency)}</strong>}
           {market.range && <small className="wpc-market-range">{market.range.map(amount => money(amount, market.currency)).join(' – ')}</small>}
+          {market.note && <small className="wpc-muted">{market.note}</small>}
           {(market.offerCount != null || date) && (
             <small className="wpc-market-meta">
               {market.offerCount != null && <span>Пропозицій {formatNumber.format(market.offerCount)}</span>}

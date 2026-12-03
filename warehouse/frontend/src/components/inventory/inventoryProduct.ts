@@ -67,6 +67,20 @@ export function presentStockMarket(
   if (!enabled) return { state: 'restricted' };
   if (error) return { state: 'error' };
   if (loading) return { state: 'loading' };
+  const reference = guidance?.reference;
+  if (reference) {
+    if (reference.status === 'preparing') return { state: 'loading' };
+    if (reference.recommended == null) return { state: 'missing' };
+    return {
+      state: 'verified',
+      currency: reference.currency,
+      recommended: reference.recommended,
+      range: reference.offer_count > 1 ? [reference.minimum, reference.maximum] : undefined,
+      offerCount: reference.offer_count,
+      updatedAt: reference.observed_to,
+      note: reference.status === 'limited' ? 'Мало пропозицій' : reference.confidence === 'low' ? 'Достовірність низька' : undefined,
+    };
+  }
   if (guidance?.level !== 'A') return { state: 'missing' };
   const verified: Row[] = (guidance.cohorts ?? []).filter((cohort: Row) => cohort.level === 'A' && cohort.currency);
   const best = verified.find(cohort => cohort.currency === currency) ?? verified[0];

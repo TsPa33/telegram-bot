@@ -15,6 +15,13 @@ from app.services.plan_parts_persistence import safe_body, policy
 from app.services.catalogue_import import platform_admin
 
 UNAVAILABLE = "Сервіс визначення автомобілів за VIN тимчасово недоступний. Зверніться до служби підтримки або виберіть автомобіль із каталогу."
+NO_TOKENS = "Токени для нових VIN-запитів закінчилися. Цей запит не списано. Виберіть автомобіль із каталогу або введіть дані вручну; раніше визначені VIN доступні без обмежень."
+RATE_LIMITED = "Сервіс VIN отримує забагато запитів. Цей запит не списано. Повторіть за хвилину."
+IN_PROGRESS = "Цей VIN уже визначається або результат попереднього запиту не підтверджено. Повторно платний запит не надсилаємо. Спробуйте за хвилину або виберіть автомобіль із каталогу."
+# The provider charges successful responses only (plan.parts/openapi.json), so a refusal is neither a paid lookup
+# nor a reason to keep the VIN closed.
+REFUSED = (400, 401, 402, 403, 404, 429)
+DAILY_LOOKUPS, DAILY_ATTEMPTS = 4, 20
 
 
 def parse(raw, vin):
@@ -81,17 +88,17 @@ def lookup(db, who, vin, transport=None):
         return rows, True
     query = _receipts(vin)
     if db.scalar(query.where(PlanPartsResponse.status.in_(["pending", "uncertain"])).limit(1)):
-        raise HTTPException(503, UNAVAILABLE)
+        raise HTTPException(503, IN_PROGRESS)
     key = os.getenv("PLAN_PARTS_API_KEY", "").strip()
     if os.getenv("PLAN_PARTS_ENABLED", "").lower() != "true" or not policy()["terms_confirmed"] or not key:
         raise HTTPException(503, UNAVAILABLE)
     _lock(db, "vin-account:" + who.workspace_account_id)
     midnight = datetime.combine(datetime.now(ZoneInfo("Europe/Kyiv")).date(), time.min,
                                 tzinfo=ZoneInfo("Europe/Kyiv")).astimezone(timezone.utc)
-    used = db.scalar(select(func.count()).select_from(PlanPartsResponse).where(
+    attempts, refused = db.execute(select(func.count(), func.count().filter(PlanPartsResponse.status == "rejected")).where(
         PlanPartsResponse.resource == "vin", PlanPartsResponse.account_id == who.workspace_account_id,
-        PlanPartsResponse.created_at >= midnight))
-    if not platform_admin(who.user) and used >= 4:
+        PlanPartsResponse.created_at >= midnight)).one()
+    if not platform_admin(who.user) and (attempts - refused >= DAILY_LOOKUPS or attempts >= DAILY_ATTEMPTS):
         raise HTTPException(429, "Добовий ліміт визначення нових VIN вичерпано. Виберіть автомобіль із каталогу або повторіть завтра.")
     receipt = PlanPartsResponse(account_id=who.workspace_account_id, actor_id=who.actor_id,
         resource="vin", parameters={"vin": vin}, context_hash=ctx, request_key=str(uuid4()),
@@ -103,10 +110,12 @@ def lookup(db, who, vin, transport=None):
                           headers={"Authorization": "Bearer " + key, "Accept": "application/json"}) as client:
             with client.stream("GET", BASE_URL + "/v1/vin/" + vin) as response:
                 if response.status_code != 200:
-                    receipt.status = "rejected" if response.status_code in (400, 401, 402, 403, 404, 429) else "uncertain"
+                    receipt.status = "rejected" if response.status_code in REFUSED else "uncertain"
                     receipt.http_status = response.status_code
                     db.commit()
-                    raise HTTPException(503, UNAVAILABLE)
+                    if response.status_code == 404:
+                        return [], False  # an unknown VIN: continue with the free sources and the catalogue
+                    raise HTTPException(503, {402: NO_TOKENS, 429: RATE_LIMITED}.get(response.status_code, UNAVAILABLE))
                 raw = bytearray()
                 for chunk in response.iter_bytes():
                     raw.extend(chunk)

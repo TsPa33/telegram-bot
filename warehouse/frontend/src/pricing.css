@@ -6,3 +6,4 @@
 .market-pricing .seller-pricing>button { white-space:normal;text-align:left; }
 
 .market-pricing .market-amount{color:var(--color-accent,var(--accent,currentColor));font-size:1.35rem;font-variant-numeric:tabular-nums}
+.price-reference>*{display:block}.price-reference>small{margin-top:2px}

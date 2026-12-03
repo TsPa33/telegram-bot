@@ -43,6 +43,17 @@ def normalized_details(details):
     return {k:identity(v) if isinstance(v,str) else v for k,v in details.items()}
 
 
+def listing_page(url):
+    """The Russian and the Ukrainian address of one listing page."""
+    return (url or '').replace('https://aleto.ua/ua/','https://aleto.ua/')
+
+
+def listing_condition(label):
+    """Condition in either language of the source; an unknown label stays itself."""
+    words = identity(label or '').replace('б/у','б/в').replace('новый','новий').replace('оригинал','оригінал')
+    return words.replace('поврежден','пошкоджен')
+
+
 class Planner:
     def __init__(self,db,actor,resolutions,progress=None,write=True,rows=None,price_only=False,profile=None):
         self.db,self.actor,self.resolutions=db,actor,resolutions
@@ -180,9 +191,10 @@ class Planner:
         for row in items:
             date = observation(row['observed_at'])
             value = (money(row['price_uah']), money(row['price_usd']), row['source_url'])
-            if (row['source_url'] != props.get('source_url')
+            if (listing_page(row['source_url']) != listing_page(props.get('source_url'))
+                or row['condition'] and listing_condition(row['condition']) != listing_condition(props.get('condition'))
                 or any(row[field] and identity(row[field]) != identity(props.get(field) or '')
-                       for field in ('condition', 'oem', 'side', 'position'))
+                       for field in ('oem', 'side', 'position'))
                 or (date in observations and observations[date] != value)):
                 conflict = True
             existing = self.prices.get((offer.id, date))
@@ -286,7 +298,8 @@ class Planner:
                 self.bump('applications','inserted')
             raw = {key:row[key] for key in ('manufacturer','model','generation','year_from','year_to',
                                             'part_name','oem','side','position')}
-            raw.update(category='',subcategory='',price_context=True)
+            # The listing section helps to recognise the part of a price. It is no taxonomy of the catalogue.
+            raw.update(category='',subcategory='',price_context=True,source_category=row['category'],source_subcategory=row['subcategory'])
             source_context = row.get('source_record', {})
             if source == 'aleto' and source_context.get('association') == 'listing_context_only':
                 # Keep the supplied observations available for review. This is
@@ -468,7 +481,8 @@ def locked_job(db,id):
     if not job:raise HTTPException(404,'Import job не знайдено')
     if job.format=='v2-price' or job.format.startswith('studio-'):
         from app.config import is_staging
-        if not is_staging():
+        from app.price_engine.warehouse import enabled
+        if not is_staging() and not (job.format=='studio-prices' and enabled()):
             raise HTTPException(403,'Режим Aleto 2.0 доступний у staging')
     if job.status=='failed':raise HTTPException(409,'Завантажте новий перевірений файл')
     if digest(job.rows)!=job.payload_sha256:raise HTTPException(409,'Перевірені дані job пошкоджено')
