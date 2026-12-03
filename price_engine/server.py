@@ -1,0 +1,145 @@
+"""Standalone HTTP queue server for tests and integration. Put it behind TLS; it never contacts a worker.
+
+Three tokens with separate rights: client (submit, read, cancel own jobs), audit (read provenance), worker (take a job,
+return its result). Jobs and results are also signed with a key the client does not have.
+"""
+import hmac
+import os
+import re
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from price_engine import contract
+from price_engine.job_queue import JobQueue, Limits, QueueError
+
+MAX_BODY = 512 * 1024
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Claim(Body):
+    worker_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
+    instance: str = Field(pattern=r"^[0-9a-f]{32}$")
+    info: dict[str, str | int | bool] = Field(default_factory=dict, max_length=12)
+
+
+class Lease(Body):
+    lease: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+class Complete(Lease):
+    result: contract.PriceResult
+    signature: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class Fail(Lease):
+    code: str = Field(pattern=r"^[a-z_]{1,40}$")
+
+
+def create_app(queue: JobQueue, *, client_token, audit_token, worker_token, signing_key):
+    secrets_ = (client_token, audit_token, worker_token, signing_key)
+    if any(len(s or "") < 32 for s in secrets_) or len(set(secrets_)) != 4:
+        raise ValueError("four different secrets of at least 32 characters are required")
+    app = FastAPI(title="CarPot Price Engine queue", docs_url=None, redoc_url=None, openapi_url=None)
+
+    def allow(token):
+        def check(authorization: str = Header(default="")):
+            if not hmac.compare_digest(authorization.encode(), b"Bearer " + token.encode()):
+                raise HTTPException(401, "unauthorized")
+        return Depends(check)
+
+    client, audit, worker = allow(client_token), allow(audit_token), allow(worker_token)
+
+    def reference(name):
+        def check(value: str = Header(alias=name)):
+            if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", value):
+                raise HTTPException(422, "invalid_header")
+            return value
+        return Depends(check)
+
+    @app.middleware("http")
+    async def limit_body(request: Request, call_next):
+        if request.method == "POST":
+            length = request.headers.get("content-length", "")
+            if not length.isdigit() or int(length) > MAX_BODY:
+                return JSONResponse({"error": "invalid_body_size"}, 413)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(QueueError)
+    async def queue_error(_, exc):
+        return JSONResponse({"error": exc.code}, exc.status)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_, exc):
+        return JSONResponse({"error": exc.detail}, exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_, exc):
+        # Never echo the rejected value: it may be the personal data the contract refuses.
+        return JSONResponse({"error": "invalid_request", "fields": sorted({".".join(map(str, e["loc"][1:])) for e in exc.errors()})}, 422)
+
+    def public(view):
+        return dict(view, contract=contract.CONTRACT, result=contract.public_result(view["result"]) if view["result"] else None)
+
+    @app.get("/healthz")
+    def health():
+        return {"status": "ok"}
+
+    # One position per call. There is no batch route by design.
+    @app.post("/v1/price-jobs", dependencies=[client])
+    def submit(data: contract.Submit, requester: str = reference("X-Requester"), key: str = reference("Idempotency-Key")):
+        view, created = queue.submit(requester, key, data.request, data.refresh)
+        return JSONResponse(public(view), 201 if created else 200)
+
+    @app.get("/v1/price-jobs/{job_id}", dependencies=[client])
+    def read(job_id: str, requester: str = reference("X-Requester")):
+        return public(queue.get(requester, job_id))
+
+    @app.post("/v1/price-jobs/{job_id}/cancel", dependencies=[client])
+    def cancel(job_id: str, requester: str = reference("X-Requester")):
+        return public(queue.cancel(requester, job_id))
+
+    @app.get("/v1/status", dependencies=[client])
+    def status():
+        return queue.status()
+
+    @app.get("/v1/audit/price-jobs/{job_id}", dependencies=[audit])
+    def provenance(job_id: str):
+        return queue.audit(job_id)
+
+    @app.post("/v1/worker/claim", dependencies=[worker])
+    def claim(data: Claim):
+        job = queue.claim(data.worker_id, data.instance, data.info)
+        return {"job": job, "signature": contract.sign(signing_key, "job", job)} if job else Response(status_code=204)
+
+    @app.post("/v1/worker/jobs/{job_id}/renew", dependencies=[worker], status_code=204)
+    def renew(job_id: str, data: Lease):
+        queue.renew(job_id, data.lease)
+
+    @app.post("/v1/worker/jobs/{job_id}/complete", dependencies=[worker], status_code=204)
+    def complete(job_id: str, data: Complete):
+        payload = dict(job_id=job_id, lease=data.lease, result=data.result.model_dump(mode="json"))
+        if not contract.verified(signing_key, "result", payload, data.signature):
+            raise QueueError(403, "bad_signature")
+        queue.complete(job_id, data.lease, data.result)
+
+    @app.post("/v1/worker/jobs/{job_id}/fail", dependencies=[worker], status_code=204)
+    def fail(job_id: str, data: Fail):
+        queue.fail(job_id, data.lease, data.code)
+
+    return app
+
+
+def from_environment():
+    """uvicorn --factory price_engine.server:from_environment"""
+    env = os.environ
+    limits = Limits(**{f: int(env["PRICE_QUEUE_" + f.upper()]) for f in Limits.__dataclass_fields__ if "PRICE_QUEUE_" + f.upper() in env})
+    return create_app(JobQueue(env["PRICE_QUEUE_DATABASE"], limits), client_token=env["PRICE_CLIENT_TOKEN"], audit_token=env["PRICE_AUDIT_TOKEN"],
+                      worker_token=env["PRICE_WORKER_TOKEN"], signing_key=env["PRICE_SIGNING_KEY"])

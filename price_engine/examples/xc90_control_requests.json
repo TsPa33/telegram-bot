@@ -1,0 +1,224 @@
+{
+ "generator": {
+  "canonical_type_id": "6864e849-c4d6-5494-b5be-0334e5f03b43",
+  "name": "Генератор",
+  "oem": [
+   "30659580",
+   "36002812"
+  ],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "unknown",
+   "position": "unknown",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ },
+ "starter": {
+  "canonical_type_id": "e0f9be06-1cd0-5766-99f4-677c0bbf57c7",
+  "name": "Стартер",
+  "oem": [
+   "31407197",
+   "31419543",
+   "36003124",
+   "36010074",
+   "36010805"
+  ],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "unknown",
+   "position": "unknown",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ },
+ "headlight_left": {
+  "canonical_type_id": "47f05b4d-8271-50bd-8f78-01895340768b",
+  "name": "Передня фара",
+  "oem": [
+   "31353139",
+   "31353140",
+   "31395940",
+   "31395941",
+   "31655714",
+   "31655715",
+   "31655719",
+   "31655720",
+   "31655721",
+   "31655724",
+   "31655725",
+   "31655778",
+   "31655779",
+   "31677036",
+   "31677037",
+   "31677038",
+   "31677039",
+   "32365983",
+   "32365984",
+   "32365985",
+   "32365986"
+  ],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "left",
+   "position": "front",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ },
+ "drive_shaft_front_left": {
+  "canonical_type_id": "d321af3b-5dd1-5e2a-9cc2-97caae6d4c03",
+  "name": "Привідний вал",
+  "oem": [
+   "36010091",
+   "36010126",
+   "36012827"
+  ],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "left",
+   "position": "front",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ },
+ "door_front_right": {
+  "canonical_type_id": "035e6f50-c1b1-5bc0-8d42-35117a31b228",
+  "name": "Двері",
+  "oem": [
+   "32133216",
+   "32133217",
+   "32133218",
+   "32133219",
+   "32420209",
+   "32420210",
+   "32420615",
+   "32420616"
+  ],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "right",
+   "position": "front",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ },
+ "mirror_left": {
+  "canonical_type_id": "761a84e3-9e4d-5439-8131-5b2bd30589f6",
+  "name": "Зовнішнє дзеркало заднього виду",
+  "oem": [
+   "31385637",
+   "31385640",
+   "31385650",
+   "31385655",
+   "31385658",
+   "31395482",
+   "32368396",
+   "32368397"
+  ],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "left",
+   "position": "unknown",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ },
+ "ac_compressor": {
+  "canonical_type_id": "854e408f-d93f-57d1-8ba2-98b5af63f40a",
+  "name": "Компресор кондиціонера",
+  "oem": [
+   "31469966",
+   "31469967",
+   "36002132",
+   "36010255",
+   "36010353",
+   "36011277"
+  ],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "unknown",
+   "position": "unknown",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ },
+ "part_without_oem": {
+  "canonical_type_id": "8937e5d3-5aef-517a-9297-7562bb334da7",
+  "name": "Заглушка буксирувального гака",
+  "oem": [],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "unknown",
+   "position": "front",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ },
+ "no_offers": {
+  "canonical_type_id": "e815f900-76de-54a2-8e15-90dde18cc22d",
+  "name": "Колісна шпилька",
+  "oem": [],
+  "manufacturer": "Volvo",
+  "model": "XC90",
+  "generation": "II (256)",
+  "year": 2016,
+  "modification": "T6 AWD",
+  "engine": "T6",
+  "placement": {
+   "side": "unknown",
+   "position": "unknown",
+   "mount": []
+  },
+  "condition": "used",
+  "currency": "UAH"
+ }
+}
