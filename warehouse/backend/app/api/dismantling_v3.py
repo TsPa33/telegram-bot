@@ -3,6 +3,7 @@ from sqlalchemy import select, text
 from pydantic import BaseModel, Field
 from app.api.catalogue import DB,Auth
 from app.api.secure_route import SecureRoute
+from app.schemas import VinSourceIdentity
 from app.models import Account, Vehicle, DismantlingItem
 from app.services.inventory import owned, record, snapshot
 from app.permissions import require_permission
@@ -18,9 +19,16 @@ class ContractPublication(BaseModel):
     attach: bool = False
 
 
+class ContractModification(BaseModel):
+    identity: VinSourceIdentity
+    manufacturer: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=100)
+
+
 class ContractRefinement(BaseModel):
     expected: str = Field(pattern=r"^[a-f0-9]{64}$")
     answers: dict[str, bool | int | str | list[str] | None] = Field(default_factory=dict, max_length=500)
+    modification: ContractModification | None = None
 
 
 class ContractActivation(BaseModel):
@@ -79,8 +87,13 @@ def refine_contract(id: str, data: ContractRefinement, db: DB, who: Auth):
     from app.services import constructive_catalogue as constructive
 
     require_permission(who, 'vehicles.view', 'vehicles.edit', 'dismantling.manage')
+    selected = None
+    if data.modification:                                   # source requests are finished before any lock
+        require_permission(who, 'catalog.view')
+        selected = constructive.selected_modification(owned(db, Vehicle, id, who.workspace_account_id, active=True), data.modification)
     vehicle = constructive.lock(db, who, id)
-    result = constructive.refine(db, who, vehicle, data.answers, data.expected)
+    db.refresh(vehicle)
+    result = constructive.refine(db, who, vehicle, data.answers, data.expected, selected=selected)
     db.commit()
     return result
 

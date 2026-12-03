@@ -387,7 +387,25 @@ def check_answers(answers):
             raise HTTPException(422, "Невідома характеристика або значення: " + path[:100])
 
 
-def refine(db, who, vehicle, changes, expected):
+def selected_modification(vehicle, choice):
+    """(identity, parts graph) of a modification chosen later for a vehicle added without one."""
+    from app.services import vin_resolution, vin_source_directory
+    from app.services.unified_catalogue import CatalogueAdapter
+
+    if (vehicle.dismantling_v3 or {}).get("oracle_vehicle_identity"):
+        raise HTTPException(409, "Автомобіль уже має обрану модифікацію")
+    adapter = CatalogueAdapter()
+    source, attributes, _ = vin_source_directory.catalogue_identity(adapter, choice.identity, manufacturer=choice.manufacturer, model=choice.model, year=vehicle.year)
+    if (vin_source_directory.maker_key(vehicle.manufacturer) != vin_source_directory.maker_key(choice.manufacturer)
+            or vin_resolution.policy.model_relation(vehicle.model, choice.model) != "compatible"):
+        raise HTTPException(409, "Марка або модель відрізняється. Спочатку уточніть автомобіль у картці")
+    readiness, envelope = vin_resolution.graph_preview(adapter, source)
+    if readiness == "identity_mismatch":
+        raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
+    return dict(source, source_attributes=attributes, catalogue_readiness=readiness), envelope
+
+
+def refine(db, who, vehicle, changes, expected, selected=None):
     """Rebuild the catalogue of one vehicle after its owner stated more. The caller holds the account and vehicle locks.
 
     Untouched rows follow the new snapshot, touched rows stay exactly as they are with their own origin, nothing is deleted.
@@ -403,13 +421,18 @@ def refine(db, who, vehicle, changes, expected):
         raise HTTPException(409, "Автомобіль створено попереднім каталогом; його план не змінюється")
     if pin["content_sha"] != expected:
         raise HTTPException(409, "Каталог автомобіля вже оновлено. Відкрийте картку ще раз")
-    identity = state.get("oracle_vehicle_identity")
+    identity, envelope = state.get("oracle_vehicle_identity"), None
+    if selected:
+        if identity:
+            raise HTTPException(409, "Автомобіль уже має обрану модифікацію")
+        identity, envelope = selected
+        state["oracle_vehicle_identity"] = identity = dict(identity, identity_fingerprint=generator_basis(vehicle))
     if pin["named"] != named(vehicle):
         raise HTTPException(409, "Марку або модель змінено. Для іншого автомобіля створіть окрему картку")
     check_answers(changes)
     answers = {**(state.get(STATE) or {}).get("answers", {}), **changes}
     answers = {k: (sorted(v) if isinstance(v, list) else v) for k, v in sorted(answers.items()) if v is not None}
-    ready = prepare(db, who, vehicle, identity, None, answers=answers, saved=pin)
+    ready = prepare(db, who, vehicle, identity, envelope, answers=answers, saved=pin)
     if not isinstance(ready, contracts.Candidate) or ready.generator != NAME:
         raise HTTPException(409, "Не вдалося перебудувати каталог. Чинний план збережено")
     refused = [c for c in ready.report["conflicts"] if c["fact"] in answers]
@@ -418,7 +441,7 @@ def refine(db, who, vehicle, changes, expected):
     before = snapshot(vehicle); version = contracts.publish_ready(db, vehicle, ready, identity)
     basis = generator_basis(vehicle); same = version.content_sha == pin["content_sha"] and version.scope == pin["scope"]
     result = dict(content_sha256=version.content_sha, added=0, updated=0, excluded=0, kept=0)
-    if same and pin["basis"] == basis and answers == (state.get(STATE) or {}).get("answers", {}):
+    if same and not selected and pin["basis"] == basis and answers == (state.get(STATE) or {}).get("answers", {}):
         return result
     old = [*pin.get("previous", []), {k: pin[k] for k in ("scope", "content_sha")}]
     previous = [p for i, p in enumerate(old) if p not in old[:i] and p != dict(scope=version.scope, content_sha=version.content_sha)]
@@ -509,7 +532,7 @@ def overview(db, vehicle, payload, *, search=""):
     counts = dict(confirmed=0, constructive=0, undetermined=0)
     for t in payload["types"]:
         counts[certainty(t["constructive"])] += 1
-    return dict(content_sha256=payload["content_sha256"], editable=enabled(), counts=counts, possible_more=len(x["unknown_types"]), answers=[dict(path=k, value=v, label=_title(k), value_label=CHOICES.get(k, {}).get(v) if isinstance(v, str) else None) for k, v in answers.items()],
+    return dict(content_sha256=payload["content_sha256"], editable=enabled(), identified=bool(state.get("oracle_vehicle_identity")), counts=counts, possible_more=len(x["unknown_types"]), answers=[dict(path=k, value=v, label=_title(k), value_label=CHOICES.get(k, {}).get(v) if isinstance(v, str) else None) for k, v in answers.items()],
                 suggestions=groups, found=found, rows=sum(1 for _ in contracts.plan_rows_of(payload)))
 
 

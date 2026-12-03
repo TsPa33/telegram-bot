@@ -329,6 +329,25 @@ def test_refinement_by_part_name_and_refused_answers(logged, new):
     assert refinement(logged, donor)["content_sha256"] == sha
 
 
+def test_modification_chosen_later_adds_source_parts(logged, new):
+    donor = manual(logged, manufacturer=MAKE, model="3 (F30)", year=2015, construction={"kind": "passenger"})
+    assert refinement(logged, donor)["identified"] is False and not any(t["oem"] for t in catalogue(logged, donor)["pinned"]["types"])
+    part_id, origin = receive_and_sell(logged, donor, lambda rows: next(i for i in rows if i["catalogue_contract"]["position"]))
+    url = f'/api/v1/vehicles/{donor["id"]}/catalogue-refinement'
+    choice = dict(identity={**ORACLE, "confirmed": True}, manufacturer=MAKE, model="3 (F30)")
+    sha = refinement(logged, donor)["content_sha256"]
+    assert logged.post(url, json={"expected": sha, "modification": {**choice, "model": "3 (E30)", "identity": {**ORACLE, "confirmed": True, "model_id": 700}}}).status_code in (409, 422)
+    response(logged.post(url, json={"expected": sha, "modification": choice}))
+    payload = catalogue(logged, donor)["pinned"]
+    assert {o["code"] for t in payload["types"] for o in t["oem"]} == {"FIXOEM7"} and payload["vehicle_profile"]["ktype"] == 900
+    assert refinement(logged, donor)["identified"] is True
+    with Session(engine()) as db:
+        assert db.get(Part, part_id).catalogue_origin == origin
+    sha = refinement(logged, donor)["content_sha256"]
+    assert logged.post(url, json={"expected": sha, "modification": choice}).status_code == 409
+    receive_and_sell(logged, donor, lambda rows: next(i for i in rows if i["catalogue_contract"]["oem"] and not i["part_id"]))
+
+
 def test_refinement_makes_no_request_and_keeps_oem(logged, new):
     donor = identity_donor(logged)
     first = catalogue(logged, donor)["pinned"]

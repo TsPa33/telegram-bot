@@ -1,6 +1,8 @@
 import {useEffect,useState} from 'react';
 import {api,type Row} from './api';
 import {useCan} from './permissions';
+import OracleVehiclePicker,{type OracleVehicle} from './OracleVehiclePicker';
+import './vin-intake.css';
 import './vehicle-refinement.css';
 
 type Field={path:string;label:string;kind:'yes_no'|'choice';value:boolean|string|null;choices?:{value:string;label:string}[]};
@@ -21,6 +23,7 @@ export function CertaintyBadge({value}:{value?:string|null}) {
 export default function VehicleRefinement({vehicle,onSaved}:{vehicle:Row;onSaved:()=>void}) {
  const can=useCan();
  const [data,setData]=useState<Row|null>(null),[q,setQ]=useState(''),[draft,setDraft]=useState<Record<string,Answer>>({});
+ const [choosing,setChoosing]=useState(false),[choice,setChoice]=useState<OracleVehicle|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState(''),[revision,setRevision]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();
@@ -34,12 +37,13 @@ export default function VehicleRefinement({vehicle,onSaved}:{vehicle:Row;onSaved
  if(!data?.available)return null;
  const editable=data.editable&&!vehicle.archived&&can('vehicles.edit')&&can('dismantling.manage');
  const changed=Object.keys(draft).length;
- async function save(answers:Record<string,Answer>) {
+ async function save(answers:Record<string,Answer>,modification?:OracleVehicle) {
   if(busy)return;
   setBusy(true);setError('');setDone('');
   try{
-   const result=await api(`/vehicles/${vehicle.id}/catalogue-refinement`,'POST',{expected:data!.content_sha256,answers});
-   setDraft({});setRevision(n=>n+1);
+   const result=await api(`/vehicles/${vehicle.id}/catalogue-refinement`,'POST',{expected:data!.content_sha256,answers,
+    ...(modification?{modification:{identity:modification.identity,manufacturer:modification.manufacturer,model:modification.model}}:{})});
+   setDraft({});setChoosing(false);setChoice(null);setRevision(n=>n+1);
    setDone(`План оновлено: додано ${result.added}, прибрано з плану ${result.excluded}, збережено оброблених ${result.kept}`);
    onSaved();
   }catch(e){setError((e as Error).message);setRevision(n=>n+1);}
@@ -69,6 +73,11 @@ export default function VehicleRefinement({vehicle,onSaved}:{vehicle:Row;onSaved
     <button type="button" className="secondary" disabled={busy} onClick={()=>void save({[a.path]:null})}>Скасувати</button>
    </li>)}</ul>}
    {data.suggestions.map((group:Row)=><details key={group.id} className="refinement-group"><summary>{group.text}</summary><div className="refinement-fields">{group.fields.map(field)}</div></details>)}
+   {!data.identified&&can('catalog.view')&&<div className="vin-intake">
+    <button type="button" className="secondary" onClick={()=>setChoosing(v=>!v)}>{choosing?'Закрити вибір':'Вибрати модифікацію з довідника'}</button>
+    {choosing&&<><OracleVehiclePicker year={String(vehicle.year||'')} initialManufacturer={vehicle.manufacturer} disabled={busy} onChange={setChoice}/>
+     <button type="button" className="primary" disabled={!choice||busy} onClick={()=>void save({},choice!)}>{busy?'Оновлюємо…':'Додати дані модифікації'}</button></>}
+   </div>}
    <label>Знайти деталь, якої немає у плані<input type="search" value={q} maxLength={100} onChange={e=>setQ(e.target.value)}/></label>
    {!!q.trim()&&!data.found.length&&<p>Нічого не знайдено</p>}
    {data.found.map((item:Row)=><fieldset key={item.canonical_type_id}><legend>{item.name_uk}</legend>{item.fields.map(field)}</fieldset>)}
