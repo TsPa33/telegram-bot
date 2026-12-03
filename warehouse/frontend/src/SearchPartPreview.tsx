@@ -79,7 +79,7 @@ export default function SearchPartPreview({part,vehicle,category,subcategory,can
    </div>}
    <dl className="ui11-preview-facts">
     <div><dt>Автомобіль / донор</dt><dd>{vehicle?<Link className="part-donor-link" to={'/vehicles?donor='+vehicle.id}>{vehicle.manufacturer} {vehicle.model} · {vehicle.year} · №{vehicle.number||'—'}</Link>:'Не вказано'}</dd></div>
-    <div><dt>Категорія</dt><dd>{category?categoryLabelUk(category.name):'Без категорії'}{subcategory?' · '+categoryLabelUk(subcategory.name):''}</dd></div>
+    <div><dt>Категорія</dt><dd>{category?categoryLabelUk(category.name):part.inventory_category?.category_id===null?'Без класифікації':'Без категорії'}{subcategory?' · '+categoryLabelUk(subcategory.name):''}</dd></div>
     <div><dt>Статус</dt><dd>{part.catalogue_only?(part.plan_status||'У плані розбору'):part.archived?'Архівна':part.reserved_quantity>0?'Зарезервована':part.quantity>0?'В наявності':'Без залишку'}</dd></div>
     <div><dt>Залишок</dt><dd>{part.catalogue_only?'Не на складі':`${part.quantity??0} шт.`}{part.reserved_quantity>0&&<small>Резерв: {part.reserved_quantity} · Вільно: {part.available_quantity}</small>}</dd></div>
     <div><dt>OEM</dt><dd data-field="oem" data-number-present={!!part.oem_number}><StockOemField part={part} editable={can('inventory.edit')&&!part.archived} onSaved={onSaved}/></dd></div>

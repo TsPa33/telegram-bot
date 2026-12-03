@@ -134,9 +134,10 @@ export default function InventoryProductViews({
             </div>
           )}
           {displayed.map(row => {
+            const path = row.inventory_category ?? row;
             const product = presentStockProduct(
-              row, vehicleById.get(row.vehicle_id) ?? row.donor, categoryById.get(row.category_id),
-              categoryById.get(row.subcategory_id),
+              row, vehicleById.get(row.vehicle_id) ?? row.donor, categoryById.get(path.category_id),
+              categoryById.get(path.subcategory_id),
               presentStockMarket(row.currency, market.rows[row.id], market.error, showMarket, market.loading),
             );
             const hidden = detailed && active !== row.id;
