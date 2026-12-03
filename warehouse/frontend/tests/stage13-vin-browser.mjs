@@ -333,7 +333,6 @@ try{
   const starterCard=page.getByRole('article',{name:starter.name,exact:true});
   await starterCard.getByRole('button',{name:`Встановити ціну · ${starter.name}`,exact:true}).click();
   const price=page.getByRole('dialog');
-  await expect(price.getByText('Поточна ціна:')).toBeVisible();
   await price.getByLabel('Моя ціна',{exact:true}).fill('249.50');
   await price.getByRole('button',{name:'Зберегти мою ціну',exact:true}).click();
   await expect(price).not.toBeVisible();

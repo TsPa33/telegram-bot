@@ -436,6 +436,8 @@ def test_refinement_by_part_name_and_refused_answers(logged, new):
     sha = refinement(logged, donor)["content_sha256"]
     refine(logged, donor, {"flags.no_such_flag": True}, status=422)
     refine(logged, donor, {"gearbox": "warp"}, status=422)
+    for number in ("0", "01", "-1"):                         # there is no such axle; it must never mean the last one
+        refine(logged, donor, {f"axles.{number}.wheel_count_per_side": 2}, status=422)
     refine(logged, donor, {"components." + "x" * 20: True}, status=422)
     refine(logged, donor, {"flags.abs": True}, expected="0" * 64, status=409)
     assert refinement(logged, donor)["content_sha256"] == sha
