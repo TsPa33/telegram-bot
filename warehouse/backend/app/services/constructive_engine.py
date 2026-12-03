@@ -5,10 +5,13 @@ Works on its own: no Oracle, Plan.parts, Aleto, VIN API, OEM, price, database or
 identities are data in ``app/data/constructive/v1``; nothing is inferred from a part name at run time.
 
 States of a type:
-  included   necessary and sufficient conditions are true: the part is there by construction;
-  unknown    a fact is missing, or the facts allow the part but do not prove it; never counted as coverage;
-  excluded   a necessary condition is false.
-A type without a rule is never applied. External sources may only add evidence (``evidence``), they cannot remove a part.
+  included      necessary and sufficient conditions are true: the part is there by construction, or a source confirmed it;
+  supply_forms  an assembly made of parts that are already included; it adds no physical place;
+  unknown       a fact is missing, or the facts allow the part but do not prove it; never counted as coverage;
+  excluded      a necessary condition is false;
+  review        a source candidate that contradicts another part or another candidate.
+A type without a rule is never applied. Source evidence (``constructive_evidence``) may confirm a type or add it, never remove a
+constructively proven one. Dependencies and exclusions are checked again after the evidence is applied.
 
   python -m app.services.constructive_engine PROFILE.json OUT_DIR [--evidence EVIDENCE.json]
 """
@@ -20,15 +23,17 @@ import io
 import json
 from pathlib import Path
 
+from app.services import constructive_evidence
 from app.services.canonical_base import digest
 from app.services.master_parts_preview import evaluate, place
 
-VERSION = "carpot.constructive-engine.v1.0"
-FORMAT = "carpot.constructive.catalogue.v1"
+VERSION = "carpot.constructive-engine.v2.0"
+FORMAT = "carpot.constructive.catalogue.v2"
 DATA = Path(__file__).resolve().parents[1] / "data" / "constructive" / "v1"
-FILES = ("types", "rules", "conditions", "facts", "identities", "constraints", "assemblies", "duplicate_decisions")
+FILES = ("types", "rules", "conditions", "facts", "identities", "constraints", "assemblies", "duplicate_decisions", "evidence_policy")
 KITS = ("service_kit",)
-DOCUMENTED = ("vehicle_record", "reference_profile", "regulation")
+SECTIONS = ("included", "supply_forms", "unknown", "excluded", "review")
+BASE = ("type_id", "name_uk", "category", "subcategory", "kind", "role", "unit")
 NESTED = ("axles", "counts", "flags", "positions", "door_features", "hinges_per_door", "side_doors")
 
 
@@ -40,7 +45,7 @@ class ProfileError(ValueError):
 def master():
     """Versioned Master Catalogue with integrity checks; loaded once, read only."""
     raw = {n: json.loads((DATA / f"{n}.json").read_text(encoding="utf-8")) for n in FILES}
-    m = dict(facts=raw["facts"], conditions=raw["conditions"]["conditions"], constraints=raw["constraints"],
+    m = dict(facts=raw["facts"], conditions=raw["conditions"]["conditions"], constraints=raw["constraints"], policy=raw["evidence_policy"],
              assemblies=raw["assemblies"]["assemblies"], prd={int(k): v for k, v in raw["identities"]["prd"].items()},
              resolve={i["id"]: i["resolves_to"] for i in raw["identities"]["identities"]},
              records=raw["types"]["types"],
@@ -54,6 +59,8 @@ def master():
     if set(m["resolve"].values()) - set(m["types"]):
         raise ValueError("identity resolves to an unknown type")
     for r in m["rules"].values():
+        if r["role"] == "supply_form" and (r["present"] or not r.get("supply_form_of") or set(r["supply_form_of"]) - accepted):
+            raise ValueError("invalid supply form: " + r["type_id"])
         if {r["requires"], r["present"] or r["requires"]} - set(m["conditions"]):
             raise ValueError("rule uses an unknown condition: " + r["type_id"])
     return m
@@ -138,8 +145,10 @@ def validate(profile, evidence=None):
         if evidence is not None:
             for path, _ in _paths(profile):
                 e = fact_evidence(path, evidence)
-                if not e or e.get("level") not in spec["evidence_levels"] or not e.get("source"):
+                if not isinstance(e, dict) or e.get("level") not in spec["evidence_levels"] or not e.get("source"):
                     errors.append(f"fact without evidence: {path}")
+                elif spec["evidence_levels"][e["level"]]["documented"] and not e.get("record"):
+                    errors.append(f"documented fact without a traceable record: {path}")
     if errors:
         raise ProfileError("; ".join(errors))
 
@@ -194,15 +203,15 @@ def _place_paths(spec, profile):
 
 
 def generate(profile, *, identity=None, evidence=None, source_evidence=()):
-    """Deterministic constructive catalogue. ``source_evidence``: [{source, source_id | type_id, ...}], additive only."""
+    """Deterministic constructive catalogue. ``source_evidence`` follows ``evidence_policy.json``; it is additive only."""
     validate(profile, evidence)
     m = master(); ev = evidence or {"*": {"level": "given", "source": "profile"}}
     cons = m["constraints"]; truck = profile.get("kind") == "heavy_truck"
     replaced = {r["type_id"]: r["by"] for r in cons["replaced_for_heavy_truck"]} if truck else {}
-    included, unknown, excluded = [], [], []
+    included, supply, unknown, excluded, review = [], [], [], [], []
     for tid, rule in m["rules"].items():
         t = m["types"][tid]
-        row = dict(type_id=tid, name_uk=t["name"], category=t["category"], subcategory=t["subcategory"], kind=t["kind"])
+        row = dict(type_id=tid, name_uk=t["name"], category=t["category"], subcategory=t["subcategory"], kind=t["kind"], role=rule["role"], unit=t["unit"])
         need, why = evaluate(m["conditions"][rule["requires"]], profile, m["conditions"])
         if need is False:
             code = "replaced_by_type" if tid in replaced else "requirement_false"
@@ -210,6 +219,9 @@ def generate(profile, *, identity=None, evidence=None, source_evidence=()):
             continue
         if need is None:
             unknown.append(dict(row, reason=_reason("requirement_unknown", rule["requires"], why), clarify=sorted({a["fact"] for a in why})))
+            continue
+        if rule["role"] == "supply_form":
+            supply.append(dict(row, supply_form_of=rule["supply_form_of"], reason=_reason("supply_form", rule["requires"], why), confirmation=None, source_evidence=[]))
             continue
         if rule["present"] is None:
             unknown.append(dict(row, reason=_reason("presence_not_derivable", rule["requires"], why), clarify=["presence"]))
@@ -229,61 +241,113 @@ def generate(profile, *, identity=None, evidence=None, source_evidence=()):
                              position_missing=missing, known_locations=known if missing else [],
                              reason=_reason("constructive", rule["present"], atoms), fact_evidence=_levels(_atom_paths(atoms), ev),
                              quantity_evidence=_levels(_place_paths(rule["placement"], profile), ev) if positions and not missing else [],
-                             state="constructive", source_evidence=[]))
-    warnings = _constraints(included, excluded, cons)
-    _sources(included, unknown, excluded, source_evidence, m, warnings, replaced)
-    for rows in (included, unknown, excluded):
+                             state="constructive", confirmation=None, source_evidence=[]))
+    conflicts = _conflicts(included, excluded, m)[0]
+    if conflicts:                                           # the profile itself is contradictory; sources are not involved yet
+        raise ProfileError("; ".join(c["message"] for c in conflicts))
+    warnings = []; sections = (included, supply, unknown, excluded, review)
+    _sources(*sections, source_evidence, identity or {}, m, warnings, replaced)
+    warnings += _conflicts(included, excluded, m)[1]
+    _supply(*sections)
+    for rows in sections:
         rows.sort(key=lambda r: (r["category"], r["subcategory"], r["name_uk"], r["type_id"]))
-    state = {r["type_id"]: s for s, rows in (("included", included), ("unknown", unknown), ("excluded", excluded)) for r in rows}
+    state = {r["type_id"]: s for s, rows in zip(SECTIONS, sections) for r in rows}
     assemblies = [dict(id=a["id"], title=a["title"], assembly_type_ids=[x for x in a["assembly_type_ids"] if state[x] == "included"],
                        components=[dict(c, state=state.get(c["type_id"], "no_type")) for c in a["components"]])
                   for a in m["assemblies"] if any(state[x] == "included" for x in a["assembly_type_ids"])]
     deferred = [dict(type_id=t["id"], name_uk=t["name"], category=t["category"], status=t["status"], reason=t["reason"]) for t in m["types"].values() if t["status"] == "review"]
     body = dict(format=FORMAT, engine=VERSION, **{"version": m["version"]}, identity=identity or {}, profile=profile, profile_evidence=evidence or {},
-                included=included, unknown=unknown, excluded=excluded, deferred=sorted(deferred, key=lambda r: (r["category"], r["name_uk"], r["type_id"])),
+                included=included, supply_forms=supply, unknown=unknown, excluded=excluded, review=review, deferred=sorted(deferred, key=lambda r: (r["category"], r["name_uk"], r["type_id"])),
                 assemblies=assemblies, unknown_facts=_unknown_facts(unknown, included), warnings=warnings)
     body["counts"] = counts(body)
     body["content_sha256"] = digest(body)
     return body
 
 
-def _constraints(included, excluded, cons):
-    ids = {r["type_id"] for r in included}; gone = {r["type_id"] for r in excluded}; out = []
-    for c in cons["exclusive"]:
+def _implied(expr, m, domains, positive=True):
+    """Values a necessary condition leaves possible for single-valued facts: {fact: allowed}. Axle facts are not single-valued."""
+    if "ref" in expr:
+        return _implied(m["conditions"][expr["ref"]], m, domains, positive)
+    if "not" in expr:
+        return _implied(expr["not"], m, domains, not positive)
+    if "all" in expr and positive or "any" in expr and not positive:
+        out = {}
+        for e in expr.get("all") or expr["any"]:
+            for k, v in _implied(e, m, domains, positive).items():
+                out[k] = out.get(k, v) & v
+        return out
+    if expr.get("fact") in domains and ("eq" in expr or "in" in expr):
+        values = frozenset(expr["in"] if "in" in expr else [expr["eq"]])
+        return {expr["fact"]: values if positive else domains[expr["fact"]] - values}
+    return {}
+
+
+def _conflicts(included, gone, m):
+    """(contradictions inside the included set, dependencies that stay undetermined)."""
+    ids = {r["type_id"]: r for r in included}; gone = {r["type_id"] for r in gone}; out, open_ = [], []
+    for c in m["constraints"]["exclusive"]:
         both = [i for i in c["ids"] if i in ids]
         if len(both) > 1:
-            raise ProfileError(f"mutually exclusive types {both}: {c['reason']}")
-    for c in cons["depends"]:
+            out.append(dict(code="mutually_exclusive", ids=both, others=both, facts=[], message=f"mutually exclusive types {both}: {c['reason']}"))
+    for c in m["constraints"]["depends"]:
         if c["type_id"] in ids and c["on"] in gone:
-            raise ProfileError(f"type {c['type_id']} needs excluded {c['on']}: {c['reason']}")
-        if c["type_id"] in ids and c["on"] not in ids:
-            out.append(dict(code="dependency_undetermined", type_id=c["type_id"], on=c["on"], reason=c["reason"]))
-    return out
+            out.append(dict(code="depends_on_excluded", ids=[c["type_id"]], others=[c["on"]], facts=[], message=f"type {c['type_id']} needs excluded {c['on']}: {c['reason']}"))
+        elif c["type_id"] in ids and c["on"] not in ids:
+            open_.append(dict(code="dependency_undetermined", type_id=c["type_id"], on=c["on"], reason=c["reason"]))
+    # Candidates added by sources have necessary conditions too: together these must fit one vehicle.
+    domains = {k: frozenset(v["values"]) for k, v in m["facts"]["enums"].items()}; claims = {}
+    domains.update({"flags." + k: frozenset((True, False)) for k in m["facts"]["flags"]})
+    for i, r in ids.items():
+        if r["reason"]["code"] == "added_by_source":
+            for k, v in _implied(m["conditions"][m["rules"][i]["requires"]], m, domains).items():
+                claims.setdefault(k, {})[i] = v
+    for k, rows in sorted(claims.items()):
+        if not frozenset.intersection(*rows.values()):
+            out.append(dict(code="incompatible_requirements", ids=sorted(rows), others=sorted(rows), facts=[k], message=f"candidates need different values of {k}"))
+    return out, open_
 
 
-def _sources(included, unknown, excluded, source_evidence, m, warnings, replaced):
-    """External evidence confirms or adds; it never removes. A conflict is reported, not resolved silently."""
-    found = {}
-    for e in source_evidence:
-        tid = m["resolve"].get(e.get("type_id")) if e.get("type_id") else m["prd"].get(e.get("source_id"))
-        tid = replaced.get(tid, tid)
-        if not e.get("source") or tid is None or m["types"][tid]["status"] != "accepted":
-            warnings.append(dict(code="source_without_accepted_type", source=e.get("source"), source_id=e.get("source_id"), type_id=tid)); continue
-        item = {k: e[k] for k in ("source", "source_id", "level") if e.get(k) is not None}
-        if item not in found.setdefault(tid, []):
-            found[tid].append(item)
-    order = lambda v: sorted(v, key=lambda e: json.dumps(e, sort_keys=True))
-    for r in included:
-        if r["type_id"] in found:
-            r.update(state="confirmed", source_evidence=order(found[r["type_id"]]))
-    for r in [r for r in unknown if r["type_id"] in found]:
+def _sources(included, supply, unknown, excluded, review, source_evidence, identity, m, warnings, replaced):
+    """Confirming evidence confirms or adds; weaker evidence is only attached. Contradicting candidates go to review."""
+    sure, weak, notes = constructive_evidence.collect(source_evidence, identity, m, replaced)
+    warnings += notes
+    for r in included + supply + unknown + excluded:
+        tid = r["type_id"]
+        if tid in sure or tid in weak:
+            r["source_evidence"] = sure.get(tid, []) + weak.get(tid, [])
+    for r in included + supply:
+        if r["type_id"] in sure:
+            r["confirmation"] = constructive_evidence.confirmation(sure[r["type_id"]], m["policy"])
+            if "state" in r:
+                r["state"] = "confirmed"
+    for r in [r for r in unknown if r["type_id"] in sure]:
         unknown.remove(r)
-        included.append(dict({k: r[k] for k in ("type_id", "name_uk", "category", "subcategory", "kind")}, positions=[], quantity=None,
-                             position_missing=["placement_not_determined"], known_locations=[], quantity_evidence=[], reason=dict(code="added_by_source", condition=r["reason"]["condition"], facts=r["reason"]["facts"]),
-                             fact_evidence=[], state="confirmed", source_evidence=order(found[r["type_id"]])))
+        included.append(dict({k: r[k] for k in BASE}, positions=[], quantity=None, position_missing=["placement_not_determined"], known_locations=[], quantity_evidence=[], fact_evidence=[],
+                             reason=dict(code="added_by_source", condition=r["reason"]["condition"], facts=r["reason"]["facts"]), state="confirmed",
+                             confirmation=constructive_evidence.confirmation(sure[r["type_id"]], m["policy"]), source_evidence=r["source_evidence"]))
     for r in excluded:
-        if r["type_id"] in found:
-            warnings.append(dict(code="source_conflicts_with_profile", type_id=r["type_id"], name_uk=r["name_uk"], condition=r["reason"]["condition"], source_evidence=order(found[r["type_id"]])))
+        if r["type_id"] in sure:
+            warnings.append(dict(code="source_conflicts_with_profile", type_id=r["type_id"], name_uk=r["name_uk"], condition=r["reason"]["condition"], source_evidence=sure[r["type_id"]]))
+    moved = True
+    while moved:                                            # moving one candidate may break another one that depends on it
+        moved = False
+        for c in _conflicts(included, excluded + review, m)[0]:
+            for r in [r for r in included if r["type_id"] in c["ids"] and r["reason"]["code"] == "added_by_source"]:
+                included.remove(r); moved = True
+                review.append(dict({k: r[k] for k in BASE}, source_evidence=r["source_evidence"], clarify=sorted(set(c["facts"]) | {a["fact"] for a in r["reason"]["facts"] if a["actual"] is None}) or ["presence"],
+                                   reason=dict(_reason(c["code"], r["reason"]["condition"], r["reason"]["facts"]), conflict=dict(with_types=[i for i in c["others"] if i != r["type_id"]], facts=c["facts"], message=c["message"]))))
+
+
+def _supply(included, supply, unknown, excluded, review):
+    """An ordering form follows its components. Evidence for the form never creates a second physical part."""
+    state = {r["type_id"]: s for s, rows in (("included", included), ("unknown", unknown), ("excluded", excluded), ("review", review)) for r in rows}
+    for r in list(supply):
+        parts = {i: state[i] for i in r["supply_form_of"]}; r["reason"]["components"] = parts
+        if "excluded" in parts.values():
+            supply.remove(r); excluded.append(r); r["reason"]["code"] = "component_excluded"
+        elif set(parts.values()) != {"included"} and not r["confirmation"]:
+            supply.remove(r); unknown.append(r); r["reason"]["code"] = "component_undetermined"
+            r["clarify"] = sorted({f for u in unknown + review if u["type_id"] in parts for f in u.get("clarify", [])}) or ["presence"]
 
 
 def _unknown_facts(unknown, included):
@@ -295,11 +359,15 @@ def _unknown_facts(unknown, included):
 
 def counts(c):
     inc = c["included"]; parts = [r for r in inc if r["kind"] not in KITS]
-    by_source = [r for r in parts if r["reason"]["code"] == "added_by_source"]; weak = [r for r in parts if set(r["fact_evidence"]) - set(DOCUMENTED)]
-    return dict(confirmed_by_source=sum(r["state"] == "confirmed" for r in inc), constructive=sum(r["state"] == "constructive" for r in inc),
+    levels = master()["facts"]["evidence_levels"]; undocumented = lambda names: any(not levels[x]["documented"] for x in names)
+    by_source = [r for r in parts if r["reason"]["code"] == "added_by_source"]; weak = [r for r in parts if undocumented(r["fact_evidence"])]
+    generation = [r for r in weak if all(levels[x]["documented"] or x == "generation_record" for x in r["fact_evidence"])]
+    shaky = [r for r in parts if undocumented(r["fact_evidence"] + r["quantity_evidence"])]
+    return dict(confirmed_by_source=sum(r["state"] == "confirmed" for r in inc), confirmed_for_vin=sum((r["confirmation"] or {}).get("scope") == "vin" for r in inc), constructive=sum(r["state"] == "constructive" for r in inc),
                 included_types=len(inc), included_parts=len(parts), included_service_kits=len(inc) - len(parts),
-                included_on_documented_facts=len(parts) - len(weak) - len(by_source), included_by_source_only=len(by_source), included_on_unverified_facts=len(weak),
+                included_on_documented_facts=len(parts) - len(weak) - len(by_source), included_by_source_only=len(by_source), included_on_unverified_facts=len(weak), included_on_generation_facts=len(generation),
                 parts_with_quantity=sum(r["quantity"] is not None for r in parts), physical_positions=sum(len(r["positions"]) for r in parts),
+                positions_on_unverified_facts=sum(len(r["positions"]) for r in shaky), supply_forms=len(c["supply_forms"]), review=len(c["review"]), candidates_not_confirmed=sum(bool(r.get("source_evidence")) for r in c["unknown"]),
                 unknown=len(c["unknown"]), unknown_by_reason=dict(sorted(Counter(r["reason"]["code"] for r in c["unknown"]).items())),
                 excluded=len(c["excluded"]), deferred_review=len(c["deferred"]))
 
@@ -311,17 +379,21 @@ def validate_catalogue(c):
         errors.append("unsupported format")
     if digest({k: v for k, v in c.items() if k != "content_sha256"}) != c.get("content_sha256"):
         errors.append("content hash mismatch")
-    seen = [r["type_id"] for k in ("included", "unknown", "excluded") for r in c[k]]
+    seen = [r["type_id"] for k in SECTIONS for r in c[k]]
     if sorted(seen) != sorted(m["rules"]):
         errors.append("every accepted type must appear exactly once")
-    for r in (r for k in ("included", "unknown", "excluded") for r in c[k]):
+    for r in (r for k in SECTIONS for r in c[k]):
         if not r.get("reason", {}).get("code") or not r["reason"].get("condition") or not r["reason"].get("facts"):
             errors.append("missing reason: " + r["type_id"])
     for r in c["included"]:
         if len(r["positions"]) != len(set(r["positions"])) or r["quantity"] is not None and (r["quantity"] != len(r["positions"]) or not r["positions"]):
             errors.append("invalid positions: " + r["type_id"])
-        if r["state"] == "constructive" and m["rules"][r["type_id"]]["present"] is None:
+        if r["state"] == "confirmed" and not any(constructive_evidence.assess(constructive_evidence.original(e), c["identity"], m["policy"])[0] == "confirms" for e in r["source_evidence"]):
+            errors.append("confirmed without confirming evidence: " + r["type_id"])
+        if r["reason"]["code"] != "added_by_source" and m["rules"][r["type_id"]]["present"] is None:
             errors.append("included without a sufficient condition: " + r["type_id"])
+    if _conflicts(c["included"], c["excluded"], m)[0]:
+        errors.append("contradicting types are included")
     if c["counts"] != counts(c):
         errors.append("counts mismatch")
     return errors
@@ -330,12 +402,13 @@ def validate_catalogue(c):
 def to_csv(c):
     """Flat table for people: one line per type with the reason in words of facts."""
     out = io.StringIO(); w = csv.writer(out, lineterminator="\n")
-    w.writerow(["Стан", "Категорія", "Підкатегорія", "Тип", "Вид", "Кількість", "Позиції", "Бракує фактів", "Підстава", "Умова", "Факти", "Рівень доказів", "ID"])
-    for state in ("included", "unknown", "excluded"):
+    w.writerow(["Стан", "Категорія", "Підкатегорія", "Тип", "Вид", "Роль", "Одиниця обліку", "Кількість", "Позиції", "Бракує фактів", "Підстава", "Умова", "Факти", "Рівень доказів", "Докази джерел", "ID"])
+    for state in SECTIONS:
         for r in c[state]:
             facts = "; ".join(f"{a['fact']}={json.dumps(a['actual'], ensure_ascii=False)}" for a in r["reason"]["facts"])
-            w.writerow([r.get("state", state), r["category"], r["subcategory"], r["name_uk"], r["kind"], r.get("quantity") if r.get("quantity") is not None else "", " ".join(r.get("positions", [])),
-                        "; ".join(r.get("clarify") or r.get("position_missing") or []), r["reason"]["code"], r["reason"]["condition"], facts, "; ".join(r.get("fact_evidence", [])), r["type_id"]])
+            w.writerow([r.get("state", state), r["category"], r["subcategory"], r["name_uk"], r["kind"], r["role"], r["unit"], r.get("quantity") if r.get("quantity") is not None else "", " ".join(r.get("positions", [])),
+                        "; ".join(r.get("clarify") or r.get("position_missing") or []), r["reason"]["code"], r["reason"]["condition"], facts, "; ".join(r.get("fact_evidence", [])),
+                        "; ".join(f"{e['source']}/{e['level']}/{e['scope']}: {e['verdict']}" for e in r.get("source_evidence", [])), r["type_id"]])
     return out.getvalue()
 
 

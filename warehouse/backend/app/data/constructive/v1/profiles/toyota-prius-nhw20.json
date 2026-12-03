@@ -7,6 +7,7 @@
   "oracle_model": 5066
  },
  "profile": {
+  "type_approval": "unece",
   "year_from": 2003,
   "kind": "passenger",
   "body": "hatch",
@@ -209,7 +210,8 @@
    "wet_liners": false,
    "start_button": true,
    "key_ignition": false
-  }
+  },
+  "engine_architecture": "four_stroke_poppet"
  },
  "evidence": {
   "*": {
@@ -218,107 +220,333 @@
   },
   "powertrain": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "fuel": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "timing_drive": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "gearbox": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "drive": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "steering_side": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "parking_brake": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "battery_cooling": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "ac_compressor_drive": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "brake_booster": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "axles.1.disc_brakes": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "axles.2.drum_brakes": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "axles.2.disc_brakes": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "axles.1.drum_brakes": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "counts.cylinders": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "counts.hv_batteries": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "counts.traction_inverters": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "flags.starter": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "flags.alternator": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "flags.shift_by_wire": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "flags.brake_by_wire": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "flags.hv_traction_cooling": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "flags.ac": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "flags.airbag": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
   "kind": {
    "level": "vehicle_record",
-   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
+   "source": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "record": "каталог Toyota EPC NHW20L-AHEEBW: наявні вузли цієї комплектації"
   },
-  "flags.evap": {
-   "level": "regulation",
-   "source": "UNECE R83, випробування типу IV: випаровування палива"
+  "engine_architecture": {
+   "level": "model_knowledge",
+   "source": "розподільний вал і клапани має чотиритактний двигун із тарілчастими клапанами",
+   "record": "inference:valvetrain_means_four_stroke",
+   "derived_from": [
+    "powertrain",
+    "valvetrain"
+   ]
+  },
+  "brake_medium": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.wheel": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.wheel": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.wheel_count_per_side": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.wheel_count_per_side": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.hub": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.hub": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.hydraulic_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.hydraulic_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.cam_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.cam_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.spring_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.spring_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.steered": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.king_pins": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.trilex": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.cab_tilt": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.cab_suspension": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.exhaust_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.driven": {
+   "level": "vehicle_record",
+   "source": "передній привід",
+   "record": "inference:fwd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "axles.2.driven": {
+   "level": "vehicle_record",
+   "source": "передній привід",
+   "record": "inference:fwd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "flags.propshaft": {
+   "level": "vehicle_record",
+   "source": "передній привід",
+   "record": "inference:fwd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "flags.transfer_case": {
+   "level": "vehicle_record",
+   "source": "передній привід",
+   "record": "inference:fwd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "clutch_actuation": {
+   "level": "vehicle_record",
+   "source": "ця коробка не має приводу зчеплення від педалі",
+   "record": "inference:converter_no_clutch",
+   "derived_from": [
+    "gearbox"
+   ]
   }
  },
  "not_determined": [

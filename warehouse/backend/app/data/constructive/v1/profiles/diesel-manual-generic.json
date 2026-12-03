@@ -93,9 +93,7 @@
     "per_side": {
      "shock": 1,
      "spring": 1
-    },
-    "disc_brakes": null,
-    "drum_brakes": null
+    }
    }
   ],
   "counts": {
@@ -150,7 +148,6 @@
    "liquid_cooling": true,
    "abs": true,
    "airbag": true,
-   "power_windows": null,
    "power_locks": true,
    "hydropneumatic": false,
    "king_pins": false,
@@ -169,12 +166,22 @@
    "transfer_case": false,
    "transaxle": true,
    "wet_liners": false
-  }
+  },
+  "engine_architecture": "four_stroke_poppet"
  },
  "evidence": {
   "*": {
    "level": "given",
    "source": "задано умовою тестового профілю"
+  },
+  "engine_architecture": {
+   "level": "given",
+   "source": "розподільний вал і клапани має чотиритактний двигун із тарілчастими клапанами",
+   "record": "inference:valvetrain_means_four_stroke",
+   "derived_from": [
+    "powertrain",
+    "valvetrain"
+   ]
   }
  },
  "not_determined": [

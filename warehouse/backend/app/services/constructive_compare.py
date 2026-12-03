@@ -1,5 +1,5 @@
 """Old algorithm (``preview`` over the v0.2 seed) against the constructive engine for one and the same vehicle."""
-from app.services.constructive_engine import DATA, generate, master
+from app.services.constructive_engine import SECTIONS, DATA, generate, master
 from app.services.master_parts_preview import preview, read_seed, validate_profile
 
 SEED = DATA.parents[1] / "master_parts_seed_v02.tsv"
@@ -30,7 +30,7 @@ def to_v02(p):
 def compare(profile):
     """One row per v0.2 key: old result, new result and what changed."""
     old = preview(read_seed(SEED), to_v02(profile)); new = generate(profile); m = master()
-    where = {r["type_id"]: (s, r) for s in ("included", "unknown", "excluded") for r in new[s]}
+    where = {r["type_id"]: (s, r) for s in SECTIONS for r in new[s]}
     by_key = {k: t for t in m["records"] for k in t.get("rule_v02", [])}; got, why = {}, {r["master_key"]: r["reasons"] for r in old["review"]}
     for p in old["positions"]:
         got.setdefault(p["master_key"], []).append(p["placement"])

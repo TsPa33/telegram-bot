@@ -1,5 +1,5 @@
 {
- "version": "carpot.constructive.constraints.v1",
+ "version": "carpot.constructive.constraints.v2",
  "replaced_for_heavy_truck": [
   {
    "type_id": "035e6f50-c1b1-5bc0-8d42-35117a31b228",
@@ -67,6 +67,27 @@
     "21709788-e250-5bbd-abba-486eb25c39c4"
    ],
    "reason": "педаль або важіль стоянкового гальма"
+  },
+  {
+   "ids": [
+    "25633224-c2c2-5357-95fa-3018d090aa35",
+    "4479290f-5fb5-539e-87ab-f0611a2607ab"
+   ],
+   "reason": "полиця або шторка багажника"
+  },
+  {
+   "ids": [
+    "c333a938-db71-5424-bc7f-20937c502708",
+    "b0593a6f-e419-56d0-ac3c-bd460408e268"
+   ],
+   "reason": "електронний регулятор або резистор вентилятора"
+  },
+  {
+   "ids": [
+    "d3bc546f-f3b1-50c1-8756-da83b647c21b",
+    "873b19c5-4647-51e3-9585-0c340ad6a1b7"
+   ],
+   "reason": "замок запалювання або кнопка запуску"
   }
  ],
  "depends": [
@@ -483,6 +504,153 @@
    "message": "кнопка й замок запалювання одночасно"
   },
   {
+   "id": "engine_architecture",
+   "when": {
+    "any": [
+     {
+      "all": [
+       {
+        "fact": "engine_architecture",
+        "eq": "rotary"
+       },
+       {
+        "any": [
+         {
+          "fact": "cylinder_layout",
+          "in": [
+           "inline",
+           "v",
+           "flat"
+          ]
+         },
+         {
+          "fact": "valvetrain",
+          "in": [
+           "ohc",
+           "ohv"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "all": [
+       {
+        "fact": "cylinder_layout",
+        "eq": "rotary"
+       },
+       {
+        "any": [
+         {
+          "fact": "engine_architecture",
+          "in": [
+           "four_stroke_poppet",
+           "two_stroke"
+          ]
+         },
+         {
+          "fact": "valvetrain",
+          "in": [
+           "ohc",
+           "ohv"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "all": [
+       {
+        "fact": "engine_architecture",
+        "eq": "two_stroke"
+       },
+       {
+        "fact": "flags.vvt",
+        "eq": true
+       }
+      ]
+     }
+    ]
+   },
+   "message": "суперечлива будова двигуна"
+  },
+  {
+   "id": "bev_architecture",
+   "when": {
+    "all": [
+     {
+      "fact": "powertrain",
+      "eq": "BEV"
+     },
+     {
+      "fact": "engine_architecture",
+      "in": [
+       "four_stroke_poppet",
+       "two_stroke",
+       "rotary"
+      ]
+     }
+    ]
+   },
+   "message": "електромобіль не має двигуна внутрішнього згоряння"
+  },
+  {
+   "id": "sunroof_type",
+   "when": {
+    "all": [
+     {
+      "fact": "flags.sunroof",
+      "eq": false
+     },
+     {
+      "fact": "sunroof_type",
+      "in": [
+       "tilt_slide",
+       "panoramic"
+      ]
+     }
+    ]
+   },
+   "message": "вид люка задано, а люка немає"
+  },
+  {
+   "id": "xenon_source",
+   "when": {
+    "all": [
+     {
+      "fact": "flags.xenon",
+      "eq": true
+     },
+     {
+      "fact": "headlamp_source",
+      "in": [
+       "halogen",
+       "led"
+      ]
+     }
+    ]
+   },
+   "message": "ксенон і інше джерело світла одночасно"
+  },
+  {
+   "id": "vvt_exhaust",
+   "when": {
+    "all": [
+     {
+      "fact": "flags.vvt_exhaust",
+      "eq": true
+     },
+     {
+      "fact": "flags.vvt",
+      "eq": false
+     }
+    ]
+   },
+   "message": "фазорегулятор випуску без фазорегуляторів"
+  },
+  {
    "id": "transfer_without_awd",
    "when": {
     "all": [
@@ -510,11 +678,11 @@
       "eq": "carburettor"
      },
      {
-      "ref": "m1_since_2001"
+      "ref": "eu_m1_2001"
      }
     ]
    },
-   "message": "карбюратор у легкового після 2001 року неможливий за нормами викидів"
+   "message": "карбюратор у легкового з допуском ЄЕК ООН після 2001 року неможливий за нормами викидів"
   },
   {
    "id": "electric_compressor_ice",
@@ -579,6 +747,14 @@
   [
    "cam_brakes",
    "drum_brakes"
+  ],
+  [
+   "parking_drum",
+   "disc_brakes"
+  ],
+  [
+   "parking_caliper",
+   "disc_brakes"
   ]
  ]
 }

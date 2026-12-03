@@ -5,6 +5,7 @@
   "oracle_model": 9010
  },
  "profile": {
+  "type_approval": "unece",
   "year_from": 2010,
   "kind": "passenger",
   "body": "hatch",
@@ -16,6 +17,8 @@
   ],
   "rear_closure": "liftgate",
   "powertrain": "BEV",
+  "hvac_control": "automatic",
+  "headlamp_source": "led",
   "fuel": "none",
   "fuel_system": "none",
   "timing_drive": "none",
@@ -184,8 +187,20 @@
    "start_button": true,
    "key_ignition": false,
    "turbo": false,
-   "catalyst": false
-  }
+   "catalyst": false,
+   "cruise": true,
+   "steering_wheel_buttons": true,
+   "rear_defrost": true,
+   "microphone": true,
+   "seat_heating": true,
+   "tpms": true,
+   "vvt": false,
+   "evap": false,
+   "egr": false,
+   "dpf": false,
+   "scr": false
+  },
+  "engine_architecture": "none"
  },
  "evidence": {
   "*": {
@@ -194,19 +209,416 @@
   },
   "kind": {
    "level": "vehicle_record",
-   "source": "Oracle, модель 9010: одна модифікація"
+   "source": "Oracle, модель 9010: одна модифікація",
+   "record": "Oracle, модель 9010: одна модифікація"
   },
   "powertrain": {
    "level": "vehicle_record",
-   "source": "Oracle, модель 9010: одна модифікація"
+   "source": "Oracle, модель 9010: одна модифікація",
+   "record": "Oracle, модель 9010: одна модифікація"
   },
   "fuel": {
    "level": "vehicle_record",
-   "source": "Oracle, модель 9010: одна модифікація"
+   "source": "Oracle, модель 9010: одна модифікація",
+   "record": "Oracle, модель 9010: одна модифікація"
   },
-  "flags.esc": {
-   "level": "regulation",
-   "source": "Регламент (ЄС) 661/2009: ESC"
+  "gearbox": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "steering_assist": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.ac": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.abs": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.1.abs": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.2.abs": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.1.disc_brakes": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.2.disc_brakes": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.1.drum_brakes": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.2.drum_brakes": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.1.strut": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.1.coil_spring": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.2.coil_spring": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.1.stabilizer": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.2.rigid_beam": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "axles.2.independent_suspension": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.start_button": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.key_ignition": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "counts.traction_motors": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "counts.hv_batteries": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.cruise": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.steering_wheel_buttons": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.rear_defrost": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.microphone": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.power_locks": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.power_windows": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "hvac_control": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "headlamp_source": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.seat_heating": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "flags.tpms": {
+   "level": "generation_record",
+   "source": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок, того самого покоління",
+   "record": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit"
+  },
+  "fuel_system": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "ignition": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "timing_drive": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "engine_architecture": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "flags.turbo": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "flags.vvt": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "flags.catalyst": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "flags.evap": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "flags.egr": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "flags.dpf": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "flags.scr": {
+   "level": "vehicle_record",
+   "source": "електромобіль не має двигуна внутрішнього згоряння",
+   "record": "inference:bev_no_engine",
+   "derived_from": [
+    "powertrain"
+   ]
+  },
+  "brake_medium": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.wheel": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.wheel": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.wheel_count_per_side": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.wheel_count_per_side": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.hub": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.hub": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.hydraulic_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.hydraulic_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.cam_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.cam_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.spring_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.2.spring_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "axles.1.steered": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.king_pins": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.trilex": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.cab_tilt": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.cab_suspension": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "flags.exhaust_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ]
+  },
+  "clutch_actuation": {
+   "level": "generation_record",
+   "source": "ця коробка не має приводу зчеплення від педалі",
+   "record": "inference:converter_no_clutch",
+   "derived_from": [
+    "gearbox"
+   ]
   }
  },
  "not_determined": [

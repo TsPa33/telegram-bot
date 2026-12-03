@@ -1,0 +1,125 @@
+{
+ "version": "carpot.constructive.evidence-policy.v1",
+ "note": "Доказ підтверджує тип лише тоді, коли джерело відоме, рівень дозволений цьому джерелу, є простежуваний запис, а область застосовності збігається з автомобілем каталогу. Решта доказів зберігається поруч із типом як підтримка й покриттям не вважається. Підтвердження модифікації не підтверджує комплектацію конкретного VIN.",
+ "fields": [
+  "source",
+  "level",
+  "scope",
+  "subject",
+  "record",
+  "source_id",
+  "type_id",
+  "url",
+  "observed_at",
+  "note",
+  "oem",
+  "source_name",
+  "original_confidence"
+ ],
+ "scopes": [
+  "unspecified",
+  "model",
+  "generation",
+  "modification",
+  "vin"
+ ],
+ "confirming_scopes": [
+  "modification",
+  "vin"
+ ],
+ "subject_keys": {
+  "model": [
+   "oracle_model",
+   "model"
+  ],
+  "generation": [
+   "oracle_model",
+   "generation"
+  ],
+  "modification": [
+   "ktype",
+   "oracle_commercial_id",
+   "frame"
+  ],
+  "vin": [
+   "vin"
+  ]
+ },
+ "levels": {
+  "physical_inspection": {
+   "confirms": true,
+   "meaning": "деталь бачили на цьому автомобілі або знято з нього"
+  },
+  "manufacturer_catalogue": {
+   "confirms": true,
+   "meaning": "запис електронного каталогу виробника для названого автомобіля"
+  },
+  "catalogue_link": {
+   "confirms": true,
+   "meaning": "прямий зв’язок типу з модифікацією у каталозі застосовності"
+  },
+  "market_observation": {
+   "confirms": false,
+   "meaning": "оголошення або товар ринку, прив’язаний продавцем до моделі чи покоління"
+  },
+  "unverified": {
+   "confirms": false,
+   "meaning": "твердження без перевірки"
+  }
+ },
+ "sources": {
+  "oracle": {
+   "levels": [
+    "catalogue_link",
+    "unverified"
+   ],
+   "max_scope": "modification",
+   "prd_space": true,
+   "meaning": "граф застосовності Oracle"
+  },
+  "plan_parts": {
+   "levels": [
+    "catalogue_link",
+    "unverified"
+   ],
+   "max_scope": "modification",
+   "prd_space": true,
+   "meaning": "категорії Plan.parts; спільний простір ID із Oracle"
+  },
+  "manufacturer_epc": {
+   "levels": [
+    "manufacturer_catalogue",
+    "unverified"
+   ],
+   "max_scope": "vin",
+   "prd_space": false,
+   "meaning": "електронний каталог виробника"
+  },
+  "aleto": {
+   "levels": [
+    "market_observation",
+    "unverified"
+   ],
+   "max_scope": "generation",
+   "prd_space": false,
+   "meaning": "накопичені дані ринку: назва, OEM, прив’язка до моделі"
+  },
+  "inspection": {
+   "levels": [
+    "physical_inspection",
+    "unverified"
+   ],
+   "max_scope": "vin",
+   "prd_space": false,
+   "meaning": "огляд автомобіля приймальником"
+  },
+  "owner": {
+   "levels": [
+    "unverified"
+   ],
+   "max_scope": "vin",
+   "prd_space": false,
+   "meaning": "слова власника"
+  }
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "version": "carpot.constructive.profile-sources.v1",
+ "note": "Нормалізацію конверта, палива, кузова, циліндрів і типів осей виконує наявний master_parts_oracle_profile; тут лише атрибути, які він не перетворює. Кілька різних значень атрибута факту не доводять.",
+ "oracle": {
+  "ConstructionInterval": {
+   "type": "year_from"
+  },
+  "NumberOfValves": {
+   "type": "integer",
+   "fact": "valves_per_cylinder"
+  },
+  "KBANumber": {
+   "type": "present",
+   "set": {
+    "type_approval": "unece"
+   }
+  },
+  "DriveType": {
+   "type": "map",
+   "values": {
+    "привод на все колеса": {
+     "drive": "awd"
+    },
+    "привод на передние колеса": {
+     "drive": "fwd"
+    },
+    "привод на задние колеса": {
+     "drive": "rwd"
+    }
+   }
+  },
+  "FuelMixture": {
+   "type": "map",
+   "values": {
+    "непосредственный впрыск": {
+     "fuel_system": "direct_injection"
+    }
+   },
+   "only_fuel": "petrol"
+  },
+  "EngineType": {
+   "type": "map",
+   "values": {
+    "бензиновый двигатель": {
+     "powertrain": "ICE"
+    },
+    "дизель": {
+     "powertrain": "ICE"
+    },
+    "дизельный двигатель": {
+     "powertrain": "ICE"
+    },
+    "электродвигатель": {
+     "powertrain": "BEV"
+    }
+   }
+  },
+  "CatalysatorType": {
+   "type": "map",
+   "values": {
+    "с регулируемым катализатором (3-х ступенчатый)": {
+     "flags.catalyst": true
+    }
+   }
+  },
+  "AxleConfiguration": {
+   "type": "map",
+   "values": {
+    "4x2": {
+     "drive": "rwd"
+    }
+   },
+   "only_kind": "heavy_truck"
+  }
+ },
+ "meaning": {
+  "KBANumber": "Номер KBA видає федеральне відомство Німеччини на модифікацію, допущену за правилами ЄС / ЄЕК ООН",
+  "AxleConfiguration": "вантажний тягач 4x2 має одну ведучу вісь, задню",
+  "NumberOfValves": "кількість клапанів на циліндр"
+ }
+}

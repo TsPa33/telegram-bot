@@ -1,0 +1,362 @@
+{
+ "version": "carpot.constructive.questions.v1",
+ "note": "Запитання стосуються підсистеми, а не окремої запчастини. who: запис — відповідь є в даних модифікації; документ — потрібен технічний лист або каталог; користувач — видно на автомобілі чи фото. Відповідь користувача документом не вважається.",
+ "questions": [
+  {
+   "id": "identity",
+   "who": "запис",
+   "text": "Рік початку випуску, тип авто, кузов і ринок допуску (ЄС чи інший)",
+   "facts": [
+    "kind",
+    "body",
+    "year_from",
+    "type_approval",
+    "powertrain",
+    "fuel",
+    "drive"
+   ]
+  },
+  {
+   "id": "engine_record",
+   "who": "документ",
+   "text": "Двигун за кодом: будова, клапани, впорскування, запалювання, привід ГРМ",
+   "facts": [
+    "engine_architecture",
+    "valvetrain",
+    "fuel_system",
+    "ignition",
+    "timing_drive",
+    "air_metering",
+    "water_pump",
+    "oil_filter_type",
+    "flags.vvt",
+    "flags.vvt_exhaust",
+    "flags.variable_lift",
+    "flags.balance_shafts",
+    "flags.oil_pump_chain",
+    "flags.wet_liners",
+    "flags.oil_cooled_pistons",
+    "flags.separate_exhaust_manifold",
+    "flags.centrifugal_oil_filter",
+    "flags.contact_ignition",
+    "flags.glow_ignition"
+   ]
+  },
+  {
+   "id": "engine_bay",
+   "who": "користувач",
+   "text": "Під капотом: турбіна, інтеркулер, ремінь агрегатів, стартер і генератор, кришка двигуна",
+   "facts": [
+    "flags.turbo",
+    "flags.intercooler",
+    "flags.accessory_belt",
+    "flags.v_belt",
+    "flags.starter",
+    "flags.alternator",
+    "flags.belt_starter_generator",
+    "flags.engine_cover",
+    "flags.oil_cooler",
+    "flags.oil_level_sensor",
+    "flags.liquid_cooling",
+    "flags.low_voltage_battery",
+    "flags.battery_sensor",
+    "flags.hood_gas_strut",
+    "flags.hood_insulation",
+    "flags.aux_water_pump",
+    "flags.engine_heater",
+    "flags.fuel_heater"
+   ]
+  },
+  {
+   "id": "emissions",
+   "who": "документ",
+   "text": "Очищення вихлопу: каталізатор, сажовий фільтр, AdBlue, рециркуляція, пари палива",
+   "facts": [
+    "flags.catalyst",
+    "flags.dpf",
+    "flags.scr",
+    "flags.egr",
+    "flags.evap",
+    "flags.exhaust_flap",
+    "flags.exhaust_brake"
+   ]
+  },
+  {
+   "id": "gearbox",
+   "who": "користувач",
+   "text": "Коробка передач: механічна, автомат, робот чи варіатор; важіль тросом чи електронний",
+   "facts": [
+    "gearbox",
+    "clutch_actuation",
+    "flags.shift_by_wire",
+    "flags.at_oil_pan",
+    "flags.at_oil_cooler",
+    "flags.range_splitter",
+    "flags.transaxle"
+   ]
+  },
+  {
+   "id": "driveline",
+   "who": "документ",
+   "text": "Привід: карданний вал, роздавальна коробка, муфта, блокування",
+   "facts": [
+    "flags.propshaft",
+    "flags.transfer_case",
+    "flags.awd_coupling",
+    "flags.diff_lock",
+    "axles.*.driven",
+    "axles.*.halfshaft",
+    "axles.*.cv_joint",
+    "axles.*.hub_reduction"
+   ]
+  },
+  {
+   "id": "suspension",
+   "who": "документ",
+   "text": "Підвіска кожної осі: стійка, важелі чи балка, пружина, ресора чи пневматика, стабілізатор",
+   "facts": [
+    "axles.*.strut",
+    "axles.*.independent_suspension",
+    "axles.*.rigid_beam",
+    "axles.*.coil_spring",
+    "axles.*.air_suspension",
+    "axles.*.leaf_spring",
+    "axles.*.shock",
+    "axles.*.stabilizer",
+    "axles.*.ball_joint",
+    "axles.*.knuckle",
+    "axles.*.subframe",
+    "axles.*.steered",
+    "axles.*.lift",
+    "flags.hydropneumatic",
+    "flags.torsion_bar",
+    "flags.active_damping",
+    "flags.king_pins"
+   ]
+  },
+  {
+   "id": "brakes",
+   "who": "користувач",
+   "text": "Гальма: диски чи барабани спереду й ззаду, стоянкове гальмо, підсилювач",
+   "facts": [
+    "brake_medium",
+    "brake_booster",
+    "parking_brake",
+    "axles.*.disc_brakes",
+    "axles.*.drum_brakes",
+    "axles.*.cam_brakes",
+    "axles.*.floating_caliper",
+    "axles.*.parking_drum",
+    "axles.*.parking_caliper",
+    "axles.*.spring_brake",
+    "flags.brake_by_wire",
+    "flags.pad_wear_sensor",
+    "flags.abs",
+    "flags.esc"
+   ]
+  },
+  {
+   "id": "steering_wheels",
+   "who": "користувач",
+   "text": "Кермо й колеса: рейка чи редуктор, підсилювач, болти чи гайки, запаска, датчики тиску",
+   "facts": [
+    "steering_gear",
+    "steering_assist",
+    "wheel_fastening",
+    "spare_wheel",
+    "tpms_type",
+    "flags.tpms",
+    "flags.steering_lock",
+    "flags.trilex",
+    "flags.wheel_center_caps",
+    "flags.wheel_bolt_caps"
+   ]
+  },
+  {
+   "id": "body_outside",
+   "who": "користувач",
+   "text": "Кузов зовні, за фото: двері, багажник, скло, решітки, накладки, рейлінги, спойлер, фаркоп",
+   "facts": [
+    "side_doors",
+    "rear_closure",
+    "flags.hood",
+    "flags.grille",
+    "flags.rear_glass",
+    "flags.fixed_roof",
+    "flags.spoiler",
+    "flags.roof_rails",
+    "flags.roof_antenna",
+    "flags.tow_coupling",
+    "flags.quarter_glass",
+    "flags.door_moldings",
+    "flags.wheel_arch_trim",
+    "flags.sill_covers",
+    "flags.bumper_grille",
+    "flags.tow_eye_cover",
+    "flags.grille_emblem",
+    "flags.tailgate_emblem",
+    "flags.mirror_caps",
+    "flags.heated_mirrors",
+    "flags.exhaust_tip",
+    "sunroof_type",
+    "flags.sunroof"
+   ]
+  },
+  {
+   "id": "body_below",
+   "who": "користувач",
+   "text": "На підйомнику: захист двигуна й днища",
+   "facts": [
+    "flags.undertray",
+    "flags.underbody_panels"
+   ]
+  },
+  {
+   "id": "lights",
+   "who": "користувач",
+   "text": "Світло: галоген, ксенон чи LED, протитуманні, повторювач у дзеркалі, омивач фар",
+   "facts": [
+    "headlamp_source",
+    "side_indicator",
+    "flags.xenon",
+    "flags.foglamp",
+    "flags.rear_fog",
+    "flags.separate_reflectors",
+    "flags.headlamp_washer",
+    "flags.headlamp_leveling",
+    "flags.adaptive_headlamp"
+   ]
+  },
+  {
+   "id": "climate",
+   "who": "користувач",
+   "text": "Клімат: кондиціонер, ручне чи автоматичне керування, задній блок, догрівач, фільтр салону",
+   "facts": [
+    "hvac_control",
+    "ac_compressor_drive",
+    "ac_metering",
+    "flags.ac",
+    "flags.cabin_filter",
+    "flags.liquid_heater",
+    "flags.rear_hvac",
+    "flags.ptc_heater",
+    "flags.air_quality_sensor"
+   ]
+  },
+  {
+   "id": "cabin",
+   "who": "користувач",
+   "text": "Салон, за фото: ряди сидінь, консоль, підлокітник, підсклянники, ручки, електросидіння",
+   "facts": [
+    "seat_rows",
+    "flags.center_console",
+    "flags.console_pocket",
+    "flags.front_armrest",
+    "flags.cup_holders",
+    "flags.footrest",
+    "flags.grab_handles",
+    "flags.power_seat",
+    "flags.seat_memory",
+    "flags.seat_heating",
+    "flags.lumbar_support"
+   ]
+  },
+  {
+   "id": "controls",
+   "who": "користувач",
+   "text": "Кнопки й оснащення: запуск, безключовий доступ, склопідіймачі, дзеркала, круїз, камера, навігація, розетки",
+   "facts": [
+    "flags.start_button",
+    "flags.key_ignition",
+    "flags.keyless",
+    "flags.power_windows",
+    "flags.power_locks",
+    "flags.power_mirrors",
+    "flags.cruise",
+    "flags.adaptive_cruise",
+    "flags.steering_wheel_buttons",
+    "flags.head_up_display",
+    "flags.navigation",
+    "flags.parking_sensors",
+    "flags.rear_camera",
+    "flags.camera",
+    "flags.lane_change_assist",
+    "flags.alarm",
+    "flags.rain_sensor",
+    "flags.rear_defrost",
+    "flags.power_outlet",
+    "flags.usb_ports"
+   ]
+  },
+  {
+   "id": "audio",
+   "who": "користувач",
+   "text": "Звук і зв’язок: динаміки, сабвуфер, підсилювач, мікрофон, модуль SIM",
+   "facts": [
+    "flags.door_speakers",
+    "flags.rear_speakers",
+    "flags.tweeters",
+    "flags.subwoofer",
+    "flags.audio_amplifier",
+    "flags.microphone",
+    "flags.telematics"
+   ]
+  },
+  {
+   "id": "boot",
+   "who": "користувач",
+   "text": "Багажник: електропривід, упор, кнопка, полиця чи шторка, гаки, світло",
+   "facts": [
+    "boot_cover",
+    "flags.power_liftgate",
+    "flags.handsfree_liftgate",
+    "flags.trunk_strut",
+    "flags.electric_tailgate_release",
+    "flags.boot_lamp",
+    "flags.boot_hooks",
+    "flags.boot_tray"
+   ]
+  },
+  {
+   "id": "airbags",
+   "who": "користувач",
+   "text": "Подушки безпеки: написи AIRBAG на панелі, сидіннях і стійках",
+   "facts": [
+    "flags.airbag",
+    "flags.airbag_passenger",
+    "flags.airbag_side",
+    "flags.airbag_curtain"
+   ]
+  },
+  {
+   "id": "washer",
+   "who": "користувач",
+   "text": "Омивач: датчик рівня рідини",
+   "facts": [
+    "flags.washer_level_sensor"
+   ]
+  },
+  {
+   "id": "high_voltage",
+   "who": "документ",
+   "text": "Високовольтна частина: охолодження батареї та інвертора",
+   "facts": [
+    "battery_cooling",
+    "flags.hv_traction_cooling"
+   ]
+  },
+  {
+   "id": "truck",
+   "who": "користувач",
+   "text": "Вантажівка: підвіска й спальник кабіни, обтікачі, ретардер, відбір потужності",
+   "facts": [
+    "flags.cab_tilt",
+    "flags.cab_suspension",
+    "flags.cab_spoiler",
+    "flags.sleeper_cab",
+    "flags.retarder",
+    "flags.pto"
+   ]
+  }
+ ]
+}
