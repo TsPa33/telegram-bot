@@ -7,6 +7,7 @@ import pytest
 
 from app.services import constructive_evidence as ce
 from app.services import constructive_profile as cp
+from app.services import constructive_trust as ct
 from app.services.constructive_contract import strip_extension, to_contract_v1, to_extended, validate_extension
 from app.services.constructive_engine import DATA, SECTIONS, ProfileError, generate, master, validate, validate_catalogue
 from app.services.data_engine import validate_contract
@@ -25,12 +26,25 @@ GOOD = dict(source="oracle", level="catalogue_link", scope="modification", subje
 
 def ev(name, **k):
     item = {**GOOD, "type_id": NAME[name], **k}
-    return {a: b for a, b in item.items() if b is not ...}
+    item = {a: b for a, b in item.items() if b is not ...}
+    return item if "record" in k else unique(item)
+
+
+def unique(item):
+    return dict(item, record=GOOD["record"] + ":" + ct.digest(item)[:12])
+
+
+def trusted(items):
+    """A registry that pins a package holding exactly these records: what a verified export of the source would contain."""
+    rows = {(i["source"], i["record"]): i for i in items if i.get("source") and i.get("record", "").strip()}
+    p = ct.seal(dict(id="test", version=1, subject={}, origin={}, records=[rows[k] for k in sorted(rows)], bindings=[]))
+    return dict(packages=[p], trust=ct.extend(ct.load(), packages=[ct.pin(p)]))
 
 
 def run(evidence=(), doc=VOLVO, **identity):
-    c = generate(doc["profile"], identity={**doc["identity"], **identity}, evidence=doc["evidence"], source_evidence=evidence)
-    assert validate_catalogue(c) == []
+    t = trusted(evidence) if evidence else {}
+    c = generate(doc["profile"], identity={**doc["identity"], **identity}, evidence=doc["evidence"], source_evidence=evidence, **t)
+    assert validate_catalogue(c, **t) == []
     return c
 
 
@@ -55,7 +69,7 @@ def test_evidence_outside_the_schema_is_rejected_and_reported(change, reason):
 
 @pytest.mark.parametrize("change,reason", [
     (dict(level="unverified"), "level_does_not_confirm"), (dict(scope="generation", subject={"oracle_model": 1}), "subject_not_in_identity"), (dict(scope="model", subject={"model": "XC90"}), "scope_does_not_confirm"), (dict(scope="unspecified", subject=...), "scope_does_not_confirm"),
-    (dict(subject=...), "subject_missing"), (dict(subject={"frame": "ABC"}), "subject_not_in_identity"), (dict(source="aleto", level="market_observation", scope="generation", subject={"generation": "XC90 II"}), "level_does_not_confirm"), (dict(source="owner", level="unverified", scope="vin", subject={"vin": "X"}), "level_does_not_confirm")])
+    (dict(subject=...), "subject_missing"), (dict(subject={"frame": "ABC"}), "subject_not_in_identity"), (dict(source="aleto", level="market_observation", scope="generation", subject={"generation": "volvo-xc90-ii"}), "level_does_not_confirm"), (dict(source="owner", level="unverified", scope="vin", subject={"vin": "X"}), "level_does_not_confirm")])
 def test_weak_evidence_supports_but_never_confirms(change, reason):
     if change.get("scope") == "generation" and reason == "subject_not_in_identity":
         reason = "scope_does_not_confirm"                                     # a generation link does not confirm whatever the subject is
@@ -71,7 +85,8 @@ def test_any_combination_of_level_scope_and_subject_confirms_only_the_allowed_on
     seen = set()
     for source, level, scope, subject in itertools.product(POLICY["sources"], POLICY["levels"], POLICY["scopes"], ({"ktype": 107555}, {"ktype": 1}, {"vin": "V1"}, {"vin": "V2"}, {})):
         item = dict(source=source, level=level, scope=scope, subject=subject, record="r", type_id=NAME["Фаркоп"])
-        if ce.assess(item, {"ktype": 107555, "vin": "V1"}, POLICY)[0] == "confirms":
+        if ce.assess(item, {"ktype": 107555, "vin": "V1"}, POLICY, {(source, "r"): item})[0] == "confirms":
+            assert ce.assess(item, {"ktype": 107555, "vin": "V1"}, POLICY, {}) == ("rejected", "record_not_in_a_trusted_package")
             seen.add((source, level, scope)); assert subject in ({"ktype": 107555}, {"vin": "V1"})
     assert seen == {("oracle", "catalogue_link", "modification"), ("plan_parts", "catalogue_link", "modification"), ("manufacturer_epc", "manufacturer_catalogue", "modification"), ("manufacturer_epc", "manufacturer_catalogue", "vin"),
                     ("inspection", "physical_inspection", "modification"), ("inspection", "physical_inspection", "vin")}
@@ -126,16 +141,17 @@ def test_every_exclusive_pair_is_kept_out_of_the_included_set():
         subject = {k: v for k, v in doc["identity"].items() if k in POLICY["subject_keys"]["modification"]} or {"ktype": 5}
         identity = {**doc["identity"], **subject}
         for group in M["constraints"]["exclusive"]:
-            e = [dict(GOOD, subject=dict([next(iter(subject.items()))]), type_id=i) for i in group["ids"]]
+            e = [unique(dict(GOOD, subject=dict([next(iter(subject.items()))]), type_id=i)) for i in group["ids"]]
             before = {r["type_id"] for r in run(doc=doc, **identity)["included"]}; c = run(e, doc=doc, **identity); after = {r["type_id"] for r in c["included"]}
             assert len(after & set(group["ids"])) <= 1 and before <= after
 
 
 def test_all_types_confirmed_at_once_still_give_a_consistent_catalogue():
-    for doc in DOCS.values():
+    for doc in (d for d in DOCS.values() if "ktype" not in d["identity"]):
         identity = {**doc["identity"], "ktype": 5}; base = run(doc=doc, ktype=5)
-        c = generate(doc["profile"], identity=identity, evidence=doc["evidence"], source_evidence=[dict(GOOD, subject={"ktype": 5}, type_id=i) for i in M["rules"]])
-        assert validate_catalogue(c) == [] and {r["type_id"] for r in base["included"]} <= {r["type_id"] for r in c["included"]} and {r["type_id"] for r in base["excluded"]} <= {r["type_id"] for r in c["excluded"]}
+        items = [unique(dict(GOOD, subject={"ktype": 5}, type_id=i)) for i in M["rules"]]; t = trusted(items)
+        c = generate(doc["profile"], identity=identity, evidence=doc["evidence"], source_evidence=items, **t)
+        assert validate_catalogue(c, **t) == [] and {r["type_id"] for r in base["included"]} <= {r["type_id"] for r in c["included"]} and {r["type_id"] for r in base["excluded"]} <= {r["type_id"] for r in c["excluded"]}
         assert c["counts"]["review"] > 0 and all(r["reason"]["conflict"]["message"] for r in c["review"])
 
 
@@ -148,10 +164,10 @@ def test_candidates_that_need_different_vehicles_go_to_review():
 
 def test_a_candidate_that_depends_on_an_absent_part_goes_to_review():
     for d in M["constraints"]["depends"]:
-        for doc in DOCS.values():
+        for doc in (d for d in DOCS.values() if "ktype" not in d["identity"]):
             base = run(doc=doc, ktype=5); where = {r["type_id"]: s for s in SECTIONS for r in base[s]}
             if where[d["type_id"]] == "unknown" and where[d["on"]] == "excluded":
-                c = run([dict(GOOD, subject={"ktype": 5}, type_id=d["type_id"])], doc=doc, ktype=5)
+                c = run([unique(dict(GOOD, subject={"ktype": 5}, type_id=d["type_id"]))], doc=doc, ktype=5)
                 assert d["type_id"] in {r["type_id"] for r in c["review"]}
 
 
@@ -217,31 +233,42 @@ def record(items, car=1, kind="passenger"):
 PETROL = [("ConstructionInterval", "09.2014 - "), ("NumberOfValves", "4"), ("NumberOfCylinders", "4"), ("EngineType", "Бензиновый двигатель"), ("DriveType", "Привод на все колеса"), ("FuelType", "бензин"), ("FuelMixture", "Непосредственный впрыск"), ("KBANumber", "0000 AAA")]
 
 
+def built(items, *documents, car=1):
+    """Model profile of K-Type ``car`` from a registry that holds this record and these documents."""
+    trust = ct.make([cp.document_from_oracle(record(items, car), kind="passenger", car_id=car), *documents])
+    return cp.model_profile({"ktype": car}, trust=trust), trust
+
+
+def sheet(id="sheet", **facts):
+    return dict(id=id, version=1, level="manufacturer_document", scope="modification", subject={"ktype": 1}, title="sheet", facts=facts)
+
+
 def test_a_profile_is_built_from_a_modification_record():
-    b = cp.build(record(PETROL), kind="passenger", car_id=1); p, e = b["profile"], b["evidence"]
+    b, trust = built(PETROL); p, e = b["profile"], b["evidence"]
     assert (p["powertrain"], p["fuel"], p["fuel_system"], p["drive"], p["year_from"], p["engine_architecture"], p["type_approval"]) == ("ICE", "petrol", "direct_injection", "awd", 2014, "four_stroke_poppet", "unece")
     assert p["counts"] == dict(cylinders=4, intake_valves=8, exhaust_valves=8) and [a["driven"] for a in p["axles"]] == [True, True]
     assert e["counts.intake_valves"]["level"] == "vehicle_record" and e["counts.intake_valves"]["derived_from"] and e["flags.tpms"]["level"] == "regulation" and "*" not in e
     assert not {"body", "gearbox", "side_doors", "ignition"} & set(p)
-    c = generate(p, evidence=e)
+    c = generate(p, identity={"ktype": 1}, evidence=e, trust=trust)
     assert c["counts"]["included_on_unverified_facts"] == 0 < c["counts"]["included_on_documented_facts"] and state(c, "Шатун")[1]["quantity"] == 4
 
 
 def test_ambiguous_attributes_prove_nothing():
-    b = cp.build(record([*PETROL, ("NumberOfValves", "2"), ("DriveType", "Привод на задние колеса"), ("KBANumber", "0000 BBB")]), kind="passenger", car_id=1)
-    assert not {"drive", "valves_per_cylinder", "engine_architecture"} & set(b["profile"]) and {u["attribute"] for u in b["unresolved"]} == {"NumberOfValves", "DriveType"}
-    assert "fuel_system" not in cp.build(record([("EngineType", "Бензиновый двигатель"), ("FuelType", "бензин"), ("FuelMixture", "Впрыскивание во впускной коллектор/Карбюратор")]), kind="passenger", car_id=1)["profile"]
+    b, trust = built([*PETROL, ("NumberOfValves", "2"), ("DriveType", "Привод на задние колеса"), ("KBANumber", "0000 BBB")])
+    assert not {"drive", "valves_per_cylinder", "engine_architecture"} & set(b["profile"]) and {u["attribute"] for u in trust["documents"]["oracle:passenger:1"]["unresolved"]} == {"NumberOfValves", "DriveType"}
+    assert "fuel_system" not in built([("EngineType", "Бензиновый двигатель"), ("FuelType", "бензин"), ("FuelMixture", "Впрыскивание во впускной коллектор/Карбюратор")])[0]["profile"]
     with pytest.raises(ValueError):
-        cp.build(dict(record(PETROL), truncated=True), kind="passenger", car_id=1)
+        cp.document_from_oracle(dict(record(PETROL), truncated=True), kind="passenger", car_id=1)
     with pytest.raises(ValueError):
-        cp.build(record(PETROL), kind="passenger", car_id=2)
+        cp.document_from_oracle(record(PETROL), kind="passenger", car_id=2)
 
 
 def test_a_document_cannot_silently_override_the_record():
-    doc = {"*": dict(level="manufacturer_document", source="sheet", record="url")}
-    assert cp.build(record(PETROL), kind="passenger", car_id=1, documented={"gearbox": "automatic"}, documented_evidence=doc)["evidence"]["gearbox"]["level"] == "manufacturer_document"
-    with pytest.raises(ProfileError, match="drive"):
-        cp.build(record(PETROL), kind="passenger", car_id=1, documented={"drive": "fwd"}, documented_evidence=doc)
+    assert built(PETROL, sheet(gearbox="automatic"))[0]["evidence"]["gearbox"]["level"] == "manufacturer_document"
+    b = built(PETROL, sheet(drive="fwd"))[0]
+    assert b["profile"]["drive"] == "awd" and [(x["fact"], x["kept"], x["values"]) for x in b["conflicts"]] == [("drive", "awd", ["awd", "fwd"])]
+    b = built(PETROL, sheet(gearbox="automatic"), sheet("sheet2", gearbox="manual"))[0]        # equal documents disagree: the fact stays unknown
+    assert "gearbox" not in b["profile"] and b["conflicts"][0]["kept"] is None
 
 
 def test_a_derived_fact_is_not_stronger_than_its_premises():
@@ -255,7 +282,11 @@ def test_a_documented_fact_needs_a_traceable_record():
     for level in (k for k, v in M["facts"]["evidence_levels"].items() if v["documented"]):
         with pytest.raises(ProfileError, match="without a traceable record"):
             validate({"fuel": "petrol"}, {"fuel": dict(level=level, source="somebody")})
-        validate({"fuel": "petrol"}, {"fuel": dict(level=level, source="somebody", record="id")})
+        e = {"fuel": dict(level=level, source="somebody", record="id")}; trust = ct.make([dict(sheet("id", fuel="petrol"), level=level)])
+        validate({"fuel": "petrol"}, e, {"ktype": 1}, trust)
+        for fuel, ktype, registry, why in (("petrol", 1, None, "not in the trusted registry"), ("petrol", 2, trust, "another vehicle"), ("diesel", 1, trust, "does not state")):
+            with pytest.raises(ProfileError, match=why):
+                validate({"fuel": fuel}, e, {"ktype": ktype}, registry)
     with pytest.raises(ProfileError):
         validate({"fuel": "petrol"}, {"fuel": dict(level="certain", source="somebody", record="id")})
 
@@ -282,14 +313,11 @@ def test_the_question_plan_is_short_and_never_asks_about_one_part():
 
 
 def test_answers_move_types_out_of_unknown_and_stay_unverified():
-    before = run(); p, e = cp.answer(VOLVO["profile"], VOLVO["evidence"], "audio", {"flags.subwoofer": True, "flags.microphone": True, "flags.audio_amplifier": False})
-    c = generate(p, identity=VOLVO["identity"], evidence=e)
+    before = cp.create_vehicle({"ktype": 107555})["catalogue"]
+    v = cp.create_vehicle({"ktype": 107555, "vin": "TESTVIN"}, vin_facts={"flags.subwoofer": True, "flags.microphone": True, "flags.audio_amplifier": False, "gearbox": "manual", "flags.magic": True}); c = v["catalogue"]
     assert state(c, "Сабвуфер")[0] == "included" and state(c, "Сабвуфер")[1]["fact_evidence"] == ["owner_statement", "vehicle_record"]
     assert c["counts"]["included_on_documented_facts"] == before["counts"]["included_on_documented_facts"] and c["counts"]["included_on_unverified_facts"] > before["counts"]["included_on_unverified_facts"]
-    with pytest.raises(ProfileError, match="outside the question"):
-        cp.answer(p, e, "audio", {"gearbox": "manual"})
-    with pytest.raises(ProfileError, match="stronger evidence"):
-        cp.answer(p, e, "gearbox", {"gearbox": "manual"})
+    assert c["profile"]["gearbox"] == "automatic" and {x["fact"]: x["reason"] for x in v["vehicle"]["conflicts"]} == {"gearbox": "statement_contradicts_a_document", "flags.magic": "statement_not_applicable"}
 
 
 # ---------------------------------------------------------------- contract extension

@@ -5,28 +5,6 @@
   "synthetic": true
  },
  "profile": {
-  "kind": "passenger",
-  "body": "hatch",
-  "side_doors": [
-   "FL",
-   "FR",
-   "RL",
-   "RR"
-  ],
-  "rear_closure": "liftgate",
-  "powertrain": "ICE",
-  "fuel": "diesel",
-  "fuel_system": "common_rail",
-  "cylinder_layout": "inline",
-  "valvetrain": "ohc",
-  "ignition": "compression",
-  "gearbox": "manual",
-  "drive": "fwd",
-  "clutch_actuation": "hydraulic",
-  "steering_gear": "rack",
-  "brake_medium": "hydraulic",
-  "brake_booster": "vacuum",
-  "battery_cooling": "none",
   "axles": [
    {
     "wheel": true,
@@ -96,6 +74,28 @@
     }
    }
   ],
+  "kind": "passenger",
+  "body": "hatch",
+  "side_doors": [
+   "FL",
+   "FR",
+   "RL",
+   "RR"
+  ],
+  "rear_closure": "liftgate",
+  "powertrain": "ICE",
+  "fuel": "diesel",
+  "fuel_system": "common_rail",
+  "cylinder_layout": "inline",
+  "valvetrain": "ohc",
+  "ignition": "compression",
+  "gearbox": "manual",
+  "drive": "fwd",
+  "clutch_actuation": "hydraulic",
+  "steering_gear": "rack",
+  "brake_medium": "hydraulic",
+  "brake_booster": "vacuum",
+  "battery_cooling": "none",
   "counts": {
    "cylinders": 4,
    "cylinder_heads": 1,
@@ -170,9 +170,600 @@
   "engine_architecture": "four_stroke_poppet"
  },
  "evidence": {
-  "*": {
+  "kind": {
    "level": "given",
-   "source": "задано умовою тестового профілю"
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "body": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "side_doors": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "rear_closure": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "powertrain": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "fuel": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "fuel_system": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "cylinder_layout": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "valvetrain": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "ignition": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "gearbox": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "drive": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "clutch_actuation": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "steering_gear": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "brake_medium": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "brake_booster": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "battery_cooling": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.wheel": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.wheel_count_per_side": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.steered": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.rack_steering": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.driven": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.halfshaft": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.cv_joint": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.disc_brakes": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.drum_brakes": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.cam_brakes": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.spring_brake": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.abs": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.hydraulic_brakes": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.coil_spring": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.air_suspension": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.leaf_spring": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.independent_suspension": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.rigid_beam": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.shock": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.hub": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.knuckle": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.subframe": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.stabilizer": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.ball_joint": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.hub_reduction": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.lift": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.floating_caliper": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.strut": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.parking_drum": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.shock": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.spring": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.brake_hose": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.steering_rod": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.steering_end": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.stabilizer_bush": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.cv_joint": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.cv_boot": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.arm": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.ball_joint": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.wheel": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.wheel_count_per_side": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.steered": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.rack_steering": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.driven": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.halfshaft": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.cv_joint": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.cam_brakes": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.spring_brake": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.abs": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.hydraulic_brakes": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.coil_spring": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.air_suspension": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.leaf_spring": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.shock": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.hub": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.hub_reduction": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.lift": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.shock": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.spring": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.cylinders": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.cylinder_heads": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.valve_covers": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.camshafts": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.intake_valves": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.exhaust_valves": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.injectors": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.glow_plugs": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.turbochargers": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.fuel_tanks": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "counts.low_voltage_batteries": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "positions.bumper": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "positions.mirror": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "positions.fender": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "positions.headlamp": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "positions.taillamp": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "door_features.door_glass": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.hood": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.grille": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.rear_glass": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.fixed_roof": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.low_voltage_battery": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.liquid_cooling": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.abs": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.airbag": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.power_locks": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.hydropneumatic": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.king_pins": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.trilex": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.retarder": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.pto": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.cab_tilt": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.cab_suspension": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.exhaust_brake": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.liquid_heater": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.turbo": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.intercooler": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.glow_ignition": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.evap": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.propshaft": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.transfer_case": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.transaxle": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
+  },
+  "flags.wet_liners": {
+   "level": "given",
+   "source": "задано умовою тестового профілю",
+   "layer": "assumption"
   },
   "engine_architecture": {
    "level": "given",
@@ -181,9 +772,11 @@
    "derived_from": [
     "powertrain",
     "valvetrain"
-   ]
+   ],
+   "layer": "universal_rule"
   }
  },
+ "model_profile_sha256": "3487aa4c14375e6ddff5aaf949e560e52ad931831a5cc8f784b22dca329a2058",
  "not_determined": [
   "привід ГРМ",
   "сажовий фільтр і SCR",

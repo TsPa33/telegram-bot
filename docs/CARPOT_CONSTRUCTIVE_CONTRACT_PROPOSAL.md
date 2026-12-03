@@ -1,66 +1,79 @@
-# Пропозиція: конструктивне походження в контракті каталогу
+# Пропозиція: конструктивний каталог у контракті Warehouse
 
 Статус: **пропозиція для Codex, не погоджена**. Чинний `carpot.catalogue.contract.v1` і Warehouse не змінено, інтеграції немає.
 
-## Що вже працює у v1
+Код: `app/services/constructive_contract.py`. Запропонований інтерфейс: `CARPOT_CONSTRUCTIVE_UI_PROPOSAL.md`.
 
-`to_contract_v1` перетворює конструктивний каталог на payload v1. Він проходить `validate_contract` для всіх восьми контрольних авто. Це перегляд, а не шлях публікації.
+## Три форми payload
 
-* `sources` та `oem` порожні. Джерела чи номери не вигадуються.
-* `source_ids` містить PRD, лише якщо Master Catalogue вже прив'язує рівно один PRD до типу.
-* Невизначені типи, кандидати в `review` і форми постачання до `types` не потрапляють.
-* Невідома кількість дає `quantity: null` і порожній `positions`.
+| Функція | Що дає |
+|---|---|
+| `to_contract_v1(c)` | лише конструктивний каталог, лише поля v1 |
+| `to_extended(c)` | те саме плюс необов'язкові об'єкти `constructive` |
+| `to_integrated(c, packages)` | каталог, об'єднаний із канонічними ID, OEM, джерелами й позиціями довірених джерельних пакетів |
 
-## Чого v1 не вміє виразити
+**Для інтеграції призначено `to_integrated`.** Усі три форми проходять чинний `validate_contract`. `strip_extension` прибирає розширення й лишає чистий v1.
 
-1. Походження «визначено будовою» не є значенням `sources`.
-2. Одне поле `unverified` не показує, на чому тримається факт.
-3. Причина включення текстова, машина її не перевірить.
-4. Немає місця для невизначених типів і фактів, які їх уточнять.
-5. `position` має лише `front` / `rear`: середня вісь вантажівки стає `unknown`.
-6. Немає версій Master Catalogue і правил, тож не видно, чи каталог застарів.
+## Як об'єднуються дані
 
-## Розширення `constructive.v1`
+1. OEM лишаються в того типу, до якого їх прив'язало джерело, з тим самим рівнем, прапорцями й конфліктами. До інших типів вони не переходять.
+2. OEM не впливає на наявність деталі. Деталь без OEM лишається в каталозі, а OEM без доказу наявності деталь не додає.
+3. Походження кожного типу названо явно:
 
-Усі поля додаткові. `strip_extension(payload)` дає точно той самий payload v1; це перевіряє тест. `content_sha256` рахується над усім payload за чинним правилом, тому чинний `validate_contract` приймає розширений payload без змін.
+| `constructive.origin` | Зміст | `applicability` у v1 |
+|---|---|---|
+| `construction` | доведено правилом за фактами авто | «Визначено конструктивно» |
+| `construction_and_source` | правило й зв'язок джерела з модифікацією | слова джерела, у `evidence` додано `constructive_rule` |
+| `source` | лише джерело; правило наявності не доводить | слова джерела, `constructive_rule` немає |
+
+4. Тип із джерела, який каталог не доводить, не губиться. Він лишається в `types` як кандидат: `constructive.proven: false`, `unverified: true`, `quantity: null`.
+
+| `constructive.state` | Зміст |
+|---|---|
+| `constructive`, `confirmed` | деталь є за будовою; підтверджено джерелом |
+| `candidate` | джерело або ринок знає тип, наявність на цьому авто не доведена |
+| `conflict` | суперечить іншій деталі, наприклад колісний болт і шпилька |
+| `supply_form` | вузол із деталей у `consists_of`; окремою деталлю не рахується |
+| `not_a_vehicle_part` | набір, аксесуар або система, а не деталь авто |
+| `type_in_review` | сам тип Master Catalogue ще не прийнято |
+| `previous_id` | старий ID, що веде на тип у `resolves_to` |
+
+5. Місця беруться з правил, якщо кількість доведена; інакше — з джерела (`positions_from`). OEM конкретного місця переноситься лише тоді, коли йому відповідає рівно одне місце. Рядок джерела без змін зберігається в `constructive.source_row`.
+
+`validate_integrated` перевіряє, що жоден ID чи OEM не втрачено й не додано, а payload точно випливає з каталогу й пакетів.
+
+## Поля розширення `constructive.v1`
 
 | Рівень | Поле | Зміст |
 |---|---|---|
 | payload | `extensions` | `["constructive.v1"]` |
-| payload | `constructive.engine`, `.versions`, `.catalogue_sha256` | версії рушія, Master Catalogue, правил і хеш даних |
-| payload | `constructive.facts[]` | `fact`, `value`, `level`, `documented`, `record` |
-| payload | `constructive.unknown_types[]` | тип, причина, `clarify`: які факти його визначать, збережені докази джерел |
-| payload | `constructive.review_types[]` | кандидат і `reason.conflict`: з чим суперечить |
-| payload | `constructive.supply_forms[]` | вузол і `consists_of`: ID деталей |
-| payload | `constructive.unknown_facts[]` | факт і кількість типів, які він визначить |
-| тип | `constructive.state`, `.origin` | `constructive` / `confirmed`; `construction` / `source` |
-| тип | `constructive.reliability` | `documented`, `generation`, `unverified`, `source` за найслабшим фактом |
-| тип | `constructive.reason` | `code`, `condition`, `facts[]` з очікуваним і фактичним значенням |
-| тип | `constructive.role`, `.unit` | роль деталі й одиниця, яку рахує `quantity` |
-| тип | `constructive.confirmation` | область підтвердження і `vin_configuration` |
-| тип | `constructive.fact_evidence`, `.quantity_evidence`, `.source_evidence` | рівні фактів наявності й кількості; докази джерел |
+| payload | `constructive.engine`, `.versions`, `.trust`, `.catalogue_sha256` | версії рушія, правил, довіреного реєстру й джерельних пакетів |
+| payload | `constructive.sources`, `.joined`, `.counts` | використані пакети; підсумки об'єднання; кількість типів за станом |
+| payload | `constructive.facts[]` | `fact`, `value`, `level`, `documented`, `layer`, `record`, `version` |
+| payload | `constructive.unknown_types[]`, `.review_types[]`, `.supply_forms[]`, `.unknown_facts[]` | те, чого немає в `types`, і факти, які це визначать |
+| тип | `constructive.state`, `.proven`, `.origin`, `.reliability` | описано вище; `reliability`: `documented`, `generation`, `unverified`, `source`, `not_proven` |
+| тип | `constructive.decided_by` | що визначає наявність: `universal_rule`, `model_profile`, `optional_equipment`, `source_record` |
+| тип | `constructive.reason` | `code`, `condition`, `facts[]` |
+| тип | `constructive.role`, `.unit` | роль деталі; одиниця, яку рахує `quantity` |
+| тип | `constructive.confirmation`, `.source_evidence` | область підтвердження і `vin_configuration`; докази джерел |
+| тип | `constructive.fact_evidence`, `.quantity_evidence`, `.clarify` | рівні фактів наявності й кількості; факти, яких бракує |
+| тип | `constructive.source_row`, `.positions_from`, `.quantity_differs` | рядок джерела без змін; звідки місця; розбіжність кількості |
 | позиція | `constructive.place`, `.axle` | повне місце, наприклад `axle:2:L:wheel:1`, і номер осі |
 
-Приклад типу:
+## Чого v1 не вміє виразити
 
-```json
-{
-  "canonical_type_id": "…", "name_uk": "Шина", "quantity": 6, "unverified": true,
-  "constructive": {"state": "constructive", "origin": "construction", "reliability": "unverified", "role": "mandatory", "unit": "piece",
-    "reason": {"code": "constructive", "condition": "all", "facts": [{"fact": "kind", "expected": ["passenger", "lcv", "heavy_truck"], "actual": "heavy_truck"}]},
-    "confirmation": null},
-  "positions": [{"position": "rear", "side": "left", "unit": 1, "constructive": {"place": "axle:2:L:wheel:1", "axle": 2}}]
-}
-```
+1. `position` має лише `front` / `rear`: середня вісь вантажівки стає `unknown`.
+2. `unverified` одне на весь тип і не показує, на чому тримається факт.
+3. `sources` не має значень для каталогу виробника й огляду. Без погодження вони передаються власними назвами.
+4. Каталог описує, які деталі **має** авто за конструкцією. Фактична наявність деталі на складі чи на конкретному розібраному авто в ньому відсутня, і її не слід із нього виводити.
 
-Код перегляду: `to_extended`, `strip_extension`, `validate_extension` у `app/services/constructive_contract.py`.
+## Питання інтеграції для Codex
 
-## Питання до Codex і власника
+Список закритий: без відповідей на ці шість питань інтеграцію не починати.
 
-1. Чи ігнорує імпорт Warehouse невідомі поля на рівні payload, типу й позиції? Якщо ні, потрібна нова версія контракту.
-2. Чи можна приймати на склад тип, визначений будовою, але не підтверджений джерелом? Рушій не блокує (`blocks_receiving: false`), проте це бізнес-рішення.
-3. Чи показувати типи з `reliability: unverified`, і з якою позначкою?
-4. Хто ставить користувачеві групи запитань: приймання Warehouse чи окремий екран VIN UX? Відповіді стають фактами рівня `owner_statement`.
-5. Чи потрібен Warehouse повний список невизначених типів, чи досить `unknown_facts`?
-
-До відповідей payload лишається у пакеті приймання і нікуди не передається.
+1. **Невідомі поля.** Чи ігнорує імпорт Warehouse невідомі поля на рівні payload, типу й позиції? Якщо ні, потрібна нова версія контракту.
+2. **Нові значення v1.** Чи приймає Warehouse `applicability_detail.modification.status: "constructive"`, доказ `constructive_rule` і порожній `sources`?
+3. **Кандидати.** Чи показувати типи з `proven: false` у списку деталей, чи лише в пошуку й окремому розділі «Можливо, є»?
+4. **Приймання.** Чи дозволено приймати на склад деталь без підтвердження джерелом? Рушій нічого не блокує (`blocks_receiving: false`), рішення за власником.
+5. **Факти VIN.** Де Warehouse зберігатиме відповіді про конкретне авто (`vin_facts`)? Рушій їх не зберігає, а даним клієнтів не місце в репозиторії.
+6. **Оновлення.** За якою подією перебудовувати каталог: зміна фактів VIN, версії правил, реєстру чи джерельного пакета? Усі чотири версії є в payload.

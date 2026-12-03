@@ -1,17 +1,20 @@
-"""Technical profile from records that are already known: no network, no database, no guessing.
+"""Vehicle profile on three levels, from records that are already known. No network, no database, no guessing.
 
-  from_oracle    attributes of one modification (a saved Oracle answer) -> facts with ``vehicle_record`` evidence;
-  derive         declarative inference rules -> facts that follow from others, never stronger than their weakest premise;
-  build          record + documented facts + inference -> validated profile;
-  question_plan  the shortest list of question groups that makes the remaining types determinable;
-  answer         adds one answered group with its own evidence level.
+  1. universal rules   ``derive``: facts that follow from others, never stronger than their weakest premise;
+  2. model profile     ``model_profile``: verified facts of the modification and its generation, reused by every such vehicle;
+  3. VIN equipment     ``compose``: statements about one vehicle; they never change the model profile.
+
+``create_vehicle`` needs no answers. ``question_plan`` orders the questions that settle the most types, for later.
 """
 import copy
 from functools import lru_cache
 import json
 import re
 
-from app.services.constructive_engine import DATA, ProfileError, _paths, fact_evidence, master, validate
+from app.services.canonical_base import digest
+from app.services.constructive_engine import DATA, ProfileError, _paths, fact_evidence, generate, master, validate
+from app.services.constructive_trust import DOCUMENT_SCOPES, applies, full_identity, get_fact, inferred, spread
+from app.services.constructive_trust import load as load_trust
 from app.services.master_parts_oracle_profile import oracle_profile
 from app.services.master_parts_preview import evaluate
 
@@ -21,14 +24,7 @@ def _data(name):
     return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def get_fact(profile, path):
-    value = profile
-    for part in path.split("."):
-        if isinstance(value, list):
-            value = value[int(part) - 1] if int(part) <= len(value) else None
-        else:
-            value = value.get(part) if isinstance(value, dict) else None
-    return value
+ASSUMPTION = dict(level="model_knowledge", source="загальновідома будова моделі; документом цієї модифікації не підтверджено")
 
 
 def _set(profile, path, value):
@@ -39,22 +35,15 @@ def _set(profile, path, value):
     node[last] = value
 
 
-def _spread(path, profile):
-    """'axles.*.x' -> one path per axle; a path of an axle the vehicle does not have is dropped."""
-    n = len(profile.get("axles") or [])
-    paths = [path.replace("*", str(i)) for i in range(1, n + 1)] if "*" in path else [path]
-    return [p for p in paths if not p.startswith("axles.") or int(p.split(".")[1]) <= n]
-
-
 def from_oracle(answer, *, kind, car_id):
-    """(profile, evidence, unresolved). Several different values of one attribute state nothing."""
+    """(profile, {fact: attribute that states it}, unresolved). Several different values of one attribute state nothing."""
     known = oracle_profile(answer, expected_kind=kind, expected_car_id=car_id)
     base = known["profile"]; profile, evidence = {}, {}
     unresolved = [dict(attribute=a, reason="several_values") for a in known["conflicts"]]
 
     def state(path, value, attribute):
         _set(profile, path, value)
-        evidence[path] = dict(level="vehicle_record", source="Oracle: " + attribute, record=f"oracle:{kind}:{car_id}:{attribute}")
+        evidence[path] = attribute
     if base.get("kind") == "passenger":
         profile["axles"] = [{}, {}]
     elif base.get("axles"):
@@ -93,48 +82,139 @@ def from_oracle(answer, *, kind, car_id):
 
 def derive(profile, evidence):
     """Inference to a fixed point. The value of a stated fact is never changed; contradiction with a strict rule is an error."""
-    m = master(); levels = m["facts"]["evidence_levels"]; ranked = sorted(levels, key=lambda k: levels[k]["rank"])
+    m = master(); levels = m["facts"]["evidence_levels"]; rank = lambda e: levels[e["level"]]["rank"]
     profile, evidence, log, changed = copy.deepcopy(profile), dict(evidence), [], True
     while changed:
         changed = False
-        for rule in _data("inference")["rules"]:
-            value, atoms = evaluate(rule["when"], profile, m["conditions"])
-            if value is not True:
-                continue
-            premises = sorted({a["fact"] for a in atoms} | {v["times"][0] for v in rule["set"].values() if isinstance(v, dict)})
-            used = [fact_evidence(q, evidence) for p in premises for q in _spread(p, profile)]
-            used = [e["level"] for e in used if e] + ([rule["level"]] if rule.get("level") else [])
-            level = max(used, key=ranked.index) if used else "given"
-            for target, spec in rule["set"].items():
-                if isinstance(spec, dict):
-                    count = get_fact(profile, spec["times"][0])
-                    if count is None:
-                        continue
-                    spec = count * spec["times"][1]
-                for path in _spread(target, profile):
-                    old = get_fact(profile, path)
-                    current = fact_evidence(path, evidence) if old is not None else None
-                    if old is None or old == spec and current and ranked.index(level) < ranked.index(current["level"]):
-                        _set(profile, path, spec); changed = True       # a new fact, or the same fact on a better premise
-                        evidence[path] = dict(level=level, source=rule["reason"], record="inference:" + rule["id"], derived_from=premises, **({"url": rule["url"]} if rule.get("url") else {}))
-                        log.append(dict(fact=path, value=spec, rule=rule["id"], derived_from=premises, level=level))
-                    elif old != spec and rule.get("strict"):
-                        raise ProfileError(f"{path}={old!r} contradicts {rule['id']}: {rule['reason']}")
+        for rule in m["inference"].values():
+            proven, level, used = inferred(rule, profile, lambda p: fact_evidence(p, evidence), m)
+            for path, value in proven.items():
+                old = get_fact(profile, path); new = dict(level=level, source=rule["reason"], record="inference:" + rule["id"], derived_from=used, layer="universal_rule", **({"url": rule["url"]} if rule.get("url") else {}))
+                current = fact_evidence(path, evidence) if old is not None else None
+                if old is None or old == value and current and rank(new) < rank(current):
+                    _set(profile, path, value); evidence[path] = new; changed = True      # a new fact, or the same fact on a better premise
+                    log.append(dict(fact=path, value=value, rule=rule["id"], derived_from=used, level=level))
+                elif old != value and rule.get("strict"):
+                    raise ProfileError(f"{path}={old!r} contradicts {rule['id']}: {rule['reason']}")
     return profile, evidence, log
 
 
-def build(answer_, *, kind, car_id, documented=None, documented_evidence=None):
-    """Record + documented facts + inference. A document that disagrees with the record is an error, not an override."""
-    profile, evidence, unresolved = from_oracle(answer_, kind=kind, car_id=car_id)
-    for path, value in (documented or {}).items():
+def document_from_oracle(answer_, *, kind, car_id, belongs_to=None, checked_at=None):
+    """Registry document of one modification record. It becomes trusted only when an operator adds it to a registry."""
+    profile, facts, unresolved = from_oracle(answer_, kind=kind, car_id=car_id)
+    return dict(id=f"oracle:{kind}:{car_id}", version=1, level="vehicle_record", scope="modification", subject={"ktype" if kind == "passenger" else "oracle_commercial_id": car_id},
+                title=f"Oracle, атрибути модифікації {car_id}", input_sha256=digest(answer_), checked_at=checked_at, belongs_to=belongs_to or {}, axles=len(profile.get("axles") or []) or None,
+                attributes=facts, unresolved=unresolved, facts={p: get_fact(profile, p) for p in facts})
+
+
+def model_profile(identity, *, trust=None, unregistered=()):
+    """Level 1 + level 2: universal rules over the verified facts of the modification and its generation.
+
+    The result depends on the identity and the registry only, so every vehicle of the modification reuses it without a new search.
+    ``unregistered``: documents nobody has registered yet. Their facts are used, but never shown as documented.
+    """
+    trust = trust or load_trust(); m = master(); levels = m["facts"]["evidence_levels"]
+    extra = [dict(d, level="unregistered_record") for d in unregistered if d["id"] not in trust["documents"]]
+    who = {k: v for k, v in full_identity(identity, trust).items() if k != "vin"}                 # one VIN is not part of the model
+    for d in extra:
+        who = {**(d.get("belongs_to") or {}), **who} if applies(d, who) else who
+    docs = sorted((d for d in [*trust["documents"].values(), *extra] if d["scope"] != "vin" and applies(d, who)), key=lambda d: (levels[d["level"]]["rank"], -DOCUMENT_SCOPES.index(d["scope"]), d["id"]))
+    profile, evidence, conflicts = {}, {}, []
+    axles = {d["axles"] for d in docs if d.get("axles")}
+    if len(axles) == 1:
+        profile["axles"] = [{} for _ in range(axles.pop())]
+    elif axles:
+        conflicts.append(dict(fact="axles", reason="documents_disagree", values=sorted(axles)))
+    dropped = set()
+    for d in docs:
+        for path, value in d["facts"].items():
+            if path in dropped or path.startswith("axles.") and not spread(path, profile):
+                continue
+            old = get_fact(profile, path)
+            if old is None:
+                _set(profile, path, value)
+                evidence[path] = dict(level=d["level"], source=d["title"], record=d["id"], version=d["version"], layer="model_profile", scope=d["scope"], **({"url": d["url"]} if d.get("url") else {}))
+            elif old != value:
+                same = levels[evidence[path]["level"]]["rank"] == levels[d["level"]]["rank"]
+                conflicts.append(dict(fact=path, reason="documents_disagree", kept=None if same else old, values=[old, value], records=[evidence[path]["record"], d["id"]]))
+                if same:                                    # nobody is stronger: the fact stays unknown
+                    _set(profile, path, None); del evidence[path]; dropped.add(path)
+    profile, evidence, log = derive(_clean(profile), evidence)
+    used = [dict(id=d["id"], version=d["version"], scope=d["scope"], level=d["level"], sha256=digest(d)) for d in docs]
+    body = dict(identity=who, profile=profile, evidence=evidence, documents=used, rules_version=m["version"]["rules"], conflicts=conflicts, derived=log)
+    return dict(body, sha256=digest(body))
+
+
+def _clean(v):
+    if isinstance(v, dict):
+        return {k: _clean(x) for k, x in v.items() if x is not None}
+    return [_clean(x) if isinstance(x, dict) else x for x in v] if isinstance(v, list) else v
+
+
+def compose(identity, *, vin_facts=None, assumptions=None, assumption=ASSUMPTION, trust=None, unregistered=()):
+    """Three levels: universal rules, model profile, equipment of one VIN. Missing facts stay unknown, never false.
+
+    ``vin_facts``: {path: value | {value, level, source, record}} about this vehicle only; they never enter the model profile.
+    A contradicting statement does not block the vehicle: the documented fact stays and the statement goes to ``conflicts``.
+    ``assumptions`` fill facts nobody stated and are always marked as such.
+    """
+    trust = trust or load_trust(); m = master(); levels = m["facts"]["evidence_levels"]
+    base = model_profile(identity, trust=trust, unregistered=unregistered); who = {**(identity or {}), **base["identity"]}
+    profile, evidence, conflicts = base["profile"], base["evidence"], list(base["conflicts"])
+
+    def put(facts, why):
+        nonlocal profile, evidence
+        p, e = copy.deepcopy(profile), dict(evidence)
+        for path, (value, proof) in facts.items():
+            _set(p, path, value); e[path] = proof
+        p, e, _ = derive(p, e); validate(p, e, who, trust); profile, evidence = p, e
+
+    def apply(items, why):
+        """All at once if they fit together, otherwise one by one, so that one wrong answer does not hide the others."""
+        if not items:
+            return
+        try:
+            put(items, why)
+        except (ProfileError, KeyError, IndexError, TypeError):
+            for path, fact in items.items():
+                try:
+                    put({path: fact}, why)
+                except (ProfileError, KeyError, IndexError, TypeError) as e:
+                    conflicts.append(dict(fact=path, reason=why, values=[get_fact(profile, path), fact[0]], detail=str(e)))
+    docs = [d for d in trust["documents"].values() if d["scope"] == "vin" and applies(d, who)]
+    stated = {p: (v, dict(level=d["level"], source=d["title"], record=d["id"], version=d["version"], layer="vin", scope="vin")) for d in docs for p, v in d["facts"].items()}
+    for path, v in (vin_facts or {}).items():
+        v = v if isinstance(v, dict) and "value" in v else dict(value=v)
+        if v["value"] is not None and path not in stated:
+            stated[path] = (v["value"], dict(level=v.get("level", "owner_statement"), source=v.get("source", "відповідь користувача"), record=v.get("record", "answer"), layer="vin", scope="vin"))
+    ready = {}
+    for path, (value, proof) in stated.items():
         old = get_fact(profile, path)
-        if old is not None and old != value:
-            raise ProfileError(f"{path}: the record says {old!r}, the document says {value!r}")
-        if old is None:
-            _set(profile, path, value); evidence[path] = fact_evidence(path, documented_evidence or {})
-    profile, evidence, log = derive(profile, evidence)
-    validate(profile, evidence)
-    return dict(profile=profile, evidence=evidence, unresolved=unresolved, derived=log)
+        if old is None or proof["level"] != "owner_statement" and levels[proof["level"]]["documented"] or not levels[fact_evidence(path, evidence)["level"]]["documented"]:
+            ready[path] = (value, proof)
+        elif old != value:
+            conflicts.append(dict(fact=path, reason="statement_contradicts_a_document", values=[old, value], records=[fact_evidence(path, evidence)["record"]]))
+    apply(ready, "statement_not_applicable")
+    if assumptions:
+        shape = _clean(assumptions)
+        if "axles" in shape and "axles" not in profile:
+            profile = dict(profile, axles=[{} for _ in shape["axles"]])
+        apply({p: (v, dict(assumption, layer="assumption")) for p, v in _paths(shape) if get_fact(profile, p) is None and (not p.startswith("axles.") or spread(p, profile))}, "assumption_not_applicable")
+    return dict(identity=who, profile=profile, evidence=evidence, conflicts=conflicts, model_profile_sha256=base["sha256"], documents=base["documents"], layers=layers(profile, evidence))
+
+
+def layers(profile, evidence):
+    out = dict(universal_rule=[], model_profile=[], vin=[], assumption=[])
+    for path, _ in _paths(profile):
+        out[fact_evidence(path, evidence).get("layer", "assumption")].append(path)
+    return out
+
+
+def create_vehicle(identity, *, vin_facts=None, packages=(), trust=None, unregistered=(), suggestions=3):
+    """A vehicle from whatever is reliably known now. Questions are suggestions: nothing has to be answered to create it."""
+    v = compose(identity, vin_facts=vin_facts, trust=trust, unregistered=unregistered)
+    c = generate(v["profile"], identity=v["identity"], evidence=v["evidence"], packages=packages, trust=trust)
+    return dict(vehicle=v, catalogue=c, suggestions=[q for q in question_plan(v["profile"])["questions"] if q["who"] == "користувач"][:suggestions])
 
 
 def fact_classes(profile, evidence):
@@ -143,7 +223,7 @@ def fact_classes(profile, evidence):
     for path, _ in _paths(profile):
         e = fact_evidence(path, evidence); record = str(e.get("record", ""))
         out["generation_only" if e["level"] == "generation_record" else "unverified" if not levels[e["level"]]["documented"]
-            else "derived" if record.startswith("inference:") else "automatic" if record.startswith("oracle:") else "documented"].append(path)
+            else "derived" if record.startswith("inference:") else "automatic" if record.startswith(("oracle:passenger:", "oracle:commercial:")) else "documented"].append(path)
     return out
 
 
@@ -179,29 +259,12 @@ def question_plan(profile):
     while left:
         # First by what the question settles alone, then by how many open types it brings closer.
         options = [([i for i, f in left.items() if f <= asked | set(q["facts"])], sum(bool(f & set(q["facts"])) for f in left.values()), q) for q in groups if q["id"] not in [p["id"] for p in plan]]
-        done, _, q = max((o for o in options if o[1]), key=lambda o: (len(o[0]) + sold(o[0]), o[1], o[2]["id"]))
+        options = [o for o in options if o[1]]
+        if not options:                                     # the rest needs facts that only a modification record gives, such as the vehicle kind
+            break
+        done, _, q = max(options, key=lambda o: (len(o[0]) + sold(o[0]), o[1], o[2]["id"]))
         asked |= set(q["facts"]); total += len(done)
         plan.append(dict(id=q["id"], who=q["who"], text=q["text"], facts=sorted(f for f in q["facts"] if any(f in v for v in open_.values())), types_determinable=len(done), commercial=sold(done), cumulative=total))
         for i in done:
             del left[i]
-    return dict(questions=plan, determinable=len(open_), design_dependent=design)
-
-
-def answer(profile, evidence, question_id, values, *, level="owner_statement", source="відповідь приймальника", record=None):
-    """Adds the answer to one group. Facts outside the group and changes of equally or better proven facts are refused."""
-    group = next((q for q in _data("questions")["questions"] if q["id"] == question_id), None)
-    profile, evidence = copy.deepcopy(profile), dict(evidence); levels = master()["facts"]["evidence_levels"]
-    allowed = {p for f in (group or {"facts": []})["facts"] for p in _spread(f, profile)}
-    if group is None or set(values) - allowed:
-        raise ProfileError("the answer contains facts outside the question")
-    for path, value in values.items():
-        old = get_fact(profile, path)
-        if old is not None:
-            if old != value and levels[fact_evidence(path, evidence)["level"]]["rank"] <= levels[level]["rank"]:
-                raise ProfileError(f"{path}: the answer contradicts stronger evidence")
-            if old == value and levels[fact_evidence(path, evidence)["level"]]["rank"] <= levels[level]["rank"]:
-                continue
-        _set(profile, path, value); evidence[path] = dict(level=level, source=source, record=record or "answer:" + question_id)
-    profile, evidence, _ = derive(profile, evidence)
-    validate(profile, evidence)
-    return profile, evidence
+    return dict(questions=plan, determinable=len(open_) - len(left), needs_record=len(left), design_dependent=design)

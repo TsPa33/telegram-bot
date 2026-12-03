@@ -4,37 +4,38 @@
  "identity": {
   "ktype": 107555,
   "engine": "B4204T27",
-  "year": 2016
+  "year": 2016,
+  "generation": "volvo-xc90-ii"
  },
  "profile": {
   "axles": [
    {
+    "abs": true,
+    "independent_suspension": true,
+    "shock": true,
+    "stabilizer": true,
+    "strut": false,
+    "disc_brakes": true,
     "wheel": true,
     "wheel_count_per_side": 1,
-    "steered": true,
-    "rack_steering": true,
-    "driven": true,
-    "halfshaft": true,
-    "cv_joint": true,
-    "disc_brakes": true,
-    "drum_brakes": false,
+    "hub": true,
+    "hydraulic_brakes": true,
     "cam_brakes": false,
     "spring_brake": false,
-    "abs": true,
-    "hydraulic_brakes": true,
+    "steered": true,
+    "driven": true,
+    "rack_steering": true,
+    "halfshaft": true,
+    "cv_joint": true,
+    "drum_brakes": false,
     "leaf_spring": false,
-    "independent_suspension": true,
     "rigid_beam": false,
-    "shock": true,
-    "hub": true,
     "knuckle": true,
     "subframe": true,
-    "stabilizer": true,
     "ball_joint": true,
     "hub_reduction": false,
     "lift": false,
     "floating_caliper": true,
-    "strut": false,
     "parking_drum": false,
     "per_side": {
      "shock": 1,
@@ -47,19 +48,22 @@
     }
    },
    {
+    "abs": true,
+    "shock": true,
+    "stabilizer": true,
+    "disc_brakes": true,
+    "independent_suspension": true,
     "wheel": true,
     "wheel_count_per_side": 1,
-    "steered": false,
-    "rack_steering": false,
-    "driven": true,
-    "halfshaft": true,
-    "cv_joint": true,
+    "hub": true,
+    "hydraulic_brakes": true,
     "cam_brakes": false,
     "spring_brake": false,
-    "abs": true,
-    "hydraulic_brakes": true,
-    "shock": true,
-    "hub": true,
+    "driven": true,
+    "steered": false,
+    "rack_steering": false,
+    "halfshaft": true,
+    "cv_joint": true,
     "hub_reduction": false,
     "lift": false,
     "per_side": {
@@ -72,28 +76,25 @@
     "parking_drum": false,
     "floating_caliper": true,
     "strut": false,
-    "disc_brakes": true,
     "drum_brakes": false,
-    "independent_suspension": true,
     "rigid_beam": false,
     "knuckle": true,
-    "subframe": true,
-    "stabilizer": true
+    "subframe": true
    }
   ],
   "kind": "passenger",
   "fuel": "petrol",
   "counts": {
    "cylinders": 4,
+   "turbochargers": 1,
+   "intake_valves": 8,
+   "exhaust_valves": 8,
    "cylinder_heads": 1,
    "valve_covers": 1,
    "camshafts": 2,
-   "intake_valves": 8,
-   "exhaust_valves": 8,
    "spark_plugs": 4,
    "ignition_coils": 4,
    "injectors": 4,
-   "turbochargers": 1,
    "wipers": 3,
    "propshafts": 1,
    "fuel_tanks": 1
@@ -104,8 +105,56 @@
   "drive": "awd",
   "fuel_system": "direct_injection",
   "powertrain": "ICE",
+  "cylinder_layout": "inline",
+  "gearbox": "automatic",
+  "steering_gear": "rack",
+  "flags": {
+   "abs": true,
+   "turbo": true,
+   "hood": true,
+   "grille": true,
+   "rear_glass": true,
+   "fixed_roof": true,
+   "low_voltage_battery": true,
+   "liquid_cooling": true,
+   "power_windows": true,
+   "ac": true,
+   "cabin_filter": true,
+   "king_pins": false,
+   "trilex": false,
+   "cab_tilt": false,
+   "cab_suspension": false,
+   "exhaust_brake": false,
+   "evap": true,
+   "esc": true,
+   "tpms": true,
+   "airbag": true,
+   "power_locks": true,
+   "hydropneumatic": false,
+   "retarder": false,
+   "pto": false,
+   "liquid_heater": true,
+   "intercooler": true,
+   "vvt": true,
+   "catalyst": true,
+   "accessory_belt": true,
+   "v_belt": false,
+   "start_button": true,
+   "key_ignition": false,
+   "propshaft": true,
+   "transfer_case": true,
+   "transaxle": true,
+   "oil_cooler": true,
+   "door_speakers": true,
+   "awd_coupling": true,
+   "airbag_passenger": true,
+   "airbag_side": true,
+   "airbag_curtain": true,
+   "scr": false,
+   "glow_ignition": false,
+   "wet_liners": false
+  },
   "body": "suv",
-  "year": 2016,
   "side_doors": [
    "FL",
    "FR",
@@ -113,20 +162,6 @@
    "RR"
   ],
   "rear_closure": "liftgate",
-  "cylinder_layout": "inline",
-  "valvetrain": "ohc",
-  "timing_drive": "belt",
-  "ignition": "coil_on_plug",
-  "water_pump": "mechanical",
-  "gearbox": "automatic",
-  "clutch_actuation": "none",
-  "steering_gear": "rack",
-  "steering_assist": "electric",
-  "brake_medium": "hydraulic",
-  "parking_brake": "electric",
-  "battery_cooling": "none",
-  "ac_compressor_drive": "belt",
-  "ac_metering": "expansion_valve",
   "positions": {
    "bumper": [
     "front",
@@ -169,527 +204,404 @@
     "RR"
    ]
   },
-  "flags": {
-   "hood": true,
-   "grille": true,
-   "rear_glass": true,
-   "fixed_roof": true,
-   "low_voltage_battery": true,
-   "liquid_cooling": true,
-   "abs": true,
-   "airbag": true,
-   "power_windows": true,
-   "power_locks": true,
-   "hydropneumatic": false,
-   "king_pins": false,
-   "trilex": false,
-   "retarder": false,
-   "pto": false,
-   "cab_tilt": false,
-   "cab_suspension": false,
-   "exhaust_brake": false,
-   "ac": true,
-   "cabin_filter": true,
-   "liquid_heater": true,
-   "turbo": true,
-   "intercooler": true,
-   "vvt": true,
-   "catalyst": true,
-   "evap": true,
-   "accessory_belt": true,
-   "v_belt": false,
-   "esc": true,
-   "tpms": true,
-   "start_button": true,
-   "key_ignition": false,
-   "propshaft": true,
-   "transfer_case": true,
-   "transaxle": true,
-   "oil_cooler": true,
-   "door_speakers": true,
-   "awd_coupling": true,
-   "airbag_passenger": true,
-   "airbag_side": true,
-   "airbag_curtain": true,
-   "scr": false,
-   "glow_ignition": false,
-   "wet_liners": false
-  },
-  "engine_architecture": "four_stroke_poppet"
+  "engine_architecture": "four_stroke_poppet",
+  "brake_medium": "hydraulic",
+  "clutch_actuation": "none",
+  "year": 2016,
+  "valvetrain": "ohc",
+  "timing_drive": "belt",
+  "ignition": "coil_on_plug",
+  "water_pump": "mechanical",
+  "steering_assist": "electric",
+  "parking_brake": "electric",
+  "battery_cooling": "none",
+  "ac_compressor_drive": "belt",
+  "ac_metering": "expansion_valve"
  },
  "evidence": {
   "kind": {
    "level": "vehicle_record",
-   "source": "Oracle: kind",
-   "record": "oracle:passenger:107555:kind"
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "fuel": {
    "level": "vehicle_record",
-   "source": "Oracle: FuelType",
-   "record": "oracle:passenger:107555:FuelType"
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "counts.cylinders": {
    "level": "vehicle_record",
-   "source": "Oracle: NumberOfCylinders",
-   "record": "oracle:passenger:107555:NumberOfCylinders"
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "year_from": {
    "level": "vehicle_record",
-   "source": "Oracle: ConstructionInterval",
-   "record": "oracle:passenger:107555:ConstructionInterval"
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "valves_per_cylinder": {
    "level": "vehicle_record",
-   "source": "Oracle: NumberOfValves",
-   "record": "oracle:passenger:107555:NumberOfValves"
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "type_approval": {
    "level": "vehicle_record",
-   "source": "Oracle: KBANumber",
-   "record": "oracle:passenger:107555:KBANumber"
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "drive": {
    "level": "vehicle_record",
-   "source": "Oracle: DriveType",
-   "record": "oracle:passenger:107555:DriveType"
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "fuel_system": {
    "level": "vehicle_record",
-   "source": "Oracle: FuelMixture",
-   "record": "oracle:passenger:107555:FuelMixture"
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "powertrain": {
    "level": "vehicle_record",
-   "source": "Oracle: EngineType",
-   "record": "oracle:passenger:107555:EngineType"
-  },
-  "body": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "year": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "side_doors": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "rear_closure": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "cylinder_layout": {
-   "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "valvetrain": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "timing_drive": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "ignition": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "water_pump": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "gearbox": {
-   "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "clutch_actuation": {
-   "level": "manufacturer_document",
-   "source": "ця коробка не має приводу зчеплення від педалі",
-   "record": "inference:converter_no_clutch",
-   "derived_from": [
-    "gearbox"
-   ]
-  },
-  "steering_gear": {
-   "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "steering_assist": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "brake_medium": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "parking_brake": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "battery_cooling": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "ac_compressor_drive": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "ac_metering": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.wheel": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.1.wheel_count_per_side": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.1.steered": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.1.rack_steering": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.driven": {
-   "level": "vehicle_record",
-   "source": "повний привід",
-   "record": "inference:awd_axles",
-   "derived_from": [
-    "drive",
-    "kind"
-   ]
-  },
-  "axles.1.halfshaft": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.cv_joint": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.disc_brakes": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "axles.1.drum_brakes": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.cam_brakes": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.1.spring_brake": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
+   "source": "Oracle, атрибути модифікації 107555",
+   "record": "oracle:passenger:107555",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
   },
   "axles.1.abs": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "axles.1.hydraulic_brakes": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.1.leaf_spring": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
   "axles.1.independent_suspension": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "axles.1.rigid_beam": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
   "axles.1.shock": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "axles.1.hub": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.1.knuckle": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.subframe": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
   "axles.1.stabilizer": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "axles.1.ball_joint": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.hub_reduction": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.lift": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.floating_caliper": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
   "axles.1.strut": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "axles.1.parking_drum": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.per_side.shock": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.per_side.brake_hose": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.per_side.steering_rod": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.per_side.steering_end": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.per_side.stabilizer_bush": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.per_side.cv_joint": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.1.per_side.cv_boot": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.wheel": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.2.wheel_count_per_side": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.2.steered": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "axles.2.rack_steering": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.driven": {
-   "level": "vehicle_record",
-   "source": "повний привід",
-   "record": "inference:awd_axles",
-   "derived_from": [
-    "drive",
-    "kind"
-   ]
-  },
-  "axles.2.halfshaft": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.cv_joint": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.cam_brakes": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.2.spring_brake": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
   "axles.2.abs": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "axles.2.hydraulic_brakes": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
   "axles.2.shock": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "axles.2.hub": {
-   "level": "vehicle_record",
-   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
-   "record": "inference:car_basics",
-   "derived_from": [
-    "kind"
-   ]
-  },
-  "axles.2.hub_reduction": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.lift": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.per_side.shock": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.per_side.brake_hose": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.per_side.stabilizer_bush": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.per_side.cv_joint": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.per_side.cv_boot": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.parking_drum": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.floating_caliper": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.strut": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.disc_brakes": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "axles.2.drum_brakes": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.independent_suspension": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "axles.2.rigid_beam": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.knuckle": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "axles.2.subframe": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
   "axles.2.stabilizer": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
-  "counts.cylinder_heads": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "counts.turbochargers": {
+   "level": "manufacturer_document",
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
-  "counts.valve_covers": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "cylinder_layout": {
+   "level": "manufacturer_document",
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
   },
-  "counts.camshafts": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "gearbox": {
+   "level": "manufacturer_document",
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
+  },
+  "steering_gear": {
+   "level": "manufacturer_document",
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
+  },
+  "flags.abs": {
+   "level": "manufacturer_document",
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
+  },
+  "flags.turbo": {
+   "level": "manufacturer_document",
+   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "record": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
+  },
+  "axles.1.disc_brakes": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "axles.2.disc_brakes": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "axles.2.independent_suspension": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "body": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "side_doors": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "rear_closure": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "positions.bumper": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "positions.mirror": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "positions.fender": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "positions.headlamp": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "positions.taillamp": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "door_features.door_glass": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "door_features.window_motor": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.hood": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.grille": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.rear_glass": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.fixed_roof": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.low_voltage_battery": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.liquid_cooling": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.power_windows": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.ac": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "flags.cabin_filter": {
+   "level": "reference_profile",
+   "source": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "record": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "generation"
+  },
+  "engine_architecture": {
+   "level": "vehicle_record",
+   "source": "клапани в кожному циліндрі має чотиритактний двигун із тарілчастими клапанами",
+   "record": "inference:valves_mean_four_stroke",
+   "derived_from": [
+    "powertrain",
+    "valves_per_cylinder"
+   ],
+   "layer": "universal_rule"
   },
   "counts.intake_valves": {
    "level": "vehicle_record",
@@ -699,7 +611,8 @@
     "counts.cylinders",
     "powertrain",
     "valves_per_cylinder"
-   ]
+   ],
+   "layer": "universal_rule"
   },
   "counts.exhaust_valves": {
    "level": "vehicle_record",
@@ -709,127 +622,134 @@
     "counts.cylinders",
     "powertrain",
     "valves_per_cylinder"
-   ]
+   ],
+   "layer": "universal_rule"
   },
-  "counts.spark_plugs": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "brake_medium": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "counts.ignition_coils": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "axles.1.wheel": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "counts.injectors": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "axles.2.wheel": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "counts.turbochargers": {
-   "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
+  "axles.1.wheel_count_per_side": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "counts.wipers": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "axles.2.wheel_count_per_side": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "counts.propshafts": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "axles.1.hub": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "counts.fuel_tanks": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "axles.2.hub": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "positions.bumper": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
+  "axles.1.hydraulic_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "positions.mirror": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
+  "axles.2.hydraulic_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "positions.fender": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
+  "axles.1.cam_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "positions.headlamp": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
+  "axles.2.cam_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "positions.taillamp": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
+  "axles.1.spring_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "door_features.door_glass": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
+  "axles.2.spring_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "door_features.window_motor": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "door_features.door_speaker": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "flags.hood": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "flags.grille": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "flags.rear_glass": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "flags.fixed_roof": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "flags.low_voltage_battery": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "flags.liquid_cooling": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "flags.abs": {
-   "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "flags.airbag": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "flags.power_windows": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
-  },
-  "flags.power_locks": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "flags.hydropneumatic": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  "axles.1.steered": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
   "flags.king_pins": {
    "level": "vehicle_record",
@@ -837,7 +757,8 @@
    "record": "inference:car_basics",
    "derived_from": [
     "kind"
-   ]
+   ],
+   "layer": "universal_rule"
   },
   "flags.trilex": {
    "level": "vehicle_record",
@@ -845,15 +766,8 @@
    "record": "inference:car_basics",
    "derived_from": [
     "kind"
-   ]
-  },
-  "flags.retarder": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "flags.pto": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   ],
+   "layer": "universal_rule"
   },
   "flags.cab_tilt": {
    "level": "vehicle_record",
@@ -861,7 +775,8 @@
    "record": "inference:car_basics",
    "derived_from": [
     "kind"
-   ]
+   ],
+   "layer": "universal_rule"
   },
   "flags.cab_suspension": {
    "level": "vehicle_record",
@@ -869,7 +784,8 @@
    "record": "inference:car_basics",
    "derived_from": [
     "kind"
-   ]
+   ],
+   "layer": "universal_rule"
   },
   "flags.exhaust_brake": {
    "level": "vehicle_record",
@@ -877,38 +793,37 @@
    "record": "inference:car_basics",
    "derived_from": [
     "kind"
-   ]
+   ],
+   "layer": "universal_rule"
   },
-  "flags.ac": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
+  "axles.1.driven": {
+   "level": "vehicle_record",
+   "source": "повний привід",
+   "record": "inference:awd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "flags.cabin_filter": {
-   "level": "reference_profile",
-   "source": "master_parts_reference_profiles.json: volvo-xc90-ii-2016-construction",
-   "record": "master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction"
+  "axles.2.driven": {
+   "level": "vehicle_record",
+   "source": "повний привід",
+   "record": "inference:awd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ],
+   "layer": "universal_rule"
   },
-  "flags.liquid_heater": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "flags.turbo": {
+  "clutch_actuation": {
    "level": "manufacturer_document",
-   "source": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD (B4204T27); попередня редакція, копія на сторонньому сайті",
-   "record": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557"
-  },
-  "flags.intercooler": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "flags.vvt": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "flags.catalyst": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "ця коробка не має приводу зчеплення від педалі",
+   "record": "inference:converter_no_clutch",
+   "derived_from": [
+    "gearbox"
+   ],
+   "layer": "universal_rule"
   },
   "flags.evap": {
    "level": "regulation",
@@ -921,15 +836,8 @@
     "type_approval",
     "year_from"
    ],
+   "layer": "universal_rule",
    "url": "https://www.legislation.gov.uk/eudr/1970/220/annex/I/2007-01-01"
-  },
-  "flags.accessory_belt": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "flags.v_belt": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
   },
   "flags.esc": {
    "level": "regulation",
@@ -940,6 +848,7 @@
     "type_approval",
     "year_from"
    ],
+   "layer": "universal_rule",
    "url": "https://www.legislation.gov.uk/eur/2009/661/article/13/adopted"
   },
   "flags.tpms": {
@@ -951,74 +860,426 @@
     "type_approval",
     "year_from"
    ],
+   "layer": "universal_rule",
    "url": "https://www.legislation.gov.uk/eur/2009/661/article/13/adopted"
+  },
+  "year": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "valvetrain": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "timing_drive": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "ignition": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "water_pump": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "steering_assist": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "parking_brake": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "battery_cooling": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "ac_compressor_drive": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "ac_metering": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.rack_steering": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.halfshaft": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.drum_brakes": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.leaf_spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.rigid_beam": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.knuckle": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.subframe": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.ball_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.hub_reduction": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.lift": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.floating_caliper": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.parking_drum": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.brake_hose": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.steering_rod": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.steering_end": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.stabilizer_bush": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.cv_boot": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.steered": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.rack_steering": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.halfshaft": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.hub_reduction": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.lift": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.brake_hose": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.stabilizer_bush": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.cv_boot": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.parking_drum": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.floating_caliper": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.strut": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.drum_brakes": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.rigid_beam": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.knuckle": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.subframe": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.cylinder_heads": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.valve_covers": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.camshafts": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.spark_plugs": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.ignition_coils": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.injectors": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.wipers": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.propshafts": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.fuel_tanks": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "door_features.door_speaker": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.airbag": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.power_locks": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.hydropneumatic": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.retarder": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.pto": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.liquid_heater": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.intercooler": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.vvt": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.catalyst": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.accessory_belt": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.v_belt": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.start_button": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.key_ignition": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.propshaft": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.transfer_case": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.transaxle": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.oil_cooler": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.door_speakers": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.awd_coupling": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.airbag_passenger": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.airbag_side": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.airbag_curtain": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.scr": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.glow_ignition": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   },
   "flags.wet_liners": {
    "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "engine_architecture": {
-   "level": "vehicle_record",
-   "source": "клапани в кожному циліндрі має чотиритактний двигун із тарілчастими клапанами",
-   "record": "inference:valves_mean_four_stroke",
-   "derived_from": [
-    "powertrain",
-    "valves_per_cylinder"
-   ]
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
   }
  },
+ "model_profile_sha256": "4010dcb6ba95dc703404ce18ce890b603a3b69439e7d8a01f5bf028da22b1a50",
  "not_determined": [
   "кріплення коліс: у графі Oracle є шпилька, а загальновідомо, що Volvo має болти",
   "пружини чи пневмопідвіска (опція)",
