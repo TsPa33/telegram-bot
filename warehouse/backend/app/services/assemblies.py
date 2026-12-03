@@ -422,6 +422,7 @@ def receive_root(db,account,vehicle,item,token='',_graph=None):
         if not state or unified_catalogue.needs_review(v):raise HTTPException(409,'Потрібна звірка збереженого каталогу')
         product=next((r for r in state['payload']['categories'] if n.catalog_key==f"car:{state['payload']['car_id']}:product:{r['product_id']}"),None)
         if not product or product.get('kind')!='part':raise HTTPException(409,'Неперевірені типи, обладнання й витратні матеріали потребують окремих правил')
+    if n.quantity is None:raise HTTPException(422,'Укажіть фактичну кількість перед оприбуткуванням')
     if n.quantity!=1 and (n.assembly_completeness is not None or any(e.parent_item_id==item or e.child_item_id==item for e in edges)):raise HTTPException(409,'Один фізичний вузол — одна одиниця')
     if n.status=='absent' or n.plan_v3.get('inspection')!='present':raise HTTPException(409,'Спочатку підтвердьте наявність деталі на автомобілі')
     before=snapshot(n);n.status='dismantled'
@@ -486,6 +487,10 @@ def inspect_item(db,account,vehicle,data):
     physical=bool(n.assembly_completeness is not None or any(e.child_item_id==n.id or e.parent_item_id==n.id for e in edges) or (p and p.individually_tracked))
     before=snapshot(n)
     current=p.quantity if p else n.quantity
+    if data.quantity is None and (p is not None or current is not None or 'catalogue_contract' not in n.plan_v3):
+        raise HTTPException(422,'Укажіть фактичну кількість')
+    if 'catalogue_contract' in n.plan_v3 and 'quantity' not in data.model_fields_set:
+        raise HTTPException(422,'Потрібне явне значення кількості')
     if data.quantity!=current:
         if physical:raise HTTPException(409,'Ця фізична деталь обліковується окремо; її кількість не можна дублювати')
         if p:
@@ -530,6 +535,7 @@ def confirmed_receipt_preview(db,account,vehicle,include_damaged=False,*,locked_
         elif not confirmed:reason='Спочатку підтвердьте наявність'
         elif damaged and not include_damaged:reason='Пошкоджена — потрібне окреме підтвердження'
         elif n.source=='carpot.catalogue.v1' and (not catalogue_ready or products.get(n.catalog_key)!='part'):reason='Потрібна перевірка каталожної позиції'
+        elif n.quantity is None:reason='Укажіть фактичну кількість'
         elif n.quantity!=1 and (n.assembly_completeness is not None or any(e.parent_item_id==n.id for e in edges)):reason='Потрібна одна фізична одиниця вузла'
         elif len(eligible)>=100:reason='Наступний пакет — ліміт 100 позицій'
         row=dict(id=n.id,name=n.name,quantity=n.quantity,damaged=damaged)

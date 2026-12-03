@@ -4,8 +4,14 @@ export async function workflow(page, viewport) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   async function nav(label) {
-    const secondary={"Довідник запчастин":"Довідник запчастин","Журнал операцій":"Журнал операцій","Аудит":"Аудит","Архів":"Архів"};
-    if(secondary[label]){await nav('Налаштування');await page.getByRole('navigation',{name:'Додаткові розділи'}).getByRole('link',{name:secondary[label],exact:true}).click();return;}
+    const routes = {
+      "Довідник запчастин": "/catalog", "Журнал операцій": "/operations",
+      "Аудит": "/analytics", "Архів": "/archive", "Налаштування": "/settings",
+    };
+    if (routes[label]) {
+      await page.goto(routes[label]);
+      return;
+    }
     if (viewport.width < 800)
       await page
         .getByRole("button", { name: "Відкрити меню", exact: true })
@@ -30,7 +36,11 @@ export async function workflow(page, viewport) {
   await expect(
     page.getByRole("heading", { name: "Пошук запчастин", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("heading",{name:"Нічого не знайдено",exact:true})).toBeVisible();
+  if (viewport.width < 800) {
+    await expect(page.getByText("Введіть назву, OEM або артикул", { exact: true })).toBeVisible();
+  } else {
+    await expect(page.getByRole("heading", { name: "Нічого не знайдено", exact: true })).toBeVisible();
+  }
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -44,20 +54,17 @@ export async function workflow(page, viewport) {
   await page
     .getByRole("button", { name: "Додати автомобіль", exact: true })
     .click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", {name: "Марка", exact: true}).fill("E2E manufacturer");
-  await dialog.getByRole("option", {name: "Використати «E2E manufacturer»", exact: true}).click();
-  await dialog.getByRole("combobox", {name: "Модель", exact: true}).fill("E2E model");
-  await dialog.getByRole("option", {name: "Використати «E2E model»", exact: true}).click();
-  await dialog.getByRole("combobox", {name: "Рік випуску", exact: true}).selectOption("2020");
-  await dialog.getByRole("button", {name: "Додати автомобіль", exact: true}).click();
+  const dialog = page.getByRole("dialog", { name: "Новий автомобіль-донор" });
+  await dialog.getByRole("button", { name: "Вручну", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Вручну", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const intake = dialog.getByRole("region", { name: "Ручне додавання автомобіля" });
+  await intake.getByRole("textbox", { name: "Марка", exact: true }).fill("E2E manufacturer");
+  await intake.getByRole("textbox", { name: "Модель", exact: true }).fill("E2E model");
+  await intake.getByRole("combobox", { name: "Модельний рік", exact: true }).selectOption("2020");
+  await intake.getByLabel("Додати з базовим каталогом CarPot").check();
+  await dialog.getByRole("button", { name: "Додати автомобіль", exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(
-    page.getByRole("button", {
-      name: "E2E manufacturer E2E model",
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /E2E manufacturer E2E model.*2020/ })).toBeVisible();
   await nav("Довідник запчастин");
   await page
     .getByRole("button", { name: "Імпорт категорій", exact: true })
@@ -90,37 +97,41 @@ export async function workflow(page, viewport) {
   await page
     .getByRole("button", { name: "E2E manufacturer E2E model", exact: true })
     .click();
-  await page.locator("dialog[open]").getByText("Дані автомобіля",{exact:true}).click();
-  await page.getByText("Ручний список зі власних категорій", {exact: true}).click();
-  await page
-    .getByRole("button", { name: "Сформувати ручний список запчастин" })
-    .click();
-  await expect(page.locator(".toast")).toContainText("Додано позицій: 1");
-  await page.getByRole("button", { name: "Закрити", exact: true }).click();
+  const vehicle = page.getByRole("region", { name: "Автомобіль і запчастини" });
+  await vehicle.getByRole("button", { name: "Основне", exact: true }).click();
+  await vehicle.getByText("Додаткові інструменти каталогу та чекліста", { exact: true }).click();
+  await vehicle.getByRole("button", { name: "Сформувати ручний список запчастин" }).click();
+  await expect(page.locator(".toast")).toContainText("Додано: 1");
+
   await nav("Склад");
-  await page.getByRole("switch",{name:"Показати без залишку",exact:true}).check();
-  await page
-    .getByRole("button", { name: "E2E checklist part", exact: true })
-    .click();
-  await page.getByText("Докладніше",{exact:true}).click();
-  await page.locator("dialog[open]").getByText("Розширені складські операції",{exact:true}).click();
-  await page.getByLabel("Кількість").fill("3");
-  await page.getByLabel("Причина операції").fill("E2E test receipt");
-  await page.getByRole("button", { name: "Провести операцію" }).click();
-  await expect(page.locator(".stock-summary")).toContainText("3");
-  await page.getByRole("button",{name:"Закрити",exact:true}).click();
+  await page.getByLabel("Тільки в наявності", { exact: true }).uncheck();
+  const item = page.getByRole("article", { name: "E2E checklist part", exact: true });
+  await expect(item.getByRole("button", { name: /^Змінити кількість/ })).toContainText("0 шт.");
+  const menu = item.getByRole("button", { name: /^Дії / });
+  async function stockAction(name, quantity, reason) {
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Складські операції", exact: true }).click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+    const form = page.getByRole("dialog");
+    await form.getByLabel("Кількість", { exact: true }).fill(String(quantity));
+    await form.getByLabel("Примітка (необов’язково)", { exact: true }).fill(reason);
+    await form.getByRole("button", { name: "Підтвердити", exact: true }).click();
+    await expect(form).not.toBeVisible();
+  }
+  await stockAction("Додати кількість", 3, "E2E test receipt");
+  await expect(item.getByRole("button", { name: /^Змінити кількість/ })).toContainText("3 шт.");
   await nav("Журнал операцій");
-  const value = await page
-    .getByLabel("Запчастина для операції")
-    .locator("option")
-    .nth(1)
-    .getAttribute("value");
-  await page.getByLabel("Запчастина для операції").selectOption(value);
-  await page.getByLabel("Тип операції").selectOption("reserve");
-  await page.getByLabel("Кількість").fill("1");
-  await page.getByLabel("Причина операції").fill("E2E test reservation");
+  const partPicker = page.getByLabel("Запчастина для операції");
+  const option = partPicker.getByRole("option", { name: /E2E checklist part/ });
+  await expect(option).toHaveCount(1);
+  await partPicker.selectOption(await option.getAttribute("value"));
+  await expect(page.locator(".stock-summary")).toContainText("Залишок3");
+  await page.getByRole("combobox", { name: /^Тип операції/ }).selectOption("reserve");
+  await page.getByRole("spinbutton", { name: /^Кількість/ }).fill("1");
+  await page.getByRole("textbox", { name: /^Причина операції/ }).fill("E2E test reservation");
   await page.getByRole("button", { name: "Провести операцію" }).click();
   await expect(page.locator(".toast")).toContainText("Операцію проведено");
+  await expect(page.locator(".stock-summary")).toContainText("Резерв1");
   await nav("Аудит");
   await page
     .getByLabel("Тип операції", { exact: true })
@@ -143,7 +154,7 @@ export async function workflow(page, viewport) {
   ).toBeVisible();
   await nav("Налаштування");
   await expect(
-    page.getByRole("heading", { name: "Обліковий запис", exact: true }),
+    page.getByRole("heading", { name: "Безпека облікового запису", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Вийти", exact: true }).click();
   await expect(

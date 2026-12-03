@@ -94,6 +94,8 @@ def route_permissions(method,path,body):
     if path=='/plan-parts/donor-parts/classification/apply':return ['vehicles.view','inventory.adjust_quantity','dismantling.manage']
     if path=='/plan-parts/donor-parts/receive-pending':return ['vehicles.view','inventory.create','inventory.adjust_quantity','dismantling.manage']
     if path.startswith('/plan-parts/'):return ['vehicles.create']
+    if path.endswith('/catalogue-contract') or path.endswith('/catalogue-contract/activate'):
+        return ['vehicles.view','catalog.view'] if read else ['vehicles.view','vehicles.edit','catalog.import','dismantling.manage']
     if path.startswith('/dismantling/catalog/'):return ['catalog.import']
     if path=='/vehicle-catalog':return ['vehicles.view']
     if path.startswith('/vehicle-directory/'):return ['vehicles.view'] if read else ['catalog.import']

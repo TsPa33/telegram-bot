@@ -95,7 +95,7 @@ def insert_lines(db,order,data,parts):
         # Validate a draft's exact commercial composition without making a reserve.
         stock_guard(db,part,StockInput(type='reserve',quantity=item.quantity,reason='Перевірка складу'),order.account_id,confirmation)
         db.add(OrderLine(account_id=order.account_id,order_id=order.id,part_id=part.id,name=item.assembly_description or part.name,
-            donor_snapshot={**({key:getattr(donor,key) for key in ('id','manufacturer','model','year','number')} if donor else {}),**({'assembly_confirmation':confirmation} if item.assembly_token else {})},
+            donor_snapshot={**({key:getattr(donor,key) for key in ('id','manufacturer','model','year','number')} if donor else {}),**({'catalogue_origin':part.catalogue_origin} if part.catalogue_origin else {}),**({'assembly_confirmation':confirmation} if item.assembly_token else {})},
             quantity=item.quantity,unit_price=item.unit_price,currency=item.currency,line_total=item.unit_price*item.quantity))
     db.flush()
 

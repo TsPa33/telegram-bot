@@ -54,7 +54,7 @@ class Change(Input):
     sale_operation_id: str = Field(default='',max_length=36)
     include_damaged: bool = False
     presence: Literal['unchecked','present','damaged','absent'] = 'unchecked'
-    quantity: int = Field(default=1,strict=True,ge=0,le=1000000)
+    quantity: int | None = Field(default=1,strict=True,ge=0,le=1000000)
     note: str = Field(default='',max_length=2000)
     confirm_physical: bool = False
     confirm_inventory_return_only: bool = False

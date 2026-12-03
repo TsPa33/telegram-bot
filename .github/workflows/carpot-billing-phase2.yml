@@ -28,7 +28,7 @@ jobs:
           docker run --rm --entrypoint python carpot-billing-api:ci -c "from pathlib import Path; import bot.billing.api; assert not Path('/app/bot/billing/tests').exists()"
   warehouse-full:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16-alpine

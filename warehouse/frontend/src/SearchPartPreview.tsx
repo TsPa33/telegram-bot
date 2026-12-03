@@ -14,6 +14,7 @@ import {storedPriceReferenceEnabled} from './marketReferenceEnabled';
 import AletoPriceButton from './AletoPriceButton';
 import {PriceReferenceRow} from './PriceReferenceWorkspace';
 import PartCharacteristicsEditor from './PartCharacteristicsEditor';
+import { readPartPhotos, type ReadPartPhotos } from './SearchPartPhoto';
 import {StockOemField,oemOptions} from './OemField';
 
 type Props={
@@ -23,17 +24,19 @@ type Props={
  position:number;total:number;onPrevious:()=>void;onNext:()=>void;
  onNotes?:()=>void;onInspection?:()=>void;contextActions?:ReactNode;
  photoRevision:number;onPhotoSaved:(id:string)=>void;
+ readPhotos?:ReadPartPhotos; guidance?:ReturnType<typeof useMarketPrices>;
 };
-export default function SearchPartPreview({part,vehicle,category,subcategory,canSell,onOpen,onSell,onEdit,onSaved,open,onClose,position,total,onPrevious,onNext,photoRevision,onPhotoSaved,onNotes,onInspection,contextActions}:Props){
+export default function SearchPartPreview({part,vehicle,category,subcategory,canSell,onOpen,onSell,onEdit,onSaved,open,onClose,position,total,onPrevious,onNext,photoRevision,onPhotoSaved,onNotes,onInspection,contextActions,readPhotos=readPartPhotos,guidance}:Props){
  const can=useCan(),pricePanel=useRef<HTMLDetailsElement>(null);
- const market=useMarketPrices(open&&part?.id&&!part.catalogue_only?[part.id]:[]);
+ const ownMarket=useMarketPrices(!guidance&&open&&part?.id&&!part.catalogue_only?[part.id]:[]);
+ const market=guidance??ownMarket;
  const [editingOem,setEditingOem]=useState(false);
  const [photoEnabled,setPhotoEnabled]=useState<boolean|null>(null);
  const [photoBusy,setPhotoBusy]=useState(false),[photoError,setPhotoError]=useState('');
  const [photos,setPhotos]=useState<Row[]>([]),[activePhoto,setActivePhoto]=useState(0),[photoLoading,setPhotoLoading]=useState(false);
  const photoGuard=useRef(false);
  useEffect(()=>{setEditingOem(false);setPhotoError('');setActivePhoto(0);if(pricePanel.current)pricePanel.current.open=false;},[part?.id]);
- useEffect(()=>{if(!part?.id){setPhotos([]);return;}let active=true;setPhotoLoading(true);setPhotos([]);api<Row[]>('/parts/'+part.id+'/photos').then(rows=>{if(active){setPhotos(rows);setActivePhoto(0);}}).catch(()=>{if(active)setPhotos([]);}).finally(()=>{if(active)setPhotoLoading(false);});return()=>{active=false;};},[part?.id,photoRevision]);
+ useEffect(()=>{if(!part?.id){setPhotos([]);return;}let active=true;setPhotoLoading(true);setPhotos([]);readPhotos(part.id,photoRevision).then(rows=>{if(active){setPhotos(rows);setActivePhoto(0);}}).catch(()=>{if(active)setPhotos([]);}).finally(()=>{if(active)setPhotoLoading(false);});return()=>{active=false;};},[part?.id,photoRevision,readPhotos]);
  useEffect(()=>{let active=true;api<Row>('/settings').then(r=>{if(active)setPhotoEnabled(r.photos_enabled===true);}).catch(()=>{if(active)setPhotoEnabled(false);});return()=>{active=false;};},[]);
  async function upload(file:File){
   if(!part||photoGuard.current)return;

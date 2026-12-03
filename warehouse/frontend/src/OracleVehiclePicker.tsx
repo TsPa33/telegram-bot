@@ -27,25 +27,28 @@ function useDirectory(path: string) {
     const controller = new AbortController();
     request.current = controller;
     setView(old => ({path, items: after ? old.items : [], next: after ? old.next : null, loading: true, error: false}));
+    const entries = new Map<number, Entry>();
+    let cursor: number | null = after;
+    function finish(error: boolean) {
+      if (controller.signal.aborted) return;
+      setView(old => ({path, items: [...new Map([
+        ...(after ? old.items : []), ...entries.values(),
+      ].map(entry => [entry.id, entry])).values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id),
+      next: cursor, loading: false, error}));
+    }
     try {
-      const entries = new Map<number, Entry>();
-      let cursor: number | null = after;
-      const seen = new Set<number>();
       while (cursor !== null) {
-        if (seen.has(cursor) || seen.size >= 1000) throw new Error('Invalid directory pagination');
-        seen.add(cursor);
         const page: DirectoryPage = await api<DirectoryPage>(path + '&after=' + cursor, 'GET', undefined, undefined, {signal: controller.signal});
         if (controller.signal.aborted) return;
+        if (page.next_after !== null && (!Number.isSafeInteger(page.next_after) || page.next_after <= cursor)) {
+          throw new Error('Invalid directory cursor');
+        }
         for (const entry of page.items) entries.set(entry.id, entry);
-        if (page.next_after !== null && page.next_after <= cursor) throw new Error('Invalid directory cursor');
         cursor = page.next_after;
       }
-      if (!controller.signal.aborted) {
-        setView(old => ({...old, items: [...new Map([... (after ? old.items : []), ...entries.values()].map(entry => [entry.id, entry])).values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id),
-          next: null, loading: false}));
-      }
+      finish(false);
     } catch {
-      if (!controller.signal.aborted) setView(old => ({...old, loading: false, error: true}));
+      finish(true);
     }
   }
 
@@ -111,8 +114,6 @@ function DirectorySelect({label, value, onChange, page, disabled, year, searchab
     {page.error ? <IntakeFeedback kind="error"><p>Довідник тимчасово недоступний.</p>
       <button type="button" disabled={disabled} onClick={() => void page.load(page.next ?? 0)}>Повторити</button>
     </IntakeFeedback> : !disabled && !page.loading && !items.length && <p role="status">За цими умовами варіантів немає.</p>}
-    {!page.error && page.next !== null && <button type="button" disabled={disabled || page.loading}
-      onClick={() => void page.load(page.next!)}>{page.loading ? 'Завантажуємо…' : 'Показати ще'}</button>}
   </div>;
 }
 

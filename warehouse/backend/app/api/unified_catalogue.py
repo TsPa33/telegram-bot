@@ -515,6 +515,8 @@ def refresh_oracle_catalogue(id: str, db: DB, who: Auth, dry_run: bool = False):
     require_permission(who, 'vehicles.view', 'vehicles.edit', 'catalog.view', 'dismantling.manage')
     vehicle = owned(db, Vehicle, id, who.workspace_account_id, active=True)
     state = vehicle.dismantling_v3 or {}
+    if state.get('catalogue_contract'):
+        raise HTTPException(409, "Для автомобіля вже закріплено версію каталогу Data Engine")
     identity = state.get('oracle_vehicle_identity') or {}
     previous = service.saved_state(vehicle)
     basis = generator_basis(vehicle)

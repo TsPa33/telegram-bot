@@ -57,9 +57,9 @@ def source_receipt_eligible(vehicle, row, products=None, recovered=None):
     return source_receipt_block_reason(vehicle, row, products, recovered) is None
 
 
-def eligibility(row,archived=False,source_receipt=False):
+def eligibility(row,archived=False,source_receipt=False,contract_receipt=False):
     blocked={a:None for a in ACTIONS}
-    common='Архівовано' if archived else 'Уже оприбутковано; використайте складські операції' if plan.protected(row) else 'Потрібне зіставлення з планом' if not row.plan_v3.get('placement_id') and not source_receipt else None
+    common='Архівовано' if archived else 'Уже оприбутковано; використайте складські операції' if plan.protected(row) else 'Потрібне зіставлення з планом' if not row.plan_v3.get('placement_id') and not source_receipt and not contract_receipt else None
     if common:return {a:common for a in ACTIONS}
     if not row.included:
         for a in ACTIONS:
@@ -82,6 +82,7 @@ def eligibility(row,archived=False,source_receipt=False):
 
 
 def preview(db,v,ids,action,confirm_physical=False):
+    from app.services.catalogue_contract import pinned_for
     rows=plan.rows_for(db,v);by_id={r.id:r for r in rows}
     recovered=recoverable_bindings(v,rows) if action=='receipt' else {}
     payload=(catalogue.saved_state(v) or {}).get('payload') or {}
@@ -94,7 +95,8 @@ def preview(db,v,ids,action,confirm_physical=False):
     for id in ids:
         r=by_id[id]
         source_receipt=source_receipt_eligible(v,r,products,recovered)
-        reason=eligibility(r,v.archived or r.part_id in archived,source_receipt)[action]
+        contract_receipt=pinned_for(v,r)
+        reason=eligibility(r,v.archived or r.part_id in archived,source_receipt,contract_receipt)[action]
         if reason == 'Потрібне зіставлення з планом' and r.source == 'carpot.catalogue.v1' and action == 'receipt':
             detail = source_receipt_block_reason(v,r,products,recovered)
             if detail:
@@ -103,10 +105,10 @@ def preview(db,v,ids,action,confirm_physical=False):
         if (action=='receipt' and confirm_physical and needs_confirmation
                 and not plan.protected(r) and r.included and not v.archived
                 and r.status != 'absent'
-                and (r.plan_v3.get('placement_id') or source_receipt)):
+                and (r.plan_v3.get('placement_id') or source_receipt or contract_receipt)):
             reason=None
         (blocked if reason else eligible).append(dict(id=id,name=r.name,reason=reason) if reason else id)
-        items.append(dict(id=id,name=r.name,position=r.position,included=r.included,inspection=plan.inspection(r),dismantled=r.status=='dismantled',received=bool(r.received_at),reason=reason,requires_confirmation=needs_confirmation,quantity=r.quantity,condition=r.condition or ('damaged' if r.status=='damaged' else None)))
+        items.append(dict(id=id,name=r.name,position=r.position,included=r.included,inspection=plan.inspection(r),dismantled=r.status=='dismantled',received=bool(r.received_at),reason=reason,requires_confirmation=needs_confirmation,quantity=r.quantity,contract_quantity=contract_receipt,condition=r.condition or ('damaged' if r.status=='damaged' else None)))
     result=dict(action=action,selected=len(ids),eligible_ids=eligible,eligible=len(eligible),blocked=blocked,items=items,
         confirmed=sum(plan.inspection(by_id[id])=='present' for id in ids),dismantled=sum(by_id[id].status=='dismantled' for id in ids),received=sum(bool(by_id[id].received_at) for id in ids),etag=plan.state(db,v,rows))
     if confirm_physical:result['confirm_physical']=True

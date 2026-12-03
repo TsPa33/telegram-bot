@@ -1,14 +1,95 @@
 from fastapi import APIRouter,HTTPException,Query
-from sqlalchemy import text
+from sqlalchemy import select, text
+from pydantic import BaseModel, Field
 from app.api.catalogue import DB,Auth
 from app.api.secure_route import SecureRoute
-from app.models import Vehicle, DismantlingItem
-from app.services.inventory import owned
+from app.models import Account, Vehicle, DismantlingItem
+from app.services.inventory import owned, record, snapshot
 from app.permissions import require_permission
 from app.services import dismantling_plan_v3 as service
 from app.schemas.dismantling_v3 import PlanPreview,PlanSave,PlanDecision,PlanQuick,BulkSelection,BulkCommand
 from app.services.catalogue_import import LOCK
 router=APIRouter(route_class=SecureRoute,tags=['Managed dismantling plan v3'])
+
+
+class ContractPublication(BaseModel):
+    payload: dict
+    expected_active: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    attach: bool = False
+
+
+class ContractActivation(BaseModel):
+    target: str = Field(pattern=r"^[a-f0-9]{64}$")
+    expected_active: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+def contract_vehicle(id, db, who):
+    from app.services import catalogue_contract
+
+    require_permission(who, 'vehicles.view', 'vehicles.edit', 'catalog.import', 'dismantling.manage')
+    if not catalogue_contract.enabled():
+        raise HTTPException(409, 'Публікацію каталогу Data Engine не увімкнено')
+    db.scalar(select(Account.id).where(Account.id == who.workspace_account_id).with_for_update())
+    vehicle = owned(db, Vehicle, id, who.workspace_account_id, lock=True, active=True)
+    identity = (vehicle.dismantling_v3 or {}).get('oracle_vehicle_identity')
+    if not identity:
+        raise HTTPException(409, 'Підтвердьте модифікацію автомобіля')
+    return vehicle, identity
+
+
+@router.get('/api/v1/vehicles/{id}/catalogue-contract')
+def read_contract(id: str, db: DB, who: Auth):
+    from app.services import catalogue_contract as contracts
+
+    require_permission(who, 'vehicles.view', 'catalog.view')
+    vehicle = owned(db, Vehicle, id, who.workspace_account_id)
+    pinned = (vehicle.dismantling_v3 or {}).get(contracts.KEY)
+    identity = (vehicle.dismantling_v3 or {}).get('oracle_vehicle_identity')
+    version = contracts.stored(db, vehicle.account_id, pinned['scope'], pinned['content_sha']) if pinned else None
+    scope = contracts.scope_for(vehicle, identity) if identity else None
+    active = contracts.active(db, vehicle.account_id, scope) if scope else None
+    return {'active': active.content_sha if active else None, 'pinned': version.payload if version else None}
+
+
+@router.post('/api/v1/vehicles/{id}/catalogue-contract')
+def publish_contract(id: str, data: ContractPublication, db: DB, who: Auth):
+    from app.services import catalogue_contract as contracts
+
+    vehicle, identity = contract_vehicle(id, db, who)
+    scope = contracts.scope_for(vehicle, identity)
+    before = snapshot(vehicle)
+    version, published = contracts.publish(db, vehicle.account_id,
+        contracts.Candidate(scope, data.payload, None, data.expected_active), contracts.profile_for(vehicle, identity))
+    if data.attach:
+        pinned = (vehicle.dismantling_v3 or {}).get(contracts.KEY)
+        if not pinned or pinned['content_sha'] != version.content_sha or pinned['scope'] != scope:
+            head = contracts.active(db, vehicle.account_id, scope)
+            if not head or head.content_sha != version.content_sha:
+                raise HTTPException(409, 'Можна закріпити лише активний каталог')
+            contracts.attach(db, vehicle, version)
+    if published:
+        record(db, vehicle.account_id, vehicle, 'catalogue_contract_publish', 'Опубліковано каталог Data Engine', before,
+               after_extra={'content_sha256': version.content_sha, 'previous_sha256': data.expected_active})
+    db.commit()
+    return {'content_sha256': version.content_sha, 'published': published}
+
+
+@router.post('/api/v1/vehicles/{id}/catalogue-contract/activate')
+def activate_contract(id: str, data: ContractActivation, db: DB, who: Auth):
+    from app.services import catalogue_contract as contracts
+
+    vehicle, identity = contract_vehicle(id, db, who)
+    scope = contracts.scope_for(vehicle, identity)
+    current = contracts.active(db, vehicle.account_id, scope)
+    target = contracts.activate(db, vehicle.account_id, scope, data.target, data.expected_active)
+    contracts.validate(target.payload, contracts.profile_for(vehicle, identity))
+    if current and current.content_sha != target.content_sha:
+        record(db, vehicle.account_id, vehicle, 'catalogue_contract_activate', 'Перемкнено активний каталог', snapshot(vehicle),
+               after_extra={'content_sha256': target.content_sha, 'previous_sha256': current.content_sha})
+    db.commit()
+    return {'content_sha256': target.content_sha}
+
+
 @router.get('/api/v1/vehicles/{id}/dismantling-v3')
 def read(id:str,db:DB,who:Auth):
     v = owned(db, Vehicle, id, who.workspace_account_id)
@@ -26,6 +107,9 @@ def item_references(id: str, item_id: str, db: DB, who: Auth):
     item = owned(db, DismantlingItem, item_id, who.workspace_account_id)
     if item.vehicle_id != vehicle.id:
         raise HTTPException(404, 'Позицію автомобіля не знайдено')
+    origin = (item.plan_v3 or {}).get('catalogue_contract')
+    if origin:
+        return {'catalogue_contract': origin}
     return references(db, vehicle, item)
 
 

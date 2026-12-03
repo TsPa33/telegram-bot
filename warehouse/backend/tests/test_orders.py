@@ -227,6 +227,7 @@ def test_migration_preserves_v5_data_and_refuses_destructive_downgrade(logged,ve
     c=logged;p=stocked(c,vehicle)
     c.post('/api/v1/parts/'+p['id']+'/operations',json={'type':'reserve','quantity':1,'reason':'Preexisting legacy reserve'})
     with engine().connect() as db:
+        revision=db.scalar(text('SELECT version_num FROM alembic_version'))
         before=db.execute(text('SELECT row_to_json(p) FROM parts p')).scalars().all()
         audit=db.execute(text('SELECT row_to_json(o) FROM operations o ORDER BY id')).scalars().all()
     # Paid receipts are forward-only; populated parent upgrade has a dedicated test.
@@ -239,7 +240,7 @@ def test_migration_preserves_v5_data_and_refuses_destructive_downgrade(logged,ve
     b=buyer(c);order=create(c,b,[line(p)])
     result=run([sys.executable,'-m','alembic','downgrade','c24a9b71e603'],capture_output=True,text=True)
     assert result.returncode!=0 and 'Preserve canonical Billing identities and snapshots; roll forward or disable routing' in result.stderr
-    with engine().connect() as db:assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='a20261201001'
+    with engine().connect() as db:assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()==revision
     assert c.get('/api/v1/orders/'+order['id']).status_code==200
 
 

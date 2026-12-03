@@ -17,7 +17,7 @@ try{for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
  const hood=await stock(volvo,'Капот',3,{selling_price:'123.45',oem_number:'OEM-123',article_number:'ART-123',location:'Полиця A'});
  await stock(volvo,'Кардан',1,{selling_price:'45.67',currency:'USD'});await stock(volvo,'Капот потенційний',0);await stock(bmw,'Капот BMW',1);
  const buyer=await post('/buyers',{name:'Seller Buyer QA',phone:'0509876543'});
- const row=name=>page.locator('.ui11-result-wrap,.mobile-search-result,.stock-row-wrap').filter({has:page.getByRole('button',{name,exact:true})});
+ const row=name=>page.getByRole('article',{name,exact:true});
  const search=page.getByRole('combobox',{name:'Пошук запчастин',exact:true});
  async function searchPage(){await page.goto(origin+'/search');await search.fill('ка');await search.press('Escape');await expect(row('Капот')).toBeVisible();}
  async function action(label,stock=false,scope=row('Капот')){
@@ -141,8 +141,10 @@ try{for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
  assert.equal((await get('/parts/'+existing.id)).selling_price,'123.45');
  for(const part of [first,second,existing])assert.equal((await get('/parts/'+part.id)).quantity,1);
  // Single-part workflow is independent of the bulk plan. No mutation on lookup.
- await row('Масова ціна C').getByRole('button',{name:'Дізнатися ціни Масова ціна C',exact:true}).click();
- const reference=page.getByRole('dialog',{name:'Орієнтир цін · Масова ціна C',exact:true});
+ await row('Масова ціна C').press('Enter');
+ const preview=page.locator('#search-part-preview');
+ await preview.getByRole('button',{name:'Дізнатися ціни Масова ціна C',exact:true}).click();
+ const reference=preview.locator('.aleto-reference-panel');
  await expect(reference.getByLabel('Вибрати ціновий орієнтир')).toHaveValue('0:average');
  assert.equal((await get('/parts/'+existing.id)).selling_price,'123.45');
  await reference.getByLabel('Вибрати ціновий орієнтир').selectOption('0:offer-0');
@@ -158,8 +160,9 @@ try{for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
  await expect(reference).toBeVisible();
  await expect(reference.getByText(/Поточна ціна/)).toBeVisible();
  await expect(reference.locator('.reference-current strong')).toContainText(/1[\s\u00a0\u202f]*100/);
- await reference.getByRole('button',{name:'Закрити'}).click();
+ await preview.getByRole('button',{name:'Згорнути орієнтири',exact:true}).click();
  await expect(reference).not.toBeVisible();
+ await preview.getByRole('button',{name:'Закрити швидкий перегляд',exact:true}).click();
  await expect(row('Масова ціна C')).toContainText(/1100[.,]00|1[\s\u00a0\u202f]*100/);
  await page.unroute(pattern);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

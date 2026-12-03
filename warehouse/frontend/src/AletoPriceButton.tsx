@@ -61,7 +61,7 @@ export default function AletoPriceButton({part,vehicle,onSaved,inline=false}:{pa
       {r.average!=null?<><small>Середня ціна</small><strong className="aleto-reference-average">{money(r.average,r.currency)}</strong></>:<strong>{r.offer_count===1?'Ціна окремої пропозиції':'Мало пропозицій для середньої ціни'}</strong>}
       <p>{r.offer_count} пропозицій · {money(r.minimum,r.currency)} – {money(r.maximum,r.currency)}</p>
       <small>Останнє спостереження: {date(r.observed_at)}. Показано {r.examples.length} із {r.offer_count}.</small>
-      {r.examples.map((e:Row,index:number)=><div className="aleto-reference-offer" key={index}><span>Ціна №{index+1}</span><strong>{money(e.amount,r.currency)}</strong><small>{date(e.observed_at)} {typeof e.reference_url==='string'&&/^https:\/\/((www\.)?aleto\.ua|autopalma\.parts)\//.test(e.reference_url)&&<a href={e.reference_url} target="_blank" rel="noopener noreferrer">{r.source_name==='AutoPalma'?'AutoPalma · першоджерело':'Переглянути першоджерело'}</a>}</small></div>)}
+      {r.examples.map((e:Row,index:number)=><div className="aleto-reference-offer" key={index}><span>Ціна №{index+1}</span><strong>{money(e.amount,r.currency)}</strong><small>{date(e.observed_at)} {typeof e.reference_url==='string'&&/^https:\/\/((www\.)?aleto\.ua|autopalma\.parts)\//.test(e.reference_url)&&<a href={e.reference_url} target="_blank" rel="noopener noreferrer">Переглянути першоджерело</a>}</small></div>)}
       </section>)}
      {historical.length>0&&<details><summary>Історичні пропозиції ({historical.length})</summary><p>Старі спостереження не враховано в середній ціні.</p>{historical.map((e,index)=><p key={index}>{money(e.amount,e.currency)} · {date(e.observed_at)}</p>)}</details>}
     </div>}
