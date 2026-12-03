@@ -360,8 +360,9 @@
    "set": {
     "flags.evap": true
    },
-   "reason": "UNECE R83, випробування типу IV: випаровування палива",
-   "level": "regulation"
+   "reason": "Директива 70/220/ЄЕС, додаток I, 5.3.4.1: випробування на випаровування для всіх, крім дизеля, LPG і NG",
+   "level": "regulation",
+   "url": "https://www.legislation.gov.uk/eudr/1970/220/annex/I/2007-01-01"
   },
   {
    "id": "esc_661_2009",
@@ -384,8 +385,9 @@
    "set": {
     "flags.esc": true
    },
-   "reason": "Регламент (ЄС) 661/2009: ESC для нових типів із 01.11.2011",
-   "level": "regulation"
+   "reason": "Регламент (ЄС) 661/2009, ст. 13(1): ESC для нових типів M1 із 01.11.2011",
+   "level": "regulation",
+   "url": "https://www.legislation.gov.uk/eur/2009/661/article/13/adopted"
   },
   {
    "id": "esc_needs_abs",
@@ -421,8 +423,9 @@
    "set": {
     "flags.tpms": true
    },
-   "reason": "Регламент (ЄС) 661/2009: контроль тиску в шинах для нових типів із 01.11.2012",
-   "level": "regulation"
+   "reason": "Регламент (ЄС) 661/2009, ст. 9(2) і 13(2): контроль тиску в шинах для нових типів M1 із 01.11.2012",
+   "level": "regulation",
+   "url": "https://www.legislation.gov.uk/eur/2009/661/article/13/adopted"
   }
  ]
 }

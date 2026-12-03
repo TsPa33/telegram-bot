@@ -116,7 +116,7 @@ def derive(profile, evidence):
                     current = fact_evidence(path, evidence) if old is not None else None
                     if old is None or old == spec and current and ranked.index(level) < ranked.index(current["level"]):
                         _set(profile, path, spec); changed = True       # a new fact, or the same fact on a better premise
-                        evidence[path] = dict(level=level, source=rule["reason"], record="inference:" + rule["id"], derived_from=premises)
+                        evidence[path] = dict(level=level, source=rule["reason"], record="inference:" + rule["id"], derived_from=premises, **({"url": rule["url"]} if rule.get("url") else {}))
                         log.append(dict(fact=path, value=spec, rule=rule["id"], derived_from=premises, level=level))
                     elif old != spec and rule.get("strict"):
                         raise ProfileError(f"{path}={old!r} contradicts {rule['id']}: {rule['reason']}")
