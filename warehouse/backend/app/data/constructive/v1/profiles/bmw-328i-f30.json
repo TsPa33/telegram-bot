@@ -903,7 +903,7 @@
   },
   "flags.evap": {
    "level": "regulation",
-   "source": "UNECE R83, випробування типу IV: випаровування палива",
+   "source": "Директива 70/220/ЄЕС, додаток I, 5.3.4.1: випробування на випаровування для всіх, крім дизеля, LPG і NG",
    "record": "inference:evap_r83",
    "derived_from": [
     "fuel",
@@ -911,7 +911,8 @@
     "powertrain",
     "type_approval",
     "year_from"
-   ]
+   ],
+   "url": "https://www.legislation.gov.uk/eudr/1970/220/annex/I/2007-01-01"
   },
   "flags.accessory_belt": {
    "level": "model_knowledge",
