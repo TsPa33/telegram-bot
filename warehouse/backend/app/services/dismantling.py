@@ -189,10 +189,17 @@ def receipt(db, row, data, account_id, *, confirmed=False):
     db.scalar(select(Account).where(Account.id == account_id).with_for_update())
     category, subcategory = row.category_name, row.subcategory_name
     category_key, subcategory_key, leaf_key = row.category_key, row.subcategory_key, 'part:'+row.catalog_key
-    if row.source == 'carpot.catalogue.v1':
+    reuse_root = reuse_sub = False
+    if origin:
+        from app.services.catalogue_format import digest
+
+        category, subcategory = origin['category'], origin['subcategory']
+        category_key, subcategory_key = digest(category), digest(subcategory)
+        reuse_root = reuse_sub = True
+    elif row.source == 'carpot.catalogue.v1':
         from hashlib import sha256
         from app.services.catalogue_format import digest
-        from app.services.dismantling_source_navigation import display_path, source_navigation
+        from app.services.dismantling_source_navigation import receipt_path
         vehicle = owned(db,Vehicle,row.vehicle_id,account_id)
         legacy_key = leaf_key if len(leaf_key)<=200 else 'key-sha256:'+sha256(leaf_key.encode()).hexdigest()
         legacy_part = db.scalar(select(Part.id).join(Category,Category.id==Part.checklist_category_id)
@@ -200,17 +207,18 @@ def receipt(db, row, data, account_id, *, confirmed=False):
                                        Category.account_id==account_id,Category.source==row.source,
                                        Category.external_key==legacy_key).limit(1))
         if legacy_part is None:
-            category, subcategory = display_path(row,source_navigation(vehicle))
+            category, subcategory = receipt_path(db, vehicle, row)
         if category != row.category_name:
             category_key = 'oracle:'+digest(category.casefold())
         if (category,subcategory) != (row.category_name,row.subcategory_name):
             subcategory_key = 'oracle:'+digest((subcategory or '').casefold())
             leaf_key = 'oracle-receipt:'+digest([row.catalog_key,category_key,subcategory_key])
+        reuse_root = category_key != row.category_key
+        reuse_sub = subcategory_key != row.subcategory_key
     name = (row.name + (' · '+row.position if row.position else ''))[:200]
     root, sub, leaf = category_chain(db, account_id, row.source, category_key, category,
                                      subcategory_key, subcategory, leaf_key, name,
-                                     reuse_root=category_key!=row.category_key,
-                                     reuse_sub=subcategory_key!=row.subcategory_key)
+                                     reuse_root=reuse_root, reuse_sub=reuse_sub)
     part = db.scalar(select(Part).where(Part.account_id == account_id, Part.vehicle_id == row.vehicle_id,
                                       Part.checklist_category_id == leaf.id).with_for_update())
     before = snapshot(row)

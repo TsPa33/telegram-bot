@@ -258,14 +258,15 @@ try {
   await expect(card(door.name)).toBeVisible();
   await expect(cards).toHaveCount(1);
   await filters.getByLabel('Автомобіль пошуку').selectOption('');
-  await filters.locator('.inventory-category-control summary').click();
-  const categories = filters.getByRole('navigation', { name: 'Категорії складу' });
+  const categories = page.getByRole('navigation', { name: 'Категорії складу' });
+  const categoryToggle = page.locator('.inventory-category-control summary');
+  if (!(await categories.isVisible())) await categoryToggle.click();
   await categories.getByRole('button', { name: /^Кузов/ }).first().click();
   await expect(card(door.name)).toBeVisible();
   await expect(cards).toHaveCount(1);
   assert(reads.some(entry => new URLSearchParams(entry.search).get('category_id') === bodyCategory));
-  await categories.getByRole('button', { name: /^Усі категорії/ }).click();
-  await filters.locator('.inventory-category-control summary').click();
+  await categories.getByRole('button', { name: /^Усі запчастини/ }).click();
+  await categoryToggle.click();
 
   for (const [query, name] of [['QA-ART-4', 'Позиція 04'], ['QA-OEM-4', 'Позиція 04'], [part.name, part.name]]) {
     await search.fill(query);

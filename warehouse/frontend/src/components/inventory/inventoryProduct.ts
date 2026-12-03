@@ -39,7 +39,8 @@ export function presentStockProduct(
       name: donorName, generation: vehicle?.generation || undefined, year: vehicle?.year?.toString(),
       number: vehicle?.number?.toString(), href: vehicle?.id ? '/vehicles?donor=' + encodeURIComponent(vehicle.id) : undefined,
     } : undefined,
-    category: category?.name ? catalogueLabelUk(category.name) : undefined,
+    category: category?.name ? catalogueLabelUk(category.name)
+      : part.inventory_category?.category_id === null ? 'Без класифікації' : undefined,
     subcategory: subcategory?.name ? catalogueLabelUk(subcategory.name) : undefined,
     condition: labels[part.condition],
     numbers,

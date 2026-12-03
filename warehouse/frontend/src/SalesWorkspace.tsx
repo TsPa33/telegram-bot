@@ -134,8 +134,8 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
  const actions=(p:Row,productCard=false)=><PartActionMenu part={p} iconOnly={productCard} onPreview={productCard?()=>selectPreview(p.id):undefined} onSale={()=>{setDetail(null);setOrderPart(p);}} onPrice={()=>{setDetail(null);setPrice(p);}} onNotes={()=>{setDetail(null);setNotes(p);}} onInspection={()=>{setDetail(null);setInspection(p);}} onAction={type=>openAction(p,type)} onDetail={()=>openDetail(p)} onOem={()=>openDetail(p,'oem')} onColor={()=>openDetail(p,'color')} onEdit={()=>{setDetail(null);setEdit(p);}} onArchive={()=>{setDetail(null);setArchive(p);}} onHistory={()=>{setDetail(null);setHistory(p);}} compact/>;
  useEffect(()=>{const refresh=()=>lookups.reload();window.addEventListener('warehouse:categories-changed',refresh);return()=>window.removeEventListener('warehouse:categories-changed',refresh);},[]);
  const previewPanel=<SearchPartPreview part={previewPart} vehicle={previewVehicle}
-      category={categories.find(c=>c.id===previewPart?.category_id)}
-      subcategory={categories.find(c=>c.id===previewPart?.subcategory_id)}
+      category={categories.find(c=>c.id===(previewPart?.inventory_category ?? previewPart)?.category_id)}
+      subcategory={categories.find(c=>c.id===(previewPart?.inventory_category ?? previewPart)?.subcategory_id)}
       canSell={can('orders.create')} contextActions={!quick&&previewPart?<StockAssemblyPanel key={previewPart.id} part={previewPart} onChanged={()=>window.dispatchEvent(new Event('warehouse:inventory-changed'))}/>:undefined} open={!!previewId} onClose={()=>setPreviewId('')}
       position={previewIndex+1} total={detachedPreviewId?1:rows.length}
       onPrevious={()=>{if(previewIndex>0)selectPreview(rows[previewIndex-1].id);}}
@@ -153,12 +153,6 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
   {!!pendingRequests.length&&<div className="notice" role="status">Є операції без підтвердженого результату. {pendingRequests.map(p=><button key={p.partId+p.type} onClick={async()=>{try{setAction({part:await api('/parts/'+p.partId),type:p.type,key:p.body.request_key});}catch(e){setPendingError((e as Error).message);}}}>Перевірити: {actionLabels[p.type]||'операцію'}</button>)}</div>}
   {pendingError&&<p role="alert" className="error">{pendingError}</p>}
   {!quick&&<section className="stock-compact-filters" aria-label="Фільтри складу"><input type="search" aria-label="Пошук запчастин" placeholder="Назва, OEM або артикул…" value={q} onChange={e=>setQ(e.target.value)}/><select aria-label="Стан запчастини" value={condition} onChange={e=>{setCondition(e.target.value);setPage(0);}}><option value="">Стан: усі</option>{['unknown','used','new','damaged','refurbished'].map(v=><option key={v} value={v}>{labels[v]}</option>)}</select><label className="check-inline"><input type="checkbox" checked={!showZero} onChange={e=>{setShowZero(!e.target.checked);setPage(0);}}/>Тільки в наявності</label><details><summary>Ще фільтри</summary><label>Автомобіль-донор<select aria-label="Автомобіль пошуку" value={vehicle} onChange={e=>{setParams(e.target.value?{vehicle_id:e.target.value}:{});setPage(0);}}><option value="">Усі автомобілі</option>{vehicles.map(v=><option key={v.id} value={v.id}>{v.manufacturer} {v.model} · {v.year} · №{v.number}</option>)}</select></label></details>
-   {can('catalog.view') && <details className="inventory-category-control">
-    <summary>Категорії запчастин</summary>
-    <StockCategoryRail categories={categories} facets={current&&data&&'category_facets' in data?data.category_facets:undefined}
-      category={category} subcategory={sub} canBrowse total={current?data?.total||0:0}
-      onSelect={(cat,next)=>{setCategory(cat);setSub(next);setPage(0);setPreviewId('');setPricingSelected([]);}}/>
-   </details>}
   </section>}
 
   {quick&&<PartsSearchControls beforeControls={<PartsQuickCategories categories={categories} selected={category} smart={smart} onSelect={id=>{setSmart(false);setCategory(id);setPage(0);setPreviewId('');setSuggestion(-1);}}/>} smart={smart} ready={smartReady} brand={brand} model={model} vehicle={vehicle} condition={condition} stock={!showZero} vehicles={vehicles} brands={brands} models={models} onMode={value=>{setSmart(value);if(value)setCategory('');setPage(0);setSuggestion(-1);}} onSearch={()=>{setTerm(q);setPage(0);setFocused(false);setSuggestion(-1);if(mobile&&document.activeElement instanceof HTMLElement)document.activeElement.blur();}} onChange={(key,value)=>{setPage(0);if(key==='brand'){setBrand(value);setModel('');setParams({});}if(key==='model'){setModel(value);setParams({});}if(key==='vehicle'){const donor=vehicles.find(v=>v.id===value);if(donor){setBrand(donor.manufacturer);setModel(donor.model);}setParams(value?{vehicle_id:value}:{});}if(key==='condition')setCondition(value);if(key==='stock')setShowZero(value!=='true');if(key==='reset'){setBrand('');setModel('');setCondition('');setCategory('');setShowZero(false);setParams({});}}}>
@@ -191,7 +185,12 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
       disabled={!pricingSelected.length||pricingSelected.length>100} onClick={()=>setStockBulk(true)}>Архівувати</button>}
     </div>
    </details>}
-   <div className={"part-preview-layout inventory-card-layout"+(previewPart?" has-preview":"")}>
+   <div className="inventory-workbench">
+    {can('catalog.view') && <StockCategoryRail categories={categories}
+      facets={current&&data&&'category_facets' in data?data.category_facets:undefined}
+      category={category} subcategory={sub}
+      onSelect={(cat,next)=>{setCategory(cat);setSub(next);setPage(0);setPreviewId('');setPricingSelected([]);}}/>}
+    <div className={"part-preview-layout inventory-card-layout"+(previewPart?" has-preview":"")}>
     <section className="stock-compact-table inventory-card-main" aria-label="Таблиця складських запчастин">
      <InventoryProductViews key={productViewKey} preferenceKey={productViewKey} rows={rows} vehicles={vehicles}
       categories={categories} market={market} canReadMarket={can('catalog.view')} canEditPrice={can('parts.change_price')}
@@ -208,6 +207,7 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
      </footer>
     </section>
     {previewPart&&previewPanel}
+    </div>
    </div>
   </>}
 

@@ -14,7 +14,7 @@ try{
  for(const name of ['UX QA starter','UX QA filter']){const p=await post('/parts',{name,vehicle_id:v.id,selling_price:'100.00',currency:'UAH'});partRows.push(p);await post('/parts/'+p.id+'/operations',{type:'receipt',quantity:2,reason:'Isolated UX QA'});}
  const page=await c.newPage();page.setDefaultTimeout(20000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/inventory');await page.locator('summary').filter({hasText:'Категорії запчастин'}).click();await expect(page.getByRole('navigation',{name:'Категорії складу'})).toBeVisible();
+ await page.goto('/inventory');await expect(page.getByRole('navigation',{name:'Категорії складу'})).toBeVisible();
  await expect(page.getByRole('region',{name:'Таблиця складських запчастин'})).toBeVisible();
  const menu=page.locator('#warehouse-sidebar'),main=page.locator('.main');
  const aligned=async()=>{await expect.poll(async()=>{const a=await menu.boundingBox(),b=await main.boundingBox();return Math.abs(a.x+a.width-b.x);},{message:'No sidebar overlay after layout transition'}).toBeLessThan(2);};
