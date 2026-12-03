@@ -50,6 +50,19 @@ try {
     await shot('03-refined');
     await page.getByLabel('Уточнені характеристики').getByRole('button', { name: 'Скасувати' }).click();
     await expect(summary).toHaveText(before);
+    // A part the catalogue cannot prove stays in the common plan with a visible label.
+    const linked = await context.request.post('/api/v1/vehicles', { headers, data: {
+      manufacturer: 'Aster Mobility', model: '3 (F30)', year: 2015, vin_intake_mode: 'catalogue',
+      source_identity: { confirmed: true, kind: 'passenger', manufacturer_id: 840, model_id: 701, source_modification_id: 900 } } });
+    assert.equal(linked.status(), 201, await linked.text());
+    await page.goto('/vehicles?donor=' + (await linked.json()).id);
+    await expect(summary).toContainText('не визначено 1');
+    await page.getByRole('textbox', { name: 'Пошук у дереві' }).fill('Кришка сервісного отвору');
+    const row = page.locator('.assembly-node').filter({ hasText: 'Кришка сервісного отвору' });
+    await expect(row.locator('.certainty-badge.is-undetermined')).toHaveText('Не визначено');
+    await expect(row.locator('.certainty-badge.is-undetermined')).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await shot('04-undetermined');
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`PASS optional refinement at ${width}px`);
