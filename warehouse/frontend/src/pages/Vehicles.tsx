@@ -234,7 +234,7 @@ function VehicleDetail({
       </nav>
       <div hidden={tab!=='parts'&&tab!=='partSettings'}>
       {legacyVehicle!==v.id&&can('catalog.view')&&can('vehicles.view')&&<ManagedDismantling key={v.id} vehicle={v} onSaved={onSaved} onModify={onEdit} view={tab==='partSettings'?'settings':'operations'}/>}
-      {!v.dismantling_v3?.global_selection&&<details hidden={tab!=='parts'} className="vehicle-secondary"><summary>Попередній довідник та джерела</summary>{can('catalog.view')&&can('vehicles.view')&&<AletoCatalogue key={v.id} vehicleId={v.id}/>}{canCatalog&&<DismantlingCatalogImport onImported={()=>{onRefresh();}}/>}
+      {!v.dismantling_v3?.global_selection&&!v.dismantling_v3?.catalogue_contract&&<details hidden={tab!=='parts'} className="vehicle-secondary"><summary>Попередній довідник та джерела</summary>{can('catalog.view')&&can('vehicles.view')&&<AletoCatalogue key={v.id} vehicleId={v.id}/>}{canCatalog&&<DismantlingCatalogImport onImported={()=>{onRefresh();}}/>}
       {canCatalog&&(legacyVehicle===v.id?<><button onClick={()=>setLegacyVehicle('')}>До основного списку деталей</button><Dismantling vehicle={v} onChange={() => {reloadAnalytics();onRefresh();}} onInventory={onInventory} /></>:!v.dismantling_v3?.revision&&<button className="secondary" onClick={()=>setLegacyVehicle(v.id)}>Відкрити попередній план</button>)}
       </details>}
       </div>
@@ -250,7 +250,7 @@ function VehicleDetail({
         <div><small>Запчастин у картці</small><strong>{v.registered_parts??'—'}</strong><small>На складі: {v.stock_positions??'—'}</small></div>
         <div><small>Дані двигуна</small><strong>{v.engine_code||'Код не вказано'}</strong></div>
        </div>
-       {!v.dismantling_v3?.global_selection&&<details className="r1144-advanced"><summary>Додаткові інструменти каталогу та чекліста</summary>
+       {!v.dismantling_v3?.global_selection&&!v.dismantling_v3?.catalogue_contract&&<details className="r1144-advanced"><summary>Додаткові інструменти каталогу та чекліста</summary>
         {canReceipt&&<VehicleChecklist vehicle={v}/>}
         <p className="notice">Стандартний чекліст містить можливі запчастини, а не підтверджений OEM-каталог. Нові позиції створюються з нульовим залишком.</p>
         <button type="button" disabled={busy||!canReceipt} onClick={async()=>{setBusy(true);try{const r=await api(`/vehicles/${v.id}/checklist`,'POST');notify(`Додано: ${r.created}. Уже існує: ${r.existing}`);}catch(e){notify((e as Error).message)}finally{setBusy(false)}}}>Сформувати ручний список запчастин</button>

@@ -369,11 +369,49 @@ def intake_replay(db, account_id, request_key, request_sha):
     return row
 
 
+def catalogue_intake_fields(values, fields, *, check_profile=False):
+    for field, (value, label) in fields.items():
+        if field in ("engine_code", "fuel_type", "drive_type", "transmission"):
+            if not values.get(field):
+                values[field] = value if field == "drive_type" else label
+            elif check_profile and field != "engine_code":
+                from app.services.vin_resolution_policy import normalized
+
+                supplied = normalized(field, values[field])
+                if supplied is not None and supplied != value:
+                    raise HTTPException(409, "Характеристики автомобіля суперечать вибраній модифікації")
+        elif field == "engine_displacement_l" and not values.get(field) and 0.05 <= value <= 99.9:
+            values[field] = Decimal(str(value)).quantize(Decimal("0.1"))
+
+
+def catalogue_vin_profile(values, evidence, candidate):
+    for field in ("year", "fuel_type", "drive_type", "transmission"):
+        if values.get(field) is None and (evidence.get(field) or {}).get("value") is not None:
+            values[field] = evidence[field]["value"]
+    catalogue_intake_fields(values, {
+        field: next(iter(options.items())) for field, options in candidate["specs"].items()
+        if len(options) == 1 and field in ("fuel_type", "drive_type", "transmission")
+    })
+
+
+def catalogue_graph_status(db, who, readiness, graph, identity, values):
+    from app.services import catalogue_contract, vin_resolution
+
+    if readiness == "identity_mismatch" or graph or not catalogue_contract.enabled():
+        return vin_resolution.graph_status(readiness, graph)
+    cached = catalogue_contract.prepare(db, who, Vehicle(**values), identity, None)
+    if cached is None:
+        return vin_resolution.graph_status(readiness, graph)
+    items = cached.payload["types"]
+    return {"status": "partial", "source_snapshot_sha": cached.source_sha or cached.content_sha,
+            "counts": {"categories": len({item["category"] for item in items}), "positions": len(items)}}
+
+
 @router.post("/vehicles", status_code=201, tags=["Vehicles"])
 def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: BackgroundTasks):
     values = data.model_dump()
     from app.services.catalogue_format import digest
-    from app.services import master_parts_managed
+    from app.services import catalogue_contract, master_parts_managed
     from app.services.dismantling_plan_v3 import generator_basis
 
     construction_enabled = master_parts_managed.enabled() and "dismantling.manage" in who.permissions
@@ -409,6 +447,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
     values.pop("source_identity", None)
     oracle_identity = None
     stage13_plan = None
+    ready_catalogue = None
     if intake_mode and (resolution or selection):
         raise HTTPException(422, "Оберіть один спосіб додавання автомобіля")
     if accept_base and (intake_mode != "manual" or oracle_selection or resolution):
@@ -443,23 +482,28 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             # source selection resolves contradictory model names.
             values["manufacturer"] = candidate["manufacturer"]
             values["model"] = candidate["model"]
+            if catalogue_contract.enabled():
+                catalogue_vin_profile(values, evidence, candidate)
             can_prepare = "dismantling.manage" in who.permissions
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, candidate) if can_prepare else ("identity_only", None)
-            if can_prepare and readiness == "unavailable":
+            if can_prepare and not stage13_plan and readiness != "identity_mismatch" and catalogue_contract.enabled():
+                ready_catalogue = catalogue_contract.prepare(db, who, Vehicle(**values), candidate, None)
+            if can_prepare and readiness == "unavailable" and not ready_catalogue:
                 raise HTTPException(503, "Каталог запчастин для визначеної модифікації недоступний. Повторіть перевірку")
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
-            if context["details"].get("plan_parts_identities") and can_prepare and not stage13_plan:
+            if context["details"].get("plan_parts_identities") and can_prepare and not (stage13_plan or ready_catalogue):
                 raise HTTPException(409, "Для визначеної модифікації немає доступного каталогу запчастин")
-            if resolution.graph_sha and (not stage13_plan
-                    or stage13_plan["payload"]["source_snapshot_sha"] != resolution.graph_sha):
+            current_source_sha = (stage13_plan["payload"]["source_snapshot_sha"] if stage13_plan else
+                                  (ready_catalogue.source_sha or ready_catalogue.content_sha) if ready_catalogue else None)
+            if resolution.graph_sha and current_source_sha != resolution.graph_sha:
                 raise HTTPException(409, "Версія графа запчастин змінилася. Перевірте вибір ще раз")
             oracle_identity = vin_resolution.source_identity(candidate, readiness,
                 allow_upgrade=can_prepare and readiness != "unsupported")
         elif resolution.graph_sha:
             raise HTTPException(422, "Оберіть модифікацію перед перевіркою графа")
         identity_only = oracle_identity and oracle_identity["catalogue_readiness"] == "identity_only"
-        if not (stage13_plan or identity_only or resolution.accept_base_catalogue or construction_enabled):
+        if not (stage13_plan or ready_catalogue or identity_only or resolution.accept_base_catalogue or construction_enabled):
             raise HTTPException(422, "Підтвердьте модифікацію з каталогом запчастин або явно погодьте базовий каталог")
     if resolution:
         intake_state = {"vin_intake": "reviewed"}
@@ -486,22 +530,22 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             adapter = CatalogueAdapter()
             oracle_identity, attributes, fields = vin_source_directory.catalogue_identity(
                 adapter, oracle_selection, manufacturer=values["manufacturer"], model=values["model"], year=values["year"])
+            catalogue_intake_fields(values, fields, check_profile=catalogue_contract.enabled())
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, oracle_identity)
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
-            if not stage13_plan and (readiness == "unavailable" or not construction_enabled):
+            if not stage13_plan and catalogue_contract.enabled():
+                ready_catalogue = catalogue_contract.prepare(db, who, Vehicle(**values), oracle_identity, None)
+            if not (stage13_plan or ready_catalogue) and (readiness == "unavailable" or not construction_enabled):
                 if readiness in ("unavailable", "unsupported", "identity_only"):
                     raise HTTPException(503, "Каталог запчастин тимчасово недоступний. Спробуйте ще раз або додайте автомобіль вручну")
                 raise HTTPException(409, "Для обраної модифікації запчастин у каталозі не знайдено")
-            if graph_sha and (not stage13_plan or graph_sha != stage13_plan["payload"]["source_snapshot_sha"]):
+            current_source_sha = (stage13_plan["payload"]["source_snapshot_sha"] if stage13_plan else
+                                  (ready_catalogue.source_sha or ready_catalogue.content_sha) if ready_catalogue else None)
+            if graph_sha and graph_sha != current_source_sha:
                 raise HTTPException(409, "Каталог змінився. Оновіть план розбору")
             oracle_identity.update(source_attributes=attributes, catalogue_readiness=readiness,
                                    allow_upgrade=True, directory_snapshot=digest(oracle_identity))
-            for field, (value, label) in fields.items():
-                if field in ("engine_code", "fuel_type", "drive_type", "transmission") and not values.get(field):
-                    values[field] = value if field == "drive_type" else label
-                elif field == "engine_displacement_l" and not values.get(field) and 0.05 <= value <= 99.9:
-                    values[field] = Decimal(str(value)).quantize(Decimal("0.1"))
         else:
             oracle_identity = vin_source_directory.confirm_identity(
                 oracle_selection, manufacturer=values["manufacturer"], model=values["model"])
@@ -516,6 +560,8 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             manufacturer=values["manufacturer"], model=values["model"],
             generation=values.get("generation") or "", year=values.get("year"),
         )
+    if stage13_plan and catalogue_contract.enabled():
+        ready_catalogue = catalogue_contract.prepare(db, who, Vehicle(**values), oracle_identity, stage13_plan)
     if values["donor_id"] is None:
         values["donor_id"] = automatic_donor_id(db, who.workspace_account_id)
     # Serialize allocation even when callers supply their own donor_id.
@@ -569,10 +615,22 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
         row.dismantling_v3={**(row.dismantling_v3 or {}),
             "oracle_vehicle_identity":{**oracle_identity,
                 "identity_fingerprint":generator_basis(row)}}
-        if stage13_plan:
+        if ready_catalogue:
+            scope = ready_catalogue.scope
+            if isinstance(ready_catalogue, catalogue_contract.Candidate):
+                _, published = catalogue_contract.publish(
+                    db, who.workspace_account_id, ready_catalogue, catalogue_contract.profile_for(row, oracle_identity)
+                )
+                if published:
+                    record(db, row.account_id, row, "catalogue_contract_publish", "Опубліковано каталог Data Engine",
+                           snapshot(row), after_extra={"content_sha256": ready_catalogue.payload["content_sha256"],
+                                                       "previous_sha256": ready_catalogue.expected_active})
+            ready_catalogue = catalogue_contract.active(db, who.workspace_account_id, scope)
+            catalogue_contract.attach(db, row, ready_catalogue)
+        elif stage13_plan:
             vin_resolution.persist_graph(db, row, stage13_plan, readiness=oracle_identity["catalogue_readiness"])
     record(db, who.workspace_account_id, row, "vehicle_create", "Додано донора", {})
-    master_result = master_parts_managed.auto_supplement_new_donor(db, row, who)
+    master_result = None if ready_catalogue else master_parts_managed.auto_supplement_new_donor(db, row, who)
     if accept_base and not (master_result or {}).get("created") and "dismantling.manage" in who.permissions:
         from app.services import dismantling
         dismantling.start(db, row.id, who.workspace_account_id)
@@ -582,7 +640,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
     # The periodic, idempotent sweep remains the retry path after transient failures.
     from app.config import is_staging
     import os
-    if (is_staging() and os.getenv('WAREHOUSE_CATALOGUE_URL')
+    if (not ready_catalogue and is_staging() and os.getenv('WAREHOUSE_CATALOGUE_URL')
             and os.getenv('WAREHOUSE_CATALOGUE_KEY')
             and os.getenv('WAREHOUSE_AUTO_OEM_ENABLED','true').lower()=='true'):
         background_tasks.add_task(_new_vehicle_oem_enrichment,who.workspace_account_id,row.id)
@@ -610,7 +668,7 @@ def vin_manufacturer_directory(who: Auth, kind: Literal["passenger", "commercial
 
 
 @router.get("/vehicles/vin/source-graph", tags=["Vehicles"])
-def vin_source_graph(who: Auth, kind: Literal["passenger", "commercial"],
+def vin_source_graph(who: Auth, db: DB, kind: Literal["passenger", "commercial"],
                      manufacturer_id: int = Query(gt=0), model_id: int = Query(gt=0),
                      modification_id: int = Query(gt=0), manufacturer: str = Query(min_length=1, max_length=128),
                      model: str = Query(min_length=1, max_length=128), year: int | None = Query(None, ge=1886, le=2100)):
@@ -625,7 +683,9 @@ def vin_source_graph(who: Auth, kind: Literal["passenger", "commercial"],
     identity, attributes, fields = vin_source_directory.catalogue_identity(
         adapter, selection, manufacturer=manufacturer, model=model, year=year)
     readiness, plan = vin_resolution.graph_preview(adapter, identity)
-    return {**vin_resolution.graph_status(readiness, plan), "modification": identity["modification"],
+    values = {"manufacturer": manufacturer, "model": model, "year": year}
+    catalogue_intake_fields(values, fields)
+    return {**catalogue_graph_status(db, who, readiness, plan, identity, values), "modification": identity["modification"],
             "attributes": attributes, "characteristics": {field: label for field, (_, label) in fields.items()}}
 
 
@@ -742,7 +802,7 @@ def vehicle_vin_resolution(
 
 @router.get("/vehicles/vin/resolution-graph", tags=["Vehicles"])
 def vehicle_vin_resolution_graph(
-    who: Auth, response: Response,
+    who: Auth, db: DB, response: Response,
     context: Annotated[str, Header(alias="X-Vin-Context", max_length=12000)],
     choice: Annotated[str, Header(alias="X-Vin-Choice", max_length=1800)],
     clarification: Annotated[str, Header(alias="X-Vin-Clarifications", max_length=9000)] = "{}",
@@ -755,9 +815,12 @@ def vehicle_vin_resolution_graph(
     trusted = vin_resolution.trusted_context(context, who)
     if "dismantling.manage" not in who.permissions:
         return {"status": "identity_only", "source_snapshot_sha": None}
-    candidate, _ = vin_resolution.selected_candidate(adapter, trusted, vin_clarifications(clarification), choice, who)
+    clarifications = vin_clarifications(clarification)
+    candidate, _ = vin_resolution.selected_candidate(adapter, trusted, clarifications, choice, who)
     readiness, plan = vin_resolution.graph_preview(adapter, candidate)
-    return vin_resolution.graph_status(readiness, plan)
+    values = {"manufacturer": candidate["manufacturer"], "model": candidate["model"]}
+    catalogue_vin_profile(values, vin_resolution.effective_evidence(trusted, clarifications), candidate)
+    return catalogue_graph_status(db, who, readiness, plan, candidate, values)
 
 
 @router.get("/vehicles/{id}", tags=["Vehicles"])

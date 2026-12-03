@@ -141,6 +141,7 @@ class VehicleChecklistItem(Base):
 
 
 class Part(Owned, Base):
+    catalogue_origin: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     assortment_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     inventory_origin: Mapped[str] = mapped_column(String(20), default='legacy', server_default='legacy')
     quantity_basis: Mapped[str] = mapped_column(String(20), default='legacy', server_default='legacy')
@@ -287,7 +288,7 @@ class DismantlingItem(Base):
     name: Mapped[str] = mapped_column(String(200))
     position: Mapped[str] = mapped_column(String(100), default="")
     status: Mapped[str] = mapped_column(String(20), default="unchecked")
-    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    quantity: Mapped[int | None] = mapped_column(Integer().evaluates_none(), default=1, nullable=True)
     condition: Mapped[str | None] = mapped_column(String(30), nullable=True)
     part_id: Mapped[str | None] = mapped_column(ForeignKey("parts.id"), nullable=True)
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -391,3 +392,5 @@ from app.models.assemblies import AssemblyMembership, AssemblyTemplate  # noqa: 
 from app.models.entitlements import EntitlementWorkspace, EntitlementReceipt, DonorProvenance, EntitlementReturn
 
 from app.models.vin_evidence import VinEvidenceSnapshot  # noqa: E402,F401
+
+from app.models.catalogue_contract import CatalogueContractHead, CatalogueContractSnapshot  # noqa: E402,F401

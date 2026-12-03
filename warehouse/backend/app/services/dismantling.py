@@ -165,6 +165,10 @@ def category_chain(db, account_id, source, category_key, category, subcategory_k
 
 
 def receipt(db, row, data, account_id, *, confirmed=False):
+    from app.services.catalogue_contract import KEY as CONTRACT_KEY, pinned_for, receive_origin
+    origin = (row.plan_v3 or {}).get(CONTRACT_KEY)
+    if origin and not pinned_for(owned(db, Vehicle, row.vehicle_id, account_id), row):
+        raise HTTPException(409, 'Модифікація змінилася. Перевірте закріплений каталог')
     if row.part_id:
         linked = owned(db, Part, row.part_id, account_id)
         if linked.inventory_origin == 'virtual_donor':
@@ -202,7 +206,7 @@ def receipt(db, row, data, account_id, *, confirmed=False):
         if (category,subcategory) != (row.category_name,row.subcategory_name):
             subcategory_key = 'oracle:'+digest((subcategory or '').casefold())
             leaf_key = 'oracle-receipt:'+digest([row.catalog_key,category_key,subcategory_key])
-    name = row.name + (' · '+row.position if row.position else '')
+    name = (row.name + (' · '+row.position if row.position else ''))[:200]
     root, sub, leaf = category_chain(db, account_id, row.source, category_key, category,
                                      subcategory_key, subcategory, leaf_key, name,
                                      reuse_root=category_key!=row.category_key,
@@ -230,8 +234,11 @@ def receipt(db, row, data, account_id, *, confirmed=False):
                     checklist_category_id=leaf.id)
         db.add(part)
         record(db, account_id, part, 'part_create', 'Позиція розбору перед явним надходженням', {})
-    from app.services.auto_oem import receipt_oem
-    receipt_oem(db,row,part)
+    if origin:
+        receive_origin(part, origin)
+    else:
+        from app.services.auto_oem import receipt_oem
+        receipt_oem(db,row,part)
     from app.services.plan_item_binding import active_binding
     vehicle = db.get(Vehicle, row.vehicle_id)
     binding = active_binding(vehicle, row.id) if vehicle else None
@@ -277,6 +284,9 @@ def actions(db, vehicle_id, account_id, data):
         raise HTTPException(409, 'Уже оприбутковані деталі змінюйте через складські операції.')
     if data.action == 'receipt' and any((not row.included or row.status != 'dismantled') and row.received_at is None for row in rows):
         raise HTTPException(409, 'Вибрані деталі мають бути включені та підтверджені демонтованими.')
+    if (data.action == 'receipt' and any('catalogue_contract' in (row.plan_v3 or {}) for row in rows)
+            and 'quantity' not in data.model_fields_set):
+        raise HTTPException(422, 'Укажіть фактичну кількість перед оприбуткуванням')
     updated = 0
     for row in rows:
         if data.action == 'receipt':

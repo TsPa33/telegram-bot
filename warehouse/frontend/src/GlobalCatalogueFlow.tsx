@@ -32,6 +32,7 @@ export default function GlobalCatalogueFlow({vehicle,onSaved}:{vehicle:Row;onSav
  const [legacy,setLegacy]=useState<Row[]|null>(null);
  const [state,setState]=useState<Row>({}),[revision,setRevision]=useState(0),[chooseModification,setChooseModification]=useState(false);
  const saved=state.saved;
+ const contract=vehicle.dismantling_v3?.catalogue_contract;
  const oracleIdentity=vehicle.dismantling_v3?.oracle_vehicle_identity;
  const canAttachOracle=!vehicle.dismantling_v3?.global_selection&&
    ['manual','reviewed'].includes(vehicle.dismantling_v3?.vin_intake);
@@ -52,6 +53,7 @@ export default function GlobalCatalogueFlow({vehicle,onSaved}:{vehicle:Row;onSav
   finally{setBusy(false);}
  }
  useEffect(()=>{
+  if(contract)return;
   let active=true,loading=false;
   setState({});
   async function refresh(showError=false){
@@ -66,7 +68,11 @@ export default function GlobalCatalogueFlow({vehicle,onSaved}:{vehicle:Row;onSav
   void refresh(true);
   const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},15000);
   return()=>{active=false;window.clearInterval(timer);};
- },[vehicle.id,revision]);
+ },[vehicle.id,revision,contract?.content_sha]);
+ if(contract)return <section className="unified-flow" aria-label="Розбір автомобіля">
+  <div className="uf-source-strip"><span className="uf-source-confirmed">Каталог Data Engine · {oracleIdentity?.modification||vehicle.model}</span></div>
+  <AssemblyTree vehicle={vehicle} revision={revision}/>
+ </section>;
  const products:Row[]=(saved?.payload?.categories||[]).map((row:Row)=>{
   const master=state.master_taxonomy?.[row.product_id];
   return master?{...row,name_uk:master.name,category_path:[master.category,master.subcategory],mapping_reviewed_by:true}:row;

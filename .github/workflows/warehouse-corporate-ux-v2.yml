@@ -9,6 +9,8 @@ on:
       - "warehouse/frontend/src/OracleVehiclePicker.tsx"
       - "warehouse/frontend/src/components/inventory/**"
       - "warehouse/backend/tests/stage13_browser_server.py"
+      - "warehouse/backend/tests/catalogue_contract_source.py"
+      - "warehouse/frontend/tests/catalogue-contract-browser.mjs"
       - "warehouse/frontend/tests/stage13-vin-browser.mjs"
       - "warehouse/frontend/tests/stock-compact-browser.mjs"
       - "warehouse/frontend/tests/mobile-search-checkout-browser.mjs"
@@ -123,6 +125,25 @@ jobs:
           curl -fsS http://127.0.0.1:5236/health
           node tests/stage13-vin-browser.mjs
           node tests/stock-compact-browser.mjs
+      - name: Start versioned catalogue fixtures
+        working-directory: warehouse/backend
+        env:
+          WAREHOUSE_DATA_ENGINE_ENABLED: "true"
+        run: |
+          PYTHONPATH=. python -m uvicorn stage13_browser_server:app --app-dir tests --host 127.0.0.1 --port 8062 > /tmp/contract-api.log 2>&1 &
+      - name: Test the versioned catalogue through Warehouse checkout
+        working-directory: warehouse/frontend
+        env:
+          WAREHOUSE_API_PROXY: http://127.0.0.1:8062
+          WAREHOUSE_BROWSER_URL: http://127.0.0.1:5237
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 5237 --strictPort > /tmp/contract-vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5237/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5237/health
+          node tests/catalogue-contract-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -131,6 +152,8 @@ jobs:
             /tmp/carpot-release
             /tmp/release-api.log
             /tmp/release-vite.log
+            /tmp/contract-api.log
+            /tmp/contract-vite.log
 
   dismantling:
     name: Integrated dismantling → stock → checkout (isolated browser)

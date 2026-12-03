@@ -30,6 +30,10 @@ class BrowserSource(Source):
                 "counts": {"categories": 0, "positions": 2}, "plan": {"payload": payload, "sha256": digest(payload)}}
 
 
-source = BrowserSource()
+if os.getenv("WAREHOUSE_DATA_ENGINE_ENABLED") == "true":
+    from catalogue_contract_source import ContractSource
+    source = ContractSource()
+else:
+    source = BrowserSource()
 vin_lookup.lookup = lambda vin, *, public_only: decoded(vin)
 unified_catalogue.CatalogueAdapter.get = lambda self, path, params: source.get(path, params)

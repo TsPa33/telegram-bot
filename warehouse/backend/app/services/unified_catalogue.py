@@ -298,6 +298,8 @@ def persist(db, vehicle, envelope, *, allow_partial=False, replace_selection=Fal
     from fastapi import HTTPException
     from app.models import DismantlingItem
     from app.services.inventory import record, snapshot
+    if (vehicle.dismantling_v3 or {}).get("catalogue_contract"):
+        raise HTTPException(409, "Для автомобіля вже закріплено версію каталогу Data Engine")
     existing = saved_state(vehicle)
     if existing and not replace_selection:
         if existing['payload'].get('source_snapshot_sha',existing['sha256']) != envelope['payload'].get('source_snapshot_sha',envelope['sha256']):
