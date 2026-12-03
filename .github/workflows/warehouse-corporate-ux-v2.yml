@@ -11,6 +11,9 @@ on:
       - "warehouse/backend/tests/stage13_browser_server.py"
       - "warehouse/backend/tests/catalogue_contract_source.py"
       - "warehouse/frontend/tests/catalogue-contract-browser.mjs"
+      - "warehouse/frontend/tests/constructive-refinement-browser.mjs"
+      - "warehouse/frontend/src/VehicleRefinement.tsx"
+      - "warehouse/backend/app/services/constructive_catalogue.py"
       - "warehouse/frontend/tests/stage13-vin-browser.mjs"
       - "warehouse/frontend/tests/stock-compact-browser.mjs"
       - "warehouse/frontend/tests/inventory-category-navigation-browser.mjs"
@@ -145,6 +148,28 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:5237/health
+          node tests/catalogue-contract-browser.mjs
+      - name: Start the constructive catalogue
+        working-directory: warehouse/backend
+        env:
+          WAREHOUSE_DATA_ENGINE_ENABLED: "true"
+          WAREHOUSE_CATALOGUE_GENERATOR: constructive
+        run: |
+          PYTHONPATH=. python -m uvicorn stage13_browser_server:app --app-dir tests --host 127.0.0.1 --port 8063 > /tmp/constructive-api.log 2>&1 &
+      - name: Test the constructive catalogue through Warehouse checkout
+        working-directory: warehouse/frontend
+        env:
+          WAREHOUSE_API_PROXY: http://127.0.0.1:8063
+          WAREHOUSE_BROWSER_URL: http://127.0.0.1:5238
+          WAREHOUSE_CONTRACT_SCREENSHOTS: /tmp/carpot-release/constructive-contract
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 5238 --strictPort > /tmp/constructive-vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5238/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:5238/health
+          node tests/constructive-refinement-browser.mjs
           node tests/catalogue-contract-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()

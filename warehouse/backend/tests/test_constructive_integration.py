@@ -8,6 +8,7 @@ import os
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +20,7 @@ from app.main import app
 from app.models import CatalogueContractHead, CatalogueContractSnapshot, DismantlingItem, Operation, Part, Vehicle
 from app.services import catalogue_contract, constructive_catalogue as constructive, data_engine, vin_lookup
 from app.services.constructive_engine import VERSION, master
+from app.services.dismantling import selection_digest
 from conftest import signup
 from test_catalogue_contract_release import catalogue, contract_url, identity_donor, receive_and_sell, response, revise, source  # noqa: F401
 from test_stage13_vin_resolution import MAKE, ORACLE, VIN, decoded
@@ -177,6 +179,101 @@ def test_prius_is_refined_to_a_hybrid_received_and_sold(logged, new):
     assert any("високовольт" in n.casefold() or "інвертор" in n.casefold() for n in hybrid - plain), sorted(hybrid - plain)
     assert not any("зчеплення" in n.casefold() for n in hybrid)
     receive_and_sell(logged, donor, lambda rows: next(i for i in rows if i["included"] and i["catalogue_contract"]["position"]))
+
+
+def undetermined_donor(client):
+    """A vehicle whose plan has an undetermined part with three OEM of different evidence levels."""
+    donor = identity_donor(client)
+    state = catalogue(client, donor)
+    with Session(engine()) as db:
+        row = db.get(Vehicle, donor["id"])
+        sources = catalogue_contract.stored(db, row.account_id, row.dismantling_v3["catalogue_contract"]["sources"]["scope"], state["sources_active"]).payload
+    codes = [("CAND123", "generation_candidate"), ("CONFLICT456", "cross_type_conflict"), ("CHECK789", "needs_review")]
+
+    def add(payload):
+        item = next(t for t in payload["types"] if t["name_uk"] == "Кришка сервісного отвору")
+        item["oem"] = [{"code": c, "status": st, "fitment": "generation", "source": "aleto", "raw": [c], "scope": "type_only"} for c, st in codes]
+
+    response(client.post(contract_url(donor), json={"payload": revise(sources, add), "expected_active": state["sources_active"]}))
+    latest = identity_donor(client)
+    item = next(i for i in plan(client, latest)["items"] if i["name"] == "Кришка сервісного отвору")
+    return latest, item, dict(codes)
+
+
+def evidence(origin):
+    return {o["code"]: o["status"] for o in origin["oem"]}
+
+
+def test_undetermined_part_stays_in_the_plan_with_every_oem_and_its_level(logged, new):
+    donor, item, codes = undetermined_donor(logged)
+    assert item["included"] and item["selectable"] and item["quantity"] is None
+    assert item["catalogue_contract"]["constructive"]["certainty"] == "undetermined" and evidence(item["catalogue_contract"]) == codes
+    node = next(n for n in response(logged.get(f'/api/v1/vehicles/{donor["id"]}/assemblies'))["items"] if n["id"] == item["id"])
+    assert node["certainty"] == "undetermined"
+    # Receipt and sale work after the physical check; the catalogue status is not promoted by them.
+    part_id, origin = receive_and_sell(logged, donor, lambda rows: next(i for i in rows if i["id"] == item["id"]))
+    with Session(engine()) as db:
+        part, row = db.get(Part, part_id), db.get(DismantlingItem, item["id"])
+        assert row.plan_v3["inspection"] == "present"
+        for kept in (part.catalogue_origin, row.plan_v3["catalogue_contract"]):
+            assert kept["constructive"]["certainty"] == "undetermined" and not kept["constructive"]["proven"] and evidence(kept) == codes
+        assert not part.oem_number, "a candidate code never becomes the number of the physical part"
+
+
+def test_every_receipt_route_needs_presence_and_a_stated_quantity(logged, new):
+    donor, item, _ = undetermined_donor(logged)
+    url, ids = f'/api/v1/vehicles/{donor["id"]}', [item["id"]]
+    key = lambda: str(uuid4())
+    etag = lambda: plan(logged, donor)["etag"]
+    decide = lambda **body: logged.post(url + "/dismantling-v3/decisions", json=dict(ids=ids, etag=etag(), request_key=key(), **body))
+    in_stock = lambda: logged.get("/api/v1/parts", params={"vehicle_id": donor["id"]}).json()["total"]
+    assert decide(action="receipt", confirm=True, quantity=1).status_code == 409, "presence is not confirmed"
+    assert logged.post(url + "/dismantling/actions", json=dict(ids=ids, action="receipt", quantity=1)).status_code in (409, 422)
+    response(decide(action="present"))
+    response(decide(action="dismantled", confirm=True))
+    assert decide(action="receipt", confirm=True).status_code == 422, "the default quantity is not a statement"
+    legacy = logged.post(url + "/dismantling/actions", json=dict(ids=ids, action="receipt"))
+    assert legacy.status_code == 422 and "кількість" in legacy.text, legacy.text
+    token = lambda action: selection_digest(action, ids)
+    batch = logged.post(url + "/dismantling/batch", json=dict(action="receipt", expected_count=1, selection_token=token("receipt")))
+    assert batch.status_code == 422 and "кількість" in batch.text, batch.text
+    with Session(engine()) as db:                             # leave only this row in the plan so that the whole-plan route reaches it
+        for r in db.scalars(select(DismantlingItem).where(DismantlingItem.vehicle_id == donor["id"], DismantlingItem.id != item["id"])):
+            r.included = False
+        db.commit()
+    add = dict(expected_count=1, selection_token=token("add"))
+    refused = logged.post(url + "/dismantling/add-stock", json={**add, "quantity": 1})
+    assert refused.status_code == 422 and "кількість" in refused.text, refused.text
+    preview = response(logged.get(url + "/assemblies/receipt-preview"))
+    assert not preview["eligible"] and any(r["id"] == item["id"] and r["reason"] == "Укажіть фактичну кількість" for r in preview["skipped"])
+    assert in_stock() == 0
+    response(decide(action="receipt", confirm=True, quantity=3))
+    assert in_stock() == 1
+    with Session(engine()) as db:
+        part = db.scalar(select(Part).where(Part.vehicle_id == donor["id"]))
+        assert part.quantity == 3 and part.catalogue_origin["constructive"]["certainty"] == "undetermined"
+
+
+def assembly(client, donor, item, name, status=200, **extra):
+    url = f'/api/v1/vehicles/{donor["id"]}/assemblies'
+    token = response(client.get(f'{url}/{item["id"]}/preview'))["token"]
+    return response(client.post(url, json=dict(request_key=str(uuid4()), action=name, item_id=item["id"], token=token, confirm_physical=True, **extra)), status)
+
+
+def test_part_checked_before_refinement_is_received_after_the_flag_is_off(logged, new, monkeypatch):
+    donor = manual(logged, **DIESEL)
+    free = [i for i in plan(logged, donor)["items"] if i["catalogue_contract"]["position"]][:3]
+    assembly(logged, donor, free[0], "inspect", presence="present", quantity=1)
+    refine(logged, donor, {"flags.abs": True})
+    assembly(logged, donor, free[1], "inspect", presence="present", quantity=1)
+    origin = {i["id"]: i["catalogue_contract"] for i in plan(logged, donor)["items"]}
+    assert origin[free[0]["id"]]["content_sha"] != origin[free[1]["id"]]["content_sha"]
+    old_generator(monkeypatch)
+    for item in free[:2]:
+        part_id = assembly(logged, donor, item, "receipt")["part_id"]
+        with Session(engine()) as db:
+            assert db.get(Part, part_id).catalogue_origin["content_sha"] == origin[item["id"]]["content_sha"]
+    receive_and_sell(logged, donor, lambda rows: next(i for i in rows if i["id"] == free[2]["id"]))
 
 
 def test_diesel_with_manual_gearbox_without_oem_receipt_and_sale(logged, new):

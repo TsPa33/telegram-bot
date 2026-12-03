@@ -7,4 +7,4 @@
 .vehicle-refinement label{display:grid;gap:4px;margin:6px 0;max-width:520px}
 .vehicle-refinement li button{margin-left:8px}
 .certainty-badge{display:block}
-.certainty-badge.is-undetermined{color:#8a5a00}
+.certainty-badge.is-undetermined{color:var(--color-warning,#8a5a00);font-weight:600}
