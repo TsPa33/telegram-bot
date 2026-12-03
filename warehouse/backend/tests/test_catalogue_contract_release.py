@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db import engine
 from app.main import app
-from app.models import CatalogueContractSnapshot, DismantlingItem, OrderLine, Part
+from app.models import CatalogueContractSnapshot, Category, DismantlingItem, OrderLine, Part
 from app.services import catalogue_contract, unified_catalogue, vin_lookup
 from app.services.catalogue_format import digest
 from app.services.dismantling_access import public_payload
@@ -131,7 +131,7 @@ def test_atomic_publication_rollback_and_tenant(logged, source):
         assert catalogue(other, identity_donor(other))["pinned"] == original
 
 
-def receive_and_sell(logged, donor, choose, *, quantity=2):
+def receive_and_sell(logged, donor, choose, *, quantity=2, stale_category=False):
     url = f'/api/v1/vehicles/{donor["id"]}'
     plan = response(logged.get(url + "/dismantling-v3"))
     item = choose(plan["items"])
@@ -151,6 +151,12 @@ def receive_and_sell(logged, donor, choose, *, quantity=2):
     response(assemblies("inspect", presence="present", quantity=None))
     assert assemblies("receipt").status_code == 422
     response(assemblies("inspect", presence="present", quantity=quantity))
+    if stale_category:
+        with Session(engine()) as db:
+            saved_item = db.get(DismantlingItem, item["id"])
+            saved_item.category_name = saved_item.subcategory_name = "Потребує уточнення"
+            saved_item.category_key = saved_item.subcategory_key = "legacy-review"
+            db.commit()
     part = response(assemblies("receipt"))
     part_id = part["part_id"]
     part_url = "/api/v1/parts/" + part_id
@@ -168,6 +174,8 @@ def receive_and_sell(logged, donor, choose, *, quantity=2):
         exact_origin = db.get(DismantlingItem, item["id"]).plan_v3["catalogue_contract"]
         assert public_payload(exact_origin) == origin
         assert stored.catalogue_origin == exact_origin
+        assert db.get(Category, stored.category_id).name == exact_origin["category"]
+        assert db.get(Category, stored.subcategory_id).name == exact_origin["subcategory"]
         assert db.scalar(select(OrderLine).where(OrderLine.order_id == order["id"])).donor_snapshot["catalogue_origin"] == exact_origin
     return part_id, exact_origin
 
@@ -189,7 +197,7 @@ def test_unknown_quantity_oem_states_receipt_edit_sale_and_rollback(logged, sour
     response(logged.post(contract_url(donor), json={"payload": latest, "expected_active": initial_hash}))
     next_donor = identity_donor(logged)
     part_id, origin = receive_and_sell(logged, next_donor, lambda items: next(i for i in items
-                                      if i["catalogue_contract"]["source_ids"] is None))
+                                      if i["catalogue_contract"]["source_ids"] is None), stale_category=True)
     assert {item["status"] for item in origin["oem"]} == {"generation_candidate", "cross_type_conflict", "needs_review"}
     response(logged.post(contract_url(donor) + "/activate", json={
         "target": initial_hash, "expected_active": latest["content_sha256"],

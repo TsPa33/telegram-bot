@@ -13,6 +13,7 @@ on:
       - "warehouse/frontend/tests/catalogue-contract-browser.mjs"
       - "warehouse/frontend/tests/stage13-vin-browser.mjs"
       - "warehouse/frontend/tests/stock-compact-browser.mjs"
+      - "warehouse/frontend/tests/inventory-category-navigation-browser.mjs"
       - "warehouse/frontend/tests/mobile-search-checkout-browser.mjs"
       - "warehouse/frontend/tests/mobile-search-v23-browser.mjs"
       - "warehouse/frontend/src/useMobileSearch.ts"
@@ -125,6 +126,7 @@ jobs:
           curl -fsS http://127.0.0.1:5236/health
           node tests/stage13-vin-browser.mjs
           node tests/stock-compact-browser.mjs
+          node tests/inventory-category-navigation-browser.mjs
       - name: Start versioned catalogue fixtures
         working-directory: warehouse/backend
         env:

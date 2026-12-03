@@ -183,7 +183,8 @@ def vehicle_view(db,row,account_id):
 
 
 def listing(
-    db, model, account_id, *, q="", archived=False, offset=0, limit=100, filters=(), currency_aware=False, category_filters=(), category_facets=False
+    db, model, account_id, *, q="", archived=False, offset=0, limit=100, filters=(),
+    currency_aware=False, category_filters=(), category_path=None,
 ):
     stmt = select(model).where(
         model.account_id == account_id, model.archived == archived, *filters
@@ -216,17 +217,23 @@ def listing(
             expressions.append(original)
         stmt=stmt.where(or_(*expressions))
     facets = None
-    if category_facets and model is Part:
+    if category_path is not None:
         # Same account, search, stock and donor filters as the inventory query;
         # category navigation never counts just the visible page.
-        facet_stmt=stmt.with_only_columns(Part.category_id,Part.subcategory_id,func.count(Part.id)).group_by(Part.category_id,Part.subcategory_id)
-        facets=[dict(category_id=cat,subcategory_id=sub,count=count) for cat,sub,count in db.execute(facet_stmt)]
+        root, subcategory = category_path
+        facet_stmt = stmt.with_only_columns(root, subcategory, func.count(Part.id)).group_by(root, subcategory)
+        facets = [dict(category_id=cat, subcategory_id=sub, count=count) for cat, sub, count in db.execute(facet_stmt)]
     if category_filters:
         stmt=stmt.where(*category_filters)
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = list(db.scalars(
-        stmt.order_by(model.created_at.desc(), model.id).offset(offset).limit(limit)
-    ))
+    page_stmt = stmt.order_by(model.created_at.desc(), model.id).offset(offset).limit(limit)
+    paths = {}
+    if category_path is not None:
+        page = db.execute(page_stmt.add_columns(*category_path)).all()
+        rows = [row for row, _, _ in page]
+        paths = {row.id: dict(category_id=root, subcategory_id=sub) for row, root, sub in page}
+    else:
+        rows = list(db.scalars(page_stmt))
     combined_counts=vehicle_part_counts(db,account_id,[r.id for r in rows]) if model is Vehicle else {}
     vehicle_counts={k:v[0] for k,v in combined_counts.items()}
     registered_counts={k:v[1] for k,v in combined_counts.items()}
@@ -241,6 +248,8 @@ def listing(
             if row.id in reference_images: item['reference_image']=reference_images[row.id]
         if isinstance(row, Part):
             item["available_quantity"] = row.available_quantity
+            if row.id in paths:
+                item["inventory_category"] = paths[row.id]
             if row.currency != "UAH" and not currency_aware:
                 item["selling_price"] = None
                 item["price_requires_currency_client"] = True
@@ -998,22 +1007,30 @@ def parts(
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=200),
 ):
+    from app.services.inventory_categories import inventory_category_path
+
     filters = []
     category_filters = []
-    # Compatible with legacy single category_id; grouped catalogue tiles send
-    # a comma-separated collection of legacy IDs. No changes to stock FKs.
+    category_path = inventory_category_path() if category_facets or category_id == '__unclassified__' else None
+    # Faceted navigation uses the effective path. Existing clients can still
+    # filter by stored category IDs, including groups from the original catalogue.
     if category_id == '__review__':
         from app.services.plan_parts_classification import CATEGORY_ALIASES, normalize
         aliases={normalize(n) for title,names in CATEGORY_ALIASES.items() for n in (title,*names)}
         roots=[c.id for c in db.scalars(select(Category).where(Category.account_id==who.workspace_account_id,Category.archived.is_(False),Category.kind=='category',Category.parent_id.is_(None))) if normalize(c.name) in aliases]
         category_filters.append(or_(Part.category_id.is_(None),Part.category_id.not_in(roots)))
+    elif category_id == '__unclassified__':
+        category_filters.append(category_path[0].is_(None))
     elif category_id is not None:
         category_ids = list(dict.fromkeys(v.strip() for v in category_id.split(",") if v.strip()))
         if not category_ids or len(category_ids) > 50 or any(len(v) > 80 for v in category_ids):
             raise HTTPException(422, "Invalid category_id selection")
-        category_filters.append(Part.category_id.in_(category_ids))
+        category_filters.append(
+            category_path[0].in_(category_ids) if category_path is not None else Part.category_id.in_(category_ids)
+        )
     if subcategory_id is not None:
-        category_filters.append(Part.subcategory_id.is_(None) if subcategory_id=="__none__" else Part.subcategory_id==subcategory_id)
+        subcategory = category_path[1] if category_path is not None else Part.subcategory_id
+        category_filters.append(subcategory.is_(None) if subcategory_id == '__none__' else subcategory == subcategory_id)
     for col, value in [
         (Part.vehicle_id, vehicle_id),
         (Part.availability, availability),
@@ -1039,7 +1056,7 @@ def parts(
         limit=limit,
         filters=filters,
         category_filters=category_filters,
-        category_facets=category_facets,
+        category_path=category_path if category_facets else None,
         currency_aware=request.headers.get("X-Warehouse-Client")=="5",
     )
 
