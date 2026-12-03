@@ -27,8 +27,8 @@ test('unapproved Ukrainian terms are never silently displayed as approved catego
  assert.match(labels,/establishedCategoryLabels/);
  assert.match(labels,/dup\?displayed/);
  assert.match(quick,/groupQuickCategoryRoots\(categories\)/);
- assert.match(quick,/g\.members\.map\(c=>c\.id\)/);
- assert.match(quick,/onSelect\(ids\.join\(','\)\)/);
+ assert.match(quick,/group\.members\.map\(category => category\.id\)/);
+ assert.match(quick,/onSelect=\{\(_, child\) => onSelect\(child\)\}/);
  assert.doesNotMatch(quick,/setOpenGroup|categoryOptionLabel\(c,allRoots\)/);
  assert.match(filters,/categoryOptionLabel\(c,categories\)/);
  assert.match(catalog,/categoryOptionLabel\(c,rows\|\|\[\]\)/);

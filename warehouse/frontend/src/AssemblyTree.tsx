@@ -1,3 +1,4 @@
+import PartCategoryRail from './PartCategoryRail';
 import {Modal} from './components';
 import OemField from './OemField';
 import {CertaintyBadge} from './VehicleRefinement';
@@ -94,8 +95,20 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  items.forEach(n=>{if(n.parent_id)children.set(n.parent_id,[...(children.get(n.parent_id)||[]),n]);else if(n.plan_parent_id&&byId.has(n.plan_parent_id))planChildren.set(n.plan_parent_id,[...(planChildren.get(n.plan_parent_id)||[]),n])});
  children.forEach(rows=>rows.sort((a,b)=>String(a.name).localeCompare(String(b.name),'uk',{numeric:true})));
  planChildren.forEach(rows=>rows.sort((a,b)=>String(a.name).localeCompare(String(b.name),'uk',{numeric:true})));
- const categories=[...new Set(items.map(n=>String(n.category||'Інші деталі')))];
  function icon(name:string){const Icon=/двер/i.test(name)?DoorOpen:/двиг|трансм/i.test(name)?Cog:/електр/i.test(name)?Zap:/салон|інтер/i.test(name)?Armchair:/клімат/i.test(name)?Wind:/безпек/i.test(name)?ShieldCheck:/освіт/i.test(name)?Lightbulb:/гальм/i.test(name)?Disc:/кермов|підвіск/i.test(name)?Settings:Box;return <Icon size={20} strokeWidth={1.6}/>;}
+ const categoryCounts = new Map<string, { count: number; children: Map<string, number> }>();
+ for (const item of items) {
+  const root = String(item.category || 'Інші деталі');
+  const child = String(item.subcategory || 'Без підкатегорії');
+  const group = categoryCounts.get(root) ?? { count: 0, children: new Map<string, number>() };
+  group.count += 1;
+  group.children.set(child, (group.children.get(child) ?? 0) + 1);
+  categoryCounts.set(root, group);
+ }
+ const categoryGroups = Array.from(categoryCounts, ([id, group]) => ({
+  id, label: id === 'Потребує уточнення' ? 'Без категорії' : id, icon: icon(id), count: group.count,
+  children: Array.from(group.children, ([name, count]) => ({ id: name, label: name, count })),
+ }));
  const checked=items.filter(n=>['present','damaged'].includes(n.presence)).length,attention=items.filter(n=>['unchecked','damaged','absent'].includes(n.presence)||n.completeness==='incomplete'||n.category==='Потребує уточнення').length,stocked=items.filter(n=>n.part_id&&!n.parent_id&&!n.consumed_operation_id&&!n.archived&&n.quantity>0).length;
  // Never hide a recognized assembly's split workflow due to a permission or stock guard.
  // A visible, precise reason is preferable to silently removing the action.
@@ -226,8 +239,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  }
  return <section className="assembly-tree" aria-label="Фізичний склад вузлів" style={{paddingBottom:toolbarHeight?toolbarHeight+16:undefined}}>
   {checkout&&<OrderComposer accountId={String(who?.workspace_account_id||who?.id||'')} initialPart={checkout} onClose={()=>setCheckout(null)} onCreated={()=>{setCheckout(null);void load();void select(selected!);window.dispatchEvent(new Event('warehouse:inventory-changed'));}}/>}
-  <div className="assembly-plan-ready"><h2>Розбір автомобіля</h2><span>{items.length?'План сформовано':'Сформуйте список деталей'}</span></div>
-  <header className="assembly-overview"><div className="assembly-metrics" role="region" aria-label="Показники розбору">{[['У плані',items.length],['Підтверджено',checked],['На складі',stocked],['Потребує уточнення',attention]].map(([label,value])=><div key={label}><span>{label==='На складі'?<Box size={22}/>:label==='Потребує уточнення'?<TriangleAlert size={22}/>:<Check size={22}/>}</span><div><small>{label}</small><strong>{value}</strong></div></div>)}</div><div className="assembly-top-actions"><details><summary><Settings2 size={16}/>Швидкі дії</summary><button disabled={busy} onClick={()=>void load().catch(e=>setError(e.message))}>Оновити список</button><button onClick={()=>{setQ('');setCategory('');setStatus('unchecked')}}>Знайти непідтверджені</button><button onClick={()=>{setQ('');setCategory('');setStatus('damaged')}}>Переглянути пошкодження</button></details></div></header>
+  <header className="assembly-overview"><h2>Розбір автомобіля</h2><div className="assembly-metrics" role="region" aria-label="Показники розбору">{[['У плані',items.length],['Підтверджено',checked],['На складі',stocked],['Потребує уточнення',attention]].map(([label,value])=><div key={label}><span>{label==='На складі'?<Box size={22}/>:label==='Потребує уточнення'?<TriangleAlert size={22}/>:<Check size={22}/>}</span><div><small>{label}</small><strong>{value}</strong></div></div>)}</div><div className="assembly-top-actions"><details><summary><Settings2 size={16}/>Швидкі дії</summary><button disabled={busy} onClick={()=>void load().catch(e=>setError(e.message))}>Оновити список</button><button onClick={()=>{setQ('');setCategory('');setStatus('unchecked')}}>Знайти непідтверджені</button><button onClick={()=>{setQ('');setCategory('');setStatus('damaged')}}>Переглянути пошкодження</button></details></div></header>
   {error&&<p role="alert">{error}</p>}
   {commandBusy&&<OperationProgress label="Виконуємо операцію зі складом…"/>}
   {!receiptOpen&&<BulkStatus bulk={bulk}/>}
@@ -235,8 +247,11 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
   {editable&&bulkPlan&&chosen.length===0&&<div className="assembly-selection"><label className="dv2-select-all"><SelectionCheck ids={selectable} selected={new Set(checkedIds)} disabled={busy||receiptOpen} label="Вибрати всі за поточними фільтрами" onToggle={value=>setCheckedIds(ids=>value?[...new Set([...ids,...selectable])]:ids.filter(id=>!selectable.includes(id)))}/>Усі за фільтром ({selectable.length})</label></div>}
   {editable&&chosen.length>0&&!receiptOpen&&<BulkActionBar items={chosen} selection={<label className="dv2-select-all"><SelectionCheck ids={selectable} selected={new Set(checkedIds)} disabled={busy||receiptOpen} label="Вибрати всі за поточними фільтрами" onToggle={value=>setCheckedIds(ids=>value?[...new Set([...ids,...selectable])]:ids.filter(id=>!selectable.includes(id)))}/>Усі за фільтром ({selectable.length})</label>} disabled={busy} onAction={(action,reason)=>void bulk.start(action,checkedIds,bulkPlan!.etag,reason)} onReceipt={()=>{bulk.resetFeedback();setReceiptOpen(true);}} onClear={()=>setCheckedIds([])} onHeight={setToolbarHeight}/>}
   <div className="assembly-workspace has-inspector">
-   <nav className="assembly-categories" aria-label="Категорії запчастин"><h3>Категорії запчастин</h3><button aria-pressed={!category} onClick={()=>{setCategory('');setSubcategory('');setLimit(50)}}><Layers size={20}/><span>Усі категорії</span><b>{items.length}</b></button>{categories.map(c=><details key={c} open={category===c}><summary><button aria-pressed={category===c&&!subcategory} onClick={()=>{setCategory(c);setSubcategory('');setLimit(50)}}>{icon(c)}<span>{c==='Потребує уточнення'?'Без категорії':c}</span><b>{items.filter(n=>(n.category||'Інші деталі')===c).length}</b></button></summary>{[...new Set(items.filter(n=>(n.category||'Інші деталі')===c).map(n=>String(n.subcategory||'Без підкатегорії')))].map(sub=><button className="dv2-subcategory" key={sub} aria-pressed={category===c&&subcategory===sub} onClick={()=>{setCategory(c);setSubcategory(sub);setLimit(50)}}><span>{sub}</span><b>{items.filter(n=>(n.category||'Інші деталі')===c&&(n.subcategory||'Без підкатегорії')===sub).length}</b></button>)}</details>)}</nav>
-   <div className="assembly-center"><div className="assembly-toolbar"><label><Search size={18}/><input aria-label="Пошук у дереві" placeholder="Пошук запчастини…" value={q} onChange={e=>{setQ(e.target.value);setLimit(50)}}/></label><select aria-label="Статус деталей" value={status} onChange={e=>{setStatus(e.target.value);setLimit(50)}}>{[['all','Усі статуси'],['unchecked','Перевірити наявність'],['present','Є в автомобілі'],['confirmed','Наявність підтверджено'],['damaged','Пошкоджена'],['absent','Відсутня'],['stock','На складі'],['sold','Продано']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select><div className="assembly-view"><button aria-pressed={mode==='tree'} onClick={()=>setMode('tree')}><Network size={16}/>Дерево</button><button aria-pressed={mode==='list'} onClick={()=>setMode('list')}><List size={16}/>Список</button></div></div>
+   <PartCategoryRail groups={categoryGroups} category={category} subcategory={subcategory}
+    className="assembly-category-panel" allLabel="Усі категорії" alwaysOpenAt={651}
+    allCount={items.length} resultCount={matches.length}
+    onSelect={(root, child)=>{setCategory(root);setSubcategory(child);setLimit(50);}}/>
+   <div className="assembly-center"><div className="assembly-toolbar parts-sticky-search"><label><Search size={18}/><input aria-label="Пошук у дереві" placeholder="Пошук запчастини…" value={q} onChange={e=>{setQ(e.target.value);setLimit(50)}}/></label><select aria-label="Статус деталей" value={status} onChange={e=>{setStatus(e.target.value);setLimit(50)}}>{[['all','Усі статуси'],['unchecked','Перевірити наявність'],['present','Є в автомобілі'],['confirmed','Наявність підтверджено'],['damaged','Пошкоджена'],['absent','Відсутня'],['stock','На складі'],['sold','Продано']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select><div className="assembly-view"><button aria-pressed={mode==='tree'} onClick={()=>setMode('tree')}><Network size={16}/>Дерево</button><button aria-pressed={mode==='list'} onClick={()=>setMode('list')}><List size={16}/>Список</button></div></div>
     <div className="assembly-filter-tabs" role="group" aria-label="Швидкі фільтри">{[['all','Усі'],['unchecked','Потрібно підтвердити'],['confirmed','Підтверджено'],['stock','На складі']].map(([value,label])=><button key={value} aria-pressed={status===value} onClick={()=>{setStatus(value);setLimit(50)}}>{label}</button>)}</div>
     <div className="assembly-column-head" aria-hidden="true"><span>Запчастина</span><span>Категорія</span><span>Кількість</span><span>Статус</span><span>Дія</span></div>
     {!matches.length&&<p className="assembly-empty">Деталей за цими умовами немає.</p>}<ul className="assembly-roots">

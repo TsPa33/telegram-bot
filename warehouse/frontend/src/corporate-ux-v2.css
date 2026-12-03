@@ -1,14 +1,6 @@
 /* Approved corporate UX, isolated from dismantling plan styling. */
 .ui3-inventory .part-preview-layout.stock-v2-layout{display:grid;grid-template-columns:minmax(170px,210px) minmax(0,1fr) minmax(260px,315px);align-items:start;gap:12px}
 .stock-v2-layout>.stock-category-rail{grid-column:1;grid-row:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding:12px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-panel)}
-.stock-category-rail h3{font-size:13px;margin:0 0 10px;color:var(--color-text)}
-.stock-category-rail button{display:flex;align-items:center;gap:7px;text-align:left;width:100%;min-width:0;min-height:38px;padding:7px 9px;border:1px solid transparent;background:transparent;color:var(--color-text);border-radius:7px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
-.stock-category-rail button:hover{background:var(--color-subtle)}
-.stock-category-rail button[aria-pressed=true]{color:var(--color-accent);background:var(--color-accent-surface);font-weight:700;border-color:var(--color-border)}
-.stock-category-rail button>svg{flex:none;color:var(--color-accent)}.stock-category-rail button>span{flex:1;min-width:0}
-.stock-category-count{flex:none;font-variant-numeric:tabular-nums;color:var(--color-secondary);font-size:11px}
-.stock-category-root{display:flex;align-items:stretch;gap:2px}.stock-category-root>button:first-child{flex:1}.stock-category-root .stock-category-expand{width:25px;padding:3px;justify-content:center;flex:none}.stock-category-children{padding-left:16px;border-left:1px solid var(--color-border);margin:2px 0 5px 12px}
-.stock-category-children button{font-size:11px;min-height:32px;padding:5px 6px}
 .stock-v2-layout>.stock-v2-main{grid-column:2;grid-row:1;min-width:0;overflow:visible}
 .stock-v2-layout>.stock-v2-empty,.stock-v2-layout>.part-preview-slot{grid-column:3;grid-row:1;min-width:0}
 .stock-v2-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:32px 15px;text-align:center;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-panel);color:var(--color-secondary);font-size:12px}.stock-v2-empty strong{color:var(--color-text)}.stock-v2-empty p{margin:0}
