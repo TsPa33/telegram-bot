@@ -185,6 +185,8 @@ try {
 
   await gen.getByRole('button', { name: 'Змінити ціну · ' + part.name }).click();
   const price = page.getByRole('dialog', { name: 'Ціна запчастини' });
+  // The editor replaces its input when the current price arrives, so type only after that.
+  await expect(price.getByText('Поточна ціна:')).toBeVisible();
   await price.getByLabel('Моя ціна', { exact: true }).fill('5900.50');
   await price.getByRole('button', { name: 'Зберегти мою ціну', exact: true }).click();
   await expect(price).not.toBeVisible();
