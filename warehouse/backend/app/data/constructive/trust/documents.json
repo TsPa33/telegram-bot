@@ -1,0 +1,350 @@
+{
+ "version": "carpot.constructive.documents.v1",
+ "note": "Перевірені факти моделі, покоління й модифікації. Факт діє лише для авто, що збігається з subject. Даних клієнтів і VIN тут немає.",
+ "documents": [
+  {
+   "id": "oracle:passenger:107555",
+   "version": 1,
+   "level": "vehicle_record",
+   "scope": "modification",
+   "subject": {
+    "ktype": 107555
+   },
+   "title": "Oracle, атрибути модифікації 107555",
+   "input_sha256": "6c68921cee6b65a9a10db1868b24238dbeb98dfcdf6a0d1dab9ff9595e2f1ffd",
+   "checked_at": "2026-12-03",
+   "belongs_to": {
+    "generation": "volvo-xc90-ii",
+    "engine": "B4204T27"
+   },
+   "axles": 2,
+   "attributes": {
+    "kind": "kind",
+    "fuel": "FuelType",
+    "counts.cylinders": "NumberOfCylinders",
+    "year_from": "ConstructionInterval",
+    "valves_per_cylinder": "NumberOfValves",
+    "type_approval": "KBANumber",
+    "drive": "DriveType",
+    "fuel_system": "FuelMixture",
+    "powertrain": "EngineType"
+   },
+   "unresolved": [],
+   "facts": {
+    "kind": "passenger",
+    "fuel": "petrol",
+    "counts.cylinders": 4,
+    "year_from": 2014,
+    "valves_per_cylinder": 4,
+    "type_approval": "unece",
+    "drive": "awd",
+    "fuel_system": "direct_injection",
+    "powertrain": "ICE"
+   }
+  },
+  {
+   "id": "oracle:passenger:12470",
+   "version": 1,
+   "level": "vehicle_record",
+   "scope": "modification",
+   "subject": {
+    "ktype": 12470
+   },
+   "title": "Oracle, атрибути модифікації 12470",
+   "input_sha256": "59d521ffa49f22674841b9cee9ce07c61f81ebd25137bdd46350c16153047546",
+   "checked_at": "2026-12-03",
+   "belongs_to": {},
+   "axles": 2,
+   "attributes": {
+    "kind": "kind",
+    "body": "BodyType",
+    "fuel": "FuelType",
+    "counts.cylinders": "NumberOfCylinders",
+    "year_from": "ConstructionInterval",
+    "valves_per_cylinder": "NumberOfValves",
+    "type_approval": "KBANumber",
+    "drive": "DriveType",
+    "fuel_system": "FuelMixture",
+    "powertrain": "EngineType"
+   },
+   "unresolved": [],
+   "facts": {
+    "kind": "passenger",
+    "body": "sedan",
+    "fuel": "petrol",
+    "counts.cylinders": 4,
+    "year_from": 2011,
+    "valves_per_cylinder": 4,
+    "type_approval": "unece",
+    "drive": "rwd",
+    "fuel_system": "direct_injection",
+    "powertrain": "ICE"
+   }
+  },
+  {
+   "id": "oracle:commercial:8387",
+   "version": 1,
+   "level": "vehicle_record",
+   "scope": "modification",
+   "subject": {
+    "oracle_commercial_id": 8387
+   },
+   "title": "Oracle, атрибути модифікації 8387",
+   "input_sha256": "9907516d5d9a434914cc424d1469e54053a74800cea59d181c398801c84a9e93",
+   "checked_at": "2026-12-03",
+   "belongs_to": {},
+   "axles": 2,
+   "attributes": {
+    "kind": "PlatformType",
+    "body": "PlatformType",
+    "rear_closure": "PlatformType",
+    "fuel": "FuelType",
+    "axles.2.air_suspension": "Suspension",
+    "year_from": "ConstructionInterval",
+    "powertrain": "EngineType",
+    "drive": "AxleConfiguration"
+   },
+   "unresolved": [
+    {
+     "attribute": "axle:1:suspension_alternatives",
+     "reason": "several_values"
+    }
+   ],
+   "facts": {
+    "kind": "heavy_truck",
+    "body": "tractor",
+    "rear_closure": "none",
+    "fuel": "diesel",
+    "axles.2.air_suspension": true,
+    "year_from": 2005,
+    "powertrain": "ICE",
+    "drive": "rwd"
+   }
+  },
+  {
+   "version": 1,
+   "checked_at": "2026-12-03",
+   "facts": {
+    "axles.1.disc_brakes": true,
+    "axles.2.disc_brakes": true,
+    "axles.2.independent_suspension": true,
+    "body": "suv",
+    "side_doors": [
+     "FL",
+     "FR",
+     "RL",
+     "RR"
+    ],
+    "rear_closure": "liftgate",
+    "positions.bumper": [
+     "front",
+     "rear"
+    ],
+    "positions.mirror": [
+     "L",
+     "R"
+    ],
+    "positions.fender": [
+     "front:L",
+     "front:R"
+    ],
+    "positions.headlamp": [
+     "L",
+     "R"
+    ],
+    "positions.taillamp": [
+     "L",
+     "R"
+    ],
+    "door_features.door_glass": [
+     "FL",
+     "FR",
+     "RL",
+     "RR"
+    ],
+    "door_features.window_motor": [
+     "FL",
+     "FR",
+     "RL",
+     "RR"
+    ],
+    "flags.hood": true,
+    "flags.grille": true,
+    "flags.rear_glass": true,
+    "flags.fixed_roof": true,
+    "flags.low_voltage_battery": true,
+    "flags.liquid_cooling": true,
+    "flags.power_windows": true,
+    "flags.ac": true,
+    "flags.cabin_filter": true
+   },
+   "id": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "level": "reference_profile",
+   "scope": "generation",
+   "subject": {
+    "generation": "volvo-xc90-ii"
+   },
+   "title": "Прийнятий у репозиторії профіль побудови Volvo XC90 II",
+   "axles": 2
+  },
+  {
+   "version": 1,
+   "checked_at": "2026-12-03",
+   "facts": {
+    "axles.1.abs": true,
+    "axles.1.independent_suspension": true,
+    "axles.1.shock": true,
+    "axles.1.stabilizer": true,
+    "axles.1.strut": false,
+    "axles.2.abs": true,
+    "axles.2.shock": true,
+    "axles.2.stabilizer": true,
+    "counts.turbochargers": 1,
+    "cylinder_layout": "inline",
+    "gearbox": "automatic",
+    "steering_gear": "rack",
+    "flags.abs": true,
+    "flags.turbo": true
+   },
+   "id": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "level": "manufacturer_document",
+   "scope": "modification",
+   "subject": {
+    "generation": "volvo-xc90-ii",
+    "engine": "B4204T27"
+   },
+   "title": "Volvo Cars, технічний лист XC90, лютий 2015, ЄС, рядок T6 AWD; попередня редакція, копія на сторонньому сайті",
+   "url": "https://www.slideshare.net/slideshow/tech-spec-xc90-2015-eu/45892557",
+   "axles": 2
+  },
+  {
+   "version": 1,
+   "checked_at": "2026-12-03",
+   "facts": {
+    "kind": "passenger",
+    "powertrain": "HEV",
+    "fuel": "petrol",
+    "timing_drive": "chain",
+    "gearbox": "ecvt",
+    "drive": "fwd",
+    "steering_side": "left",
+    "brake_booster": "electrohydraulic",
+    "parking_brake": "foot_pedal",
+    "battery_cooling": "air",
+    "ac_compressor_drive": "electric",
+    "axles.1.disc_brakes": true,
+    "axles.1.drum_brakes": false,
+    "axles.2.disc_brakes": false,
+    "axles.2.drum_brakes": true,
+    "counts.cylinders": 4,
+    "counts.traction_inverters": 1,
+    "counts.hv_batteries": 1,
+    "flags.airbag": true,
+    "flags.ac": true,
+    "flags.starter": false,
+    "flags.alternator": false,
+    "flags.shift_by_wire": true,
+    "flags.brake_by_wire": true,
+    "flags.hv_traction_cooling": true
+   },
+   "id": "epc:toyota:NHW20L-AHEEBW",
+   "level": "vehicle_record",
+   "scope": "modification",
+   "subject": {
+    "frame": "NHW20L-AHEEBW"
+   },
+   "title": "Каталог Toyota EPC, NHW20L-AHEEBW: наявні вузли цієї комплектації",
+   "axles": 2
+  },
+  {
+   "version": 1,
+   "checked_at": "2026-12-03",
+   "facts": {
+    "kind": "passenger",
+    "powertrain": "BEV",
+    "fuel": "none"
+   },
+   "id": "oracle:model:9010",
+   "level": "vehicle_record",
+   "scope": "model",
+   "subject": {
+    "oracle_model": 9010
+   },
+   "title": "Oracle, модель 9010: єдина модифікація"
+  },
+  {
+   "version": 1,
+   "checked_at": "2026-12-03",
+   "facts": {
+    "hvac_control": "automatic",
+    "headlamp_source": "led",
+    "gearbox": "single_speed",
+    "steering_assist": "electric",
+    "axles.1.disc_brakes": true,
+    "axles.1.drum_brakes": false,
+    "axles.1.abs": true,
+    "axles.1.coil_spring": true,
+    "axles.1.stabilizer": true,
+    "axles.1.strut": true,
+    "axles.2.abs": true,
+    "axles.2.coil_spring": true,
+    "axles.2.disc_brakes": true,
+    "axles.2.drum_brakes": false,
+    "axles.2.independent_suspension": false,
+    "axles.2.rigid_beam": true,
+    "counts.traction_motors": 1,
+    "counts.hv_batteries": 1,
+    "flags.abs": true,
+    "flags.power_windows": true,
+    "flags.power_locks": true,
+    "flags.ac": true,
+    "flags.start_button": true,
+    "flags.key_ignition": false,
+    "flags.cruise": true,
+    "flags.steering_wheel_buttons": true,
+    "flags.rear_defrost": true,
+    "flags.microphone": true,
+    "flags.seat_heating": true,
+    "flags.tpms": true
+   },
+   "id": "document:nissan-leaf-press-kit-2012-us",
+   "level": "generation_record",
+   "scope": "generation",
+   "subject": {
+    "oracle_model": 9010
+   },
+   "title": "Nissan, прес-матеріали Leaf 2012 для США: інший ринок того самого покоління",
+   "url": "https://usa.nissannews.com/en-US/releases/us-2012-nissan-leaf-press-kit",
+   "axles": 2
+  },
+  {
+   "version": 1,
+   "checked_at": "2026-12-03",
+   "facts": {
+    "kind": "passenger",
+    "drive": "fwd"
+   },
+   "id": "oracle:model:11232",
+   "level": "vehicle_record",
+   "scope": "model",
+   "subject": {
+    "oracle_model": 11232
+   },
+   "title": "Oracle, модель 11232: факт, спільний для всіх 8 модифікацій"
+  },
+  {
+   "version": 1,
+   "checked_at": "2026-12-03",
+   "facts": {
+    "kind": "passenger"
+   },
+   "id": "oracle:model:11195",
+   "level": "vehicle_record",
+   "scope": "model",
+   "subject": {
+    "oracle_model": 11195
+   },
+   "title": "Oracle, модель 11195: факт, спільний для всіх 24 модифікацій"
+  }
+ ]
+}

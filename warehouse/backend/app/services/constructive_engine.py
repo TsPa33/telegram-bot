@@ -13,7 +13,9 @@ States of a type:
 A type without a rule is never applied. Source evidence (``constructive_evidence``) may confirm a type or add it, never remove a
 constructively proven one. Dependencies and exclusions are checked again after the evidence is applied.
 
-  python -m app.services.constructive_engine PROFILE.json OUT_DIR [--evidence EVIDENCE.json]
+A documented fact and a confirming record count only if the trusted registry (``constructive_trust``) holds them.
+
+  python -m app.services.constructive_engine PROFILE.json OUT_DIR [--package SOURCE_PACKAGE.json ...]
 """
 import argparse
 import csv
@@ -23,18 +25,18 @@ import io
 import json
 from pathlib import Path
 
-from app.services import constructive_evidence
+from app.services import constructive_evidence, constructive_trust
 from app.services.canonical_base import digest
 from app.services.master_parts_preview import evaluate, place
 
-VERSION = "carpot.constructive-engine.v2.0"
-FORMAT = "carpot.constructive.catalogue.v2"
+VERSION = "carpot.constructive-engine.1.0-rc.1"
+FORMAT = "carpot.constructive.catalogue.v3"
 DATA = Path(__file__).resolve().parents[1] / "data" / "constructive" / "v1"
-FILES = ("types", "rules", "conditions", "facts", "identities", "constraints", "assemblies", "duplicate_decisions", "evidence_policy")
+FILES = ("types", "rules", "conditions", "facts", "identities", "constraints", "assemblies", "duplicate_decisions", "evidence_policy", "inference", "presence_basis")
 KITS = ("service_kit",)
 SECTIONS = ("included", "supply_forms", "unknown", "excluded", "review")
 BASE = ("type_id", "name_uk", "category", "subcategory", "kind", "role", "unit")
-NESTED = ("axles", "counts", "flags", "positions", "door_features", "hinges_per_door", "side_doors")
+NESTED = ("axles", "counts", "flags", "positions", "door_features", "hinges_per_door", "side_doors", "components")
 
 
 class ProfileError(ValueError):
@@ -45,7 +47,7 @@ class ProfileError(ValueError):
 def master():
     """Versioned Master Catalogue with integrity checks; loaded once, read only."""
     raw = {n: json.loads((DATA / f"{n}.json").read_text(encoding="utf-8")) for n in FILES}
-    m = dict(facts=raw["facts"], conditions=raw["conditions"]["conditions"], constraints=raw["constraints"], policy=raw["evidence_policy"],
+    m = dict(facts=raw["facts"], conditions=raw["conditions"]["conditions"], constraints=raw["constraints"], policy=raw["evidence_policy"], inference={r["id"]: r for r in raw["inference"]["rules"]},
              assemblies=raw["assemblies"]["assemblies"], prd={int(k): v for k, v in raw["identities"]["prd"].items()},
              resolve={i["id"]: i["resolves_to"] for i in raw["identities"]["identities"]},
              records=raw["types"]["types"],
@@ -58,6 +60,10 @@ def master():
         raise ValueError("every accepted type needs exactly one rule")
     if set(m["resolve"].values()) - set(m["types"]):
         raise ValueError("identity resolves to an unknown type")
+    m["basis"] = {b["type_id"]: b for b in raw["presence_basis"]["types"]}
+    if set(m["basis"]) - {i for i, r in m["rules"].items() if not r["present"]} or {b["basis"] for b in m["basis"].values()} - set(raw["presence_basis"]["bases"]):
+        raise ValueError("invalid presence basis")
+    m["stated"] = {i for i, r in m["rules"].items() if not r["present"] and r["role"] != "supply_form"}       # only a fact about the model or the vehicle decides these
     for r in m["rules"].values():
         if r["role"] == "supply_form" and (r["present"] or not r.get("supply_form_of") or set(r["supply_form_of"]) - accepted):
             raise ValueError("invalid supply form: " + r["type_id"])
@@ -84,7 +90,7 @@ def _paths(profile):
             yield key, value
 
 
-def validate(profile, evidence=None):
+def validate(profile, evidence=None, identity=None, trust=None):
     """Closed vocabulary, types, ranges, contradictions and evidence for every stated fact."""
     m = master(); spec = m["facts"]; errors = []
     doors = spec["side_doors"]; integer = lambda v, lo, hi: type(v) is int and lo <= v <= hi
@@ -106,13 +112,13 @@ def validate(profile, evidence=None):
         elif not isinstance(value, dict):
             errors.append(f"{key}: expected an object")
         else:
-            names = dict(flags=spec["flags"], counts=spec["counts"], positions=spec["positions"], door_features=spec["door_features"], hinges_per_door=doors)[key]
+            names = dict(flags=spec["flags"], counts=spec["counts"], positions=spec["positions"], door_features=spec["door_features"], hinges_per_door=doors, components=m["stated"])[key]
             for k, v in value.items():
                 if k not in names:
                     errors.append(f"unknown fact {key}.{k}")
                 elif v is None:
                     continue
-                elif key == "flags" and type(v) is not bool or key == "counts" and not integer(v, 0, 128) or key == "hinges_per_door" and not integer(v, 1, 8) \
+                elif key in ("flags", "components") and type(v) is not bool or key == "counts" and not integer(v, 0, 128) or key == "hinges_per_door" and not integer(v, 1, 8) \
                         or key in ("positions", "door_features") and not texts(v):
                     errors.append(f"{key}.{k}: invalid value {v!r}")
     if not errors:
@@ -143,12 +149,14 @@ def validate(profile, evidence=None):
                                               or profile.get("drive") == "rwd" and driven[0]):
             errors.append("drive contradicts driven axles")
         if evidence is not None:
-            for path, _ in _paths(profile):
+            trust = trust or constructive_trust.load(); who = constructive_trust.full_identity(identity, trust)
+            for path, value in _paths(profile):
                 e = fact_evidence(path, evidence)
                 if not isinstance(e, dict) or e.get("level") not in spec["evidence_levels"] or not e.get("source"):
                     errors.append(f"fact without evidence: {path}")
-                elif spec["evidence_levels"][e["level"]]["documented"] and not e.get("record"):
-                    errors.append(f"documented fact without a traceable record: {path}")
+                elif spec["evidence_levels"][e["level"]]["documented"]:
+                    problem = constructive_trust.fact_problem(path, value, e, profile, lambda p: fact_evidence(p, evidence), who, m, trust)
+                    errors += [f"{path}: {problem} ({e.get('record')})"] if problem else []
     if errors:
         raise ProfileError("; ".join(errors))
 
@@ -164,6 +172,11 @@ def fact_evidence(path, evidence):
 
 def _reason(code, name, atoms):
     return dict(code=code, condition=name, facts=atoms)
+
+
+def _stated(tid, value):
+    """Atom of a part whose presence no general rule proves: a document of the model or a statement about the vehicle does."""
+    return dict(fact="components." + tid, expected=True, actual=value)
 
 
 def _levels(paths, evidence):
@@ -202,9 +215,17 @@ def _place_paths(spec, profile):
     return out
 
 
-def generate(profile, *, identity=None, evidence=None, source_evidence=()):
-    """Deterministic constructive catalogue. ``source_evidence`` follows ``evidence_policy.json``; it is additive only."""
-    validate(profile, evidence)
+def generate(profile, *, identity=None, evidence=None, source_evidence=None, packages=(), trust=None):
+    """Deterministic constructive catalogue. Sources are additive only.
+
+    ``packages``: source packages; only those pinned by the trusted registry count. Without ``source_evidence`` every record of
+    the trusted packages about this vehicle is used; otherwise the given items, each checked against the same packages.
+    """
+    trust = trust or constructive_trust.load(); who = constructive_trust.full_identity(identity, trust)
+    validate(profile, evidence, who, trust)
+    trusted, good, bad = constructive_trust.records(packages, trust)
+    if source_evidence is None:
+        source_evidence = [r for p in good if constructive_trust.applies(p, who) for r in p["records"]]
     m = master(); ev = evidence or {"*": {"level": "given", "source": "profile"}}
     cons = m["constraints"]; truck = profile.get("kind") == "heavy_truck"
     replaced = {r["type_id"]: r["by"] for r in cons["replaced_for_heavy_truck"]} if truck else {}
@@ -223,10 +244,14 @@ def generate(profile, *, identity=None, evidence=None, source_evidence=()):
         if rule["role"] == "supply_form":
             supply.append(dict(row, supply_form_of=rule["supply_form_of"], reason=_reason("supply_form", rule["requires"], why), confirmation=None, source_evidence=[]))
             continue
-        if rule["present"] is None:
+        stated = (profile.get("components") or {}).get(tid) if rule["present"] is None else None
+        if stated is False:
+            excluded.append(dict(row, reason=_reason("stated_absent", rule["requires"], why + [_stated(tid, False)])))
+            continue
+        if rule["present"] is None and stated is None:
             unknown.append(dict(row, reason=_reason("presence_not_derivable", rule["requires"], why), clarify=["presence"]))
             continue
-        there, why2 = evaluate(m["conditions"][rule["present"]], profile, m["conditions"])
+        there, why2 = (True, [_stated(tid, True)]) if stated else evaluate(m["conditions"][rule["present"]], profile, m["conditions"])
         if there is not True:
             # A false sufficient condition does not prove absence: the type stays undetermined.
             code = "presence_unknown" if there is None else "presence_not_proven"
@@ -234,19 +259,19 @@ def generate(profile, *, identity=None, evidence=None, source_evidence=()):
             continue
         positions, missing, known = place(rule["placement"], profile)
         if not positions and not missing:
-            excluded.append(dict(row, reason=dict(_reason("no_place_in_profile", rule["present"], why2), placement=rule["placement"])))
+            excluded.append(dict(row, reason=dict(_reason("no_place_in_profile", rule["present"] or rule["requires"], why2), placement=rule["placement"])))
             continue
         atoms = why + [a for a in why2 if a not in why]
         included.append(dict(row, positions=positions, quantity=len(positions) if positions and not missing else None,
                              position_missing=missing, known_locations=known if missing else [],
-                             reason=_reason("constructive", rule["present"], atoms), fact_evidence=_levels(_atom_paths(atoms), ev),
+                             reason=_reason("stated_component" if stated else "constructive", rule["present"] or rule["requires"], atoms), fact_evidence=_levels(_atom_paths(atoms), ev),
                              quantity_evidence=_levels(_place_paths(rule["placement"], profile), ev) if positions and not missing else [],
                              state="constructive", confirmation=None, source_evidence=[]))
     conflicts = _conflicts(included, excluded, m)[0]
     if conflicts:                                           # the profile itself is contradictory; sources are not involved yet
         raise ProfileError("; ".join(c["message"] for c in conflicts))
-    warnings = []; sections = (included, supply, unknown, excluded, review)
-    _sources(*sections, source_evidence, identity or {}, m, warnings, replaced)
+    warnings = [dict(code="source_package_rejected", package=i, reason=why) for i, why in bad]; sections = (included, supply, unknown, excluded, review)
+    _sources(*sections, source_evidence, who, m, warnings, replaced, trusted)
     warnings += _conflicts(included, excluded, m)[1]
     _supply(*sections)
     for rows in sections:
@@ -256,7 +281,8 @@ def generate(profile, *, identity=None, evidence=None, source_evidence=()):
                        components=[dict(c, state=state.get(c["type_id"], "no_type")) for c in a["components"]])
                   for a in m["assemblies"] if any(state[x] == "included" for x in a["assembly_type_ids"])]
     deferred = [dict(type_id=t["id"], name_uk=t["name"], category=t["category"], status=t["status"], reason=t["reason"]) for t in m["types"].values() if t["status"] == "review"]
-    body = dict(format=FORMAT, engine=VERSION, **{"version": m["version"]}, identity=identity or {}, profile=profile, profile_evidence=evidence or {},
+    body = dict(format=FORMAT, engine=VERSION, **{"version": m["version"]}, identity=who, profile=profile, profile_evidence=evidence or {},
+                trust=dict(registry_sha256=trust["sha256"], packages=sorted(({"id": p["id"], "version": p["version"], "sha256": p["content_sha256"]} for p in good), key=lambda p: p["id"])),
                 included=included, supply_forms=supply, unknown=unknown, excluded=excluded, review=review, deferred=sorted(deferred, key=lambda r: (r["category"], r["name_uk"], r["type_id"])),
                 assemblies=assemblies, unknown_facts=_unknown_facts(unknown, included), warnings=warnings)
     body["counts"] = counts(body)
@@ -307,9 +333,9 @@ def _conflicts(included, gone, m):
     return out, open_
 
 
-def _sources(included, supply, unknown, excluded, review, source_evidence, identity, m, warnings, replaced):
+def _sources(included, supply, unknown, excluded, review, source_evidence, identity, m, warnings, replaced, known):
     """Confirming evidence confirms or adds; weaker evidence is only attached. Contradicting candidates go to review."""
-    sure, weak, notes = constructive_evidence.collect(source_evidence, identity, m, replaced)
+    sure, weak, notes = constructive_evidence.collect(source_evidence, identity, m, replaced, known)
     warnings += notes
     for r in included + supply + unknown + excluded:
         tid = r["type_id"]
@@ -357,6 +383,14 @@ def _unknown_facts(unknown, included):
     return [dict(fact=f, types_undetermined=c[f], quantities_missing=q[f]) for f in sorted(set(c) | set(q), key=lambda f: (-c[f], -q[f], f))]
 
 
+def decided_by(tid):
+    """What settles the presence of a type: universal_rule | model_profile | optional_equipment | source_record."""
+    m = master(); rule = m["rules"][tid]
+    if tid in m["basis"]:
+        return m["basis"][tid]["basis"]
+    return "universal_rule" if rule["present"] or rule["role"] == "supply_form" else "optional_equipment" if rule["role"] == "optional" else "model_profile"
+
+
 def counts(c):
     inc = c["included"]; parts = [r for r in inc if r["kind"] not in KITS]
     levels = master()["facts"]["evidence_levels"]; undocumented = lambda names: any(not levels[x]["documented"] for x in names)
@@ -372,26 +406,50 @@ def counts(c):
                 excluded=len(c["excluded"]), deferred_review=len(c["deferred"]))
 
 
-def validate_catalogue(c):
-    """Integrity of a published catalogue: hash, states, unique physical places, reasons, known IDs."""
-    errors = []; m = master()
+def validate_catalogue(c, packages=(), trust=None):
+    """Integrity of a published catalogue: hash, states, unique physical places, reasons, known IDs, origin of every claim.
+
+    The claims are checked again: facts against the registry, constructive rows against the rules, confirmations against the
+    source packages. A catalogue with confirmed types therefore cannot be accepted without its packages.
+    """
+    errors = []; m = master(); trust = trust or constructive_trust.load(); known = constructive_trust.records(packages, trust)[0]
     if c.get("format") != FORMAT:
         errors.append("unsupported format")
     if digest({k: v for k, v in c.items() if k != "content_sha256"}) != c.get("content_sha256"):
         errors.append("content hash mismatch")
+    if c.get("trust", {}).get("registry_sha256") != trust["sha256"]:
+        errors.append("another trusted registry")
+    try:
+        validate(c["profile"], c["profile_evidence"] or None, c["identity"], trust)
+    except ValueError as e:
+        errors.append("profile: " + str(e))
     seen = [r["type_id"] for k in SECTIONS for r in c[k]]
     if sorted(seen) != sorted(m["rules"]):
         errors.append("every accepted type must appear exactly once")
     for r in (r for k in SECTIONS for r in c[k]):
         if not r.get("reason", {}).get("code") or not r["reason"].get("condition") or not r["reason"].get("facts"):
             errors.append("missing reason: " + r["type_id"])
+    ev = c["profile_evidence"] or {"*": {"level": "given", "source": "profile"}}
     for r in c["included"]:
+        rule = m["rules"].get(r["type_id"])
+        if rule and r["reason"]["code"] != "added_by_source":
+            holds = lambda k: evaluate(m["conditions"][rule[k]], c["profile"], m["conditions"])[0] is True
+            true = holds("requires") and (holds("present") if rule["present"] else (c["profile"].get("components") or {}).get(r["type_id"]) is True)
+            if not true or (r["positions"], r["position_missing"]) != place(rule["placement"], c["profile"])[:2] or r["fact_evidence"] != _levels(_atom_paths(r["reason"]["facts"]), ev):
+                errors.append("the constructive claim does not follow from the profile: " + r["type_id"])
+        elif rule and evaluate(m["conditions"][rule["requires"]], c["profile"], m["conditions"])[0] is False or r["reason"]["code"] == "added_by_source" and r["state"] != "confirmed":
+            errors.append("a source candidate contradicts the profile or is not confirmed: " + r["type_id"])
         if len(r["positions"]) != len(set(r["positions"])) or r["quantity"] is not None and (r["quantity"] != len(r["positions"]) or not r["positions"]):
             errors.append("invalid positions: " + r["type_id"])
-        if r["state"] == "confirmed" and not any(constructive_evidence.assess(constructive_evidence.original(e), c["identity"], m["policy"])[0] == "confirms" for e in r["source_evidence"]):
+        if r["state"] == "confirmed" and not any(constructive_evidence.judge(constructive_evidence.original(e), c["identity"], m["policy"], known)["verdict"] == "confirms" for e in r["source_evidence"]):
             errors.append("confirmed without confirming evidence: " + r["type_id"])
-        if r["reason"]["code"] != "added_by_source" and m["rules"][r["type_id"]]["present"] is None:
-            errors.append("included without a sufficient condition: " + r["type_id"])
+    for r in (r for k in SECTIONS for r in c[k]):
+        items = r.get("source_evidence") or []
+        if any(constructive_evidence.judge(constructive_evidence.original(e), c["identity"], m["policy"], known) != e for e in items):
+            errors.append("source evidence does not match the trusted packages: " + r["type_id"])
+        sure = [e for e in items if e["verdict"] == "confirms"]
+        if r.get("confirmation") != (constructive_evidence.confirmation(sure, m["policy"]) if sure and "confirmation" in r else None):
+            errors.append("wrong confirmation: " + r["type_id"])
     if _conflicts(c["included"], c["excluded"], m)[0]:
         errors.append("contradicting types are included")
     if c["counts"] != counts(c):
@@ -415,11 +473,12 @@ def to_csv(c):
 def main(argv=None):
     p = argparse.ArgumentParser(description="Конструктивний каталог автомобіля з технічного профілю")
     p.add_argument("profile", type=Path, help="JSON: {id, identity, profile, evidence}"); p.add_argument("out", type=Path)
-    p.add_argument("--evidence", type=Path, help="JSON-список доказів джерел; вони лише доповнюють каталог")
+    p.add_argument("--package", type=Path, action="append", default=[], help="джерельний пакет; діє лише закріплений у довіреному реєстрі")
     a = p.parse_args(argv)
     doc = json.loads(a.profile.read_text(encoding="utf-8-sig"))
-    c = generate(doc["profile"], identity=doc.get("identity"), evidence=doc.get("evidence"), source_evidence=json.loads(a.evidence.read_text(encoding="utf-8-sig")) if a.evidence else ())
-    errors = validate_catalogue(c)
+    packages = [json.loads(x.read_text(encoding="utf-8-sig")) for x in a.package]
+    c = generate(doc["profile"], identity=doc.get("identity"), evidence=doc.get("evidence"), packages=packages)
+    errors = validate_catalogue(c, packages)
     if errors:
         raise SystemExit("\n".join(errors))
     a.out.mkdir(parents=True, exist_ok=True); name = doc.get("id") or a.profile.stem

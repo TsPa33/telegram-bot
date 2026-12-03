@@ -1,11 +1,13 @@
 # Універсальний конструктивний рушій
 
+Версія: **1.0 RC** (`carpot.constructive-engine.1.0-rc.1`). До незалежного приймання не інтегрується й не розширюється.
+
 Технічний профіль автомобіля → перелік деталей, які випливають із його будови. Без Oracle, Plan.parts, Aleto, VIN API, OEM, цін, БД і мережі.
 
 ```
 cd warehouse/backend
-python -m app.services.constructive_engine PROFILE.json OUT_DIR [--evidence EVIDENCE.json]
-python -m pytest -q tests/test_constructive_engine.py tests/test_constructive_stabilization.py --noconftest
+python -m app.services.constructive_engine PROFILE.json OUT_DIR [--package SOURCE_PACKAGE.json ...]
+python -m pytest -q tests/test_constructive_engine.py tests/test_constructive_stabilization.py tests/test_constructive_rc.py --noconftest
 ```
 
 ## Файли
@@ -16,9 +18,10 @@ python -m pytest -q tests/test_constructive_engine.py tests/test_constructive_st
 | `app/services/master_parts_preview.py` | чинний генератор v0.2 без змін і нові `evaluate`, `place` |
 | `app/services/constructive_engine.py` | перевірка профілю, генерація, повторна перевірка після джерел, CLI |
 | `app/services/constructive_evidence.py` | що вважається доказом джерела |
-| `app/services/constructive_profile.py` | профіль із запису модифікації, виведення фактів, план запитань |
+| `app/services/constructive_trust.py` | довірений реєстр: документи й джерельні пакети, закріплені за SHA-256 |
+| `app/services/constructive_profile.py` | трирівневий профіль, створення авто, план необов'язкових запитань |
 | `app/services/constructive_compare.py` | старий алгоритм проти нового |
-| `app/services/constructive_contract.py` | перегляд у `carpot.catalogue.contract.v1` і пропоноване розширення |
+| `app/services/constructive_contract.py` | форма `carpot.catalogue.contract.v1`, розширення, об'єднання з OEM |
 | `app/data/constructive/v1/types.json` | Master Catalogue: кожен запис реєстру зі статусом, причиною й одиницею обліку |
 | `…/rules.json`, `conditions.json`, `facts.json` | правила з ролями, іменовані умови, словник фактів |
 | `…/evidence_policy.json` | джерела, рівні, області застосовності доказів |
@@ -26,6 +29,8 @@ python -m pytest -q tests/test_constructive_engine.py tests/test_constructive_st
 | `…/identities.json` | усі відомі ID і тип, на який кожен веде |
 | `…/constraints.json` | суперечності профілю, взаємовиключення, залежності, заміни |
 | `…/assemblies.json`, `duplicate_decisions.json` | склад агрегатів за ID; рішення щодо дублікатів |
+| `…/presence_basis.json` | чим доводиться наявність 69 комерційних типів без достатньої умови |
+| `app/data/constructive/trust/` | `registry.json` (хеші) і `documents.json` (перевірені факти моделей) |
 | `…/profiles/` | вісім контрольних авто з доказом кожного факту |
 
 ## Правила
@@ -48,22 +53,44 @@ python -m pytest -q tests/test_constructive_engine.py tests/test_constructive_st
 | `excluded` | необхідна умова хибна |
 | `review` | кандидат джерела суперечить іншій деталі чи іншому кандидату |
 
-## Докази джерел
+## Довіра до походження
+
+Посилання на запис саме собою нічого не доводить. Рушій вірить лише тому, що є в локальному реєстрі `app/data/constructive/trust`:
+
+* **Документ** містить факти, область (`model`, `generation`, `modification`, `vin`), `subject`, версію й походження. Документований факт діє лише тоді, коли документ існує, стосується цього авто, має той самий рівень і називає те саме значення. Виведений факт перевіряється повторним застосуванням правила.
+* **Джерельний пакет** містить зв'язки типів із модифікацією та прив'язки OEM. Реєстр зберігає лише SHA-256 вмісту, сам пакет передається окремо. Змінений, перепакований чи незареєстрований пакет ігнорується з поясненням у `warnings`.
 
 ```json
-{"source": "oracle", "level": "catalogue_link", "scope": "modification", "subject": {"ktype": 107555}, "record": "посилання на запис", "type_id": "…"}
+{"source": "oracle", "level": "catalogue_link", "scope": "modification", "subject": {"ktype": 107555}, "record": "oracle:ktype:107555:prd:82", "type_id": "…"}
 ```
 
-* Підтверджує лише доказ, у якого збігається все: відоме джерело, дозволений цьому джерелу рівень, область `modification` або `vin`, той самий автомобіль у `subject`, непорожній `record`.
-* Зв'язок із поколінням чи моделлю, спостереження ринку та `unverified` зберігаються поруч із типом як підтримка. Вони нічого не включають.
-* Запис поза схемою відхиляється з причиною в `warnings`.
-* Підтвердження модифікації не підтверджує комплектацію VIN: `confirmation.vin_configuration` лишається `not_verified`.
-* Після доказів залежності й взаємовиключення перевіряються знову, доки каталог не стане узгодженим. Тип, доведений будовою, лишається; кандидат іде в `review`.
+Такий доказ підтверджує тип, лише якщо довірений пакет має запис із точно такими полями. Зв'язок із поколінням, спостереження ринку та `unverified` зберігаються як підтримка. Підтвердження модифікації не підтверджує комплектацію VIN.
 
-## Докази фактів
+`validate_catalogue(c, packages)` перевіряє все заново: факти за реєстром, рядки за правилами, підтвердження за пакетами. Каталог із підтвердженими типами без його пакетів перевірку не проходить.
 
-Рівні описано у `facts.json` від найсильнішого: `vehicle_record`, `manufacturer_document`, `regulation`, `reference_profile` вважаються документованими й потребують `record`. `generation_record` (інший ринок або все покоління), `owner_statement`, `model_knowledge`, `given` рахуються окремо як неперевірені. Виведений факт не сильніший за найслабшу підставу.
+**Межа захисту.** Реєстр доводить, що вміст не змінили після додавання. Він не доводить, що джерело мало рацію. Хто може змінити `registry.json`, той може змінити довіру, тому зміни цього файла потребують перевірки власника.
+
+## Три рівні профілю
+
+| Рівень | Функція | Зміст |
+|---|---|---|
+| 1. Універсальні правила | `derive` | факти, що випливають з інших; не сильніші за найслабшу підставу |
+| 2. Профіль моделі | `model_profile(identity)` | перевірені факти модифікації, покоління й моделі з реєстру |
+| 3. Комплектація VIN | `compose(identity, vin_facts=…)` | твердження про одне авто |
+
+* Профіль моделі залежить лише від ідентичності й реєстру. Другий XC90 із тим самим K-Type отримує його без нового пошуку.
+* Кожен факт має `layer`, `record`, `scope`, `version`. Якщо рівні документи суперечать один одному, факт стає невідомим; якщо один сильніший, діє він, а розбіжність лишається в `conflicts`.
+* Відповідь про VIN не змінює профіль моделі й не перекриває документ.
+* Невідомий факт ніколи не стає «ні».
+* `create_vehicle(identity)` не потребує відповідей.
+* Новий запис Oracle перетворює `document_from_oracle`. Доки його не додано до реєстру, його факти мають рівень `unregistered_record` і документованими не вважаються.
+
+**Деталь без загального правила** визначає факт `components.<ID типу>`: у документі моделі він діє для всієї моделі, у `vin_facts` — для одного авто. Для типів із достатньою умовою такий факт заборонено.
+
+Рівні доказів фактів описано у `facts.json`. Документовані: `vehicle_record`, `manufacturer_document`, `regulation`, `reference_profile`. Решта рахується окремо як неперевірена.
 
 ## Зміна даних
 
 Правила й типи змінюються в JSON, а не в коді. Прийнятий ID не змінюється і не видаляється: запис може лише отримати `resolves_to`. Нова ознака в умові має належати рівно одній групі запитань. Після зміни запустіть тести.
+
+Новий документ моделі: додати запис до `trust/documents.json` і його хеш до `trust/registry.json`. Змінений документ отримує нову `version`.

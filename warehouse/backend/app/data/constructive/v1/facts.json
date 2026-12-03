@@ -630,19 +630,24 @@
    "rank": 5,
    "meaning": "запис, спільний для покоління або іншого ринку; конкретної модифікації не підтверджує"
   },
-  "owner_statement": {
+  "unregistered_record": {
    "documented": false,
    "rank": 6,
+   "meaning": "запис джерела, ще не доданий до довіреного реєстру"
+  },
+  "owner_statement": {
+   "documented": false,
+   "rank": 7,
    "meaning": "відповідь власника або приймальника; документом не підтверджена"
   },
   "model_knowledge": {
    "documented": false,
-   "rank": 7,
+   "rank": 8,
    "meaning": "загальновідома будова моделі, документом не підтверджена"
   },
   "given": {
    "documented": false,
-   "rank": 8,
+   "rank": 9,
    "meaning": "задано умовою тестового профілю"
   }
  }

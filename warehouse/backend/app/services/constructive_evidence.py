@@ -1,7 +1,7 @@
 """Source evidence: closed schema, allowed levels, origin and scope.
 
-An item proves something about a type only if its source is registered, its level is allowed for that source, its record can be
-traced, and its scope is the vehicle or the modification described by the catalogue. Everything weaker is kept as support:
+An item proves something about a type only if its source is registered, its level is allowed for that source, its scope is the
+vehicle or the modification described by the catalogue, and a trusted source package holds exactly this record. Everything weaker is kept as support:
 visible next to the type, never coverage. The policy is data: ``app/data/constructive/v1/evidence_policy.json``.
 """
 import json
@@ -21,8 +21,11 @@ def _subject_problem(item, identity, keys):
     return None if known else "subject_not_in_identity"
 
 
-def assess(item, identity, policy):
-    """(verdict, reason): ``confirms`` | ``supports`` | ``rejected``."""
+CLAIM = ("source", "level", "scope", "subject", "record", "type_id", "source_id")
+
+
+def assess(item, identity, policy, known):
+    """(verdict, reason): ``confirms`` | ``supports`` | ``rejected``. ``known``: records of trusted packages by (source, record)."""
     if not isinstance(item, dict):
         return "rejected", "not_an_object"
     if set(item) - set(policy["fields"]):
@@ -56,18 +59,30 @@ def assess(item, identity, policy):
         return "supports", "scope_does_not_confirm"
     if problem:
         return "supports", problem
+    row = known.get((item["source"], item["record"]))
+    if row is None:
+        return "rejected", "record_not_in_a_trusted_package"
+    if any(row.get(k) != item.get(k) for k in CLAIM):
+        return "rejected", "record_differs_from_the_trusted_package"
     return "confirms", "confirmed_for_" + item["scope"]
 
 
+def judge(item, identity, policy, known):
+    """The item with its verdict, reason and origin."""
+    verdict, reason = assess(item, identity, policy, known)
+    row = known.get((item.get("source"), item.get("record"))) if isinstance(item, dict) and all(isinstance(item.get(k), str) for k in ("source", "record")) else None
+    return dict(item if isinstance(item, dict) else {}, verdict=verdict, verdict_reason=reason, origin="trusted_package" if row and all(row.get(k) == item.get(k) for k in CLAIM) else "not_verified")
+
+
 def original(kept):
-    return {k: v for k, v in kept.items() if k not in ("verdict", "verdict_reason")}
+    return {k: v for k, v in kept.items() if k not in ("verdict", "verdict_reason", "origin")}
 
 
-def collect(items, identity, m, replaced):
+def collect(items, identity, m, replaced, known):
     """(confirming, supporting, warnings): evidence per accepted type; each kept item carries its verdict and reason."""
     sure, weak, warnings = {}, {}, []
     for item in items:
-        verdict, reason = assess(item, identity, m["policy"])
+        verdict, reason = assess(item, identity, m["policy"], known)
         if verdict == "rejected":
             warnings.append(dict(code="source_evidence_rejected", reason=reason, evidence=item if isinstance(item, dict) else repr(item)))
             continue
@@ -77,7 +92,7 @@ def collect(items, identity, m, replaced):
             warnings.append(dict(code="source_without_accepted_type", type_id=tid, status=m["types"][tid]["status"] if tid else None, evidence=item))
             continue
         rows = (sure if verdict == "confirms" else weak).setdefault(tid, [])
-        kept = dict(item, verdict=verdict, verdict_reason=reason)
+        kept = judge(item, identity, m["policy"], known)
         if kept not in rows:
             rows.append(kept)
     for rows in (*sure.values(), *weak.values()):
