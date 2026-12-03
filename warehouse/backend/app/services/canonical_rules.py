@@ -4,8 +4,7 @@ import re
 import unicodedata
 from pathlib import Path
 from uuid import uuid5,NAMESPACE_URL
-from app.services.catalogue_format import digest
-from app.services.aleto_import import CATEGORY_ALIASES
+from app.services.canonical_base import digest, CATEGORY_ALIASES
 DATA=Path(__file__).resolve().parents[1]/'data'
 BASE=json.loads((DATA/'dismantling_catalog.json').read_text(encoding='utf-8'))
 RULES=json.loads((DATA/'canonical_rules_v1_5.json').read_text(encoding='utf-8'))

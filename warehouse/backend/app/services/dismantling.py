@@ -385,7 +385,7 @@ def batch(db,vehicle_id,account_id,data):
     if len(rows)!=data.expected_count or selection_digest(data.action,[row.id for row in rows])!=data.selection_token:raise HTTPException(409,'Вибір змінився. Оновіть список і підтвердьте кількість знову.')
     # The same transaction and row locks as v1. No hidden chunking/partial receipts.
     from types import SimpleNamespace
-    action=SimpleNamespace(**{**data.model_dump(),'ids':[r.id for r in rows]})
+    action=SimpleNamespace(**{**data.model_dump(),'ids':[r.id for r in rows],'model_fields_set':data.model_fields_set})
     return actions(db,vehicle_id,account_id,action)
 
 
@@ -405,5 +405,7 @@ def add_stock(db, vehicle_id, account_id, data):
         return {'updated':0,'skipped':data.expected_count,'total':0}
     if len(rows)!=data.expected_count or selection_digest('add',[r.id for r in rows])!=data.selection_token:
         raise HTTPException(409,'Вибір змінився. Оновіть список і підтвердьте кількість знову.')
+    if any('catalogue_contract' in (row.plan_v3 or {}) for row in rows):  # one fixed quantity for all is not a stated one
+        raise HTTPException(422, 'Укажіть фактичну кількість перед оприбуткуванням')
     updated=sum(int(receipt(db,row,data,account_id,confirmed=True)) for row in rows)
     return {'updated':updated,'skipped':len(rows)-updated,'total':len(rows)}

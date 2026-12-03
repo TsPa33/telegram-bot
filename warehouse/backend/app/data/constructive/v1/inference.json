@@ -1,0 +1,431 @@
+{
+ "version": "carpot.constructive.inference.v1",
+ "note": "Факт, виведений із фактів. Рівень дорівнює найслабшій підставі, а для вимоги регламенту не вищий за regulation. Заданий факт не перезаписується; суперечність із правилом strict є помилкою профілю.",
+ "rules": [
+  {
+   "id": "diesel_compression",
+   "when": {
+    "all": [
+     {
+      "ref": "engine"
+     },
+     {
+      "fact": "fuel",
+      "eq": "diesel"
+     }
+    ]
+   },
+   "set": {
+    "ignition": "compression"
+   },
+   "reason": "дизель займається від стиску",
+   "strict": true
+  },
+  {
+   "id": "valves_mean_four_stroke",
+   "when": {
+    "all": [
+     {
+      "ref": "engine"
+     },
+     {
+      "fact": "valves_per_cylinder",
+      "gte": 2
+     }
+    ]
+   },
+   "set": {
+    "engine_architecture": "four_stroke_poppet"
+   },
+   "reason": "клапани в кожному циліндрі має чотиритактний двигун із тарілчастими клапанами",
+   "strict": true
+  },
+  {
+   "id": "valvetrain_means_four_stroke",
+   "when": {
+    "all": [
+     {
+      "ref": "engine"
+     },
+     {
+      "fact": "valvetrain",
+      "in": [
+       "ohc",
+       "ohv"
+      ]
+     }
+    ]
+   },
+   "set": {
+    "engine_architecture": "four_stroke_poppet"
+   },
+   "reason": "розподільний вал і клапани має чотиритактний двигун із тарілчастими клапанами",
+   "strict": true
+  },
+  {
+   "id": "rotary_layout",
+   "when": {
+    "all": [
+     {
+      "ref": "engine"
+     },
+     {
+      "fact": "cylinder_layout",
+      "eq": "rotary"
+     }
+    ]
+   },
+   "set": {
+    "engine_architecture": "rotary"
+   },
+   "reason": "роторне компонування",
+   "strict": true
+  },
+  {
+   "id": "valves_2",
+   "when": {
+    "all": [
+     {
+      "ref": "engine"
+     },
+     {
+      "fact": "valves_per_cylinder",
+      "eq": 2
+     },
+     {
+      "fact": "counts.cylinders",
+      "gte": 1
+     }
+    ]
+   },
+   "set": {
+    "counts.intake_valves": {
+     "times": [
+      "counts.cylinders",
+      1
+     ]
+    },
+    "counts.exhaust_valves": {
+     "times": [
+      "counts.cylinders",
+      1
+     ]
+    }
+   },
+   "reason": "2 клапани на циліндр: впускних 1, випускних 1",
+   "strict": true
+  },
+  {
+   "id": "valves_4",
+   "when": {
+    "all": [
+     {
+      "ref": "engine"
+     },
+     {
+      "fact": "valves_per_cylinder",
+      "eq": 4
+     },
+     {
+      "fact": "counts.cylinders",
+      "gte": 1
+     }
+    ]
+   },
+   "set": {
+    "counts.intake_valves": {
+     "times": [
+      "counts.cylinders",
+      2
+     ]
+    },
+    "counts.exhaust_valves": {
+     "times": [
+      "counts.cylinders",
+      2
+     ]
+    }
+   },
+   "reason": "4 клапани на циліндр: впускних 2, випускних 2",
+   "strict": true
+  },
+  {
+   "id": "valves_5",
+   "when": {
+    "all": [
+     {
+      "ref": "engine"
+     },
+     {
+      "fact": "valves_per_cylinder",
+      "eq": 5
+     },
+     {
+      "fact": "counts.cylinders",
+      "gte": 1
+     }
+    ]
+   },
+   "set": {
+    "counts.intake_valves": {
+     "times": [
+      "counts.cylinders",
+      3
+     ]
+    },
+    "counts.exhaust_valves": {
+     "times": [
+      "counts.cylinders",
+      2
+     ]
+    }
+   },
+   "reason": "5 клапани на циліндр: впускних 3, випускних 2",
+   "strict": true
+  },
+  {
+   "id": "bev_no_engine",
+   "when": {
+    "fact": "powertrain",
+    "eq": "BEV"
+   },
+   "set": {
+    "fuel": "none",
+    "fuel_system": "none",
+    "ignition": "none",
+    "timing_drive": "none",
+    "engine_architecture": "none",
+    "flags.turbo": false,
+    "flags.vvt": false,
+    "flags.catalyst": false,
+    "flags.evap": false,
+    "flags.egr": false,
+    "flags.dpf": false,
+    "flags.scr": false
+   },
+   "reason": "електромобіль не має двигуна внутрішнього згоряння",
+   "strict": true
+  },
+  {
+   "id": "car_basics",
+   "when": {
+    "fact": "kind",
+    "eq": "passenger"
+   },
+   "set": {
+    "brake_medium": "hydraulic",
+    "axles.*.wheel": true,
+    "axles.*.wheel_count_per_side": 1,
+    "axles.*.hub": true,
+    "axles.*.hydraulic_brakes": true,
+    "axles.*.cam_brakes": false,
+    "axles.*.spring_brake": false,
+    "axles.1.steered": true,
+    "flags.king_pins": false,
+    "flags.trilex": false,
+    "flags.cab_tilt": false,
+    "flags.cab_suspension": false,
+    "flags.exhaust_brake": false
+   },
+   "reason": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь"
+  },
+  {
+   "id": "fwd_axles",
+   "when": {
+    "all": [
+     {
+      "fact": "kind",
+      "eq": "passenger"
+     },
+     {
+      "fact": "drive",
+      "eq": "fwd"
+     }
+    ]
+   },
+   "set": {
+    "axles.1.driven": true,
+    "axles.2.driven": false,
+    "flags.propshaft": false,
+    "flags.transfer_case": false
+   },
+   "reason": "передній привід",
+   "strict": true
+  },
+  {
+   "id": "rwd_axles",
+   "when": {
+    "all": [
+     {
+      "fact": "kind",
+      "eq": "passenger"
+     },
+     {
+      "fact": "drive",
+      "eq": "rwd"
+     }
+    ]
+   },
+   "set": {
+    "axles.1.driven": false,
+    "axles.2.driven": true,
+    "flags.transfer_case": false
+   },
+   "reason": "задній привід",
+   "strict": true
+  },
+  {
+   "id": "awd_axles",
+   "when": {
+    "all": [
+     {
+      "fact": "kind",
+      "eq": "passenger"
+     },
+     {
+      "fact": "drive",
+      "eq": "awd"
+     }
+    ]
+   },
+   "set": {
+    "axles.1.driven": true,
+    "axles.2.driven": true
+   },
+   "reason": "повний привід",
+   "strict": true
+  },
+  {
+   "id": "truck_4x2_axles",
+   "when": {
+    "all": [
+     {
+      "fact": "kind",
+      "eq": "heavy_truck"
+     },
+     {
+      "fact": "drive",
+      "eq": "rwd"
+     }
+    ]
+   },
+   "set": {
+    "axles.1.driven": false,
+    "axles.1.steered": true,
+    "axles.*.wheel": true,
+    "axles.*.hub": true
+   },
+   "reason": "тягач із задньою ведучою віссю"
+  },
+  {
+   "id": "converter_no_clutch",
+   "when": {
+    "fact": "gearbox",
+    "in": [
+     "automatic",
+     "ecvt",
+     "single_speed"
+    ]
+   },
+   "set": {
+    "clutch_actuation": "none"
+   },
+   "reason": "ця коробка не має приводу зчеплення від педалі"
+  },
+  {
+   "id": "evap_r83",
+   "when": {
+    "all": [
+     {
+      "fact": "kind",
+      "eq": "passenger"
+     },
+     {
+      "fact": "type_approval",
+      "eq": "unece"
+     },
+     {
+      "fact": "year_from",
+      "gte": 2001
+     },
+     {
+      "ref": "spark"
+     },
+     {
+      "fact": "fuel",
+      "eq": "petrol"
+     }
+    ]
+   },
+   "set": {
+    "flags.evap": true
+   },
+   "reason": "Директива 70/220/ЄЕС, додаток I, 5.3.4.1: випробування на випаровування для всіх, крім дизеля, LPG і NG",
+   "level": "regulation",
+   "url": "https://www.legislation.gov.uk/eudr/1970/220/annex/I/2007-01-01"
+  },
+  {
+   "id": "esc_661_2009",
+   "when": {
+    "all": [
+     {
+      "fact": "kind",
+      "eq": "passenger"
+     },
+     {
+      "fact": "type_approval",
+      "eq": "unece"
+     },
+     {
+      "fact": "year_from",
+      "gte": 2013
+     }
+    ]
+   },
+   "set": {
+    "flags.esc": true
+   },
+   "reason": "Регламент (ЄС) 661/2009, ст. 13(1): ESC для нових типів M1 із 01.11.2011",
+   "level": "regulation",
+   "url": "https://www.legislation.gov.uk/eur/2009/661/article/13/adopted"
+  },
+  {
+   "id": "esc_needs_abs",
+   "when": {
+    "fact": "flags.esc",
+    "eq": true
+   },
+   "set": {
+    "flags.abs": true,
+    "axles.*.abs": true
+   },
+   "reason": "ESC працює через ABS на кожному колесі",
+   "strict": true
+  },
+  {
+   "id": "tpms_661_2009",
+   "when": {
+    "all": [
+     {
+      "fact": "kind",
+      "eq": "passenger"
+     },
+     {
+      "fact": "type_approval",
+      "eq": "unece"
+     },
+     {
+      "fact": "year_from",
+      "gte": 2014
+     }
+    ]
+   },
+   "set": {
+    "flags.tpms": true
+   },
+   "reason": "Регламент (ЄС) 661/2009, ст. 9(2) і 13(2): контроль тиску в шинах для нових типів M1 із 01.11.2012",
+   "level": "regulation",
+   "url": "https://www.legislation.gov.uk/eur/2009/661/article/13/adopted"
+  }
+ ]
+}

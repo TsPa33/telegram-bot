@@ -60,7 +60,9 @@ def user_info(user):
     from app.services.team import user_info as info
     from app.services.catalogue_import import platform_admin
     from app.services.master_parts_managed import enabled
-    return {**info(user), 'catalogue_platform_admin': platform_admin(user), 'construction_intake': enabled()}
+    from app.services import constructive_catalogue
+    return {**info(user), 'catalogue_platform_admin': platform_admin(user),
+            'construction_intake': enabled() or constructive_catalogue.enabled()}
 
 
 def session_response(db, response, user):
@@ -411,8 +413,8 @@ def catalogue_graph_status(db, who, readiness, graph, identity, values):
     cached = catalogue_contract.prepare(db, who, Vehicle(**values), identity, None)
     if cached is None:
         return vin_resolution.graph_status(readiness, graph)
-    items = cached.payload["types"]
-    return {"status": "partial", "source_snapshot_sha": cached.source_sha or cached.content_sha,
+    items = [item for item in cached.payload["types"] if item.get("constructive", {}).get("proven", True)]
+    return {"status": "partial", "source_snapshot_sha": catalogue_contract.source_token(cached),
             "counts": {"categories": len({item["category"] for item in items}), "positions": len(items)}}
 
 
@@ -420,13 +422,18 @@ def catalogue_graph_status(db, who, readiness, graph, identity, values):
 def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: BackgroundTasks):
     values = data.model_dump()
     from app.services.catalogue_format import digest
-    from app.services import catalogue_contract, master_parts_managed
+    from app.services import catalogue_contract, constructive_catalogue, master_parts_managed
     from app.services.dismantling_plan_v3 import generator_basis
 
-    construction_enabled = master_parts_managed.enabled() and "dismantling.manage" in who.permissions
+    constructive_enabled = constructive_catalogue.enabled() and "dismantling.manage" in who.permissions
+    construction_enabled = constructive_enabled or master_parts_managed.enabled() and "dismantling.manage" in who.permissions
     facts = values.pop("construction") or {}
     facts = {field: value for field, value in facts.items() if value is not None}
     model_selection = values.pop("catalogue_model")
+
+    def intake_vehicle():
+        return Vehicle(**values, dismantling_v3={"master_construction_intake": {"facts": facts}}) if constructive_enabled else Vehicle(**values)
+
     if (data.construction is not None or model_selection is not None) and not construction_enabled:
         raise HTTPException(422, "Конструктивний каталог недоступний")
 
@@ -496,7 +503,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             can_prepare = "dismantling.manage" in who.permissions
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, candidate) if can_prepare else ("identity_only", None)
             if can_prepare and not stage13_plan and readiness != "identity_mismatch" and catalogue_contract.enabled():
-                ready_catalogue = catalogue_contract.prepare(db, who, Vehicle(**values), candidate, None)
+                ready_catalogue = catalogue_contract.prepare(db, who, intake_vehicle(), candidate, None)
             if can_prepare and readiness == "unavailable" and not ready_catalogue:
                 raise HTTPException(503, "Каталог запчастин для визначеної модифікації недоступний. Повторіть перевірку")
             if readiness == "identity_mismatch":
@@ -504,7 +511,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             if context["details"].get("plan_parts_identities") and can_prepare and not (stage13_plan or ready_catalogue):
                 raise HTTPException(409, "Для визначеної модифікації немає доступного каталогу запчастин")
             current_source_sha = (stage13_plan["payload"]["source_snapshot_sha"] if stage13_plan else
-                                  (ready_catalogue.source_sha or ready_catalogue.content_sha) if ready_catalogue else None)
+                                  catalogue_contract.source_token(ready_catalogue) if ready_catalogue else None)
             if resolution.graph_sha and current_source_sha != resolution.graph_sha:
                 raise HTTPException(409, "Версія графа запчастин змінилася. Перевірте вибір ще раз")
             oracle_identity = vin_resolution.source_identity(candidate, readiness,
@@ -537,20 +544,28 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
         if explicit_catalogue:
             require_permission(who, "dismantling.manage")
             adapter = CatalogueAdapter()
-            oracle_identity, attributes, fields = vin_source_directory.catalogue_identity(
-                adapter, oracle_selection, manufacturer=values["manufacturer"], model=values["model"], year=values["year"])
+            try:
+                oracle_identity, attributes, fields = vin_source_directory.catalogue_identity(
+                    adapter, oracle_selection, manufacturer=values["manufacturer"], model=values["model"], year=values["year"])
+            except HTTPException as error:
+                known = constructive_enabled and error.status_code == 503 and constructive_catalogue.known_identity(
+                    db, who.workspace_account_id, oracle_selection, manufacturer=values["manufacturer"], model=values["model"])
+                if not known:
+                    raise
+                oracle_identity, attributes = known
+                fields = {field: next(iter(found.items())) for field, found in vin_resolution.policy.source_specs(attributes).items()}
             catalogue_intake_fields(values, fields, check_profile=catalogue_contract.enabled())
             readiness, stage13_plan = vin_resolution.graph_preview(adapter, oracle_identity)
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
             if not stage13_plan and catalogue_contract.enabled():
-                ready_catalogue = catalogue_contract.prepare(db, who, Vehicle(**values), oracle_identity, None)
+                ready_catalogue = catalogue_contract.prepare(db, who, intake_vehicle(), oracle_identity, None)
             if not (stage13_plan or ready_catalogue) and (readiness == "unavailable" or not construction_enabled):
                 if readiness in ("unavailable", "unsupported", "identity_only"):
                     raise HTTPException(503, "Каталог запчастин тимчасово недоступний. Спробуйте ще раз або додайте автомобіль вручну")
                 raise HTTPException(409, "Для обраної модифікації запчастин у каталозі не знайдено")
             current_source_sha = (stage13_plan["payload"]["source_snapshot_sha"] if stage13_plan else
-                                  (ready_catalogue.source_sha or ready_catalogue.content_sha) if ready_catalogue else None)
+                                  catalogue_contract.source_token(ready_catalogue) if ready_catalogue else None)
             if graph_sha and graph_sha != current_source_sha:
                 raise HTTPException(409, "Каталог змінився. Оновіть план розбору")
             oracle_identity.update(source_attributes=attributes, catalogue_readiness=readiness,
@@ -569,8 +584,11 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             manufacturer=values["manufacturer"], model=values["model"],
             generation=values.get("generation") or "", year=values.get("year"),
         )
+    if constructive_enabled and oracle_identity is None and selection is None and (intake_mode or resolution):
+        # No confirmed modification: the same generator works with what the card states.
+        ready_catalogue = catalogue_contract.prepare(db, who, intake_vehicle(), None, None)
     if stage13_plan and catalogue_contract.enabled():
-        ready_catalogue = catalogue_contract.prepare(db, who, Vehicle(**values), oracle_identity, stage13_plan)
+        ready_catalogue = catalogue_contract.prepare(db, who, intake_vehicle(), oracle_identity, stage13_plan)
     if values["donor_id"] is None:
         values["donor_id"] = automatic_donor_id(db, who.workspace_account_id)
     # Serialize allocation even when callers supply their own donor_id.
@@ -625,22 +643,15 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             "oracle_vehicle_identity":{**oracle_identity,
                 "identity_fingerprint":generator_basis(row)}}
         if ready_catalogue:
-            scope = ready_catalogue.scope
-            if isinstance(ready_catalogue, catalogue_contract.Candidate):
-                _, published = catalogue_contract.publish(
-                    db, who.workspace_account_id, ready_catalogue, catalogue_contract.profile_for(row, oracle_identity)
-                )
-                if published:
-                    record(db, row.account_id, row, "catalogue_contract_publish", "Опубліковано каталог Data Engine",
-                           snapshot(row), after_extra={"content_sha256": ready_catalogue.payload["content_sha256"],
-                                                       "previous_sha256": ready_catalogue.expected_active})
-            ready_catalogue = catalogue_contract.active(db, who.workspace_account_id, scope)
-            catalogue_contract.attach(db, row, ready_catalogue)
+            catalogue_contract.publish_and_attach(db, row, ready_catalogue, oracle_identity)
         elif stage13_plan:
             vin_resolution.persist_graph(db, row, stage13_plan, readiness=oracle_identity["catalogue_readiness"])
+    elif ready_catalogue:
+        db.flush()
+        catalogue_contract.publish_and_attach(db, row, ready_catalogue, None)
     record(db, who.workspace_account_id, row, "vehicle_create", "Додано донора", {})
     master_result = None if ready_catalogue else master_parts_managed.auto_supplement_new_donor(db, row, who)
-    if accept_base and not (master_result or {}).get("created") and "dismantling.manage" in who.permissions:
+    if accept_base and not ready_catalogue and not (master_result or {}).get("created") and "dismantling.manage" in who.permissions:
         from app.services import dismantling
         dismantling.start(db, row.id, who.workspace_account_id)
         row.dismantling_v3 = {**row.dismantling_v3, "unified_base": True}

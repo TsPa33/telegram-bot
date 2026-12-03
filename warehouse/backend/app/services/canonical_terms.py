@@ -51,7 +51,7 @@ def conditions_match(conditions,source,parsed):
 
 
 def alias_series(criteria):
-    from app.services.catalogue_format import digest
+    from app.services.canonical_base import digest
     identity={k:v for k,v in criteria.items() if k not in ('installation',)}
     if not identity.get('conditions'):identity.pop('conditions',None)
     return digest(identity)

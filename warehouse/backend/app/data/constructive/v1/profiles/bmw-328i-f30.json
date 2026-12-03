@@ -1,0 +1,1180 @@
+{
+ "id": "bmw-328i-f30",
+ "title": "BMW 328i (F30, N20)",
+ "identity": {
+  "ktype": 12470,
+  "engine": "N20 B20 A"
+ },
+ "profile": {
+  "axles": [
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "hub": true,
+    "hydraulic_brakes": true,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "steered": true,
+    "driven": false,
+    "rack_steering": true,
+    "halfshaft": false,
+    "cv_joint": false,
+    "disc_brakes": true,
+    "drum_brakes": false,
+    "abs": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "independent_suspension": true,
+    "rigid_beam": false,
+    "shock": true,
+    "knuckle": true,
+    "subframe": true,
+    "stabilizer": true,
+    "ball_joint": true,
+    "hub_reduction": false,
+    "lift": false,
+    "floating_caliper": true,
+    "strut": true,
+    "parking_drum": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1,
+     "brake_hose": 1,
+     "steering_rod": 1,
+     "steering_end": 1,
+     "stabilizer_bush": 1,
+     "arm": 2
+    }
+   },
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "hub": true,
+    "hydraulic_brakes": true,
+    "cam_brakes": false,
+    "spring_brake": false,
+    "driven": true,
+    "steered": false,
+    "rack_steering": false,
+    "halfshaft": true,
+    "cv_joint": true,
+    "abs": true,
+    "coil_spring": true,
+    "air_suspension": false,
+    "leaf_spring": false,
+    "shock": true,
+    "hub_reduction": false,
+    "lift": false,
+    "per_side": {
+     "shock": 1,
+     "spring": 1,
+     "stabilizer_bush": 1,
+     "cv_joint": 2,
+     "cv_boot": 2
+    },
+    "parking_drum": true,
+    "floating_caliper": true,
+    "strut": false,
+    "disc_brakes": true,
+    "drum_brakes": false,
+    "independent_suspension": true,
+    "rigid_beam": false,
+    "knuckle": true,
+    "subframe": true,
+    "stabilizer": true
+   }
+  ],
+  "kind": "passenger",
+  "body": "sedan",
+  "fuel": "petrol",
+  "counts": {
+   "cylinders": 4,
+   "intake_valves": 8,
+   "exhaust_valves": 8,
+   "cylinder_heads": 1,
+   "valve_covers": 1,
+   "camshafts": 2,
+   "spark_plugs": 4,
+   "ignition_coils": 4,
+   "injectors": 4,
+   "turbochargers": 1,
+   "wipers": 2,
+   "propshafts": 1,
+   "fuel_tanks": 1,
+   "low_voltage_batteries": 1
+  },
+  "year_from": 2011,
+  "valves_per_cylinder": 4,
+  "type_approval": "unece",
+  "drive": "rwd",
+  "fuel_system": "direct_injection",
+  "powertrain": "ICE",
+  "engine_architecture": "four_stroke_poppet",
+  "brake_medium": "hydraulic",
+  "flags": {
+   "king_pins": false,
+   "trilex": false,
+   "cab_tilt": false,
+   "cab_suspension": false,
+   "exhaust_brake": false,
+   "transfer_case": false,
+   "evap": true,
+   "hood": true,
+   "grille": true,
+   "rear_glass": true,
+   "fixed_roof": true,
+   "low_voltage_battery": true,
+   "liquid_cooling": true,
+   "abs": true,
+   "airbag": true,
+   "power_windows": true,
+   "power_locks": true,
+   "hydropneumatic": false,
+   "retarder": false,
+   "pto": false,
+   "ac": true,
+   "cabin_filter": true,
+   "liquid_heater": true,
+   "turbo": true,
+   "intercooler": true,
+   "vvt": true,
+   "variable_lift": true,
+   "balance_shafts": true,
+   "oil_pump_chain": true,
+   "catalyst": true,
+   "accessory_belt": true,
+   "v_belt": false,
+   "esc": true,
+   "start_button": true,
+   "key_ignition": false,
+   "propshaft": true,
+   "transaxle": false,
+   "door_speakers": true,
+   "airbag_passenger": true,
+   "airbag_side": true,
+   "airbag_curtain": true,
+   "scr": false,
+   "glow_ignition": false,
+   "wet_liners": false
+  },
+  "side_doors": [
+   "FL",
+   "FR",
+   "RL",
+   "RR"
+  ],
+  "rear_closure": "lid",
+  "cylinder_layout": "inline",
+  "valvetrain": "ohc",
+  "timing_drive": "chain",
+  "ignition": "coil_on_plug",
+  "water_pump": "electric",
+  "steering_gear": "rack",
+  "steering_assist": "electric",
+  "parking_brake": "hand_lever",
+  "battery_cooling": "none",
+  "ac_compressor_drive": "belt",
+  "ac_metering": "expansion_valve",
+  "wheel_fastening": "bolts",
+  "positions": {
+   "bumper": [
+    "front",
+    "rear"
+   ],
+   "mirror": [
+    "L",
+    "R"
+   ],
+   "fender": [
+    "front:L",
+    "front:R"
+   ],
+   "headlamp": [
+    "L",
+    "R"
+   ],
+   "taillamp": [
+    "L",
+    "R"
+   ]
+  },
+  "door_features": {
+   "door_glass": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ],
+   "window_motor": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ],
+   "door_speaker": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+   ]
+  }
+ },
+ "evidence": {
+  "kind": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "body": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "fuel": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "counts.cylinders": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "year_from": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "valves_per_cylinder": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "type_approval": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "drive": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "fuel_system": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "powertrain": {
+   "level": "vehicle_record",
+   "source": "Oracle, атрибути модифікації 12470",
+   "record": "oracle:passenger:12470",
+   "version": 1,
+   "layer": "model_profile",
+   "scope": "modification"
+  },
+  "engine_architecture": {
+   "level": "vehicle_record",
+   "source": "клапани в кожному циліндрі має чотиритактний двигун із тарілчастими клапанами",
+   "record": "inference:valves_mean_four_stroke",
+   "derived_from": [
+    "powertrain",
+    "valves_per_cylinder"
+   ],
+   "layer": "universal_rule"
+  },
+  "counts.intake_valves": {
+   "level": "vehicle_record",
+   "source": "4 клапани на циліндр: впускних 2, випускних 2",
+   "record": "inference:valves_4",
+   "derived_from": [
+    "counts.cylinders",
+    "powertrain",
+    "valves_per_cylinder"
+   ],
+   "layer": "universal_rule"
+  },
+  "counts.exhaust_valves": {
+   "level": "vehicle_record",
+   "source": "4 клапани на циліндр: впускних 2, випускних 2",
+   "record": "inference:valves_4",
+   "derived_from": [
+    "counts.cylinders",
+    "powertrain",
+    "valves_per_cylinder"
+   ],
+   "layer": "universal_rule"
+  },
+  "brake_medium": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.1.wheel": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.2.wheel": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.1.wheel_count_per_side": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.2.wheel_count_per_side": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.1.hub": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.2.hub": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.1.hydraulic_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.2.hydraulic_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.1.cam_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.2.cam_brakes": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.1.spring_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.2.spring_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.1.steered": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "flags.king_pins": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "flags.trilex": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "flags.cab_tilt": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "flags.cab_suspension": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "flags.exhaust_brake": {
+   "level": "vehicle_record",
+   "source": "легковий автомобіль: гідравлічні гальма, по одному колесу на бік, кермована передня вісь",
+   "record": "inference:car_basics",
+   "derived_from": [
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.1.driven": {
+   "level": "vehicle_record",
+   "source": "задній привід",
+   "record": "inference:rwd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "axles.2.driven": {
+   "level": "vehicle_record",
+   "source": "задній привід",
+   "record": "inference:rwd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "flags.transfer_case": {
+   "level": "vehicle_record",
+   "source": "задній привід",
+   "record": "inference:rwd_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ],
+   "layer": "universal_rule"
+  },
+  "flags.evap": {
+   "level": "regulation",
+   "source": "Директива 70/220/ЄЕС, додаток I, 5.3.4.1: випробування на випаровування для всіх, крім дизеля, LPG і NG",
+   "record": "inference:evap_r83",
+   "derived_from": [
+    "fuel",
+    "kind",
+    "powertrain",
+    "type_approval",
+    "year_from"
+   ],
+   "layer": "universal_rule",
+   "url": "https://www.legislation.gov.uk/eudr/1970/220/annex/I/2007-01-01"
+  },
+  "side_doors": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "rear_closure": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "cylinder_layout": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "valvetrain": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "timing_drive": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "ignition": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "water_pump": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "steering_gear": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "steering_assist": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "parking_brake": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "battery_cooling": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "ac_compressor_drive": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "ac_metering": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "wheel_fastening": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.rack_steering": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.halfshaft": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.disc_brakes": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.drum_brakes": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.abs": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.coil_spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.air_suspension": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.leaf_spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.independent_suspension": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.rigid_beam": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.knuckle": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.subframe": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.stabilizer": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.ball_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.hub_reduction": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.lift": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.floating_caliper": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.strut": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.parking_drum": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.brake_hose": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.steering_rod": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.steering_end": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.stabilizer_bush": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.1.per_side.arm": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.steered": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.rack_steering": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.halfshaft": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.abs": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.coil_spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.air_suspension": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.leaf_spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.hub_reduction": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.lift": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.stabilizer_bush": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.per_side.cv_boot": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.parking_drum": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.floating_caliper": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.strut": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.disc_brakes": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.drum_brakes": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.independent_suspension": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.rigid_beam": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.knuckle": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.subframe": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "axles.2.stabilizer": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.cylinder_heads": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.valve_covers": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.camshafts": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.spark_plugs": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.ignition_coils": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.injectors": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.turbochargers": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.wipers": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.propshafts": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.fuel_tanks": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "counts.low_voltage_batteries": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "positions.bumper": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "positions.mirror": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "positions.fender": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "positions.headlamp": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "positions.taillamp": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "door_features.door_glass": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "door_features.window_motor": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "door_features.door_speaker": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.hood": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.grille": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.rear_glass": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.fixed_roof": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.low_voltage_battery": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.liquid_cooling": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.abs": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.airbag": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.power_windows": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.power_locks": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.hydropneumatic": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.retarder": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.pto": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.ac": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.cabin_filter": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.liquid_heater": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.turbo": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.intercooler": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.vvt": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.variable_lift": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.balance_shafts": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.oil_pump_chain": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.catalyst": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.accessory_belt": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.v_belt": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.esc": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.start_button": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.key_ignition": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.propshaft": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.transaxle": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.door_speakers": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.airbag_passenger": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.airbag_side": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.airbag_curtain": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.scr": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.glow_ignition": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  },
+  "flags.wet_liners": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено",
+   "layer": "assumption"
+  }
+ },
+ "model_profile_sha256": "51e9dcec9ca9e6644db893d54b7d3b952af5a5ffd86489d0992e35b76c605afc",
+ "not_determined": [
+  "механічна чи автоматична коробка: у записі Oracle поля немає",
+  "рік побудови",
+  "випускний колектор окремий чи разом із турбіною",
+  "підсилювач гальм",
+  "електросидіння, люк, протитуманні фари, парктронік"
+ ]
+}

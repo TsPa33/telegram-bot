@@ -1,0 +1,69 @@
+{
+ "version": "carpot.constructive.registry.v1",
+ "note": "Довірений реєстр. Документ або джерельний пакет діє лише з точно таким вмістом. Зміна цього файла є рішенням про довіру й потребує перевірки власника.",
+ "documents": [
+  {
+   "id": "oracle:passenger:107555",
+   "sha256": "380fc3ac2bfd7e3ebe76b3cef64e24773c46a7f42c0a0941f72bf40c4c077d9c",
+   "verified": "перетворено з відповіді Oracle таблицею profile_sources.json; поколінням і двигуном доповнив автор реєстру"
+  },
+  {
+   "id": "oracle:passenger:12470",
+   "sha256": "6f54819419b1a8459f48debaec770b9b808ae4b1afc00b8528bcd1ad48734f1d",
+   "verified": "перетворено з відповіді Oracle таблицею profile_sources.json; поколінням і двигуном доповнив автор реєстру"
+  },
+  {
+   "id": "oracle:commercial:8387",
+   "sha256": "211724d86f1c8b80cb114c59e460af920042d13fb130d4992de41cfad8d4c197",
+   "verified": "перетворено з відповіді Oracle таблицею profile_sources.json; поколінням і двигуном доповнив автор реєстру"
+  },
+  {
+   "id": "repository:master_parts_reference_profiles.json#volvo-xc90-ii-2016-construction",
+   "sha256": "17907c39e78137a7c4aee4e5d4e7c829b6a33c4c82cb5852363571d372182a42",
+   "verified": "файл є в репозиторії"
+  },
+  {
+   "id": "document:volvo-xc90-tech-sheet-2015-02-eu",
+   "sha256": "66d6ea3941b32d6230fbb19989f336e36723b5616b24bf23c948c7bf2ba147b9",
+   "verified": "прочитано автоматичним вилученням тексту; оригіналу на сайті виробника не звірено"
+  },
+  {
+   "id": "epc:toyota:NHW20L-AHEEBW",
+   "sha256": "55d129d3c2d054b0c5320f622ba0bcb3646e0a55bcab2fe8d178b586c5cb1124",
+   "verified": "збережений під час аудиту зріз каталогу"
+  },
+  {
+   "id": "oracle:model:9010",
+   "sha256": "08f8ce3393050b5318928cb857c3038b9a7787449e0a9d1ccabde98f2e475eb3",
+   "verified": "збережений під час аудиту зріз Oracle"
+  },
+  {
+   "id": "document:nissan-leaf-press-kit-2012-us",
+   "sha256": "00971f117d6cd2535020fad2e26671e557b202f4880f5d39e71750fae30f81fd",
+   "verified": "прочитано на сайті виробника автоматичним вилученням тексту"
+  },
+  {
+   "id": "oracle:model:11232",
+   "sha256": "6a6889d2adf02185d84e08ca3236bd9d94d47decd9a5968bf4e525158f272d51",
+   "verified": "збережений під час аудиту зріз Oracle"
+  },
+  {
+   "id": "oracle:model:11195",
+   "sha256": "506ec2c9c421df951b3e7d1f14fd678fb34f89ffc3ac50ab38756ef42c545ddb",
+   "verified": "збережений під час аудиту зріз Oracle"
+  }
+ ],
+ "packages": [
+  {
+   "id": "data-engine:ktype:107555",
+   "version": 1,
+   "subject": {
+    "ktype": 107555
+   },
+   "sha256": "b3e9b8d1617337f7ef11debe145fb4cde0a72bfbdcdc93cf418ec9bc943a1af2",
+   "records": 534,
+   "bindings": 425,
+   "verified": "кожен зв’язок Oracle і Plan.parts знайдено у вихідних даних джерел; прив’язки OEM узято з прийнятого каталогу без змін"
+  }
+ ]
+}

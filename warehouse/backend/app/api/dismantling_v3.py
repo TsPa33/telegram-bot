@@ -3,6 +3,7 @@ from sqlalchemy import select, text
 from pydantic import BaseModel, Field
 from app.api.catalogue import DB,Auth
 from app.api.secure_route import SecureRoute
+from app.schemas import VinSourceIdentity
 from app.models import Account, Vehicle, DismantlingItem
 from app.services.inventory import owned, record, snapshot
 from app.permissions import require_permission
@@ -18,12 +19,24 @@ class ContractPublication(BaseModel):
     attach: bool = False
 
 
+class ContractModification(BaseModel):
+    identity: VinSourceIdentity
+    manufacturer: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=100)
+
+
+class ContractRefinement(BaseModel):
+    expected: str = Field(pattern=r"^[a-f0-9]{64}$")
+    answers: dict[str, bool | int | str | list[str] | None] = Field(default_factory=dict, max_length=500)
+    modification: ContractModification | None = None
+
+
 class ContractActivation(BaseModel):
     target: str = Field(pattern=r"^[a-f0-9]{64}$")
     expected_active: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-def contract_vehicle(id, db, who):
+def contract_vehicle(id, db, who, required=True):
     from app.services import catalogue_contract
 
     require_permission(who, 'vehicles.view', 'vehicles.edit', 'catalog.import', 'dismantling.manage')
@@ -32,30 +45,68 @@ def contract_vehicle(id, db, who):
     db.scalar(select(Account.id).where(Account.id == who.workspace_account_id).with_for_update())
     vehicle = owned(db, Vehicle, id, who.workspace_account_id, lock=True, active=True)
     identity = (vehicle.dismantling_v3 or {}).get('oracle_vehicle_identity')
-    if not identity:
+    if not identity and required:
         raise HTTPException(409, 'Підтвердьте модифікацію автомобіля')
     return vehicle, identity
 
 
 @router.get('/api/v1/vehicles/{id}/catalogue-contract')
 def read_contract(id: str, db: DB, who: Auth):
-    from app.services import catalogue_contract as contracts
+    from app.services import catalogue_contract as contracts, constructive_catalogue as constructive
 
     require_permission(who, 'vehicles.view', 'catalog.view')
     vehicle = owned(db, Vehicle, id, who.workspace_account_id)
     pinned = (vehicle.dismantling_v3 or {}).get(contracts.KEY)
     identity = (vehicle.dismantling_v3 or {}).get('oracle_vehicle_identity')
     version = contracts.stored(db, vehicle.account_id, pinned['scope'], pinned['content_sha']) if pinned else None
-    scope = contracts.scope_for(vehicle, identity) if identity else None
+    scope = contracts.vehicle_scope(vehicle)
     active = contracts.active(db, vehicle.account_id, scope) if scope else None
-    return {'active': active.content_sha if active else None, 'pinned': version.payload if version else None}
+    result = {'active': active.content_sha if active else None, 'pinned': version.payload if version else None}
+    if constructive.enabled():
+        sources = contracts.active(db, vehicle.account_id, contracts.scope_for(vehicle, identity)) if identity else None
+        result.update(generator=constructive.NAME, sources_active=sources.content_sha if sources else None)
+    return result
+
+
+@router.get('/api/v1/vehicles/{id}/catalogue-refinement')
+def read_refinement(id: str, db: DB, who: Auth, q: str = Query('', max_length=100)):
+    """Counts by certainty and optional questions about one vehicle. Reading changes nothing."""
+    from app.services import catalogue_contract as contracts, constructive_catalogue as constructive
+
+    require_permission(who, 'vehicles.view', 'catalog.view')
+    vehicle = owned(db, Vehicle, id, who.workspace_account_id)
+    pinned = (vehicle.dismantling_v3 or {}).get(contracts.KEY)
+    if not pinned or pinned.get('generator') != constructive.NAME:
+        return {'available': False}
+    version = contracts.stored(db, vehicle.account_id, pinned['scope'], pinned['content_sha'])
+    return {'available': True, **constructive.overview(db, vehicle, version.payload, search=q)}
+
+
+@router.post('/api/v1/vehicles/{id}/catalogue-refinement')
+def refine_contract(id: str, data: ContractRefinement, db: DB, who: Auth):
+    from app.services import constructive_catalogue as constructive
+
+    require_permission(who, 'vehicles.view', 'vehicles.edit', 'dismantling.manage')
+    selected = None
+    if data.modification:                                   # source requests are finished before any lock
+        require_permission(who, 'catalog.view')
+        selected = constructive.selected_modification(owned(db, Vehicle, id, who.workspace_account_id, active=True), data.modification)
+    vehicle = constructive.lock(db, who, id)
+    db.refresh(vehicle)
+    result = constructive.refine(db, who, vehicle, data.answers, data.expected, selected=selected)
+    db.commit()
+    return result
 
 
 @router.post('/api/v1/vehicles/{id}/catalogue-contract')
 def publish_contract(id: str, data: ContractPublication, db: DB, who: Auth):
-    from app.services import catalogue_contract as contracts
+    from app.services import catalogue_contract as contracts, constructive_catalogue as constructive
 
     vehicle, identity = contract_vehicle(id, db, who)
+    if data.payload.get('extensions'):
+        raise HTTPException(409, 'Конструктивний каталог формує сервер. Опублікуйте каталог Data Engine, і нові автомобілі отримають його дані')
+    if data.attach and constructive.enabled():
+        raise HTTPException(409, 'Опублікуйте каталог без закріплення: новий автомобіль отримає його дані автоматично')
     scope = contracts.scope_for(vehicle, identity)
     before = snapshot(vehicle)
     version, published = contracts.publish(db, vehicle.account_id,
@@ -76,13 +127,17 @@ def publish_contract(id: str, data: ContractPublication, db: DB, who: Auth):
 
 @router.post('/api/v1/vehicles/{id}/catalogue-contract/activate')
 def activate_contract(id: str, data: ContractActivation, db: DB, who: Auth):
-    from app.services import catalogue_contract as contracts
+    from app.services import catalogue_contract as contracts, constructive_catalogue as constructive
 
-    vehicle, identity = contract_vehicle(id, db, who)
-    scope = contracts.scope_for(vehicle, identity)
+    vehicle, identity = contract_vehicle(id, db, who, required=not constructive.enabled())
+    # The target itself says which generator's history is switched.
+    scope = next((s for s in (contracts.vehicle_scope(vehicle), contracts.scope_for(vehicle, identity) if identity else None)
+                  if s and contracts.stored(db, vehicle.account_id, s, data.target)), contracts.vehicle_scope(vehicle))
     current = contracts.active(db, vehicle.account_id, scope)
     target = contracts.activate(db, vehicle.account_id, scope, data.target, data.expected_active)
-    contracts.validate(target.payload, contracts.profile_for(vehicle, identity))
+    built_here = target.payload['engine'].startswith(constructive.FAMILY)
+    contracts.validate(target.payload, constructive.expected_profile(vehicle, identity, ((vehicle.dismantling_v3 or {}).get(constructive.STATE) or {}).get('answers'))
+                       if built_here else contracts.profile_for(vehicle, identity))
     if current and current.content_sha != target.content_sha:
         record(db, vehicle.account_id, vehicle, 'catalogue_contract_activate', 'Перемкнено активний каталог', snapshot(vehicle),
                after_extra={'content_sha256': target.content_sha, 'previous_sha256': current.content_sha})

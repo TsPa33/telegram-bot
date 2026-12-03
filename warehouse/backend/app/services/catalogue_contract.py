@@ -25,6 +25,15 @@ class Candidate:
     payload: dict
     source_sha: str | None
     expected_active: str | None
+    generator: str = "data_engine"
+    profile: dict | None = None
+    base: object = None                 # Data Engine publication a constructive catalogue was joined with
+    attributes: list | None = None
+    report: dict | None = None
+
+    @property
+    def content_sha(self):
+        return self.payload["content_sha256"]
 
 
 def enabled():
@@ -54,8 +63,13 @@ def validate(payload, profile):
         actual = payload["vehicle_profile"]
         if not isinstance(actual, dict) or any(actual.get(key) != value for key, value in profile.items()):
             raise HTTPException(409, "Профіль каталогу не відповідає підтвердженій модифікації")
-        if payload.get("engine") != data_engine.VERSION or data_engine.validate_contract(payload):
+        from app.services import constructive_catalogue as constructive
+
+        built_here = isinstance(payload.get("engine"), str) and payload["engine"].startswith(constructive.FAMILY)
+        if not built_here and payload.get("engine") != data_engine.VERSION or data_engine.validate_contract(payload):
             raise ValueError
+        if built_here:
+            constructive.validate(payload)
         for row in payload["types"]:
             UUID(row["canonical_type_id"])
             if any(not isinstance(row[key], str) or not row[key].strip() or len(row[key]) > limit
@@ -186,6 +200,15 @@ def build_from_sources(envelope, parts, market, vehicle, profile):
 
 
 def prepare(db, who, vehicle, identity, envelope):
+    """One way to form a catalogue for VIN, manual and catalogue intake; the feature flag picks the generator."""
+    from app.services import constructive_catalogue as constructive
+
+    if constructive.enabled():
+        return constructive.prepare(db, who, vehicle, identity, envelope)
+    return prepare_sources(db, who, vehicle, identity, envelope) if identity else None
+
+
+def prepare_sources(db, who, vehicle, identity, envelope):
     profile = profile_for(vehicle, identity)
     scope = scope_for(vehicle, identity)
     current = active(db, who.workspace_account_id, scope)
@@ -208,46 +231,114 @@ def prepare(db, who, vehicle, identity, envelope):
     return Candidate(scope, payload, source_sha, current.content_sha if current else None)
 
 
+def source_token(ready):
+    """What a preview promises: the same source evidence. Characteristics typed later may still change the catalogue."""
+    extension = ready.payload.get("constructive")
+    if not extension:
+        return ready.source_sha or ready.content_sha
+    if base := getattr(ready, "base", None):
+        return base.source_sha or base.content_sha          # the same token as the previous generator gives
+    sources = extension.get("sources")
+    return sources[0]["origin"]["catalogue_sha256"] if sources else digest([extension["engine"], extension["versions"]])
+
+
+def publish_ready(db, vehicle, ready, identity):
+    """Publish a prepared candidate (and the Data Engine result it was joined with); return the version new donors use."""
+    if not isinstance(ready, Candidate):
+        return active(db, vehicle.account_id, ready.scope)
+    if isinstance(ready.base, Candidate):
+        publish_ready(db, vehicle, ready.base, identity)
+    _, published = publish(db, vehicle.account_id, ready, ready.profile or profile_for(vehicle, identity))
+    if published:
+        record(db, vehicle.account_id, vehicle, "catalogue_contract_publish", "Опубліковано каталог Data Engine", snapshot(vehicle),
+               after_extra={"content_sha256": ready.content_sha, "previous_sha256": ready.expected_active})
+    return active(db, vehicle.account_id, ready.scope)
+
+
+def vehicle_scope(vehicle):
+    """Scope whose active version the next donor with the same profile gets."""
+    from app.services import constructive_catalogue as constructive
+
+    state = vehicle.dismantling_v3 or {}
+    identity = state.get("oracle_vehicle_identity")
+    if constructive.enabled():
+        return constructive.scope_for(vehicle, identity, (state.get(constructive.STATE) or {}).get("answers"))
+    return scope_for(vehicle, identity) if identity else None
+
+
+def marker(vehicle, version, previous=(), sources=None):
+    from app.services import constructive_catalogue as constructive
+    from app.services.dismantling_plan_v3 import generator_basis
+
+    pin = {"scope": version.scope, "content_sha": version.content_sha, "basis": generator_basis(vehicle)}
+    if version.payload["engine"].startswith(constructive.FAMILY):
+        pin.update(generator=constructive.NAME, named=constructive.named(vehicle), previous=list(previous), sources=sources)
+    return pin
+
+
 def pinned_for(vehicle, row):
     from app.services.dismantling_plan_v3 import generator_basis
 
     pinned = (vehicle.dismantling_v3 or {}).get(KEY)
     origin = (row.plan_v3 or {}).get(KEY)
-    return (
-        bool(pinned and origin and pinned["content_sha"] == origin["content_sha"]
-             and pinned["scope"] == origin["scope"] and pinned["basis"] == generator_basis(vehicle))
-    )
+    if not pinned or not origin or pinned["basis"] != generator_basis(vehicle):
+        return False
+    # A row a person had already checked keeps the version it came from after the vehicle was refined.
+    return any(version["content_sha"] == origin["content_sha"] and version["scope"] == origin["scope"]
+               for version in (pinned, *pinned.get("previous", ())))
 
 
-def attach(db, vehicle, version):
-    from app.services.dismantling_plan_v3 import generator_basis
+def plan_rows_of(payload):
+    """(catalogue key, type, position) of every plan row a payload gives."""
+    for item in payload["types"]:
+        placement = item["placement"]
+        for position in item["positions"] or [None]:
+            yield digest([item["canonical_type_id"], placement["side"], placement["position"], placement["mount"],
+                          [position[k] for k in ("position", "side", "mount", "unit")] if position else None]), item, position
 
+
+def plan_rows(version):
+    """{catalogue key: columns of a plan row}. Quantity and stock are always entered by a person."""
+    from app.services.constructive_catalogue import compact
+
+    rows = {}
+    for key, item, position in plan_rows_of(version.payload):
+        origin = {"scope": version.scope, "content_sha": version.content_sha, "canonical_type_id": item["canonical_type_id"],
+                  "name_uk": item["name_uk"], "category": item["category"], "subcategory": item["subcategory"],
+                  "placement": item["placement"], "position": position, "quantity": item["quantity"],
+                  "source_ids": item["source_ids"], "merged_source_ids": item["merged_source_ids"],
+                  "sources": item["sources"], "source_category": item["source_category"],
+                  "oem": item["oem"], "applicability_detail": item["applicability_detail"],
+                  **({"constructive": compact(item["constructive"])} if "constructive" in item else {})}
+        rows[key] = dict(name=item["name_uk"], category_key=digest(item["category"]), category_name=item["category"],
+                         subcategory_key=digest(item["subcategory"]), subcategory_name=item["subcategory"],
+                         position=(position["label_uk"][:100] if position else ""),
+                         plan_v3={KEY: origin, "canonical_part_type_id": item["canonical_type_id"], "inspection": "unchecked"})
+    return rows
+
+
+def attach(db, vehicle, version, sources=None):
     before = snapshot(vehicle)
     if (vehicle.dismantling_v3 or {}).get(KEY):
         raise HTTPException(409, "Автомобіль вже має закріплений каталог")
     if db.scalar(select(DismantlingItem.id).where(DismantlingItem.vehicle_id == vehicle.id).limit(1)):
         raise HTTPException(409, "Автомобіль вже має план. Збережіть його історію")
-    marker = {"scope": version.scope, "content_sha": version.content_sha}
-    vehicle.dismantling_v3 = {**(vehicle.dismantling_v3 or {}), KEY: {**marker, "basis": generator_basis(vehicle)}}
-    for item in version.payload["types"]:
-        placement = item["placement"]
-        for position in item["positions"] or [None]:
-            key = digest([item["canonical_type_id"], placement["side"], placement["position"], placement["mount"],
-                          [position[k] for k in ("position", "side", "mount", "unit")] if position else None])
-            origin = {**marker, "canonical_type_id": item["canonical_type_id"],
-                      "name_uk": item["name_uk"], "category": item["category"], "subcategory": item["subcategory"],
-                      "placement": placement, "position": position, "quantity": item["quantity"],
-                      "source_ids": item["source_ids"], "merged_source_ids": item["merged_source_ids"],
-                      "sources": item["sources"], "source_category": item["source_category"],
-                      "oem": item["oem"], "applicability_detail": item["applicability_detail"]}
-            db.add(DismantlingItem(account_id=vehicle.account_id, vehicle_id=vehicle.id, source=SOURCE,
-                                   catalog_key=key, name=item["name_uk"],
-                                   category_key=digest(item["category"]), category_name=item["category"],
-                                   subcategory_key=digest(item["subcategory"]), subcategory_name=item["subcategory"],
-                                   position=(position["label_uk"][:100] if position else ""), quantity=None,
-                                   plan_v3={KEY: origin, "canonical_part_type_id": item["canonical_type_id"],
-                                            "inspection": "unchecked"}))
+    vehicle.dismantling_v3 = {**(vehicle.dismantling_v3 or {}), KEY: marker(vehicle, version, sources=sources)}
+    for key, fields in plan_rows(version).items():
+        db.add(DismantlingItem(account_id=vehicle.account_id, vehicle_id=vehicle.id, source=SOURCE, catalog_key=key,
+                               quantity=None, **fields))
     record(db, vehicle.account_id, vehicle, "catalogue_contract_pin", "Закріплено каталог Data Engine", before)
+
+
+def publish_and_attach(db, vehicle, ready, identity):
+    from app.services import constructive_catalogue as constructive
+
+    version = publish_ready(db, vehicle, ready, identity)
+    attach(db, vehicle, version, sources=constructive.base_of(ready))
+    if isinstance(ready, Candidate) and ready.attributes and identity and not identity.get("source_attributes"):
+        state = vehicle.dismantling_v3
+        vehicle.dismantling_v3 = {**state, "oracle_vehicle_identity": {**state["oracle_vehicle_identity"], "source_attributes": ready.attributes}}
+    return version
 
 
 def receive_origin(part, origin):

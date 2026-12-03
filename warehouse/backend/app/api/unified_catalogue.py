@@ -465,6 +465,8 @@ def select_existing_oracle(id: str, data: ExistingOracleSelection, db: DB, who: 
     require_permission(who, 'vehicles.view', 'vehicles.edit', 'catalog.view', 'dismantling.manage')
     vehicle = owned(db, Vehicle, id, who.workspace_account_id, active=True)
     state = vehicle.dismantling_v3 or {}
+    if state.get('catalogue_contract'):
+        raise HTTPException(409, "Для автомобіля вже закріплено версію каталогу. Оберіть модифікацію в уточненні комплектації")
     saved = service.saved_state(vehicle)
     if saved and saved["payload"]["source_snapshot_sha"] == data.source_snapshot_sha:
         return vehicle_view(db, vehicle, who.workspace_account_id)

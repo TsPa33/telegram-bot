@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Annotated
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
-from app.services.aleto_import import load_package, money, source_url, observation, DICTIONARY, CATEGORY_ALIASES, CATEGORIES, identity
+from app.services.canonical_base import digest, CATEGORY_ALIASES
+from app.services.aleto_import import load_package, money, source_url, observation, DICTIONARY, CATEGORIES, identity
 
 VerbatimString = Annotated[str, StringConstraints(strip_whitespace=False)]
 
@@ -24,10 +25,6 @@ MAX_ROWS = 50000
 MAX_RATIO = 100
 REQUIRED = {'schema_version','source','source_article','manufacturer','model','category','subcategory','part_name','source_url','observed_at'}
 OPTIONAL = {'generation','year_from','year_to','oem','condition','price_uah','price_usd','side','position','source_record'}
-
-
-def digest(value):
-    return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 
 class ImportRow(BaseModel):
