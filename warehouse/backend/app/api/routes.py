@@ -1000,9 +1000,9 @@ def parts(
 
     filters = []
     category_filters = []
-    category_path = inventory_category_path() if category_facets or category_id is not None or subcategory_id is not None else None
-    # Compatible with legacy single category_id; grouped catalogue tiles send
-    # a comma-separated collection of legacy IDs. No changes to stock FKs.
+    category_path = inventory_category_path() if category_facets or category_id == '__unclassified__' else None
+    # Faceted navigation uses the effective path. Existing clients can still
+    # filter by stored category IDs, including groups from the original catalogue.
     if category_id == '__review__':
         from app.services.plan_parts_classification import CATEGORY_ALIASES, normalize
         aliases={normalize(n) for title,names in CATEGORY_ALIASES.items() for n in (title,*names)}
@@ -1014,9 +1014,11 @@ def parts(
         category_ids = list(dict.fromkeys(v.strip() for v in category_id.split(",") if v.strip()))
         if not category_ids or len(category_ids) > 50 or any(len(v) > 80 for v in category_ids):
             raise HTTPException(422, "Invalid category_id selection")
-        category_filters.append(category_path[0].in_(category_ids))
+        category_filters.append(
+            category_path[0].in_(category_ids) if category_path is not None else Part.category_id.in_(category_ids)
+        )
     if subcategory_id is not None:
-        subcategory = category_path[1]
+        subcategory = category_path[1] if category_path is not None else Part.subcategory_id
         category_filters.append(subcategory.is_(None) if subcategory_id == '__none__' else subcategory == subcategory_id)
     for col, value in [
         (Part.vehicle_id, vehicle_id),

@@ -86,6 +86,15 @@ def test_inventory_category_counts_use_the_filtered_warehouse(logged, vehicle):
     assert all(item["inventory_category"] == {"category_id": None, "subcategory_id": None} for item in unknown["items"])
     assert logged.get(endpoint, params={**filters, "q": "гідравлічна"}).json()["total"] == 317
 
+    legacy_filters = {**filters, "category_facets": False}
+    legacy_group = logged.get(endpoint, params={
+        **legacy_filters, "category_id": f"{custom_root},{placeholder}",
+    }).json()
+    assert legacy_group["total"] == 2
+    assert {item["category_id"] for item in legacy_group["items"]} == {custom_root, placeholder}
+    legacy_subcategory = logged.get(endpoint, params={**legacy_filters, "subcategory_id": archived_sub}).json()
+    assert legacy_subcategory["total"] == 1 and legacy_subcategory["items"][0]["subcategory_id"] == archived_sub
+
     with TestClient(app) as outsider:
         signup(outsider, email="inventory-outsider@example.test")
         isolated = outsider.get(endpoint, params={**filters, "category_id": engine_root}).json()
