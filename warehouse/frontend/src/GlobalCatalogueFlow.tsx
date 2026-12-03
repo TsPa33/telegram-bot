@@ -3,6 +3,7 @@ import {api,type Row} from './api';
 import './unified-dismantling.css';
 import {useCan} from './permissions';
 import AssemblyTree from './AssemblyTree';
+import VehicleRefinement from './VehicleRefinement';
 import OemField from './OemField';
 import UniversalPlanGenerator from './UniversalPlanGenerator';
 import OracleVehiclePicker,{type OracleVehicle} from './OracleVehiclePicker';
@@ -71,6 +72,7 @@ export default function GlobalCatalogueFlow({vehicle,onSaved}:{vehicle:Row;onSav
  },[vehicle.id,revision,contract?.content_sha]);
  if(contract)return <section className="unified-flow" aria-label="Розбір автомобіля">
   <div className="uf-source-strip"><span className="uf-source-confirmed">Каталог Data Engine · {oracleIdentity?.modification||vehicle.model}</span></div>
+  {contract.generator==='constructive'&&<VehicleRefinement vehicle={vehicle} onSaved={()=>setRevision(n=>n+1)}/>}
   <AssemblyTree vehicle={vehicle} revision={revision}/>
  </section>;
  const products:Row[]=(saved?.payload?.categories||[]).map((row:Row)=>{

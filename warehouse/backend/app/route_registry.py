@@ -213,6 +213,8 @@ KNOWN_ROUTES = frozenset({
     ('GET','/api/v1/vehicles/{id}/catalogue-contract'),
     ('POST','/api/v1/vehicles/{id}/catalogue-contract'),
     ('POST','/api/v1/vehicles/{id}/catalogue-contract/activate'),
+    ('GET','/api/v1/vehicles/{id}/catalogue-refinement'),
+    ('POST','/api/v1/vehicles/{id}/catalogue-refinement'),
     ('GET','/api/v1/vehicles/{id}/dismantling-v3/items/{item_id}/references'),
     ('GET','/api/v1/vehicles/{id}/dismantling-v3/sources'),
     ('POST','/api/v1/vehicles/{id}/dismantling-v3/preview'),
