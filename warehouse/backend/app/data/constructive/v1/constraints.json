@@ -1,0 +1,584 @@
+{
+ "version": "carpot.constructive.constraints.v1",
+ "replaced_for_heavy_truck": [
+  {
+   "type_id": "035e6f50-c1b1-5bc0-8d42-35117a31b228",
+   "by": "940ab28c-e663-5c24-9cd7-3eb49cd6515c"
+  },
+  {
+   "type_id": "761a84e3-9e4d-5439-8131-5b2bd30589f6",
+   "by": "bada7f42-b8f7-5fd4-a3fe-bce46c8c3998"
+  }
+ ],
+ "exclusive": [
+  {
+   "ids": [
+    "7264d43c-973e-54b8-8d49-258ff5e1ec0b",
+    "a242db60-69c7-5f79-9742-ef9e6dc430b9"
+   ],
+   "reason": "один привід ГРМ"
+  },
+  {
+   "ids": [
+    "2fc49a68-9dca-51b3-b249-8dcf0f303408",
+    "1105bf25-22be-56a2-9a0c-4964a3fd05a3"
+   ],
+   "reason": "один спосіб вимірювання повітря"
+  },
+  {
+   "ids": [
+    "854e408f-d93f-57d1-8ba2-98b5af63f40a",
+    "a0f561e3-9024-50f2-b11a-44c8683d218f"
+   ],
+   "reason": "один компресор кондиціонера"
+  },
+  {
+   "ids": [
+    "e9f26c70-a6ee-5827-9034-39638b5a3852",
+    "1dd9606e-5ce2-5854-a703-26945feb79c9",
+    "8236ada6-20ee-5204-a267-884bbc9519c8"
+   ],
+   "reason": "одна коробка передач"
+  },
+  {
+   "ids": [
+    "035e6f50-c1b1-5bc0-8d42-35117a31b228",
+    "940ab28c-e663-5c24-9cd7-3eb49cd6515c"
+   ],
+   "reason": "двері кузова або кабіни"
+  },
+  {
+   "ids": [
+    "761a84e3-9e4d-5439-8131-5b2bd30589f6",
+    "bada7f42-b8f7-5fd4-a3fe-bce46c8c3998"
+   ],
+   "reason": "дзеркало кузова або кабіни"
+  },
+  {
+   "ids": [
+    "30f53004-d34d-5031-bfe3-850d26e0d9de",
+    "e815f900-76de-54a2-8e15-90dde18cc22d"
+   ],
+   "reason": "болти або шпильки"
+  },
+  {
+   "ids": [
+    "56b34635-5411-518b-a225-67f9642eb194",
+    "21709788-e250-5bbd-abba-486eb25c39c4"
+   ],
+   "reason": "педаль або важіль стоянкового гальма"
+  }
+ ],
+ "depends": [
+  {
+   "type_id": "7f6e9591-8d0c-5fa7-bda4-e0a842b64edc",
+   "on": "e959cfd9-8934-521e-8e07-256af072c6ee",
+   "reason": "головка встановлюється на блок"
+  },
+  {
+   "type_id": "0ae59824-0ebd-54bd-a82c-ad5948607314",
+   "on": "e959cfd9-8934-521e-8e07-256af072c6ee",
+   "reason": "вал у блоці"
+  },
+  {
+   "type_id": "eb0399b9-383f-57af-bb11-bfb4f3091406",
+   "on": "0ae59824-0ebd-54bd-a82c-ad5948607314",
+   "reason": "кривошипний механізм"
+  },
+  {
+   "type_id": "1ef56d3d-62a8-5a08-bbeb-83abd0456a4a",
+   "on": "60908111-9a79-5cf0-836a-8896b872fd48",
+   "reason": "супорт працює з диском"
+  },
+  {
+   "type_id": "332ef31d-4803-5851-9b76-1b1cae8e4f42",
+   "on": "1ef56d3d-62a8-5a08-bbeb-83abd0456a4a",
+   "reason": "колодки в супорті"
+  },
+  {
+   "type_id": "d99f3f8b-3ad5-50fc-9dba-151feb789a0f",
+   "on": "31616d4e-7f49-583a-b8ef-57be6deb360f",
+   "reason": "колодка в барабані"
+  },
+  {
+   "type_id": "73fbb9d2-d9e5-547a-8895-9a009e954559",
+   "on": "96f77250-3401-5a0f-9d3d-3a1986a44377",
+   "reason": "кошик і диск"
+  },
+  {
+   "type_id": "8c5500d1-2e08-504a-947d-56d6dfe74dc8",
+   "on": "e0f9be06-1cd0-5766-99f4-677c0bbf57c7",
+   "reason": "якір у стартері"
+  },
+  {
+   "type_id": "1fbad073-3d67-5c76-b1bf-bc6882c24158",
+   "on": "6864e849-c4d6-5494-b5be-0334e5f03b43",
+   "reason": "ротор у генераторі"
+  },
+  {
+   "type_id": "9a11ef7e-c806-5e63-b4ea-7c22ab07bb7a",
+   "on": "4f8148ea-1ee8-56a5-8231-ce1a0a8fffd3",
+   "reason": "інвертор живить двигун"
+  },
+  {
+   "type_id": "4f8148ea-1ee8-56a5-8231-ce1a0a8fffd3",
+   "on": "c0f27d5b-ffae-5296-84e8-b917ea0b4ee9",
+   "reason": "двигун живиться від батареї"
+  },
+  {
+   "type_id": "5478d9d0-d8f5-54cf-89ca-c7b28e89e52d",
+   "on": "fc3c29ef-7d0d-5a35-b8e0-9bbc89e2eae0",
+   "reason": "стійка на стабілізаторі"
+  },
+  {
+   "type_id": "e78d2227-e568-535d-91d0-076678afc947",
+   "on": "d321af3b-5dd1-5e2a-9cc2-97caae6d4c03",
+   "reason": "шарнір на валу"
+  },
+  {
+   "type_id": "f46c9d75-2bde-5202-9108-e39177edeb26",
+   "on": "28195983-163d-52dc-88cc-4a573f3d7350",
+   "reason": "охолодження наддуву"
+  },
+  {
+   "type_id": "ee2b906f-4044-5769-9411-dcee44eb38e3",
+   "on": "da9dd651-2552-5acd-874f-c61247ec4edb",
+   "reason": "шина на диску"
+  },
+  {
+   "type_id": "e055c3d4-7bff-5099-83ea-9f8d32fedf8a",
+   "on": "53739f65-8d6d-54ba-b8e3-d867c11a5060",
+   "reason": "насос і циліндр перекидання"
+  }
+ ],
+ "profile_conflicts": [
+  {
+   "id": "bev_engine_fuel",
+   "when": {
+    "all": [
+     {
+      "fact": "powertrain",
+      "eq": "BEV"
+     },
+     {
+      "fact": "fuel",
+      "in": [
+       "petrol",
+       "diesel",
+       "lpg",
+       "cng",
+       "ethanol"
+      ]
+     }
+    ]
+   },
+   "message": "електромобіль не має палива"
+  },
+  {
+   "id": "bev_engine_system",
+   "when": {
+    "all": [
+     {
+      "fact": "powertrain",
+      "eq": "BEV"
+     },
+     {
+      "any": [
+       {
+        "fact": "flags.turbo",
+        "eq": true
+       },
+       {
+        "fact": "flags.catalyst",
+        "eq": true
+       },
+       {
+        "fact": "timing_drive",
+        "in": [
+         "belt",
+         "chain",
+         "gear"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "message": "електромобіль не має двигуна внутрішнього згоряння"
+  },
+  {
+   "id": "bev_gearbox",
+   "when": {
+    "all": [
+     {
+      "fact": "powertrain",
+      "eq": "BEV"
+     },
+     {
+      "fact": "gearbox",
+      "in": [
+       "automatic",
+       "dct",
+       "cvt",
+       "ecvt",
+       "amt"
+      ]
+     }
+    ]
+   },
+   "message": "коробка не відповідає електромобілю"
+  },
+  {
+   "id": "engine_without_fuel",
+   "when": {
+    "all": [
+     {
+      "ref": "engine"
+     },
+     {
+      "fact": "fuel",
+      "eq": "none"
+     }
+    ]
+   },
+   "message": "двигун без палива"
+  },
+  {
+   "id": "diesel_spark",
+   "when": {
+    "all": [
+     {
+      "fact": "fuel",
+      "eq": "diesel"
+     },
+     {
+      "fact": "ignition",
+      "in": [
+       "coil_on_plug",
+       "coil_pack",
+       "distributor"
+      ]
+     }
+    ]
+   },
+   "message": "дизель не має іскрового запалювання"
+  },
+  {
+   "id": "diesel_fuel_system",
+   "when": {
+    "all": [
+     {
+      "fact": "fuel",
+      "eq": "diesel"
+     },
+     {
+      "fact": "fuel_system",
+      "in": [
+       "carburettor",
+       "port_injection",
+       "dual_injection"
+      ]
+     }
+    ]
+   },
+   "message": "система подачі не дизельна"
+  },
+  {
+   "id": "spark_fuel_system",
+   "when": {
+    "all": [
+     {
+      "fact": "fuel",
+      "in": [
+       "petrol",
+       "lpg",
+       "cng",
+       "ethanol"
+      ]
+     },
+     {
+      "fact": "fuel_system",
+      "in": [
+       "common_rail",
+       "unit_injector",
+       "unit_pump",
+       "prechamber"
+      ]
+     }
+    ]
+   },
+   "message": "система подачі дизельна"
+  },
+  {
+   "id": "spark_glow",
+   "when": {
+    "all": [
+     {
+      "fact": "fuel",
+      "in": [
+       "petrol",
+       "lpg",
+       "cng",
+       "ethanol"
+      ]
+     },
+     {
+      "fact": "flags.glow_ignition",
+      "eq": true
+     }
+    ]
+   },
+   "message": "бензиновий двигун не має свічок розжарювання"
+  },
+  {
+   "id": "coupe_rear_doors",
+   "when": {
+    "all": [
+     {
+      "fact": "body",
+      "eq": "coupe"
+     },
+     {
+      "fact": "side_doors",
+      "has_any": [
+       "RL",
+       "RR",
+       "SL",
+       "SR"
+      ]
+     }
+    ]
+   },
+   "message": "купе без задніх бокових дверей"
+  },
+  {
+   "id": "sedan_closure",
+   "when": {
+    "all": [
+     {
+      "fact": "body",
+      "eq": "sedan"
+     },
+     {
+      "fact": "rear_closure",
+      "in": [
+       "split",
+       "tailgate"
+      ]
+     }
+    ]
+   },
+   "message": "задній проріз не відповідає седану"
+  },
+  {
+   "id": "tractor_passenger",
+   "when": {
+    "all": [
+     {
+      "fact": "body",
+      "in": [
+       "tractor",
+       "truck"
+      ]
+     },
+     {
+      "fact": "kind",
+      "eq": "passenger"
+     }
+    ]
+   },
+   "message": "вантажний кузов у легкового"
+  },
+  {
+   "id": "truck_body",
+   "when": {
+    "all": [
+     {
+      "fact": "kind",
+      "eq": "heavy_truck"
+     },
+     {
+      "fact": "body",
+      "in": [
+       "sedan",
+       "hatch",
+       "suv",
+       "coupe",
+       "wagon",
+       "convertible"
+      ]
+     }
+    ]
+   },
+   "message": "легковий кузов у вантажівки"
+  },
+  {
+   "id": "ecvt_not_hybrid",
+   "when": {
+    "all": [
+     {
+      "fact": "gearbox",
+      "eq": "ecvt"
+     },
+     {
+      "fact": "powertrain",
+      "in": [
+       "ICE",
+       "BEV"
+      ]
+     }
+    ]
+   },
+   "message": "планетарний розподільник потужності буває лише в гібрида"
+  },
+  {
+   "id": "air_vacuum",
+   "when": {
+    "all": [
+     {
+      "fact": "brake_medium",
+      "eq": "air"
+     },
+     {
+      "fact": "brake_booster",
+      "in": [
+       "vacuum",
+       "hydraulic"
+      ]
+     }
+    ]
+   },
+   "message": "пневматичні гальма не мають вакуумного підсилювача"
+  },
+  {
+   "id": "intercooler_without_turbo",
+   "when": {
+    "all": [
+     {
+      "fact": "flags.intercooler",
+      "eq": true
+     },
+     {
+      "fact": "flags.turbo",
+      "eq": false
+     }
+    ]
+   },
+   "message": "інтеркулер без наддуву"
+  },
+  {
+   "id": "start_both",
+   "when": {
+    "all": [
+     {
+      "fact": "flags.start_button",
+      "eq": true
+     },
+     {
+      "fact": "flags.key_ignition",
+      "eq": true
+     }
+    ]
+   },
+   "message": "кнопка й замок запалювання одночасно"
+  },
+  {
+   "id": "transfer_without_awd",
+   "when": {
+    "all": [
+     {
+      "fact": "flags.transfer_case",
+      "eq": true
+     },
+     {
+      "fact": "drive",
+      "in": [
+       "fwd",
+       "rwd"
+      ]
+     }
+    ]
+   },
+   "message": "роздавальна коробка без повного приводу"
+  },
+  {
+   "id": "carburettor_since_2001",
+   "when": {
+    "all": [
+     {
+      "fact": "fuel_system",
+      "eq": "carburettor"
+     },
+     {
+      "ref": "m1_since_2001"
+     }
+    ]
+   },
+   "message": "карбюратор у легкового після 2001 року неможливий за нормами викидів"
+  },
+  {
+   "id": "electric_compressor_ice",
+   "when": {
+    "all": [
+     {
+      "fact": "ac_compressor_drive",
+      "eq": "electric"
+     },
+     {
+      "fact": "powertrain",
+      "eq": "ICE"
+     }
+    ]
+   },
+   "message": "електричний компресор без високовольтної системи"
+  }
+ ],
+ "axle_exclusive": [
+  [
+   "disc_brakes",
+   "drum_brakes",
+   "одна вісь має один тип робочих гальм; барабан стоянкового гальма сюди не входить"
+  ],
+  [
+   "coil_spring",
+   "air_suspension",
+   "один пружний елемент на осі"
+  ],
+  [
+   "coil_spring",
+   "leaf_spring",
+   "один пружний елемент на осі"
+  ],
+  [
+   "independent_suspension",
+   "rigid_beam",
+   "незалежна підвіска або балка"
+  ]
+ ],
+ "axle_requires": [
+  [
+   "halfshaft",
+   "driven"
+  ],
+  [
+   "cv_joint",
+   "halfshaft"
+  ],
+  [
+   "rack_steering",
+   "steered"
+  ],
+  [
+   "floating_caliper",
+   "disc_brakes"
+  ],
+  [
+   "strut",
+   "independent_suspension"
+  ],
+  [
+   "cam_brakes",
+   "drum_brakes"
+  ]
+ ]
+}

@@ -1,0 +1,231 @@
+{
+ "id": "daf-xf105-460-ft",
+ "title": "DAF XF 105.460 FT 4x2",
+ "identity": {
+  "oracle_commercial_id": 8387,
+  "engine": "MX 340"
+ },
+ "profile": {
+  "year_from": 2005,
+  "kind": "heavy_truck",
+  "body": "tractor",
+  "side_doors": [
+   "FL",
+   "FR"
+  ],
+  "rear_closure": "none",
+  "powertrain": "ICE",
+  "fuel": "diesel",
+  "fuel_system": "unit_pump",
+  "cylinder_layout": "inline",
+  "valvetrain": "ohv",
+  "timing_drive": "gear",
+  "ignition": "compression",
+  "water_pump": "mechanical",
+  "drive": "rwd",
+  "clutch_actuation": "pneumatic_hydraulic",
+  "steering_gear": "box",
+  "steering_assist": "hydraulic",
+  "brake_medium": "air",
+  "brake_booster": "none",
+  "parking_brake": "spring",
+  "battery_cooling": "none",
+  "wheel_fastening": "studs",
+  "axles": [
+   {
+    "wheel": true,
+    "wheel_count_per_side": 1,
+    "steered": true,
+    "rack_steering": false,
+    "driven": false,
+    "halfshaft": false,
+    "cv_joint": false,
+    "hydraulic_brakes": false,
+    "abs": true,
+    "coil_spring": false,
+    "independent_suspension": false,
+    "rigid_beam": true,
+    "shock": true,
+    "hub": true,
+    "knuckle": true,
+    "subframe": false,
+    "ball_joint": false,
+    "stabilizer": true,
+    "hub_reduction": false,
+    "lift": false,
+    "per_side": {
+     "shock": 1,
+     "steering_end": 1
+    }
+   },
+   {
+    "wheel": true,
+    "wheel_count_per_side": 2,
+    "steered": false,
+    "rack_steering": false,
+    "driven": true,
+    "halfshaft": false,
+    "cv_joint": false,
+    "hydraulic_brakes": false,
+    "abs": true,
+    "spring_brake": true,
+    "coil_spring": false,
+    "air_suspension": true,
+    "leaf_spring": false,
+    "independent_suspension": false,
+    "rigid_beam": true,
+    "shock": true,
+    "hub": true,
+    "knuckle": false,
+    "subframe": false,
+    "ball_joint": false,
+    "lift": false
+   }
+  ],
+  "counts": {
+   "cylinders": 6,
+   "cylinder_heads": 1,
+   "valve_covers": 1,
+   "camshafts": 1,
+   "intake_valves": 12,
+   "exhaust_valves": 12,
+   "injectors": 6,
+   "turbochargers": 1,
+   "low_voltage_batteries": 2
+  },
+  "positions": {
+   "bumper": [
+    "front"
+   ],
+   "cab_mirror": [
+    "L",
+    "R"
+   ],
+   "cab_door": [
+    "L",
+    "R"
+   ],
+   "headlamp": [
+    "L",
+    "R"
+   ],
+   "taillamp": [
+    "L",
+    "R"
+   ]
+  },
+  "door_features": {
+   "door_glass": [
+    "FL",
+    "FR"
+   ],
+   "window_motor": [
+    "FL",
+    "FR"
+   ]
+  },
+  "flags": {
+   "grille": true,
+   "low_voltage_battery": true,
+   "liquid_cooling": true,
+   "abs": true,
+   "power_windows": true,
+   "liquid_heater": true,
+   "turbo": true,
+   "intercooler": true,
+   "vvt": false,
+   "variable_lift": false,
+   "evap": false,
+   "wet_liners": true,
+   "oil_cooler": true,
+   "scr": true,
+   "balance_shafts": false,
+   "propshaft": true,
+   "transfer_case": false,
+   "transaxle": false,
+   "cab_tilt": true,
+   "cab_suspension": true,
+   "king_pins": true,
+   "shift_by_wire": null,
+   "hydropneumatic": false,
+   "brake_by_wire": false,
+   "trunk_strut": false
+  }
+ },
+ "evidence": {
+  "*": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "year_from": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "kind": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "body": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "powertrain": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "fuel": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "drive": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "axles.1.driven": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "axles.2.driven": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "axles.2.air_suspension": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "axles.2.leaf_spring": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "ignition": {
+   "level": "vehicle_record",
+   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+  },
+  "flags.abs": {
+   "level": "regulation",
+   "source": "Директива 71/320/ЄЕС: ABS для тягачів"
+  },
+  "axles.1.abs": {
+   "level": "regulation",
+   "source": "Директива 71/320/ЄЕС: ABS для тягачів"
+  },
+  "axles.2.abs": {
+   "level": "regulation",
+   "source": "Директива 71/320/ЄЕС: ABS для тягачів"
+  },
+  "parking_brake": {
+   "level": "regulation",
+   "source": "UNECE R13: пружинне стоянкове гальмо"
+  }
+ },
+ "not_determined": [
+  "механічна ZF 16S чи роботизована AS-Tronic",
+  "передня вісь: параболічна ресора чи пневморесора (у записі обидві)",
+  "дискові чи барабанні гальма",
+  "ретардер",
+  "кондиціонер",
+  "колісні редуктори",
+  "сажовий фільтр",
+  "кількість паливних баків"
+ ]
+}
