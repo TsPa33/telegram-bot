@@ -6,31 +6,6 @@
   "engine": "MX 340"
  },
  "profile": {
-  "year_from": 2005,
-  "kind": "heavy_truck",
-  "body": "tractor",
-  "side_doors": [
-   "FL",
-   "FR"
-  ],
-  "rear_closure": "none",
-  "powertrain": "ICE",
-  "fuel": "diesel",
-  "fuel_system": "unit_pump",
-  "cylinder_layout": "inline",
-  "valvetrain": "ohv",
-  "timing_drive": "gear",
-  "ignition": "compression",
-  "water_pump": "mechanical",
-  "drive": "rwd",
-  "clutch_actuation": "pneumatic_hydraulic",
-  "steering_gear": "box",
-  "steering_assist": "hydraulic",
-  "brake_medium": "air",
-  "brake_booster": "none",
-  "parking_brake": "spring",
-  "battery_cooling": "none",
-  "wheel_fastening": "studs",
   "axles": [
    {
     "wheel": true,
@@ -59,6 +34,7 @@
     }
    },
    {
+    "air_suspension": true,
     "wheel": true,
     "wheel_count_per_side": 2,
     "steered": false,
@@ -70,7 +46,6 @@
     "abs": true,
     "spring_brake": true,
     "coil_spring": false,
-    "air_suspension": true,
     "leaf_spring": false,
     "independent_suspension": false,
     "rigid_beam": true,
@@ -82,6 +57,31 @@
     "lift": false
    }
   ],
+  "kind": "heavy_truck",
+  "body": "tractor",
+  "rear_closure": "none",
+  "fuel": "diesel",
+  "year_from": 2005,
+  "powertrain": "ICE",
+  "drive": "rwd",
+  "side_doors": [
+   "FL",
+   "FR"
+  ],
+  "fuel_system": "unit_pump",
+  "cylinder_layout": "inline",
+  "valvetrain": "ohv",
+  "timing_drive": "gear",
+  "ignition": "compression",
+  "water_pump": "mechanical",
+  "clutch_actuation": "pneumatic_hydraulic",
+  "steering_gear": "box",
+  "steering_assist": "hydraulic",
+  "brake_medium": "air",
+  "brake_booster": "none",
+  "parking_brake": "spring",
+  "battery_cooling": "none",
+  "wheel_fastening": "studs",
   "counts": {
    "cylinders": 6,
    "cylinder_heads": 1,
@@ -146,76 +146,488 @@
    "cab_tilt": true,
    "cab_suspension": true,
    "king_pins": true,
-   "shift_by_wire": null,
    "hydropneumatic": false,
    "brake_by_wire": false,
    "trunk_strut": false
-  }
+  },
+  "engine_architecture": "four_stroke_poppet"
  },
  "evidence": {
-  "*": {
-   "level": "model_knowledge",
-   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
-  },
-  "year_from": {
-   "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
-  },
   "kind": {
    "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+   "source": "Oracle: PlatformType",
+   "record": "oracle:commercial:8387:PlatformType"
   },
   "body": {
    "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+   "source": "Oracle: PlatformType",
+   "record": "oracle:commercial:8387:PlatformType"
   },
-  "powertrain": {
+  "rear_closure": {
    "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+   "source": "Oracle: PlatformType",
+   "record": "oracle:commercial:8387:PlatformType"
   },
   "fuel": {
    "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
-  },
-  "drive": {
-   "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
-  },
-  "axles.1.driven": {
-   "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
-  },
-  "axles.2.driven": {
-   "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+   "source": "Oracle: FuelType",
+   "record": "oracle:commercial:8387:FuelType"
   },
   "axles.2.air_suspension": {
    "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+   "source": "Oracle: Suspension",
+   "record": "oracle:commercial:8387:Suspension"
   },
-  "axles.2.leaf_spring": {
+  "year_from": {
    "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+   "source": "Oracle: ConstructionInterval",
+   "record": "oracle:commercial:8387:ConstructionInterval"
+  },
+  "powertrain": {
+   "level": "vehicle_record",
+   "source": "Oracle: EngineType",
+   "record": "oracle:commercial:8387:EngineType"
+  },
+  "drive": {
+   "level": "vehicle_record",
+   "source": "Oracle: AxleConfiguration",
+   "record": "oracle:commercial:8387:AxleConfiguration"
+  },
+  "side_doors": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "fuel_system": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "cylinder_layout": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "valvetrain": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "timing_drive": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
   },
   "ignition": {
    "level": "vehicle_record",
-   "source": "Oracle 8387 (комерційний), атрибути модифікації"
+   "source": "дизель займається від стиску",
+   "record": "inference:diesel_compression",
+   "derived_from": [
+    "fuel",
+    "powertrain"
+   ]
   },
-  "flags.abs": {
-   "level": "regulation",
-   "source": "Директива 71/320/ЄЕС: ABS для тягачів"
+  "water_pump": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
   },
-  "axles.1.abs": {
-   "level": "regulation",
-   "source": "Директива 71/320/ЄЕС: ABS для тягачів"
+  "clutch_actuation": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
   },
-  "axles.2.abs": {
-   "level": "regulation",
-   "source": "Директива 71/320/ЄЕС: ABS для тягачів"
+  "steering_gear": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "steering_assist": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "brake_medium": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "brake_booster": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
   },
   "parking_brake": {
    "level": "regulation",
-   "source": "UNECE R13: пружинне стоянкове гальмо"
+   "source": "UNECE R13: пружинне стоянкове гальмо",
+   "record": "UNECE R13: пружинне стоянкове гальмо"
+  },
+  "battery_cooling": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "wheel_fastening": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.wheel": {
+   "level": "vehicle_record",
+   "source": "тягач із задньою ведучою віссю",
+   "record": "inference:truck_4x2_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "axles.1.wheel_count_per_side": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.steered": {
+   "level": "vehicle_record",
+   "source": "тягач із задньою ведучою віссю",
+   "record": "inference:truck_4x2_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "axles.1.rack_steering": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.driven": {
+   "level": "vehicle_record",
+   "source": "тягач із задньою ведучою віссю",
+   "record": "inference:truck_4x2_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "axles.1.halfshaft": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.hydraulic_brakes": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.abs": {
+   "level": "regulation",
+   "source": "Директива 71/320/ЄЕС: ABS для тягачів",
+   "record": "Директива 71/320/ЄЕС: ABS для тягачів"
+  },
+  "axles.1.coil_spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.independent_suspension": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.rigid_beam": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.hub": {
+   "level": "vehicle_record",
+   "source": "тягач із задньою ведучою віссю",
+   "record": "inference:truck_4x2_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "axles.1.knuckle": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.subframe": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.ball_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.stabilizer": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.hub_reduction": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.lift": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.per_side.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.1.per_side.steering_end": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.wheel": {
+   "level": "vehicle_record",
+   "source": "тягач із задньою ведучою віссю",
+   "record": "inference:truck_4x2_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "axles.2.wheel_count_per_side": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.steered": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.rack_steering": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.driven": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.halfshaft": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.cv_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.hydraulic_brakes": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.abs": {
+   "level": "regulation",
+   "source": "Директива 71/320/ЄЕС: ABS для тягачів",
+   "record": "Директива 71/320/ЄЕС: ABS для тягачів"
+  },
+  "axles.2.spring_brake": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.coil_spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.leaf_spring": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.independent_suspension": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.rigid_beam": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.shock": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.hub": {
+   "level": "vehicle_record",
+   "source": "тягач із задньою ведучою віссю",
+   "record": "inference:truck_4x2_axles",
+   "derived_from": [
+    "drive",
+    "kind"
+   ]
+  },
+  "axles.2.knuckle": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.subframe": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.ball_joint": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "axles.2.lift": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.cylinders": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.cylinder_heads": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.valve_covers": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.camshafts": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.intake_valves": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.exhaust_valves": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.injectors": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.turbochargers": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "counts.low_voltage_batteries": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "positions.bumper": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "positions.cab_mirror": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "positions.cab_door": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "positions.headlamp": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "positions.taillamp": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "door_features.door_glass": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "door_features.window_motor": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.grille": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.low_voltage_battery": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.liquid_cooling": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.abs": {
+   "level": "regulation",
+   "source": "Директива 71/320/ЄЕС: ABS для тягачів",
+   "record": "Директива 71/320/ЄЕС: ABS для тягачів"
+  },
+  "flags.power_windows": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.liquid_heater": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.turbo": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.intercooler": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.vvt": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.variable_lift": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.evap": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.wet_liners": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.oil_cooler": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.scr": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.balance_shafts": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.propshaft": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.transfer_case": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.transaxle": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.cab_tilt": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.cab_suspension": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.king_pins": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.hydropneumatic": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.brake_by_wire": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "flags.trunk_strut": {
+   "level": "model_knowledge",
+   "source": "загальновідома будова моделі; документом цієї модифікації не підтверджено"
+  },
+  "engine_architecture": {
+   "level": "model_knowledge",
+   "source": "розподільний вал і клапани має чотиритактний двигун із тарілчастими клапанами",
+   "record": "inference:valvetrain_means_four_stroke",
+   "derived_from": [
+    "powertrain",
+    "valvetrain"
+   ]
   }
  },
  "not_determined": [

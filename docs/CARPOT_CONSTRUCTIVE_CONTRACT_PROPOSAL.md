@@ -1,61 +1,66 @@
 # Пропозиція: конструктивне походження в контракті каталогу
 
-Статус: **пропозиція, не погоджена**. Чинний `carpot.catalogue.contract.v1` і Warehouse не змінено. Рішення за власником і Codex.
+Статус: **пропозиція для Codex, не погоджена**. Чинний `carpot.catalogue.contract.v1` і Warehouse не змінено, інтеграції немає.
 
 ## Що вже працює у v1
 
-`app/services/constructive_contract.py` перетворює конструктивний каталог на payload v1. Він проходить `validate_contract` без помилок для всіх восьми контрольних авто. Це лише перегляд, а не шлях публікації.
+`to_contract_v1` перетворює конструктивний каталог на payload v1. Він проходить `validate_contract` для всіх восьми контрольних авто. Це перегляд, а не шлях публікації.
 
-Правила перетворення:
-
-* `sources` порожній, `oem` порожній. Джерела чи номери не вигадуються.
-* `source_ids` містить PRD лише тоді, коли Master Catalogue вже прив'язує рівно один PRD до типу. Якщо їх кілька, вони йдуть у `merged_source_ids`.
-* Невизначені типи до payload не потрапляють.
-* Якщо кількість невідома, `quantity` дорівнює `null`, а `positions` порожній.
+* `sources` та `oem` порожні. Джерела чи номери не вигадуються.
+* `source_ids` містить PRD, лише якщо Master Catalogue вже прив'язує рівно один PRD до типу.
+* Невизначені типи, кандидати в `review` і форми постачання до `types` не потрапляють.
+* Невідома кількість дає `quantity: null` і порожній `positions`.
 
 ## Чого v1 не вміє виразити
 
-| № | Нестача | Наслідок сьогодні |
+1. Походження «визначено будовою» не є значенням `sources`.
+2. Одне поле `unverified` не показує, на чому тримається факт.
+3. Причина включення текстова, машина її не перевірить.
+4. Немає місця для невизначених типів і фактів, які їх уточнять.
+5. `position` має лише `front` / `rear`: середня вісь вантажівки стає `unknown`.
+6. Немає версій Master Catalogue і правил, тож не видно, чи каталог застарів.
+
+## Розширення `constructive.v1`
+
+Усі поля додаткові. `strip_extension(payload)` дає точно той самий payload v1; це перевіряє тест. `content_sha256` рахується над усім payload за чинним правилом, тому чинний `validate_contract` приймає розширений payload без змін.
+
+| Рівень | Поле | Зміст |
 |---|---|---|
-| 1 | Походження «визначено конструктивно» не є значенням `sources` | Споживач бачить порожній `sources` і не відрізняє доказ від його браку |
-| 2 | `modification.status` описано лише для Oracle і Plan.parts | Значення `constructive` валідатор пропускає, але в документації його немає |
-| 3 | Немає місця для невизначених типів і фактів, які їх уточнять | Список «що дізнатися про авто» губиться |
-| 4 | Причина включення текстова | Умову й факти неможливо перевірити машиною |
-| 5 | `position` має лише `front` / `rear` | Середня вісь вантажівки стає `unknown`, номер осі лишається тільки в `mount` |
-| 6 | Немає версій Master Catalogue і правил | Неможливо сказати, чи каталог застарів |
+| payload | `extensions` | `["constructive.v1"]` |
+| payload | `constructive.engine`, `.versions`, `.catalogue_sha256` | версії рушія, Master Catalogue, правил і хеш даних |
+| payload | `constructive.facts[]` | `fact`, `value`, `level`, `documented`, `record` |
+| payload | `constructive.unknown_types[]` | тип, причина, `clarify`: які факти його визначать, збережені докази джерел |
+| payload | `constructive.review_types[]` | кандидат і `reason.conflict`: з чим суперечить |
+| payload | `constructive.supply_forms[]` | вузол і `consists_of`: ID деталей |
+| payload | `constructive.unknown_facts[]` | факт і кількість типів, які він визначить |
+| тип | `constructive.state`, `.origin` | `constructive` / `confirmed`; `construction` / `source` |
+| тип | `constructive.reliability` | `documented`, `generation`, `unverified`, `source` за найслабшим фактом |
+| тип | `constructive.reason` | `code`, `condition`, `facts[]` з очікуваним і фактичним значенням |
+| тип | `constructive.role`, `.unit` | роль деталі й одиниця, яку рахує `quantity` |
+| тип | `constructive.confirmation` | область підтвердження і `vin_configuration` |
+| тип | `constructive.fact_evidence`, `.quantity_evidence`, `.source_evidence` | рівні фактів наявності й кількості; докази джерел |
+| позиція | `constructive.place`, `.axle` | повне місце, наприклад `axle:2:L:wheel:1`, і номер осі |
 
-## Пропоноване сумісне розширення `v1.1`
-
-Усі поля необов'язкові. Споживач v1, який ігнорує невідомі поля, працює без змін.
+Приклад типу:
 
 ```json
 {
-  "contract": "carpot.catalogue.contract.v1",
-  "extensions": ["constructive.v1"],
-  "constructive": {
-    "engine": "carpot.constructive-engine.v1.0",
-    "catalogue_sha256": "…",
-    "unknown_types": [{"canonical_type_id": "…", "clarify": ["gearbox"]}],
-    "unknown_facts": [{"fact": "gearbox", "types_undetermined": 120}]
-  },
-  "types": [{
-    "canonical_type_id": "…",
-    "constructive": {
-      "state": "constructive",
-      "condition": "manual_gearbox",
-      "facts": [{"fact": "gearbox", "expected": ["manual"], "actual": "manual"}],
-      "fact_evidence": ["vehicle_record"]
-    },
-    "positions": [{"position": "unknown", "axle": 2}]
-  }]
+  "canonical_type_id": "…", "name_uk": "Шина", "quantity": 6, "unverified": true,
+  "constructive": {"state": "constructive", "origin": "construction", "reliability": "unverified", "role": "mandatory", "unit": "piece",
+    "reason": {"code": "constructive", "condition": "all", "facts": [{"fact": "kind", "expected": ["passenger", "lcv", "heavy_truck"], "actual": "heavy_truck"}]},
+    "confirmation": null},
+  "positions": [{"position": "rear", "side": "left", "unit": 1, "constructive": {"place": "axle:2:L:wheel:1", "axle": 2}}]
 }
 ```
+
+Код перегляду: `to_extended`, `strip_extension`, `validate_extension` у `app/services/constructive_contract.py`.
 
 ## Питання до Codex і власника
 
 1. Чи ігнорує імпорт Warehouse невідомі поля на рівні payload, типу й позиції? Якщо ні, потрібна нова версія контракту.
-2. Чи можна приймати на склад тип, який визначено конструктивно, але не підтверджено джерелом? Рушій не блокує (`blocks_receiving: false`), але це бізнес-рішення.
-3. Чи показувати користувачеві типи, що спираються на загальновідому будову моделі (`unverified: true`)?
-4. Чи потрібен Warehouse список невизначених типів, чи лише перелік фактів для уточнення?
+2. Чи можна приймати на склад тип, визначений будовою, але не підтверджений джерелом? Рушій не блокує (`blocks_receiving: false`), проте це бізнес-рішення.
+3. Чи показувати типи з `reliability: unverified`, і з якою позначкою?
+4. Хто ставить користувачеві групи запитань: приймання Warehouse чи окремий екран VIN UX? Відповіді стають фактами рівня `owner_statement`.
+5. Чи потрібен Warehouse повний список невизначених типів, чи досить `unknown_facts`?
 
 До відповідей payload лишається у пакеті приймання і нікуди не передається.

@@ -1,5 +1,5 @@
 {
- "version": "carpot.constructive.facts.v1",
+ "version": "carpot.constructive.facts.v2",
  "note": "Закритий словник фактів профілю. Відсутній факт або null означає «невідомо». Невідома назва факту є помилкою профілю.",
  "enums": {
   "kind": {
@@ -234,6 +234,84 @@
     "studs"
    ],
    "meaning": "кріплення коліс"
+  },
+  "engine_architecture": {
+   "values": [
+    "four_stroke_poppet",
+    "two_stroke",
+    "rotary",
+    "none"
+   ],
+   "meaning": "будова двигуна: чотиритактний із тарілчастими клапанами, двотактний, роторний, двигуна немає"
+  },
+  "type_approval": {
+   "values": [
+    "unece",
+    "us",
+    "other"
+   ],
+   "meaning": "за якими вимогами допущено: ЄЕК ООН / ЄС, США чи інші"
+  },
+  "oil_filter_type": {
+   "values": [
+    "cartridge",
+    "spin_on"
+   ],
+   "meaning": "масляний фільтр: змінний елемент у корпусі чи накручуваний"
+  },
+  "hvac_control": {
+   "values": [
+    "manual",
+    "automatic"
+   ],
+   "meaning": "керування кліматом"
+  },
+  "tpms_type": {
+   "values": [
+    "direct",
+    "indirect"
+   ],
+   "meaning": "контроль тиску: датчики в колесах чи через ABS"
+  },
+  "sunroof_type": {
+   "values": [
+    "tilt_slide",
+    "panoramic",
+    "none"
+   ],
+   "meaning": "вид люка"
+  },
+  "side_indicator": {
+   "values": [
+    "mirror",
+    "fender",
+    "other"
+   ],
+   "meaning": "бічний повторювач повороту"
+  },
+  "headlamp_source": {
+   "values": [
+    "halogen",
+    "xenon",
+    "led"
+   ],
+   "meaning": "джерело світла основної фари"
+  },
+  "spare_wheel": {
+   "values": [
+    "full_size",
+    "temporary",
+    "none"
+   ],
+   "meaning": "запасне колесо"
+  },
+  "boot_cover": {
+   "values": [
+    "shelf",
+    "roller",
+    "none"
+   ],
+   "meaning": "закриття багажника: полиця чи шторка"
   }
  },
  "integers": {
@@ -256,6 +334,11 @@
    "min": 1,
    "max": 5,
    "meaning": "ряди сидінь"
+  },
+  "valves_per_cylinder": {
+   "min": 2,
+   "max": 6,
+   "meaning": "клапани на один циліндр"
   },
   "doors_total": {
    "min": 1,
@@ -367,7 +450,61 @@
   "awd_coupling": "муфта підключення другої осі",
   "airbag_passenger": "подушка безпеки пасажира",
   "airbag_side": "бічні подушки безпеки",
-  "airbag_curtain": "шторки безпеки"
+  "airbag_curtain": "шторки безпеки",
+  "vvt_exhaust": "фазорегулятор випускного вала",
+  "aux_water_pump": "додатковий електричний насос охолодження",
+  "oil_level_sensor": "датчик рівня моторної оливи",
+  "pad_wear_sensor": "датчик зносу колодок",
+  "at_oil_cooler": "окремий охолоджувач оливи АКПП",
+  "air_quality_sensor": "датчик якості повітря",
+  "roof_antenna": "антена на даху",
+  "tweeters": "окремі високочастотні динаміки",
+  "rear_speakers": "задні динаміки",
+  "microphone": "мікрофон гучного зв’язку",
+  "audio_amplifier": "окремий підсилювач аудіо",
+  "subwoofer": "сабвуфер",
+  "power_outlet": "розетка 12 В або прикурювач",
+  "telematics": "модуль зв’язку з SIM-карткою",
+  "usb_ports": "USB-порти",
+  "handsfree_liftgate": "відкривання багажника рухом ноги",
+  "steering_wheel_buttons": "кнопки на кермі",
+  "adaptive_cruise": "адаптивний круїз-контроль",
+  "rear_defrost": "обігрів заднього скла",
+  "battery_sensor": "датчик заряду батареї",
+  "rain_sensor": "датчик дощу",
+  "tow_eye_cover": "заглушка буксирувального вушка",
+  "bumper_grille": "решітки в бампері",
+  "door_moldings": "накладки на дверях",
+  "mirror_caps": "окремі кришки дзеркал",
+  "power_mirrors": "електрорегулювання дзеркал",
+  "heated_mirrors": "підігрів дзеркал",
+  "grille_emblem": "емблема на решітці",
+  "tailgate_emblem": "емблема на задніх дверях",
+  "wheel_arch_trim": "накладки колісних арок",
+  "washer_level_sensor": "датчик рівня омивача",
+  "sill_covers": "зовнішні накладки порогів",
+  "quarter_glass": "нерухоме скло кватирки",
+  "roof_rails": "рейлінги",
+  "hood_gas_strut": "газовий упор капота",
+  "hood_insulation": "шумоізоляція капота",
+  "engine_cover": "декоративна кришка двигуна",
+  "underbody_panels": "захисні панелі днища",
+  "electric_tailgate_release": "електрична кнопка багажника",
+  "exhaust_tip": "насадка вихлопної труби",
+  "boot_lamp": "світло в багажнику",
+  "separate_reflectors": "окремі задні світловідбивачі",
+  "wheel_center_caps": "ковпачки в центрі дисків",
+  "wheel_bolt_caps": "ковпачки на колісних болтах",
+  "center_console": "центральна консоль",
+  "console_pocket": "кишеня консолі",
+  "front_armrest": "передній підлокітник",
+  "cup_holders": "підсклянники",
+  "footrest": "майданчик для лівої ноги",
+  "lumbar_support": "регулювання поперекової опори",
+  "grab_handles": "ручки на стелі",
+  "boot_hooks": "гаки в багажнику",
+  "boot_tray": "корито багажника",
+  "seat_memory": "пам’ять положення сидіння"
  },
  "axle_features": {
   "wheel": "колеса",
@@ -397,7 +534,8 @@
   "lift": "підйомна вісь",
   "floating_caliper": "плавна скоба",
   "strut": "стійка McPherson",
-  "parking_drum": "барабан стоянкового гальма в диску"
+  "parking_drum": "барабан стоянкового гальма в диску",
+  "parking_caliper": "електропривод стоянкового гальма на супорті"
  },
  "axle_per_side": [
   "arm",
@@ -412,7 +550,8 @@
   "steering_end",
   "cv_joint",
   "cv_boot",
-  "caliper_pistons"
+  "caliper_pistons",
+  "hub_bearing"
  ],
  "axle_integers": [
   "wheel_count_per_side"
@@ -466,10 +605,45 @@
   "door_speaker"
  ],
  "evidence_levels": {
-  "vehicle_record": "запис саме цієї модифікації: K-Type, VIN або каталог виробника",
-  "reference_profile": "прийнятий у репозиторії еталонний профіль із посиланнями виробника",
-  "regulation": "обов’язкова вимога до класу",
-  "model_knowledge": "загальновідома будова моделі, документом не підтверджена",
-  "given": "задано умовою тестового профілю"
+  "vehicle_record": {
+   "documented": true,
+   "rank": 1,
+   "meaning": "запис саме цієї модифікації: K-Type або каталог виробника за номером кузова"
+  },
+  "manufacturer_document": {
+   "documented": true,
+   "rank": 2,
+   "meaning": "технічний лист виробника на цю модифікацію; потрібне посилання"
+  },
+  "regulation": {
+   "documented": true,
+   "rank": 3,
+   "meaning": "обов’язкова вимога до класу й дати допуску"
+  },
+  "reference_profile": {
+   "documented": true,
+   "rank": 4,
+   "meaning": "прийнятий у репозиторії еталонний профіль покоління з посиланнями виробника"
+  },
+  "generation_record": {
+   "documented": false,
+   "rank": 5,
+   "meaning": "запис, спільний для покоління або іншого ринку; конкретної модифікації не підтверджує"
+  },
+  "owner_statement": {
+   "documented": false,
+   "rank": 6,
+   "meaning": "відповідь власника або приймальника; документом не підтверджена"
+  },
+  "model_knowledge": {
+   "documented": false,
+   "rank": 7,
+   "meaning": "загальновідома будова моделі, документом не підтверджена"
+  },
+  "given": {
+   "documented": false,
+   "rank": 8,
+   "meaning": "задано умовою тестового профілю"
+  }
  }
 }

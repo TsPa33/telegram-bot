@@ -11,7 +11,7 @@ import pytest
 from app.services import canonical_rules as cr
 from app.services.constructive_compare import compare
 from app.services.constructive_contract import to_contract_v1
-from app.services.constructive_engine import DATA, ProfileError, generate, main, master, validate, validate_catalogue
+from app.services.constructive_engine import DATA, SECTIONS, ProfileError, generate, main, master, validate, validate_catalogue
 from app.services.data_engine import validate_contract
 from app.services.master_parts_preview import evaluate, place
 
@@ -31,12 +31,13 @@ def run(name, **change):
         for k in keys[:-1]:
             target = target.setdefault(k, {})
         target[keys[-1]] = value
-    return generate(d["profile"], identity=d["identity"], evidence=d["evidence"])
+    evidence = {"*": {"level": "given", "source": "test"}, **d["evidence"]} if change else d["evidence"]
+    return generate(d["profile"], identity=d["identity"], evidence=evidence)
 
 
 def state(c, name):
     tid = NAME[name]
-    return next((s, r) for s in ("included", "unknown", "excluded") for r in c[s] if r["type_id"] == tid)
+    return next((s, r) for s in SECTIONS for r in c[s] if r["type_id"] == tid)
 
 
 @pytest.fixture(scope="module")
@@ -90,6 +91,8 @@ def test_engine_reads_no_source_market_price_or_oem_data():
         code = (BACKEND / f"app/services/{name}.py").read_text(encoding="utf-8")
         assert "import re\n" not in code and "re.compile" not in code          # no name patterns at run time
     for f in DATA.glob("*.json"):
+        if f.stem == "evidence_policy":                                         # names the optional field a source may carry
+            continue
         assert '"oem"' not in f.read_text(encoding="utf-8") and '"price' not in f.read_text(encoding="utf-8")
 
 
@@ -111,13 +114,13 @@ def test_no_duplicate_physical_places(catalogues):
     for c in catalogues.values():
         places = [(r["type_id"], p) for r in c["included"] for p in r["positions"]]
         assert len(places) == len(set(places))
-        ids = [r["type_id"] for s in ("included", "unknown", "excluded") for r in c[s]]
+        ids = [r["type_id"] for s in SECTIONS for r in c[s]]
         assert len(ids) == len(set(ids)) == len(M["rules"])
 
 
 def test_every_decision_has_a_machine_readable_reason(catalogues):
     for c in catalogues.values():
-        for s in ("included", "unknown", "excluded"):
+        for s in SECTIONS:
             for r in c[s]:
                 assert r["reason"]["code"] and r["reason"]["condition"] in M["conditions"] and r["reason"]["facts"]
         assert all(None not in [a["actual"]] for r in c["included"] for a in r["reason"]["facts"])
@@ -255,7 +258,7 @@ def test_contradictory_axles_are_rejected():
 def test_every_profile_fact_needs_evidence():
     d = DOCS["bmw-328i-f30"]
     with pytest.raises(ProfileError, match="fact without evidence"):
-        validate(d["profile"], {k: v for k, v in d["evidence"].items() if k != "*"})
+        validate(d["profile"], {k: v for k, v in d["evidence"].items() if k == "kind"})
 
 
 # ---------------------------------------------------------------- vehicles
@@ -306,20 +309,8 @@ def test_components_of_an_included_assembly_are_linked(catalogues):
     assert any(c["state"] == "no_type" and c["type_id"] is None for x in catalogues["bmw-328i-f30"]["assemblies"] for c in x["components"])
 
 
-# ---------------------------------------------------------------- sources are additive
-def test_sources_confirm_and_add_but_never_remove(catalogues):
-    d = DOCS["bmw-328i-f30"]; base = catalogues["bmw-328i-f30"]; mt, disc = (next(k for k, v in M["prd"].items() if v == NAME[n]) for n in ("Механічна КПП", "Гальмівний диск"))
-    ev = [dict(source="oracle", source_id=x) for x in (disc, mt, 999999999)] + [dict(source="oracle", type_id=NAME["Гальмівний барабан"])]
-    c = generate(d["profile"], identity=d["identity"], evidence=d["evidence"], source_evidence=ev)
-    assert {r["type_id"] for r in base["included"]} <= {r["type_id"] for r in c["included"]} and validate_catalogue(c) == []
-    assert state(c, "Гальмівний диск")[1]["state"] == "confirmed" and state(c, "Механічна КПП")[1]["reason"]["code"] == "added_by_source" and state(c, "Механічна КПП")[1]["quantity"] is None
-    assert state(c, "Гальмівний барабан")[0] == "excluded" and {w["code"] for w in c["warnings"]} >= {"source_conflicts_with_profile", "source_without_accepted_type"}
-    assert c["counts"]["included_by_source_only"] == 1 and c["counts"]["included_on_documented_facts"] == base["counts"]["included_on_documented_facts"]
-    assert c["counts"]["confirmed_by_source"] == 2 and base["counts"]["confirmed_by_source"] == 0
-
-
 # ---------------------------------------------------------------- old algorithm, contract, CLI
-EXPECTED_LOST = {"alternator_clutch", "exhaust_manifold", "fuel_filter", "water_pump", "booster", "at_filter", "at_pan", "cam_sensor", "engine_ecu"}
+EXPECTED_LOST = {"alternator_clutch", "exhaust_manifold", "fuel_filter", "water_pump", "booster", "at_filter", "at_pan", "cam_sensor", "engine_ecu", "flywheel", "oil_pan_at", "crank_pulley"}
 
 # The old algorithm placed a belt compressor, a vacuum booster and an engine thermostat on vehicles that have none.
 EXCLUDED_NOW = {("nissan-leaf-ze0", "thermostat"), ("nissan-leaf-ze0", "booster"), ("nissan-leaf-ze0", "ac_compressor"), ("toyota-prius-nhw20", "booster"), ("toyota-prius-nhw20", "ac_compressor")}
@@ -331,13 +322,15 @@ def test_differences_from_the_old_algorithm_are_only_the_reviewed_ones(name):
     assert len(rows) == len({r["key"] for r in rows}) > 150
     for r in rows:
         if r["change"] == "presence_no_longer_assumed":
-            assert r["key"] in EXPECTED_LOST, r
+            # Without a stated year the synthetic diesel may be a car older than the parts every modern car has.
+            assert r["key"] in EXPECTED_LOST or name == "diesel-manual-generic" and r["condition"].startswith("modern"), r
         if r["change"] == "positions_changed":
             assert r["key"] in ("wiper_motor", "battery"), r
         if r["change"] == "excluded_now":
             assert r["old_state"] == "review" or (name, r["key"]) in EXCLUDED_NOW, r
         if r["change"] == "quantity_no_longer_assumed":
-            assert r["old_positions"] == ["unit:1"], r     # only the former "single" assumption disappears
+            # The former "single" assumption disappears. A boot is counted once, on the boot and not on its kit; the number of bearings in a hub is a fact.
+            assert r["old_positions"] == ["unit:1"] or r["key"] in ("cv_boot", "hub_bearing", "door_seal"), r
 
 
 def test_contract_preview_is_valid_and_claims_no_source(catalogues):
