@@ -188,7 +188,7 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
    <div className="inventory-workbench">
     {can('catalog.view') && <StockCategoryRail categories={categories}
       facets={current&&data&&'category_facets' in data?data.category_facets:undefined}
-      category={category} subcategory={sub}
+      category={category} subcategory={sub} resultCount={current?data?.total:undefined}
       onSelect={(cat,next)=>{setCategory(cat);setSub(next);setPage(0);setPreviewId('');setPricingSelected([]);}}/>}
     <div className={"part-preview-layout inventory-card-layout"+(previewPart?" has-preview":"")}>
     <section className="stock-compact-table inventory-card-main" aria-label="Таблиця складських запчастин">
