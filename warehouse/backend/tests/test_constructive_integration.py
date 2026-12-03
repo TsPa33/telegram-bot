@@ -164,6 +164,21 @@ def test_models_of_the_registry(logged, new, maker, model_id, model, year, expec
         assert db.scalar(select(func.count()).select_from(Part)) == 0
 
 
+def test_prius_is_refined_to_a_hybrid_received_and_sold(logged, new):
+    directory(new, 5, "TOYOTA", 5066, "PRIUS II")
+    donor = response(logged.post("/api/v1/vehicles", json={
+        "vin_intake_mode": "catalogue", "manufacturer": "TOYOTA", "model": "PRIUS II", "year": 2006,
+        "catalogue_model": {"kind": "passenger", "manufacturer_id": 5, "model_id": 5066},
+        "construction": {"kind": "passenger", "body": "hatch", "side_doors": 4}}), 201)
+    plain = names(catalogue(logged, donor)["pinned"], proven=True)
+    refine(logged, donor, {"powertrain": "HEV", "gearbox": "ecvt", "fuel": "petrol", "drive": "fwd"})
+    hybrid = names(catalogue(logged, donor)["pinned"], proven=True)
+    assert len(hybrid) > len(plain) >= 40
+    assert any("високовольт" in n.casefold() or "інвертор" in n.casefold() for n in hybrid - plain), sorted(hybrid - plain)
+    assert not any("зчеплення" in n.casefold() for n in hybrid)
+    receive_and_sell(logged, donor, lambda rows: next(i for i in rows if i["included"] and i["catalogue_contract"]["position"]))
+
+
 def test_diesel_with_manual_gearbox_without_oem_receipt_and_sale(logged, new):
     donor = manual(logged, **DIESEL)
     payload = catalogue(logged, donor)["pinned"]
