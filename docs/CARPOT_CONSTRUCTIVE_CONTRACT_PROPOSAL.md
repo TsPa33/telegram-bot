@@ -69,7 +69,7 @@
 
 ## Питання інтеграції для Codex
 
-Список закритий: без відповідей на ці шість питань інтеграцію не починати.
+Відповіді, прийняті під час інтеграції: [CARPOT_CONSTRUCTIVE_INTEGRATION.md](CARPOT_CONSTRUCTIVE_INTEGRATION.md).
 
 1. **Невідомі поля.** Чи ігнорує імпорт Warehouse невідомі поля на рівні payload, типу й позиції? Якщо ні, потрібна нова версія контракту.
 2. **Нові значення v1.** Чи приймає Warehouse `applicability_detail.modification.status: "constructive"`, доказ `constructive_rule` і порожній `sources`?
