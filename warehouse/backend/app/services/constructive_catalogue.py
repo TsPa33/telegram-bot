@@ -423,10 +423,12 @@ def refine(db, who, vehicle, changes, expected, selected=None):
     if pin["content_sha"] != expected:
         raise HTTPException(409, "Каталог автомобіля вже оновлено. Відкрийте картку ще раз")
     identity, envelope = state.get("oracle_vehicle_identity"), None
+    before = snapshot(vehicle)
     if selected:
         if identity:
             raise HTTPException(409, "Автомобіль уже має обрану модифікацію")
         identity, envelope = selected
+        contracts.carry_characteristics(vehicle, identity.get("source_attributes"))
         state["oracle_vehicle_identity"] = identity = dict(identity, identity_fingerprint=generator_basis(vehicle))
     if pin["named"] != named(vehicle):
         raise HTTPException(409, "Марку або модель змінено. Для іншого автомобіля створіть окрему картку")
@@ -439,7 +441,7 @@ def refine(db, who, vehicle, changes, expected, selected=None):
     refused = [c for c in ready.report["conflicts"] if c["fact"] in answers]
     if blocked := [c for c in refused if c["fact"] in changes]:
         raise HTTPException(409, dict(message="Відповідь суперечить даним модифікації або іншій відповіді, її не збережено", facts=[dict(path=c["fact"], reason=c["reason"]) for c in blocked]))
-    before = snapshot(vehicle); version = contracts.publish_ready(db, vehicle, ready, identity)
+    version = contracts.publish_ready(db, vehicle, ready, identity)
     basis = generator_basis(vehicle); same = version.content_sha == pin["content_sha"] and version.scope == pin["scope"]
     result = dict(content_sha256=version.content_sha, added=0, updated=0, excluded=0, kept=0)
     if same and not selected and pin["basis"] == basis and answers == (state.get(STATE) or {}).get("answers", {}):

@@ -2,13 +2,14 @@
 import json
 import os
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
 from app.models import Account, AletoApplication, AletoModel, AletoOffer, AletoTaxonomy
-from app.models import CatalogueContractHead, CatalogueContractSnapshot, DismantlingItem
+from app.models import CatalogueContractHead, CatalogueContractSnapshot, DismantlingItem, Vehicle
 from app.services import aleto_evidence, data_engine
 from app.services.catalogue_format import digest
 from app.services.inventory import record, snapshot
@@ -330,10 +331,61 @@ def attach(db, vehicle, version, sources=None):
     record(db, vehicle.account_id, vehicle, "catalogue_contract_pin", "Закріплено каталог Data Engine", before)
 
 
+LABELS = {"fuel_type": {"diesel": "Дизель", "petrol": "Бензин", "gasoline": "Бензин", "electric": "Електро", "hybrid": "Гібрид"},
+          "transmission": {"manual": "Механічна", "manualtransmission": "Механічна", "automatic": "Автоматична", "automatictransmission": "Автоматична"}}
+
+
+CARRIED = ("fuel_type", "transmission", "drive_type", "engine_code", "engine_displacement_l")
+
+
+def carry_characteristics(vehicle, attributes):
+    """Put what the chosen modification states into the empty fields of the card, in the words the card uses.
+
+    A field the user or the VIN has filled is never replaced, and a source that gives two values fills nothing.
+    """
+    from app.services.vin_resolution_policy import key, source_specs
+
+    for field, values in source_specs(attributes or []).items():
+        value, label = next(iter(values.items()))
+        present = getattr(vehicle, field) if field in CARRIED else True
+        if field == "engine_displacement_l":
+            if present is None and 0.05 <= value <= 99.9:
+                vehicle.engine_displacement_l = Decimal(str(value)).quantize(Decimal("0.1"), ROUND_HALF_UP)
+        elif not present or present == label:
+            text = value if field == "drive_type" else LABELS.get(field, {}).get(key(label), str(label).strip())
+            if len(text) <= Vehicle.__table__.c[field].type.length and normalized(field, text) == value:
+                setattr(vehicle, field, text)
+
+
+def _carry_at_intake(vehicle, attributes):
+    """The plan is already prepared: the card may gain only facts that leave its catalogue scope as it is."""
+    from app.services.dismantling_plan_v3 import generator_basis
+
+    old, scope, before = generator_basis(vehicle), vehicle_scope(vehicle), {field: getattr(vehicle, field) for field in CARRIED}
+    carry_characteristics(vehicle, attributes)
+    if vehicle_scope(vehicle) != scope:
+        for field, value in before.items():
+            setattr(vehicle, field, value)
+        carry_characteristics(vehicle, [a for a in attributes if normalized_attribute(a) in ("engine_code", "engine_displacement_l")])
+    state, new = dict(vehicle.dismantling_v3 or {}), generator_basis(vehicle)
+    for name, field in (("oracle_vehicle_identity", "identity_fingerprint"), ("master_construction_intake", "vehicle_basis")):
+        if (state.get(name) or {}).get(field) == old:
+            state[name] = {**state[name], field: new}
+    vehicle.dismantling_v3 = state
+
+
+def normalized_attribute(attribute):
+    from app.services.vin_resolution_policy import source_specs
+
+    return next(iter(source_specs([attribute])), None)
+
+
 def publish_and_attach(db, vehicle, ready, identity):
     from app.services import constructive_catalogue as constructive
 
     version = publish_ready(db, vehicle, ready, identity)
+    if identity:
+        _carry_at_intake(vehicle, identity.get("source_attributes") or getattr(ready, "attributes", None) or [])
     attach(db, vehicle, version, sources=constructive.base_of(ready))
     if isinstance(ready, Candidate) and ready.attributes and identity and not identity.get("source_attributes"):
         state = vehicle.dismantling_v3

@@ -44,7 +44,7 @@ try{
   async function ready(){
     await expect(dialog.getByRole('region',{name:'Зведення автомобіля'})).toContainText('Aster Mobility · 3 Series · 2015');
     await expect(dialog.locator('.vin-ready')).toContainText('Категорії: 0');
-    await expect(dialog.locator('.vin-ready')).toContainText('Запчастини: 2');
+    await expect(dialog.locator('.vin-ready')).toContainText('Типів деталей: 2');
     await expect(dialog.getByRole('button',{name:'Додати автомобіль',exact:true})).toBeEnabled();
     await expect(dialog.getByRole('combobox',{name:/^Доступні модифікації/})).not.toBeVisible();
     await expect(dialog.getByText('Переглянути модифікацію',{exact:true})).toBeVisible();

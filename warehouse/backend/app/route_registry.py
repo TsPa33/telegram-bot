@@ -286,3 +286,8 @@ KNOWN_ROUTES = KNOWN_ROUTES.union({
 })
 
 KNOWN_ROUTES=KNOWN_ROUTES.union({('GET','/api/v1/catalogue/admin/audit/price-coverage/access'),('GET','/api/v1/catalogue/admin/audit/price-coverage/donors'),('GET','/api/v1/catalogue/admin/audit/price-coverage/{vehicle_id}')})
+
+KNOWN_ROUTES = KNOWN_ROUTES.union({
+    ('GET', '/api/v1/vehicles/{id}/removal'),
+    ('POST', '/api/v1/vehicles/{id}/removal'),
+})

@@ -532,3 +532,32 @@ def test_control_volvo_keeps_931_bindings(logged, new):
     out = os.environ.get("WAREHOUSE_ACCEPTANCE_OUT")
     if out:
         Path(out).write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+
+# ---------------------------------------------------------------- known characteristics reach the card
+
+ALFA = [("Fuel Type", "Diesel"), ("Capacity (cc)", "1910"), ("Power (kW)", "88")]
+
+
+def test_known_characteristics_of_the_modification_reach_the_card(logged, new):
+    directory(new, 840, MAKE, 701, "3 (F30)", 900, ALFA)
+    donor = identity_donor(logged)
+    assert (donor["fuel_type"], donor["engine_displacement_l"]) == ("Дизель", "1.9")
+    assert (donor["transmission"], donor["drive_type"], donor["engine_code"]) == ("", None, None)  # the source does not know them
+    with Session(engine()) as db:
+        from app.services.dismantling_plan_v3 import generator_basis
+
+        row = db.get(Vehicle, donor["id"])
+        assert row.dismantling_v3["oracle_vehicle_identity"]["identity_fingerprint"] == generator_basis(row) == row.dismantling_v3["catalogue_contract"]["basis"]
+    stated = identity_donor(logged, engine_displacement_l=2.0, fuel_type="Дизель")
+    assert stated["engine_displacement_l"] == "2.0"                                   # the user's value stays
+
+
+def test_vin_intake_carries_the_engine_volume_of_the_confirmed_modification(logged, new):
+    new.attributes[900].append(("Power (kW)", "88"))
+    headers = {"X-Vin-Context": response(logged.post("/api/v1/vehicles/vin/decode", params={"vin": VIN}))["resolution_context"]}
+    selection = response(logged.get("/api/v1/vehicles/vin/resolution", headers=headers))
+    donor = response(logged.post("/api/v1/vehicles", json=dict(manufacturer=MAKE, model="3 Series", year=2015, vin=VIN, vin_resolution={
+        "context": headers["X-Vin-Context"], "choice": selection["automatic"] or selection["items"][0]["choice"]})), 201)
+    assert (donor["fuel_type"], donor["engine_displacement_l"], donor["transmission"], donor["drive_type"]) == ("Дизель", "2.0", "Механічна", "FWD")
+    assert {a["attribute_type"] for a in donor["dismantling_v3"]["oracle_vehicle_identity"]["source_attributes"]} >= {"Power (kW)"}

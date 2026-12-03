@@ -17,9 +17,24 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
+    or_,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db import Base
+
+
+class PartNumber(String):
+    """An OEM or article number. It is stored exactly as entered; a text search also finds it in any other spelling:
+    ``1K0407151BC`` finds ``1K0 407 151 BC``. Queries without a digit stay plain text searches."""
+
+    class comparator_factory(String.Comparator):
+        def ilike(self, other, escape=None):
+            found = super().ilike(other, escape=escape)
+            code = "".join(char for char in other.casefold() if char.isalnum()) if isinstance(other, str) else ""
+            if len(code) < 4 or not any(char.isdigit() for char in code):
+                return found
+            return or_(found, func.warehouse_search_code(self.expr).contains(code, autoescape=True))
 
 
 def uid():
@@ -183,8 +198,8 @@ class Part(Owned, Base):
     )
     color_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     paint_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    oem_number: Mapped[str] = mapped_column(String(150), default="")
-    article_number: Mapped[str] = mapped_column(String(150), default="")
+    oem_number: Mapped[str] = mapped_column(PartNumber(150), default="")
+    article_number: Mapped[str] = mapped_column(PartNumber(150), default="")
     article_brand: Mapped[str] = mapped_column(String(200), default="", server_default="")
     article_provenance: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     oem_provenance: Mapped[dict | None] = mapped_column(JSON, nullable=True)

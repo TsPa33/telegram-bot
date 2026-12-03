@@ -118,6 +118,7 @@ export const labels: Record<string, string> = {
   restore: "Відновлення",
   vehicle_create: "Додано донора",
   vehicle_update: "Зміна донора",
+  vehicle_remove: "Автомобіль видалено з гаража",
   part_create: "Додано позицію",
   part_update: "Зміна картки",
   checklist_create: "Створення чекліста",

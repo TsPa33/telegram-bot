@@ -29,3 +29,13 @@ export async function runBatches(intent:BulkIntent,io:{preview:(ids:string[],act
  return {updated:intent.results.reduce((n,r)=>n+r.updated,0),skipped:intent.results.reduce((n,r)=>n+r.skipped,0)+(intent.preBlocked?.length||0),batches:intent.results.length,part_ids:intent.results.flatMap(r=>r.part_ids||[])};
 }
 export function receiptLinesValid(lines:Record<string,Row>){return Object.values(lines).every(r=>Number.isInteger(r.quantity)&&r.quantity>=1&&r.quantity<=1000000&&(!r.location||r.location.length<=120)&&(r.selling_price==null||/^\d{1,12}(\.\d{1,2})?$/.test(String(r.selling_price))));}
+export const lineQuantityValid=(line?:Row)=>Number.isInteger(line?.quantity)&&line!.quantity>=1&&line!.quantity<=1000000;
+// Every condition that keeps the receipt button closed, in the order the user can settle them.
+export function receiptBlockers(selected:string[],lines:Record<string,Row>,names:Record<string,string>,confirmed:boolean):string[]{
+ if(!selected.length)return ['Не вибрано жодної деталі.'];
+ const missing=selected.filter(id=>!lineQuantityValid(lines[id])),result:string[]=[];
+ if(missing.length)result.push(`Не вказано фактичну кількість: ${missing.slice(0,3).map(id=>names[id]||'деталь').join(', ')}${missing.length>3?` та ще ${missing.length-3}`:''}.`);
+ else if(!receiptLinesValid(Object.fromEntries(selected.map(id=>[id,lines[id]]))))result.push('Перевірте дані вибраних деталей.');
+ if(!confirmed)result.push('Не підтверджено фактичну наявність і демонтаж.');
+ return result;
+}
