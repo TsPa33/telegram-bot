@@ -13,6 +13,7 @@ from functools import lru_cache
 import json
 import logging
 import os
+import re
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -380,7 +381,7 @@ def check_answers(answers):
     for path, value in answers.items():
         head, _, rest = path.partition("."); field = rest.partition(".")[2]
         known = (head == "flags" and rest in facts["flags"] and type(value) is bool or head == "components" and rest in accepted and type(value) is bool
-                 or head == "axles" and rest.partition(".")[0].isdecimal() and (field in facts["axle_features"] and type(value) is bool or field in facts["axle_integers"] and type(value) is int)
+                 or head == "axles" and re.fullmatch("[1-9][0-9]?", rest.partition(".")[0]) and (field in facts["axle_features"] and type(value) is bool or field in facts["axle_integers"] and type(value) is int)
                  or path in facts["enums"] and value in facts["enums"][path]["values"] or path in facts["integers"] and type(value) is int
                  or path == "side_doors" and isinstance(value, list) and value and all(isinstance(v, str) and v in facts["side_doors"] for v in value) and len(set(value)) == len(value))
         if not known and value is not None:
