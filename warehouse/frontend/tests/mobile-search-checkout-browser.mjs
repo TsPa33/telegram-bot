@@ -20,7 +20,7 @@ try{
  await page.goto(origin+'/');
  const search=page.getByRole('combobox',{name:'Пошук запчастин'});
  await expect(search).toBeVisible();
- const categories=page.locator('.mobile-search-categories');
+ const categories=page.locator('.search-category-panel .inventory-category-control');
  await expect(categories).not.toHaveAttribute('open','');
  const box=await search.boundingBox();assert(box.y<280,'Search must be above the fold');
  await expect(page.getByRole('combobox',{name:'Оформлення',exact:true})).toBeVisible();
@@ -31,7 +31,7 @@ try{
  await expect(page.getByRole('combobox',{name:'Автомобіль пошуку'})).toBeVisible();
  await page.getByRole('button',{name:'Фільтри',exact:true}).click();
  await categories.locator('summary').click();
- await expect(categories.locator('.ui11-category-grid').first()).toBeVisible();
+ await expect(categories.getByRole('navigation',{name:'Категорії пошуку'})).toBeVisible();
  await categories.locator('summary').click();
  await search.fill('MOBILE-QA-123');
 
@@ -78,7 +78,7 @@ try{
   await page.setViewportSize({width,height:844});await page.goto(origin+'/');
   await expect(search).toBeVisible();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'Overflow '+width);
-  if(width===1440)await expect(page.locator('article.ui3-part')).toHaveCount(1);
+  if(width===1440)await expect(page.getByRole('region',{name:'Результати пошуку'}).getByRole('article')).toHaveCount(1);
   else await expect(page.locator('.mobile-search-result')).toHaveCount(1);
  }
  assert.deepEqual(errors,[]);

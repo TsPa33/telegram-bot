@@ -27,7 +27,7 @@ test('the full source list and technical provenance are collapsed, not repeated 
 test('approved workbench keeps three predictable columns and selection-side inspector',()=>{
  assert.match(board,/className="assembly-workspace has-inspector"/);
  assert.match(board,/assembly-inspector-empty/);
- assert.match(board,/<nav className="assembly-categories"/);
+ assert.match(board,/<PartCategoryRail groups=\{categoryGroups\}/);
  assert.match(boardCss,/grid-template-columns:minmax\(175px,210px\) minmax\(0,1fr\) minmax\(250px,300px\)/);
  assert.match(boardCss,/@media\(max-width:650px\)/);
 });

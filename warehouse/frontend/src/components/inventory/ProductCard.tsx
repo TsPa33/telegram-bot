@@ -59,6 +59,8 @@ export type ProductCardProps = {
   onPreview?: () => void;
   selection?: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean };
   open?: () => void;
+  identityNote?: ReactNode;
+  marketDisplay?: ReactNode;
   saleEditor?: ReactNode;
   saleFooter?: ReactNode;
   quantityControls?: ReactNode;
@@ -182,7 +184,7 @@ function ProductStock({ stock, controls }: { stock: InventoryProduct['stock']; c
 }
 
 export const ProductCard = memo(function ProductCard({
-  product, view, photo, active, onPreview, selection, open, saleEditor, saleFooter, quantityControls, actions,
+  product, view, photo, active, onPreview, selection, open, identityNote, marketDisplay, saleEditor, saleFooter, quantityControls, actions,
 }: ProductCardProps) {
   const { name, donor, category, subcategory, condition, characteristics, description, sale } = product;
   const detailed = view === 'detailed';
@@ -209,10 +211,11 @@ export const ProductCard = memo(function ProductCard({
               {(category || subcategory) && condition && ' · '}{condition}
             </small>
           )}
+          {identityNote}
         </div>
       </div>
       <ProductNumbers product={product} detailed={detailed} />
-      <ProductMarket market={product.market} />
+      {marketDisplay ?? <ProductMarket market={product.market} />}
       <div className="wpc-sale" aria-label="Ціна продажу">
         <span className="wpc-label">Ціна продажу</span>
         {saleEditor ?? (sale ? <strong>{money(sale.amount, sale.currency)}</strong> : (

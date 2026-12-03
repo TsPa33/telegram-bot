@@ -30,7 +30,11 @@ type Props = {
   selected: string[];
   previewId: string;
   photoRevisions: Record<string, number>;
-  readPhotos: ReadPartPhotos;
+  readPhotos?: ReadPartPhotos;
+  modeLabel?: string;
+  compactResults?: ReactNode;
+  identityNote?: (part: Row) => ReactNode;
+  pricePresentation?: (part: Row, donor?: Row) => { editor: ReactNode; footer: ReactNode; market?: ReactNode };
   onSelect: (ids: string[], checked: boolean) => void;
   onOpen: (part: Row) => void;
   onPreview: (id: string) => void;
@@ -53,6 +57,7 @@ export default function InventoryProductViews({
   preferenceKey, rows, vehicles, categories, market, canReadMarket, canEditPrice,
   canSelect, selected, previewId, photoRevisions, readPhotos, onSelect,
   onOpen, onPreview, onPrice, onSaved, actions,
+  modeLabel = 'Вигляд складу', compactResults, identityNote, pricePresentation,
 }: Props) {
   const [view, setView] = useState(() => readView(preferenceKey));
   const [sort, setSort] = useState('warehouse');
@@ -66,6 +71,7 @@ export default function InventoryProductViews({
     return rows;
   }, [rows, sort]);
   const active = displayed.some(row => row.id === activeId) ? activeId : displayed[0]?.id;
+  const customCompact = view === 'compact' && compactResults !== undefined;
   const detailed = view === 'detailed' && displayed.length > 0;
   const showMarket = storedPriceReferenceEnabled && canReadMarket;
 
@@ -85,18 +91,18 @@ export default function InventoryProductViews({
   return (
     <div className="inventory-product-views">
       <div className="inventory-card-toolbar">
-        <div className="inventory-card-modes" role="group" aria-label="Вигляд складу">
+        <div className="inventory-card-modes" role="group" aria-label={modeLabel}>
           {modes.map(({ value, label, Icon }) => (
             <button key={value} type="button" aria-pressed={view === value} onClick={() => chooseView(value)}>
               <Icon size={16} aria-hidden="true" />{label}
             </button>
           ))}
         </div>
-        <select aria-label="Сортування на сторінці" value={sort} onChange={event => setSort(event.target.value)}>
+        {!customCompact&&<select aria-label="Сортування на сторінці" value={sort} onChange={event => setSort(event.target.value)}>
           <option value="warehouse">За порядком</option>
           <option value="name">За назвою</option>
           <option value="quantity">За залишком ↓</option>
-        </select>
+        </select>}
         {canSelect && (
           <button className="inventory-select-page" type="button" disabled={!displayed.length}
             onClick={() => onSelect(displayed.map(row => row.id), true)}>Вибрати сторінку</button>
@@ -126,7 +132,7 @@ export default function InventoryProductViews({
             </label>
           </>
         )}
-        <div className="inventory-stock-cards">
+        {customCompact ? compactResults : <div className="inventory-stock-cards">
           {view === 'compact' && displayed.length > 0 && (
             <div className="inventory-card-head wpc-compact-columns" aria-label="Колонки складу">
               <span>Запчастина</span><span>OEM / Артикул</span><span>Ринковий орієнтир</span>
@@ -135,8 +141,10 @@ export default function InventoryProductViews({
           )}
           {displayed.map(row => {
             const path = row.inventory_category ?? row;
+            const donor = vehicleById.get(row.vehicle_id) ?? row.donor;
+            const customPrice = pricePresentation?.(row, donor);
             const product = presentStockProduct(
-              row, vehicleById.get(row.vehicle_id) ?? row.donor, categoryById.get(path.category_id),
+              row, donor, categoryById.get(path.category_id),
               categoryById.get(path.subcategory_id),
               presentStockMarket(row.currency, market.rows[row.id], market.error, showMarket, market.loading),
             );
@@ -147,21 +155,22 @@ export default function InventoryProductViews({
                   active={row.id === previewId} onPreview={() => onPreview(row.id)}
                   open={() => onOpen(row)}
                   selection={canSelect ? { checked: selectedIds.has(row.id), onChange: checked => onSelect([row.id], checked) } : undefined}
-                  saleEditor={canEditPrice && !row.archived ? (
+                  identityNote={identityNote?.(row)} marketDisplay={customPrice?.market}
+                  saleEditor={customPrice ? customPrice.editor : canEditPrice && !row.archived ? (
                     <button type="button" className="inventory-card-price" data-price-state={product.sale ? 'set' : 'missing'}
                       aria-label={`${product.sale ? 'Змінити ціну' : 'Встановити ціну'} · ${row.name}`} onClick={() => onPrice(row)}>
                       <span>{product.sale ? money(product.sale.amount, product.sale.currency) : 'Встановити ціну'}</span>
                       <Pencil size={13} aria-hidden="true" />
                     </button>
                   ) : undefined}
-                  saleFooter={<PriceReferenceRow part={row} />}
+                  saleFooter={customPrice ? customPrice.footer : <PriceReferenceRow part={row} />}
                   quantityControls={<InventoryQuantity part={row} onSaved={onSaved} />}
                   actions={actions(row)}
                 />
               </div>
             );
           })}
-        </div>
+        </div>}
       </div>
     </div>
   );
