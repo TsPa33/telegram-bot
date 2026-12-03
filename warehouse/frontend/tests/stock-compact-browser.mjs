@@ -183,10 +183,43 @@ try {
   await dialog.getByRole('button', { name: 'Підтвердити', exact: true }).click();
   await expect(stock(gen)).toContainText('Резерв 1');
 
-  await gen.getByRole('button', { name: 'Змінити ціну · ' + part.name }).click();
+  // Nothing can be typed before the current price is loaded: its arrival would replace what was typed.
   const price = page.getByRole('dialog', { name: 'Ціна запчастини' });
-  // The editor replaces its input when the current price arrives, so type only after that.
-  await expect(price.getByText('Поточна ціна:')).toBeVisible();
+  const ownPrice = price.getByLabel('Моя ціна', { exact: true });
+  const openPrice = () => gen.getByRole('button', { name: 'Змінити ціну · ' + part.name }).click();
+  const contextUrl = url => url.pathname === '/api/v1/parts/' + part.id + '/price-context';
+  await page.evaluate(() => {
+    window.priceInputAtMount = [];
+    let last = null;
+    new MutationObserver(() => {
+      const input = document.querySelector('dialog input[aria-label="Моя ціна"]');
+      if (input && input !== last) window.priceInputAtMount.push(input.disabled);
+      last = input;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  let release;
+  const held = new Promise(done => { release = done; });
+  await page.route(contextUrl, async route => { await held; await route.continue(); });
+  await openPrice();
+  await expect(ownPrice).toBeDisabled();
+  await expect(price.getByLabel('Валюта моєї ціни')).toBeDisabled();
+  await expect(price.getByRole('button', { name: 'Зберегти мою ціну', exact: true })).toBeDisabled();
+  assert.deepEqual(await page.evaluate(() => window.priceInputAtMount), [true], 'the price input is locked from its first appearance');
+  release();
+  await expect(ownPrice).toBeEnabled();
+  await expect(ownPrice).toHaveValue('4850.25');
+  await page.unroute(contextUrl);
+  await price.getByRole('button', { name: 'Закрити', exact: true }).click();
+
+  // A failed load keeps the price locked; reading it again unlocks it with the value of the server.
+  await page.route(contextUrl, route => route.abort());
+  await openPrice();
+  await expect(price.getByRole('alert')).toBeVisible();
+  await expect(ownPrice).toBeDisabled();
+  await page.unroute(contextUrl);
+  await price.getByRole('button', { name: 'Перечитати поточну ціну', exact: true }).click();
+  await expect(ownPrice).toBeEnabled();
+  await expect(ownPrice).toHaveValue('4850.25');
   await price.getByLabel('Моя ціна', { exact: true }).fill('5900.50');
   await price.getByRole('button', { name: 'Зберегти мою ціну', exact: true }).click();
   await expect(price).not.toBeVisible();
