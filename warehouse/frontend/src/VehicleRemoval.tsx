@@ -1,12 +1,12 @@
-import {useContext,useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {api,type Row} from './api';
 import {Modal} from './components';
-import {TeamIdentity,useCan} from './permissions';
+import {useCan,useOwner} from './permissions';
 
 // Two different actions: the owner takes the vehicle out of the garage and the history stays;
 // staging additionally offers a complete purge of a test vehicle without finished sales.
 export default function VehicleRemoval({vehicle,onClose,onDone}:{vehicle:Row;onClose:()=>void;onDone:(message:string)=>Promise<void>|void}){
- const owner=useContext(TeamIdentity)?.role==='DIRECTOR',purge=useCan()('vehicles.delete');
+ const owner=useOwner(),purge=useCan()('vehicles.delete');
  const [view,setView]=useState<Row|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState('');
  const path=`/vehicles/${encodeURIComponent(vehicle.id)}`;
  useEffect(()=>{let active=true;if(owner)api<Row>(path+'/removal').then(v=>{if(active)setView(v);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[path,owner]);
@@ -29,7 +29,7 @@ export default function VehicleRemoval({vehicle,onClose,onDone}:{vehicle:Row;onC
    {shipped.length>0&&<p role="alert" className="error">Деталі вже відправлено покупцю: замовлення {shipped.map(n=>'№'+n).join(', ')}. Завершіть або скасуйте їх, потім повторіть видалення.</p>}
    <label className="vehicle-removal-confirm"><input type="checkbox" checked={confirmed} disabled={!!busy||shipped.length>0} onChange={e=>setConfirmed(e.target.checked)}/>Розумію наслідки й підтверджую списання залишку</label>
   </>}
-  {purge&&<details className="vehicle-removal-purge"><summary>Повне очищення тестових даних</summary>
+  {(owner?view?.test_purge_available:purge)&&<details className="vehicle-removal-purge"><summary>Повне очищення тестових даних</summary>
    <p>Автомобіль, деталі, план і фото буде стерто назавжди без історії. Недоступно, якщо є продажі, резерви або замовлення.</p>
    <button type="button" className="destructive" disabled={!!busy} onClick={()=>void run('purge',()=>api(path,'DELETE'),'Тестовий автомобіль видалено')}>{busy==='purge'?'Очищуємо…':'Стерти тестовий автомобіль'}</button>
   </details>}

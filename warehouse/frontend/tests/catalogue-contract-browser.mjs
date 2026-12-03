@@ -93,6 +93,48 @@ try {
     assert.equal((await api('/parts/' + part.id)).quantity, 0);
     await expect(page.getByRole('heading', { name: 'Замовлення №' + order.number, exact: true })).toBeVisible();
     await shot('05-sale');
+
+    // The rest of the plan has no quantity: the user states one for the whole group, nothing is filled in silently.
+    await page.goto('/vehicles?donor=' + vehicle.id);
+    await page.getByRole('checkbox', { name: 'Вибрати всі за поточними фільтрами', exact: true }).check();
+    await page.getByRole('button', { name: 'Додати вибрані на склад', exact: true }).click();
+    const receipt = page.getByRole('region', { name: 'Керування складом' });
+    const reasons = receipt.locator('#receipt-blockers');
+    const add = receipt.getByRole('button', { name: /^Додати \d+ деталей на склад$/ });
+    await expect(reasons).toContainText('Не вказано фактичну кількість');
+    await expect(reasons).toContainText('Не підтверджено фактичну наявність');
+    await expect(receipt.getByLabel('Стан для групи')).toHaveValue('used');
+    await expect(add).toBeDisabled();
+    await receipt.getByLabel('Кількість для групи').fill('1');
+    await receipt.getByRole('button', { name: /^Заповнити без кількості/ }).click();
+    await expect(reasons).not.toContainText('Не вказано фактичну кількість');
+    await expect(add).toBeDisabled();
+    await receipt.getByRole('checkbox', { name: /^Підтверджую фактичну наявність/ }).check();
+    await expect(reasons).toHaveCount(0);
+    await shot('06-group-receipt');
+    await add.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Додано на склад' })).toBeVisible({ timeout: 120000 });
+    const received = await api('/parts?limit=200&vehicle_id=' + vehicle.id);
+    assert(received.total > 1, 'The whole selection is received in one operation');
+    assert(received.items.filter(row => row.id !== part.id).every(row => row.quantity >= 1 && row.condition === 'used'));
+
+    // The owner removes a vehicle with a finished sale: the garage and stock are cleared, the sale stays.
+    await page.keyboard.press('Escape');
+    await page.goto('/vehicles');
+    const garage = page.locator('.vehicle-delete-actions').first();
+    await garage.locator('summary').click();
+    await garage.getByRole('button', { name: 'Видалити автомобіль', exact: true }).click();
+    const removal = page.getByRole('dialog', { name: 'Видалити автомобіль?' });
+    const remove = removal.getByRole('button', { name: 'Все одно видалити', exact: true });
+    await expect(removal).toContainText('Завершені продажі (1)');
+    await expect(remove).toBeDisabled();
+    await removal.getByRole('checkbox', { name: /^Розумію наслідки/ }).check();
+    await shot('07-removal');
+    await remove.click();
+    await expect(removal).toHaveCount(0, { timeout: 60000 });
+    assert.equal((await api('/vehicles')).total, 0);
+    assert.equal((await api('/parts?limit=1')).total, 0);
+    assert.equal((await api('/orders/' + order.id)).sold_at, order.sold_at);
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`PASS contract → receipt → inventory → order at ${width}px`);

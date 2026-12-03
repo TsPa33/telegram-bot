@@ -1,6 +1,6 @@
-import {Permit,TeamIdentity,useCan} from '../permissions';
+import {Permit,useCan,useOwner} from '../permissions';
 import { ArrowLeft, CarFront, Pencil, Plus, Search, LayoutGrid, List, ClipboardCheck, History, Package, Wrench, Cog, Info, Images, Coins, ScanLine, BookOpen } from "lucide-react";
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, all, labels, money, when, type Row } from "../api";
 import { Empty, Modal, Pager, RecordForm, type Field } from "../components";
@@ -79,7 +79,7 @@ function filterOptions(values: unknown[]) {
 
 export default function Vehicles({notify}:{notify:Notify}) {
   const can=useCan();
-  const canDelete=useContext(TeamIdentity)?.role==='DIRECTOR'||can('vehicles.delete');
+  const owner=useOwner(),canPurge=can('vehicles.delete'),canDelete=owner||canPurge;
   const [deleting,setDeleting]=useState<Row|null>(null);
   const [intakeMode,setIntakeMode]=useState<"vin"|"catalogue"|"manual">("vin");
   const [intakeSaving,setIntakeSaving]=useState(false);
