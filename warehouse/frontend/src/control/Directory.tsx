@@ -1,7 +1,8 @@
-import { useState, type MouseEvent } from "react";
+import { useState } from "react";
 import { Box } from "lucide-react";
-import { date, states, type Row, type Staff } from "./api";
+import { planName, states, type Row, type Staff } from "./api";
 import {
+  directoryBack,
   directoryQuery,
   filterKeys,
   nextDirectoryHref,
@@ -15,10 +16,10 @@ import {
   Freshness,
   PageHeader,
   PeriodBadge,
-  ProductBadge,
   useLoad,
   useRevision,
 } from "./shared";
+
 export function managerName(id: string | null, staff: Staff, options: Staff[]) {
   return !id
     ? "Не призначено"
@@ -26,128 +27,120 @@ export function managerName(id: string | null, staff: Staff, options: Staff[]) {
       ? staff.username
       : options.find((s) => s.id === id)?.username || "Призначено";
 }
-export function ClientCollection({
+
+function KindBadge({ company }: { company: Row }) {
+  if (company.account_kind === "test")
+    return <Badge>Підтверджений тестовий</Badge>;
+  if (company.account_kind === "demo") return <Badge>Демонстраційний</Badge>;
+  return null;
+}
+
+function ClientCollection({
   items,
-  staff,
-  staffOptions,
+  query,
 }: {
   items: Row[];
-  staff: Staff;
-  staffOptions: Staff[];
+  query: URLSearchParams;
 }) {
-  const open = (e: MouseEvent<HTMLTableRowElement>, id: string) => {
-    if (
-      !(e.target as HTMLElement).closest("a,button,input,select") &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.shiftKey
-    )
-      location.hash = profileHref(id);
-  };
+  const manage = query.get("manage");
+  const section =
+    manage === "garage" || manage === "finance" ? manage : "overview";
   return (
     <>
       <table className="cc-client-table">
         <thead>
           <tr>
-            <th>Компанія / клієнт</th>
+            <th>Клієнт / компанія</th>
             <th>Основний контакт</th>
-            <th>Продукти</th>
             <th>Тариф</th>
-            <th>Тарифний стан</th>
-            <th>Реєстрація</th>
-            <th>Бізнес-активність</th>
-            <th>Відповідальний</th>
+            <th>Статус</th>
+            <th>Авто у квоті</th>
+            <th>Активні працівники</th>
+            <th>Дії</th>
           </tr>
         </thead>
         <tbody>
           {items.map((c) => (
-            <tr key={c.id} data-client={c.id} onClick={(e) => open(e, c.id)}>
+            <tr key={c.id} data-client={c.id}>
               <td>
-                <a className="cc-company-link" href={profileHref(c.id)}>
+                <a
+                  className="cc-company-link"
+                  href={profileHref(c.id, "overview", query)}
+                >
                   <span className="cc-company-logo">
                     <Box size={17} />
                   </span>
                   {c.display_name}
                 </a>
-                {c.state === "stale" && (
-                  <small>Дані потребують оновлення</small>
-                )}
+                <KindBadge company={c} />
               </td>
               <td>
-                {c.owner_name || "Контакт недоступний"}
-                <small>{c.owner_email || "Email недоступний"}</small>
+                {c.owner_name || "Немає даних"}
+                {c.owner_email && <small>{c.owner_email}</small>}
+                {c.owner_phone && <small>{c.owner_phone}</small>}
               </td>
-              <td>
-                <ProductBadge />
-              </td>
-              <td>
-                {c.access_incomplete
-                  ? "Немає даних"
-                  : c.access?.plan || "Не визначено"}
-              </td>
+              <td>{planName(c)}</td>
               <td>
                 <PeriodBadge company={c} />
               </td>
-              <td>{date(c.registered_at)}</td>
+              <td>{c.usage?.vehicles ?? "—"}</td>
+              <td>{c.usage?.employees ?? "—"}</td>
               <td>
-                {date(c.business_activity_at)}
-                <small>Складські операції</small>
+                <a
+                  className="cc-button cc-client-manage"
+                  href={profileHref(c.id, section, query)}
+                >
+                  Управління
+                </a>
               </td>
-              <td>{managerName(c.manager_id, staff, staffOptions)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className="cc-client-cards cc-responsive-cards">
         {items.map((c) => (
-          <a
-            className="cc-client-card"
-            aria-label={c.display_name}
-            key={c.id}
-            href={profileHref(c.id)}
-          >
+          <article className="cc-client-card" key={c.id}>
             <h3>
-              <span className="cc-company-logo">
-                <Box size={17} />
-              </span>
-              {c.display_name}
+              <a href={profileHref(c.id, "overview", query)}>
+                {c.display_name}
+              </a>
             </h3>
+            <div className="cc-tagline">
+              <PeriodBadge company={c} />
+              <KindBadge company={c} />
+            </div>
             <div className="cc-card-data">
               <div>
                 <small>Основний контакт</small>
-                {c.owner_name || "Недоступний"}
-                <small>{c.owner_email || "Email недоступний"}</small>
+                {c.owner_name || "Немає даних"}
+                <small>{c.owner_email}</small>
               </div>
               <div>
                 <small>Тариф</small>
-                {c.access_incomplete
-                  ? "Немає даних"
-                  : c.access?.plan || "Не визначено"}
+                {planName(c)}
               </div>
               <div>
-                <small>Бізнес-активність</small>
-                {date(c.business_activity_at)}
+                <small>Авто у квоті</small>
+                {c.usage?.vehicles ?? "—"}
               </div>
               <div>
-                <small>Відповідальний</small>
-                {managerName(c.manager_id, staff, staffOptions)}
-              </div>
-              <div>
-                <small>Реєстрація</small>
-                {date(c.registered_at)}
+                <small>Активні працівники</small>
+                {c.usage?.employees ?? "—"}
               </div>
             </div>
-            <div className="cc-tagline">
-              <PeriodBadge company={c} />
-              <ProductBadge />
-              {c.state === "stale" && <Badge tone="warn">Дані застаріли</Badge>}
-            </div>
-          </a>
+            <a
+              className="cc-button cc-client-manage"
+              href={profileHref(c.id, section, query)}
+            >
+              Управління
+            </a>
+          </article>
         ))}
       </div>
     </>
   );
 }
+
 export default function Directory({
   route,
   staff,
@@ -162,22 +155,34 @@ export default function Directory({
   revision: number;
 }) {
   const [localRevision, retry] = useRevision();
-  const query = directoryQuery(route.query),
-    request = useLoad<Row>("/companies?" + query, revision + localRevision);
+  const query = directoryQuery(route.query);
+  const request = useLoad<Row>("/companies?" + query, revision + localRevision);
   const [draft, setDraft] = useState(() =>
-    Object.fromEntries(filterKeys.map((k) => [k, route.query.get(k) || ""])),
+    Object.fromEntries(
+      filterKeys.map((key) => [key, route.query.get(key) || ""]),
+    ),
   );
+  const manage = route.query.get("manage");
+  function change(key: string, value: string) {
+    setDraft((previous) => ({ ...previous, [key]: value }));
+  }
   function apply() {
     const next = new URLSearchParams();
-    for (const k of filterKeys) if (draft[k]) next.set(k, draft[k]);
-    location.hash = "#/clients?" + next;
+    for (const key of filterKeys) if (draft[key]) next.set(key, draft[key]);
+    if (manage) next.set("manage", manage);
+    location.hash = directoryBack(next);
   }
   return (
     <>
       <PageHeader
         title="Клієнти"
-        subtitle="Доступні вам компанії Warehouse та їхній тарифний контекст."
-        action={<ProductBadge />}
+        subtitle={
+          manage === "garage"
+            ? "Оберіть клієнта, щоб відкрити його гараж."
+            : manage === "finance"
+              ? "Оберіть клієнта, щоб переглянути його тариф."
+              : undefined
+        }
       />
       <form
         className="cc-filters"
@@ -187,20 +192,19 @@ export default function Directory({
         }}
       >
         <label className="cc-search">
-          Пошук
+          Пошук клієнта
           <input
-            aria-label="Пошук клієнта"
-            placeholder="Компанія або email власника"
+            placeholder="Компанія, ім’я або email"
             maxLength={120}
             value={draft.q}
-            onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+            onChange={(e) => change("q", e.target.value)}
           />
         </label>
         <label>
           Тариф
           <select
             value={draft.plan}
-            onChange={(e) => setDraft({ ...draft, plan: e.target.value })}
+            onChange={(e) => change("plan", e.target.value)}
           >
             <option value="">Усі тарифи</option>
             <option value="standard">Standard</option>
@@ -208,77 +212,114 @@ export default function Directory({
           </select>
         </label>
         <label>
-          Тарифний стан
+          Тарифний період
           <select
             value={draft.status}
-            onChange={(e) => setDraft({ ...draft, status: e.target.value })}
+            onChange={(e) => change("status", e.target.value)}
           >
-            <option value="">Усі стани</option>
-            {Object.entries(states).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
+            <option value="">Усі статуси</option>
+            {Object.entries(states).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Фінансовий зв’язок
+          Акаунти
           <select
-            value={draft.linking}
-            onChange={(e) => setDraft({ ...draft, linking: e.target.value })}
+            aria-label="Акаунти"
+            value={draft.kind || "client"}
+            onChange={(e) => change("kind", e.target.value)}
           >
-            <option value="">Усі</option>
-            <option value="linked">Перевірений</option>
-            <option value="unlinked">Не підтверджено</option>
-            <option value="conflict">Конфлікт</option>
+            <option value="client">Клієнтські</option>
+            <option value="test">Підтверджені тестові</option>
+            <option value="demo">Демонстраційні</option>
           </select>
-        </label>
-        {staff.can_assign && (
-          <label>
-            Менеджер
-            <select
-              value={draft.manager}
-              onChange={(e) => setDraft({ ...draft, manager: e.target.value })}
-            >
-              <option value="">Усі</option>
-              {staffOptions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.username}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          Зареєстровано від · Київ
-          <input
-            type="date"
-            value={draft.registered_from}
-            onChange={(e) =>
-              setDraft({ ...draft, registered_from: e.target.value })
-            }
-          />
         </label>
         <label>
           Сортування
           <select
             value={draft.sort || "name"}
-            onChange={(e) => setDraft({ ...draft, sort: e.target.value })}
+            onChange={(e) => change("sort", e.target.value)}
           >
             <option value="name">За назвою</option>
             <option value="registered">За датою реєстрації ↑</option>
           </select>
         </label>
         <button className="cc-primary">Застосувати</button>
-        <a className="cc-button" href="#/clients">
+        <a
+          className="cc-button"
+          href={directoryBack(new URLSearchParams(manage ? { manage } : {}))}
+        >
           Скинути
         </a>
+        <details
+          className="cc-directory-more"
+          open={
+            draft.focus ||
+            draft.linking ||
+            draft.manager ||
+            draft.registered_from
+              ? true
+              : undefined
+          }
+        >
+          <summary>Додаткові фільтри</summary>
+          <div className="cc-actions">
+            <label>
+              Потребує уваги
+              <select
+                value={draft.focus}
+                onChange={(e) => change("focus", e.target.value)}
+              >
+                <option value="">Усі клієнти</option>
+                <option value="attention">Потребують перевірки</option>
+                <option value="expiring">Підписка завершується</option>
+              </select>
+            </label>
+            <label>
+              Фінансовий зв’язок
+              <select
+                value={draft.linking}
+                onChange={(e) => change("linking", e.target.value)}
+              >
+                <option value="">Усі</option>
+                <option value="linked">Перевірений</option>
+                <option value="unlinked">Не підтверджено</option>
+                <option value="conflict">Потребує перевірки</option>
+              </select>
+            </label>
+            {staff.can_assign && (
+              <label>
+                Менеджер
+                <select
+                  value={draft.manager}
+                  onChange={(e) => change("manager", e.target.value)}
+                >
+                  <option value="">Усі</option>
+                  {staffOptions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.username}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              Зареєстровано від
+              <input
+                type="date"
+                value={draft.registered_from}
+                onChange={(e) => change("registered_from", e.target.value)}
+              />
+            </label>
+          </div>
+        </details>
       </form>
       <Feedback
         error={
-          staffError
-            ? "Не вдалося завантажити відповідальних: " + staffError
-            : ""
+          staffError ? "Не вдалося завантажити менеджерів: " + staffError : ""
         }
       />
       <Feedback loading={request.loading} error={request.error} retry={retry} />
@@ -289,35 +330,28 @@ export default function Directory({
             {request.data.items.length ? (
               <ClientCollection
                 items={request.data.items}
-                staff={staff}
-                staffOptions={staffOptions}
+                query={route.query}
               />
             ) : (
-              <Empty title="Клієнтів за цими умовами немає">
+              <Empty
+                title={
+                  query.get("kind") === "test" && !draft.q
+                    ? "Підтверджених тестових акаунтів немає"
+                    : "Клієнтів за цими умовами немає"
+                }
+              >
                 Спробуйте інший пошук або змініть фільтри.
               </Empty>
             )}
           </div>
           <div className="cc-pagination">
-            <span>
-              У цій вибірці: {request.data.items.length} · до 20 записів на
-              сторінці
-            </span>
+            <span>На сторінці {request.data.items.length} із максимум 20</span>
             <div>
-              <>
-                {route.query.get("cursor") ? (
-                  <a
-                    className="cc-button"
-                    href={nextDirectoryHref(route.query)}
-                  >
-                    На початок
-                  </a>
-                ) : (
-                  <span className="cc-button disabled" aria-disabled="true">
-                    На початок
-                  </span>
-                )}
-              </>
+              {route.query.get("cursor") && (
+                <a className="cc-button" href={nextDirectoryHref(route.query)}>
+                  На початок
+                </a>
+              )}
               {request.data.next_cursor ? (
                 <a
                   className="cc-button"
@@ -335,10 +369,6 @@ export default function Directory({
           </div>
         </>
       )}
-      <p className="cc-caption">
-        Тарифний стан не підтверджує оплату. Бізнес-активність охоплює лише
-        складські операції; останній вхід показано окремо у профілі.
-      </p>
     </>
   );
 }

@@ -12,7 +12,8 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import DateTime, cast, delete, func, select, tuple_, update
+from sqlalchemy import DateTime, cast, delete, func, or_, select, tuple_, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
 from . import security as sec
 from .config import (
@@ -92,6 +93,7 @@ def staff_view(staff):
         active=staff.active,
         can_finance=sec.finance_access(staff),
         can_assign=sec.global_access(staff),
+        finance_enabled=staff.finance,
     )
 
 
@@ -127,6 +129,7 @@ def company_view(row, staff, detail=False):
         "mode",
         "status",
         "plan",
+        "period_start",
         "period_end",
         "cutoff",
         "vehicle_capacity",
@@ -149,6 +152,7 @@ def company_view(row, staff, detail=False):
         access=access,
         access_incomplete=snapshot.get("access_incomplete", True),
         usage=snapshot.get("usage"),
+        account_kind=account_kind(row),
         business_activity_at=snapshot.get("business_activity_at"),
         business_activity_coverage=snapshot.get("business_activity_coverage"),
     )
@@ -170,11 +174,14 @@ def company_view(row, staff, detail=False):
             else mask_email(owner.get("email", ""))
         )
         value["owner_name"] = owner.get("name")
+        value["owner_active"] = owner.get("active")
+        if full_contacts and owner.get("phone"):
+            value["owner_phone"] = owner["phone"]
         value["last_login_at"] = owner.get("last_login_at")
     if detail:
         value["people"] = [
             {
-                **p,
+                **{k: p.get(k) for k in ("id", "name", "role", "active", "last_login_at")},
                 "email": p.get("email", "")
                 if full_contacts
                 else mask_email(p.get("email", "")),
@@ -182,6 +189,35 @@ def company_view(row, staff, detail=False):
             for p in people
         ]
     return value
+
+
+def account_kind(company):
+    if "Демонстрація" in company.labels:
+        return "demo"
+    return "test" if company.snapshot.get("account_kind") == "test" else "client"
+
+
+def kind_query():
+    # Match the explicit CRM demo label and the authoritative source marker.
+    return (
+        func.coalesce(Company.snapshot["account_kind"].as_string() == "test", False),
+        Company.labels.cast(JSONB).contains(["Демонстрація"]),
+    )
+
+
+def directory_signals(at):
+    access = Company.snapshot["access"]
+    end = cast(access["continuous_paid_until"].as_string(), DateTime(timezone=True))
+    expiring = (end >= at) & (end <= at + timedelta(days=14))
+    conflict = Company.id.in_(
+        select(SourceLink.company_id).where(SourceLink.status == "conflict")
+    )
+    attention = or_(
+        func.coalesce(Company.snapshot["access_incomplete"].as_boolean(), True),
+        access["status"].as_string().in_(["EXPIRED", "UNKNOWN"]),
+        conflict,
+    )
+    return expiring, attention
 
 
 def create_app():
@@ -504,12 +540,25 @@ def create_app():
         since: datetime | None = None,
         registered_from: date | None = None,
         sort: str = Query("name", pattern="^(name|registered)$"),
+        kind: str = Query("", pattern="^(|client|test|demo)$"),
+        focus: str = Query("", pattern="^(|expiring|attention)$"),
         staff=Depends(sec.identity),
         db=Depends(get_db),
     ):
         query = select(Company).where(
             Company.environment == environment(), sec.scope_query(staff)
         )
+        if kind:
+            is_test, is_demo = kind_query()
+            kind_filter = {
+                "client": ~is_test & ~is_demo,
+                "test": is_test & ~is_demo,
+                "demo": is_demo,
+            }
+            query = query.where(kind_filter[kind])
+        if focus:
+            expiring, attention = directory_signals(now())
+            query = query.where(expiring if focus == "expiring" else attention)
         if q.strip():
             # Escape wildcard metacharacters; searchable only within staff scope.
             clean = (
@@ -571,6 +620,8 @@ def create_app():
             registered_from.isoformat() if registered_from else None,
             sort,
         ]
+        if kind or focus:
+            filters.extend([kind, focus])
         if cursor:
             try:
                 data = json.loads(base64.urlsafe_b64decode(cursor))
@@ -625,7 +676,13 @@ def create_app():
 
     @app.get("/overview")
     def overview(staff=Depends(sec.identity), db=Depends(get_db)):
-        base = (Company.environment == environment(), sec.scope_query(staff))
+        is_test, is_demo = kind_query()
+        base = (
+            Company.environment == environment(),
+            sec.scope_query(staff),
+            ~is_test,
+            ~is_demo,
+        )
         total = db.scalar(select(func.count()).select_from(Company).where(*base))
         linked_ids = select(SourceLink.company_id).where(
             SourceLink.system == "billing", SourceLink.status == "verified"
@@ -639,15 +696,21 @@ def create_app():
         rows = db.execute(
             select(access_status, func.count()).where(*base).group_by(access_status)
         ).all()
-        paid_until = cast(
-            Company.snapshot["access"]["continuous_paid_until"].as_string(),
-            DateTime(timezone=True),
+        expiring_filter, attention_filter = directory_signals(now())
+        # The directory source identifies the owner explicitly. Existing records
+        # with a missing people array do not count as active.
+        owner_active = Company.snapshot.cast(JSONB).contains(
+            {"people": [{"role": "DIRECTOR", "active": True}]}
         )
-        expiring = db.scalar(
-            select(func.count())
+        active, expiring, attention = db.execute(
+            select(
+                func.count().filter(owner_active),
+                func.count().filter(expiring_filter),
+                func.count().filter(attention_filter),
+            )
             .select_from(Company)
-            .where(*base, paid_until >= now(), paid_until <= now() + timedelta(days=14))
-        )
+            .where(*base)
+        ).one()
         conflicts = db.scalar(
             select(func.count())
             .select_from(Company)
@@ -692,6 +755,8 @@ def create_app():
             sync_requires_rotation=False,
             source_configured=bool(os.getenv("CONTROL_CENTER_WAREHOUSE_SOURCE_URL")),
             expiring_14d=expiring if source["state"] != "unavailable" else None,
+            active_clients=active if source["state"] != "unavailable" else None,
+            attention=attention if source["state"] != "unavailable" else None,
             conflicts=conflicts if source["state"] != "unavailable" else None,
             workspaces=total if source["state"] != "unavailable" else None,
             linked=linked_count if source["state"] != "unavailable" else None,
@@ -810,13 +875,23 @@ def create_app():
             "assignments.write",
             row.id,
             row.id,
-            diff=dict(staff_id=target.id),
+            diff=dict(
+                staff_id=target.id,
+                before={"manager_id": old_manager},
+                after={"manager_id": row.manager_id, "granted_staff_id": target.id},
+            ),
         )
         db.commit()
         return {"assigned": True}
 
     @app.get("/tasks")
-    def tasks(staff=Depends(sec.identity), db=Depends(get_db)):
+    def tasks(
+        company_id: str | None = Query(None, max_length=36),
+        staff=Depends(sec.identity),
+        db=Depends(get_db),
+    ):
+        if company_id is not None:
+            sec.company(db, staff, company_id)
         allowed = select(Company.id).where(
             Company.environment == environment(), sec.scope_query(staff)
         )
@@ -826,6 +901,8 @@ def create_app():
             .join(Staff, Staff.id == Task.assignee_id)
             .where(Task.company_id.in_(allowed))
         )
+        if company_id is not None:
+            query = query.where(Task.company_id == company_id)
         if not sec.global_access(staff):
             query = query.where(Task.assignee_id == staff.id)
         return [
@@ -883,6 +960,9 @@ def create_app():
             raise HTTPException(404)
         if not data.next_action.strip() or data.due_at and data.due_at.tzinfo is None:
             raise HTTPException(422)
+        before = dict(
+            status=row.status, due_at=row.due_at.isoformat() if row.due_at else None
+        )
         row.next_action, row.status, row.due_at = (
             data.next_action.strip(),
             data.status,
@@ -894,10 +974,37 @@ def create_app():
             "tasks.write",
             row.company_id,
             row.id,
-            diff={"status": row.status},
+            diff=dict(
+                status=row.status,
+                before=before,
+                after=dict(
+                    status=row.status,
+                    due_at=row.due_at.isoformat() if row.due_at else None,
+                ),
+            ),
         )
         db.commit()
         return {"updated": True}
+
+    @app.get("/companies/{company_id}/history")
+    def company_history(company_id: str, staff=Depends(sec.identity), db=Depends(get_db)):
+        sec.company(db, staff, company_id)
+        return [
+            dict(
+                id=event.id,
+                actor_name=actor_name,
+                permission=event.permission,
+                result=event.result,
+                occurred_at=event.occurred_at,
+            )
+            for event, actor_name in db.execute(
+                select(Audit, Staff.username)
+                .outerjoin(Staff, Staff.id == Audit.actor)
+                .where(Audit.scope == company_id)
+                .order_by(Audit.occurred_at.desc(), Audit.id)
+                .limit(100)
+            )
+        ]
 
     @app.get("/audit")
     def audit_list(staff=Depends(sec.identity), db=Depends(get_db)):
@@ -905,7 +1012,11 @@ def create_app():
             raise HTTPException(403)
         return [
             dict(
+                id=a.id,
                 actor=a.actor,
+                actor_name=actor_name,
+                company_name=company_name,
+                reason=a.reason,
                 permission=a.permission,
                 scope=a.scope,
                 target=a.target,
@@ -914,8 +1025,12 @@ def create_app():
                 result=a.result,
                 occurred_at=a.occurred_at,
             )
-            for a in db.scalars(
-                select(Audit).order_by(Audit.occurred_at.desc(), Audit.id).limit(100)
+            for a, actor_name, company_name in db.execute(
+                select(Audit, Staff.username, Company.display_name)
+                .outerjoin(Staff, Staff.id == Audit.actor)
+                .outerjoin(Company, Company.id == Audit.scope)
+                .order_by(Audit.occurred_at.desc(), Audit.id)
+                .limit(100)
             )
         ]
 

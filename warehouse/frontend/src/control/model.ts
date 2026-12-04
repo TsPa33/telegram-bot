@@ -1,16 +1,39 @@
 import type { Row } from "./api";
 export const sections = [
   "overview",
-  "products",
-  "people",
+  "garage",
+  "stock",
   "finance",
-  "activity",
-  "notes",
+  "people",
+  "vin",
   "history",
 ] as const;
-export type Section = (typeof sections)[number];
+const relatedSections = [
+  "products",
+  "activity",
+  "notes",
+  "access",
+  "profile",
+] as const;
+export type Section =
+  | (typeof sections)[number]
+  | (typeof relatedSections)[number];
+const pages = [
+  "overview",
+  "clients",
+  "queue",
+  "security",
+  "billing",
+  "catalogue",
+  "vin",
+  "status",
+  "administrators",
+  "audit",
+  "permissions",
+  "settings",
+] as const;
 export type Route = {
-  view: "overview" | "clients" | "company" | "queue" | "security" | "missing";
+  view: (typeof pages)[number] | "company" | "missing";
   id?: string;
   section?: Section;
   query: URLSearchParams;
@@ -23,6 +46,8 @@ export const filterKeys = [
   "manager",
   "registered_from",
   "sort",
+  "kind",
+  "focus",
 ] as const;
 export function parseRoute(hash: string): Route {
   const raw = hash.replace(/^#\/?/, "") || "overview",
@@ -32,7 +57,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "company" && parts[1]) {
     try {
       const section = parts[2] || "overview";
-      return sections.includes(section as Section)
+      return [...sections, ...relatedSections].includes(section as Section)
         ? {
             view: "company",
             id: decodeURIComponent(parts[1]),
@@ -45,14 +70,36 @@ export function parseRoute(hash: string): Route {
     }
   }
   return {
-    view: ["overview", "clients", "queue", "security"].includes(parts[0])
+    view: pages.includes(parts[0] as (typeof pages)[number])
       ? (parts[0] as Route["view"])
       : "missing",
     query,
   };
 }
-export const profileHref = (id: string, section: Section = "overview") =>
-  `#/company/${encodeURIComponent(id)}/${section}`;
+export function profileHref(
+  id: string,
+  section: Section = "overview",
+  from?: URLSearchParams,
+) {
+  const returnTo = from && directoryLocation(from);
+  const query =
+    returnTo && returnTo.size
+      ? "?" + new URLSearchParams({ from: returnTo.toString() })
+      : "";
+  return `#/company/${encodeURIComponent(id)}/${section}${query}`;
+}
+function directoryLocation(query: URLSearchParams) {
+  const value = new URLSearchParams();
+  for (const key of [...filterKeys, "cursor", "manage"] as const) {
+    const item = query.get(key);
+    if (item) value.set(key, item);
+  }
+  return value;
+}
+export function directoryBack(from: URLSearchParams) {
+  const value = directoryLocation(from);
+  return "#/clients" + (value.size ? "?" + value : "");
+}
 export function directoryQuery(query: URLSearchParams): URLSearchParams {
   const value = new URLSearchParams();
   for (const key of [...filterKeys, "cursor"] as const) {
@@ -60,6 +107,7 @@ export function directoryQuery(query: URLSearchParams): URLSearchParams {
     if (v) value.set(key, v);
   }
   value.set("limit", "20");
+  if (!value.has("kind")) value.set("kind", "client");
   if (!value.has("sort")) value.set("sort", "name");
   return value;
 }
@@ -69,6 +117,7 @@ export function nextDirectoryHref(
 ): string {
   const next = directoryQuery(query);
   next.delete("limit");
+  if (query.get("manage")) next.set("manage", query.get("manage")!);
   if (cursor) next.set("cursor", cursor);
   else next.delete("cursor");
   return "#/clients?" + next;

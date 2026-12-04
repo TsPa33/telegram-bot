@@ -1,6 +1,14 @@
-import { ArrowRight, Wallet } from "lucide-react";
+import { useState } from "react";
+import {
+  ArrowRight,
+  Boxes,
+  CarFront,
+  ClipboardList,
+  Search,
+  Wallet,
+} from "lucide-react";
 import { date, type Row } from "./api";
-import { profileHref, periodCount } from "./model";
+import { directoryBack, profileHref, periodCount } from "./model";
 import {
   Empty,
   Feedback,
@@ -10,6 +18,14 @@ import {
   useRevision,
 } from "./shared";
 import { TaskSummary } from "./Tasks";
+
+const shortcuts = [
+  { href: "#/clients?manage=finance", label: "Тарифи та слоти", Icon: Wallet },
+  { href: "#/clients?manage=garage", label: "Гаражі клієнтів", Icon: CarFront },
+  { href: "#/queue", label: "Завдання", Icon: ClipboardList },
+  { href: "#/catalogue", label: "Каталог та ціни", Icon: Boxes },
+];
+
 export default function Overview({
   overview,
   loading,
@@ -23,52 +39,92 @@ export default function Overview({
   retry: () => void;
   revision: number;
 }) {
-  const [localRevision, refresh] = useRevision(),
-    companies = useLoad<Row>(
-      "/companies?limit=5&sort=name",
-      revision + localRevision,
-    ),
-    tasks = useLoad<Row[]>("/tasks", revision + localRevision);
+  const [query, setQuery] = useState("");
+  const [localRevision, refresh] = useRevision();
+  const companies = useLoad<Row>(
+    "/companies?limit=5&sort=name&kind=client",
+    revision + localRevision,
+  );
+  const tasks = useLoad<Row[]>("/tasks", revision + localRevision);
   const metrics = [
-    ["Усього клієнтів", overview?.workspaces, "У межах вашого доступу"],
-    [
-      "Тарифний період чинний",
-      periodCount(overview, ["ACTIVE", "TRIAL", "GRACE"]),
-      "Включно з trial та пільговим періодом",
-    ],
-    ["Нові за 30 днів", overview?.new_30d, "За датою реєстрації"],
-    [
-      "Період завершено",
-      periodCount(overview, ["EXPIRED"]),
-      "Тарифний стан, а не підтвердження несплати",
-    ],
+    {
+      label: "Усього клієнтів",
+      value: overview?.workspaces,
+      href: "#/clients",
+    },
+    { label: "Активні акаунти", value: overview?.active_clients },
+    {
+      label: "Чинні підписки",
+      value: periodCount(overview, ["ACTIVE"]),
+      href: "#/clients?status=ACTIVE",
+    },
+    {
+      label: "Завершуються за 14 днів",
+      value: overview?.expiring_14d,
+      href: "#/clients?focus=expiring",
+    },
+    {
+      label: "Потребують уваги",
+      value: overview?.attention,
+      href: "#/clients?focus=attention",
+    },
   ];
   return (
     <>
-      <PageHeader
-        title="Огляд клієнтів"
-        subtitle="Тарифний контекст і наступні дії команди."
-        action={
-          <a className="cc-button" href="#/clients">
-            Усі клієнти <ArrowRight size={16} />
-          </a>
-        }
-      />
+      <PageHeader title="Головна" />
+      <div className="cc-home-actions">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const clean = query.trim();
+            location.hash = directoryBack(
+              new URLSearchParams(clean ? { q: clean } : {}),
+            );
+          }}
+        >
+          <label htmlFor="cc-global-search">Знайти клієнта</label>
+          <div className="cc-search-line">
+            <input
+              id="cc-global-search"
+              type="search"
+              placeholder="Компанія, ім’я або email"
+              maxLength={120}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button className="cc-primary" type="submit">
+              <Search size={17} /> Знайти
+            </button>
+          </div>
+        </form>
+        <div className="cc-shortcuts">
+          {shortcuts.map(({ href, label, Icon }) => (
+            <a className="cc-button" href={href} key={href}>
+              <Icon size={17} />
+              {label}
+            </a>
+          ))}
+        </div>
+      </div>
       <Feedback loading={loading} error={error} retry={retry} />
-      <div className="cc-metrics">
-        {metrics.map(([label, value, caption]) => (
-          <article className="cc-metric" key={String(label)}>
-            <span>{label}</span>
-            <strong>{value == null ? "Немає даних" : value}</strong>
-            <small>{caption}</small>
+      <div className="cc-metrics cc-home-metrics">
+        {metrics.map(({ label, value, href }) => (
+          <article className="cc-metric" key={label}>
+            {href ? (
+              <a href={href}>
+                {label} <ArrowRight size={13} />
+              </a>
+            ) : (
+              <span>{label}</span>
+            )}
+            <strong>{value ?? "Немає даних"}</strong>
           </article>
         ))}
       </div>
       <div className="cc-two-col">
         <Panel
           title="Бізнес-активність"
-          subtitle="Час останньої складської операції · вибірка до 5 компаній"
-          action={<a href="#/clients">Каталог →</a>}
+          subtitle="Останні зафіксовані складські операції у вибірці з п’яти клієнтів"
         >
           <Feedback
             loading={companies.loading}
@@ -83,15 +139,7 @@ export default function Overview({
                   href={profileHref(c.id, "activity")}
                   key={c.id}
                 >
-                  <div>
-                    <strong>{c.display_name}</strong>
-                    <small>
-                      {c.business_activity_coverage ===
-                      "warehouse stock operations only"
-                        ? "Складські операції Warehouse"
-                        : "Покриття активності неповне"}
-                    </small>
-                  </div>
+                  <strong>{c.display_name}</strong>
                   <time>{date(c.business_activity_at)}</time>
                 </a>
               ))
@@ -100,9 +148,8 @@ export default function Overview({
             ))}
         </Panel>
         <Panel
-          title="Фокус команди"
-          subtitle="Відкриті завдання з доступної вибірки до 100 записів"
-          action={<a href="#/queue">Черга →</a>}
+          title="Завдання команди"
+          action={<a href="#/queue">Усі завдання →</a>}
         >
           <Feedback
             loading={tasks.loading}
@@ -112,32 +159,13 @@ export default function Overview({
           {tasks.data && <TaskSummary tasks={tasks.data} />}
         </Panel>
       </div>
-      <div className="cc-finance-note">
-        <Wallet size={20} />
-        <div>
-          <strong>Платні підписки та доходи</strong>
-          <p>
-            Загальні фінансові показники недоступні без перевіреного джерела та
-            узгодженої методології. Чинний тарифний період не є підтвердженням
-            платежу.
-          </p>
-        </div>
-      </div>
-      <Panel title="Потребують перевірки">
-        <div className="cc-panel-body cc-actions">
-          <a className="cc-button" href="#/clients?status=EXPIRED">
-            Завершені періоди
-          </a>
-          <a className="cc-button" href="#/clients?status=UNKNOWN">
-            Недостатньо даних
-          </a>
-          <a className="cc-button" href="#/clients?linking=conflict">
-            Конфлікти зв’язків
-          </a>
-          <a className="cc-button" href="#/queue">
-            Завдання команди
-          </a>
-        </div>
+      <Panel title="Бізнес-показники">
+        <dl className="cc-keyvalues cc-panel-body">
+          <dt>Нові клієнти за 30 днів</dt>
+          <dd>{overview?.new_30d ?? "Немає даних"}</dd>
+          <dt>Підтверджені надходження</dt>
+          <dd>Немає зведених даних</dd>
+        </dl>
       </Panel>
     </>
   );

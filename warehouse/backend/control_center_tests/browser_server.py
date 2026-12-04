@@ -69,6 +69,7 @@ with Session(engine) as db:
     names = ["Тестова компанія Альфа", "Тестова компанія Бета"]
     if review:
         names += ["Фікстура компанії " + str(i).zfill(2) for i in range(3, 26)]
+        names.append("Сервіс Північ")
     companies = []
     for index, name in enumerate(names):
         company = upsert(
@@ -107,6 +108,8 @@ with Session(engine) as db:
             "local",
         )
         companies.append({"id": company.id, "name": name})
+        if review and index == 25:
+            company.snapshot = {**company.snapshot, "account_kind": "test"}
         if review and index == 1:
             company.snapshot = {**company.snapshot, "access_incomplete": True,
                                 "access": {"status": "UNKNOWN"}, "business_activity_at": None}

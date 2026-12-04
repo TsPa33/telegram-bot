@@ -90,7 +90,7 @@ for (const [engine, driver] of Object.entries(drivers)) {
         await page.getByLabel("MFA-код", { exact: true }).fill(otp());
         await page.getByRole("button", { name: "Увійти", exact: true }).click();
         await page
-          .getByRole("heading", { name: "Огляд клієнтів", exact: true })
+          .getByRole("heading", { name: "Головна", exact: true })
           .waitFor();
         await page.getByText("25", { exact: true }).first().waitFor();
         assert.equal(
@@ -109,7 +109,7 @@ for (const [engine, driver] of Object.entries(drivers)) {
           const second = await context.newPage();
           await second.goto("/control/");
           await second
-            .getByRole("heading", { name: "Огляд клієнтів", exact: true })
+            .getByRole("heading", { name: "Головна", exact: true })
             .waitFor();
           assert.equal(
             await second.evaluate(() => sessionStorage.getItem("control.csrf")),
@@ -191,11 +191,63 @@ for (const [engine, driver] of Object.entries(drivers)) {
             .waitFor({ state: "hidden" });
           await page.unroute("**/api/control/companies?*");
         }
+        await page.getByLabel("Знайти клієнта", { exact: true }).fill("Альфа");
+        await page.getByRole("button", { name: "Знайти", exact: true }).click();
+        await page
+          .getByRole("heading", { name: "Клієнти", exact: true })
+          .waitFor();
+        await page
+          .getByRole("link", { name: "Управління", exact: true })
+          .click();
+        await page
+          .getByRole("heading", { name: "Тестова компанія Альфа", exact: true })
+          .waitFor();
+        await page.getByRole("link", { name: "Гараж", exact: true }).click();
+        await page
+          .getByRole("heading", { name: "Гараж клієнта", exact: true })
+          .waitFor();
+        await page.getByRole("link", { name: "До списку клієнтів" }).click();
+        assert.equal(
+          await page.getByLabel("Пошук клієнта", { exact: true }).inputValue(),
+          "Альфа",
+        );
         await nav(page, "#/clients", "Клієнти");
         await page
           .getByRole("link", { name: "Тестова компанія Альфа", exact: true })
           .waitFor();
         if (width === 320 && theme === "light") {
+          await page
+            .getByRole("combobox", { name: "Акаунти", exact: true })
+            .selectOption("test");
+          await page
+            .getByRole("button", { name: "Застосувати", exact: true })
+            .click();
+          await page
+            .getByRole("link", { name: "Сервіс Північ", exact: true })
+            .waitFor();
+          assert.equal(
+            await page
+              .getByRole("link", {
+                name: "Тестова компанія Альфа",
+                exact: true,
+              })
+              .count(),
+            0,
+          );
+          await page
+            .getByRole("link", { name: "Управління", exact: true })
+            .click();
+          await page.getByRole("link", { name: "Гараж", exact: true }).click();
+          await page
+            .getByText("Тестовий акаунт підтверджено.", { exact: false })
+            .waitFor();
+          assert.equal(
+            await page
+              .getByRole("button", { name: "Видалити", exact: true })
+              .count(),
+            0,
+          );
+          await nav(page, "#/clients", "Клієнти");
           await page
             .getByLabel("Пошук клієнта", { exact: true })
             .fill("no-such-company");
@@ -290,35 +342,50 @@ for (const [engine, driver] of Object.entries(drivers)) {
             fullPage: true,
           });
         for (const [section, label] of [
-          ["products", "Продукти"],
-          ["people", "Працівники"],
-          ["activity", "Активність"],
+          ["garage", "Гараж"],
+          ["stock", "Склад"],
+          ["people", "Команда"],
+          ["vin", "VIN та ліміти"],
           ["history", "Історія"],
         ]) {
           await page
             .locator(".cc-profile-tabs")
             .getByRole("link", { name: label, exact: true })
             .click();
-          await page.waitForURL((u) => u.hash.endsWith("/" + section));
+          await page.waitForURL((u) =>
+            u.hash.split("?")[0].endsWith("/" + section),
+          );
           await noOverflow(page);
+          if (
+            engine === "chromium" &&
+            width === 1440 &&
+            theme === "forest" &&
+            ["garage", "stock"].includes(section)
+          )
+            await page.screenshot({
+              path: "/tmp/control-center-" + section + ".png",
+              fullPage: true,
+            });
         }
         await page
           .locator(".cc-profile-tabs")
-          .getByRole("link", { name: "Фінанси", exact: true })
+          .getByRole("link", { name: "Тарифи та платежі", exact: true })
           .click();
         await page
           .getByRole("button", {
-            name: "Оновити фінансовий контекст",
+            name: "Завантажити історію оплат",
             exact: true,
           })
           .click();
         await page
           .getByText("Немає перевіреного зв’язку з Billing", { exact: true })
           .waitFor();
-        await page
-          .locator(".cc-profile-tabs")
-          .getByRole("link", { name: "Нотатки", exact: true })
-          .click();
+        if (engine === "chromium" && width === 1440 && theme === "forest")
+          await page.screenshot({
+            path: "/tmp/control-center-tariff.png",
+            fullPage: true,
+          });
+        await page.getByRole("link", { name: "Нотатки", exact: true }).click();
         const note =
           "Внутрішня нотатка " +
           engine +
@@ -373,7 +440,7 @@ for (const [engine, driver] of Object.entries(drivers)) {
           true,
           "task dialog restores focus",
         );
-        await nav(page, "#/queue", "Робоча черга");
+        await nav(page, "#/queue", "Завдання");
         const task = page
           .locator(
             width <= 850

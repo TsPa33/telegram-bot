@@ -115,9 +115,10 @@ export function TaskSummary({ tasks }: { tasks: Row[] }) {
     </>
   );
 }
-export default function WorkQueue({ revision }: { revision: number }) {
+export default function WorkQueue({ revision, company }: { revision: number; company?: string }) {
+  const path = company ? "/tasks?" + new URLSearchParams({ company_id: company }) : "/tasks";
   const [localRevision, reload] = useRevision(),
-    request = useLoad<Row[]>("/tasks", revision + localRevision),
+    request = useLoad<Row[]>(path, revision + localRevision),
     [filter, setFilter] = useState("all"),
     [error, setError] = useState(""),
     [saving, setSaving] = useState<string | null>(null),
@@ -191,7 +192,7 @@ export default function WorkQueue({ revision }: { revision: number }) {
   return (
     <>
       <PageHeader
-        title="Робоча черга"
+        title="Завдання"
         subtitle="Завдання команди з дозволеного вам контексту."
         action={
           <a className="cc-button" href="#/clients">

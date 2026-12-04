@@ -1,7 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Box, Plus, StickyNote } from "lucide-react";
-import { api, date, money, reasonName, type Row, type Staff } from "./api";
-import { profileHref, sections, type Section } from "./model";
+import {
+  api,
+  date,
+  money,
+  planName,
+  reasonName,
+  type Row,
+  type Staff,
+} from "./api";
+import {
+  directoryBack,
+  profileHref,
+  sections,
+  taskStatuses,
+  type Section,
+} from "./model";
+import { ActivityLog } from "./Platform";
 import {
   Badge,
   Empty,
@@ -16,13 +31,95 @@ import { managerName } from "./Directory";
 import { TaskComposer } from "./Tasks";
 const titles: Record<Section, string> = {
   overview: "Огляд",
+  garage: "Гараж",
+  stock: "Склад",
+  finance: "Тарифи та платежі",
+  people: "Команда",
+  vin: "VIN та ліміти",
+  history: "Історія",
   products: "Продукти",
-  people: "Працівники",
-  finance: "Фінанси",
   activity: "Активність",
   notes: "Нотатки",
-  history: "Історія",
+  access: "Управління доступом",
+  profile: "Редагування профілю",
 };
+const actions: { title: string; section: Section; anchor?: string }[] = [
+  { title: "Гараж клієнта", section: "garage" },
+  { title: "Склад клієнта", section: "stock" },
+  { title: "Змінити тариф", section: "finance", anchor: "plan" },
+  { title: "Додати слоти", section: "finance", anchor: "slots" },
+  { title: "Управління працівниками", section: "people" },
+  { title: "VIN-ліміти", section: "vin" },
+  { title: "Управління доступом", section: "access" },
+  { title: "Редагувати профіль", section: "profile" },
+];
+
+function availableSlots(company: Row) {
+  const capacity = company.access_incomplete
+    ? null
+    : company.access?.vehicle_capacity;
+  const used = company.usage?.vehicles;
+  return typeof capacity === "number" && typeof used === "number"
+    ? Math.max(0, capacity - used)
+    : "—";
+}
+
+function Unavailable({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="cc-integration-message">
+      <strong>Операція недоступна</strong>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+function Tariff({
+  company,
+  staff,
+  focus,
+}: {
+  company: Row;
+  staff: Staff;
+  focus: string | null;
+}) {
+  const access = company.access_incomplete ? {} : company.access || {};
+  return (
+    <>
+      <Panel title="Тариф та доступні слоти">
+        <dl className="cc-keyvalues cc-panel-body">
+          <dt>Тариф</dt>
+          <dd>{planName(company)}</dd>
+          <dt>Статус</dt>
+          <dd>
+            <PeriodBadge company={company} />
+          </dd>
+          <dt>Початок підписки</dt>
+          <dd>{date(access.period_start)}</dd>
+          <dt>Завершення підписки</dt>
+          <dd>{date(access.period_end)}</dd>
+          <dt>Вільні слоти для авто</dt>
+          <dd>{availableSlots(company)}</dd>
+        </dl>
+        <Quota company={company} />
+        <Unavailable>
+          {focus === "slots"
+            ? "Додавання слотів"
+            : focus === "plan"
+              ? "Зміна тарифу"
+              : "Призначення й продовження тарифу, додавання слотів та пробний період"}
+          {" потребує адміністративного підключення Billing."}
+        </Unavailable>
+      </Panel>
+      {staff.can_finance ? (
+        <Finance key={company.id} id={company.id} />
+      ) : (
+        <Panel title="Платежі">
+          <Empty title="Перегляд оплат недоступний вашій ролі" />
+        </Panel>
+      )}
+    </>
+  );
+}
 function Quota({ company: c }: { company: Row }) {
   const rows = [
     {
@@ -106,7 +203,7 @@ function BusinessActivity({ company: c }: { company: Row }) {
 function People({ company }: { company: Row }) {
   const roles: Record<string, string> = {
     DIRECTOR: "Власник",
-    MANAGER: "Менеджер",
+    MANAGER: "Адміністратор",
     WORKER: "Працівник",
   };
   return (
@@ -171,7 +268,8 @@ function People({ company }: { company: Row }) {
         <Empty title="Дані про працівників недоступні" />
       )}
       <p className="cc-panel-foot">
-        Останній вхід — авторизація, а не підтвердження бізнес-дії.
+        Зміна ролі, запрошення та відновлення доступу очікують адміністративного
+        підключення Warehouse.
       </p>
     </Panel>
   );
@@ -247,10 +345,7 @@ function Finance({ id }: { id: string }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   return (
-    <Panel
-      title="Фінансовий контекст"
-      subtitle="Наявний дозволений read-only контекст · без операцій із коштами"
-    >
+    <Panel title="Історія оплат">
       <div className="cc-panel-body">
         <button
           disabled={busy}
@@ -269,11 +364,11 @@ function Finance({ id }: { id: string }) {
             }
           }}
         >
-          Оновити фінансовий контекст
+          Завантажити історію оплат
         </button>
         <Feedback loading={busy} error={error} />
         {!value && !busy && !error && (
-          <Empty title="Фінансовий контекст ще не завантажено">
+          <Empty title="Історію оплат ще не завантажено">
             Чинний тарифний період не доводить оплату. Для перевірки
             скористайтеся наявним дозволеним джерелом.
           </Empty>
@@ -410,9 +505,46 @@ function Assignment({
     </Panel>
   );
 }
+function CompanyTasks({ id, revision }: { id: string; revision: number }) {
+  const [localRevision, retry] = useRevision();
+  const tasks = useLoad<Row[]>(
+    "/tasks?" + new URLSearchParams({ company_id: id }),
+    revision + localRevision,
+  );
+  return (
+    <Panel
+      title="Завдання за клієнтом"
+      action={
+        <a href={"#/queue?" + new URLSearchParams({ company: id })}>
+          Відкрити завдання →
+        </a>
+      }
+    >
+      <Feedback error={tasks.error} loading={tasks.loading} retry={retry} />
+      {tasks.data &&
+        (tasks.data.length ? (
+          <div className="cc-panel-body cc-audit-list">
+            {tasks.data.slice(0, 4).map((task) => (
+              <article key={task.id}>
+                <div>
+                  <strong>{task.next_action}</strong>
+                  <small>{task.assignee_name}</small>
+                </div>
+                <Badge>{taskStatuses[task.status] || "Стан невідомий"}</Badge>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <Empty title="Завдань поки немає" />
+        ))}
+    </Panel>
+  );
+}
+
 export default function CompanyProfile({
   id,
   section,
+  query,
   staff,
   staffOptions,
   staffError,
@@ -420,234 +552,326 @@ export default function CompanyProfile({
 }: {
   id: string;
   section: Section;
+  query: URLSearchParams;
   staff: Staff;
   staffOptions: Staff[];
   staffError: string;
   revision: number;
 }) {
-  const [localRevision, reload] = useRevision(),
-    request = useLoad<Row>(
-      "/companies/" + encodeURIComponent(id),
-      revision + localRevision,
-    ),
-    [taskOpen, setTaskOpen] = useState(false),
-    [taskNotice, setTaskNotice] = useState(""),
-    tabs = useRef<HTMLElement>(null),
-    heading = useRef<HTMLHeadingElement>(null);
+  const [localRevision, reload] = useRevision();
+  const request = useLoad<Row>(
+    "/companies/" + encodeURIComponent(id),
+    revision + localRevision,
+  );
+  const [taskOpen, setTaskOpen] = useState(false);
+  const [taskNotice, setTaskNotice] = useState("");
+  const [taskRevision, refreshTasks] = useRevision();
+  const tabs = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const from = new URLSearchParams(query.get("from") || "");
+  const href = (next: Section, action?: string) => {
+    const location = profileHref(id, next, from);
+    return action
+      ? location +
+          (location.includes("?") ? "&" : "?") +
+          new URLSearchParams({ action })
+      : location;
+  };
   useEffect(() => {
     if (request.data && document.activeElement === document.body)
       heading.current?.focus({ preventScroll: true });
-    const selected = tabs.current?.querySelector(
+    const selected = tabs.current?.querySelector<HTMLElement>(
       "[aria-current=page]",
-    ) as HTMLElement | null;
+    );
     if (selected && tabs.current) {
       const el = tabs.current;
       el.scrollLeft = selected.offsetLeft - el.offsetLeft - 12;
     }
   }, [section, request.data]);
-  const c = request.data;
+
+  const company = request.data;
   return (
     <>
-      <a className="cc-back" href="#/clients">
-        ← Усі клієнти
+      <a className="cc-back" href={directoryBack(from)}>
+        ← До списку клієнтів
       </a>
       <Feedback
         loading={request.loading}
         error={request.error}
         retry={reload}
       />
-      {!c && <PageHeader title="Профіль клієнта" />}
+      {!company && <PageHeader title="Профіль клієнта" />}
       {taskNotice && (
         <p role="status">
-          {taskNotice} <a href="#/queue">Відкрити чергу →</a>
+          {taskNotice} <a href="#/queue">Відкрити завдання →</a>
         </p>
       )}
-      {c && (
+      {company && (
         <>
           <div className="cc-profile-head">
             <span className="cc-company-logo large">
               <Box size={23} />
             </span>
             <div>
-              <small className="cc-eyebrow">ПРОФІЛЬ КЛІЄНТА</small>
               <h1 ref={heading} tabIndex={-1}>
-                {c.display_name}
+                {company.display_name}
               </h1>
               <p>
-                {c.owner_name || "Основний контакт недоступний"} ·{" "}
-                {c.owner_email || "Email недоступний"}
+                {[company.owner_name, company.owner_email, company.owner_phone]
+                  .filter(Boolean)
+                  .join(" · ") || "Немає контактних даних"}
               </p>
             </div>
             <div className="cc-actions">
-              <a className="cc-button" href={profileHref(id, "notes")}>
-                <StickyNote size={16} /> Нотатка
+              <a className="cc-button" href={href("notes")}>
+                <StickyNote size={16} /> Нотатки
               </a>
-              <button className="cc-primary" onClick={() => setTaskOpen(true)}>
+              <button className="cc-button" onClick={() => setTaskOpen(true)}>
                 <Plus size={16} /> Завдання
               </button>
             </div>
           </div>
-          {c.state === "stale" && (
+          {company.state === "stale" && (
             <p className="cc-stale" role="status">
-              Дані профілю застаріли · отримано {date(c.fetched_at)}
+              Дані профілю застаріли · отримано {date(company.fetched_at)}
             </p>
           )}
-          <div className="cc-profile-summary">
+          <div className="cc-profile-summary cc-release-summary">
             <div>
-              <small>Тарифний період</small>
-              <PeriodBadge company={c} />
-            </div>
-            <div>
-              <small>Операційний доступ</small>
-              <strong>Потребує перевірки</strong>
-            </div>
-            <div>
-              <small>Тариф Warehouse</small>
+              <small>Акаунт</small>
               <strong>
-                {c.access_incomplete
-                  ? "Недостатньо даних"
-                  : c.access?.plan || "Не визначено"}
+                {company.owner_active === true
+                  ? "Активний"
+                  : company.owner_active === false
+                    ? "Вимкнений"
+                    : "Немає даних"}
+              </strong>
+              {company.account_kind === "test" && (
+                <Badge>Підтверджений тестовий</Badge>
+              )}
+              {company.account_kind === "demo" && (
+                <Badge>Демонстраційний</Badge>
+              )}
+            </div>
+            <div>
+              <small>Тариф</small>
+              <strong>{planName(company)}</strong>
+              <PeriodBadge company={company} />
+            </div>
+            <div>
+              <small>Авто у квоті</small>
+              <strong>
+                {company.usage?.vehicles ?? "—"} · вільно{" "}
+                {availableSlots(company)}
               </strong>
             </div>
             <div>
-              <small>Оплата</small>
-              <strong>Не підтверджено джерелом</strong>
+              <small>Активні працівники</small>
+              <strong>{company.usage?.employees ?? "—"}</strong>
             </div>
+            <div>
+              <small>Кінець підписки</small>
+              <strong>
+                {date(
+                  company.access_incomplete
+                    ? undefined
+                    : company.access?.period_end,
+                )}
+              </strong>
+            </div>
+          </div>
+          <div className="cc-profile-actions" aria-label="Швидкі дії">
+            {actions.map(({ title, section: target, anchor }) => (
+              <a
+                className={
+                  "cc-button" +
+                  (target === section &&
+                  (anchor ?? null) === query.get("action")
+                    ? " cc-action-active"
+                    : "")
+                }
+                key={title}
+                href={href(target, anchor)}
+              >
+                {title}
+              </a>
+            ))}
           </div>
           <nav
             ref={tabs}
             className="cc-profile-tabs"
             aria-label="Розділи профілю"
           >
-            {sections.map((key) =>
-              key === "finance" && !staff.can_finance ? (
-                <span key={key} className="cc-restricted">
-                  Фінанси · немає доступу
-                </span>
-              ) : (
-                <a
-                  key={key}
-                  href={profileHref(id, key)}
-                  aria-current={section === key ? "page" : undefined}
-                >
-                  {titles[key]}
-                </a>
-              ),
-            )}
+            {sections.map((key) => (
+              <a
+                key={key}
+                href={href(key)}
+                aria-current={section === key ? "page" : undefined}
+              >
+                {titles[key]}
+              </a>
+            ))}
           </nav>
           {section === "overview" && (
             <div className="cc-profile-grid">
               <div>
-                <Panel
-                  title="Використання тарифу"
-                  subtitle="Warehouse · поточний тарифний контекст"
-                >
-                  <Quota company={c} />
+                <Panel title="Використання тарифу">
+                  <Quota company={company} />
                 </Panel>
-                <BusinessActivity company={c} />
+                <BusinessActivity company={company} />
               </div>
               <div>
-                <Panel title="Відповідальний і контекст">
+                <Panel title="Відповідальний">
                   <dl className="cc-keyvalues cc-panel-body">
-                    <dt>Менеджер</dt>
-                    <dd>{managerName(c.manager_id, staff, staffOptions)}</dd>
+                    <dt>Менеджер CRM</dt>
+                    <dd>
+                      {managerName(company.manager_id, staff, staffOptions)}
+                    </dd>
                     <dt>Реєстрація</dt>
-                    <dd>{date(c.registered_at)}</dd>
-                    <dt>Дані отримано</dt>
-                    <dd>{date(c.fetched_at)}</dd>
+                    <dd>{date(company.registered_at)}</dd>
                   </dl>
-                </Panel>
-                <Panel title="Підключені продукти">
-                  <div className="cc-panel-body">
-                    <h3>Warehouse</h3>
-                    <a href={profileHref(id, "products")}>
-                      Деталі підключення →
-                    </a>
+                  <div className="cc-panel-body cc-actions">
+                    <a href={href("access")}>Доступ →</a>
+                    <a href={href("products")}>Продукти →</a>
                   </div>
                 </Panel>
-                {staff.can_assign && (
-                  <Assignment
-                    company={c}
-                    staffOptions={staffOptions}
-                    error={staffError}
-                    onSaved={reload}
-                  />
-                )}
+                <CompanyTasks id={id} revision={revision + taskRevision} />
               </div>
             </div>
+          )}
+          {section === "garage" && (
+            <Panel title="Гараж клієнта">
+              <dl className="cc-keyvalues cc-panel-body">
+                <dt>Авто, які займають тарифну квоту</dt>
+                <dd>{company.usage?.vehicles ?? "Немає даних"}</dd>
+                <dt>Вільні слоти</dt>
+                <dd>{availableSlots(company)}</dd>
+              </dl>
+              <Unavailable>
+                Для перегляду автомобілів, додавання, редагування, архівування й
+                видалення потрібен адміністративний доступ до гаража цього
+                клієнта у Warehouse.
+              </Unavailable>
+              {company.account_kind === "test" && (
+                <p className="cc-panel-foot">
+                  Тестовий акаунт підтверджено. Для очищення потрібен окремий
+                  дозвіл Warehouse.
+                </p>
+              )}
+            </Panel>
+          )}
+          {section === "stock" && (
+            <Panel title="Склад клієнта">
+              <dl className="cc-keyvalues cc-panel-body">
+                <dt>Остання складська операція</dt>
+                <dd>{date(company.business_activity_at)}</dd>
+              </dl>
+              <Unavailable>
+                Для пошуку запчастин, зміни цін, кількості або залишків потрібен
+                адміністративний доступ до складу цього клієнта у Warehouse.
+              </Unavailable>
+            </Panel>
+          )}
+          {section === "finance" && (
+            <Tariff
+              company={company}
+              staff={staff}
+              focus={query.get("action")}
+            />
+          )}
+          {section === "people" && <People company={company} />}
+          {section === "vin" && (
+            <Panel title="VIN та ліміти">
+              <dl className="cc-keyvalues cc-panel-body">
+                <dt>Тарифний ліміт</dt>
+                <dd>Немає даних</dd>
+                <dt>Використано нових VIN</dt>
+                <dd>Немає даних</dd>
+                <dt>Залишок</dt>
+                <dd>Немає даних</dd>
+                <dt>Повторні запити з кешу</dt>
+                <dd>Немає даних</dd>
+                <dt>Останні запити</dt>
+                <dd>Немає даних</dd>
+              </dl>
+            </Panel>
+          )}
+          {section === "access" && (
+            <>
+              <Panel title="Доступ клієнта">
+                <Unavailable>
+                  Блокування й відновлення клієнтського доступу потребують
+                  адміністративного підключення Warehouse.
+                </Unavailable>
+                <div className="cc-panel-body">
+                  <a href={href("people")}>
+                    Переглянути доступ учасників команди →
+                  </a>
+                </div>
+              </Panel>
+              {staff.can_assign && (
+                <Assignment
+                  company={company}
+                  staffOptions={staffOptions}
+                  error={staffError}
+                  onSaved={reload}
+                />
+              )}
+            </>
+          )}
+          {section === "profile" && (
+            <Panel title="Профіль і контакт">
+              <dl className="cc-keyvalues cc-panel-body">
+                <dt>Клієнт</dt>
+                <dd>{company.display_name}</dd>
+                <dt>Основний контакт</dt>
+                <dd>{company.owner_name || "Немає даних"}</dd>
+                <dt>Email</dt>
+                <dd>{company.owner_email || "Немає даних"}</dd>
+              </dl>
+              <Unavailable>
+                Для редагування контактів і назви потрібне адміністративне
+                підключення Warehouse.
+              </Unavailable>
+            </Panel>
           )}
           {section === "products" && (
             <Panel title="Продукти клієнта">
               <div className="cc-panel-body">
-                {c.links?.length ? (
-                  c.links.map((l: Row) => (
-                    <div
-                      className="cc-product-row"
-                      key={l.system + ":" + l.entity_type + ":" + l.source_id}
-                    >
-                      <strong>
-                        {l.system === "warehouse"
-                          ? "Warehouse"
-                          : l.system === "billing"
-                            ? "Фінансовий зв’язок"
-                            : l.system}
-                      </strong>
-                      <Badge
-                        tone={
-                          l.status === "verified"
-                            ? "good"
-                            : l.status === "conflict"
-                              ? "warn"
-                              : "neutral"
-                        }
-                      >
-                        {l.status === "verified"
-                          ? "Перевірено"
-                          : l.status === "conflict"
-                            ? "Потребує перевірки"
-                            : "Не підтверджено"}
-                      </Badge>
-                    </div>
-                  ))
-                ) : (
-                  <p>Зв’язки продуктів не підтверджено.</p>
-                )}
-                <a href={profileHref(id)}>Переглянути ліміти в огляді →</a>
+                <p>
+                  <strong>Warehouse</strong> ·{" "}
+                  <a href={href("garage")}>Гараж клієнта →</a>
+                </p>
+                <p>
+                  <strong>Billing</strong> ·{" "}
+                  {company.links?.some(
+                    (link: Row) =>
+                      link.system === "billing" && link.status === "verified",
+                  )
+                    ? "Зв’язок підтверджено"
+                    : "Зв’язок потребує перевірки"}
+                </p>
               </div>
-              {["Telegram / Garage", "Sites", "Реферальна програма"].map(
-                (p) => (
-                  <div className="cc-product-row cc-planned" key={p}>
-                    <span>{p}</span>
-                    <Badge>Інтеграцію не підключено</Badge>
-                  </div>
-                ),
-              )}
             </Panel>
           )}
-          {section === "people" && <People company={c} />}{" "}
-          {section === "finance" &&
-            (staff.can_finance ? (
-              <Finance key={id} id={id} />
-            ) : (
-              <Empty title="Фінансовий контекст недоступний вашій ролі" />
-            ))}
-          {section === "activity" && <BusinessActivity company={c} />}{" "}
-          {section === "notes" && <Notes key={id} id={id} />}{" "}
+          {section === "activity" && <BusinessActivity company={company} />}
+          {section === "notes" && <Notes key={id} id={id} />}
           {section === "history" && (
-            <Panel title="Історія змін профілю">
-              <Empty title="Повну історію змін ще не підключено">
-                Внутрішні нотатки доступні у своєму розділі. Журнал інших
-                staff-подій не підміняє історію цієї компанії.
-              </Empty>
-            </Panel>
+            <ActivityLog
+              companyId={id}
+              revision={revision + localRevision + taskRevision}
+            />
           )}
           {taskOpen && (
             <TaskComposer
               companyId={id}
-              companyName={c.display_name}
+              companyName={company.display_name}
               staff={staff}
               onClose={() => setTaskOpen(false)}
-              onSaved={() => setTaskNotice("Завдання збережено")}
+              onSaved={() => {
+                setTaskNotice("Завдання збережено");
+                refreshTasks();
+              }}
             />
           )}
         </>

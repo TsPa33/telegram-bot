@@ -44,7 +44,20 @@ def upsert(db, record, env):
         db.flush()
     company.display_name = record["display_name"]
     company.snapshot = json_safe(record["snapshot"])
-    company.search_text = (record["display_name"] + " " + record["owner_email"]).lower()
+    owner = next(
+        (
+            person for person in company.snapshot.get("people", [])
+            if person.get("role") == "DIRECTOR"
+        ),
+        {},
+    )
+    search_values = (
+        record["display_name"],
+        record["owner_email"],
+        owner.get("name"),
+        owner.get("phone"),
+    )
+    company.search_text = " ".join(value for value in search_values if value).lower()
     company.fetched_at = now()
     link = db.scalar(
         select(SourceLink).where(

@@ -754,3 +754,24 @@ def test_step_up_attempt_budget_is_durable_and_separate_from_login(
         )
     assert client.patch("/api/control/staff/" + target.id, json=body).status_code == 429
     assert client.get("/api/control/auth/me").status_code == 200
+
+
+def test_company_history_obeys_scope_and_keeps_note_contents_private(client, staff_factory, db):
+    staff = staff_factory("Manager")
+    allowed = company(db, "allowed", "allowed")
+    restricted = company(db, "restricted", "restricted")
+    db.add(Grant(company_id=allowed.id, staff_id=staff.id))
+    db.commit()
+    authenticate(client, staff)
+
+    root = "/api/control/companies/"
+    response = client.post(root + allowed.id + "/notes", json={"text": "Internal note"})
+    assert response.status_code == 201
+    history = client.get(root + allowed.id + "/history")
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+    event = history.json()[0]
+    assert event["actor_name"] == staff.username and event["permission"] == "notes.write"
+    assert "Internal note" not in history.text and "safe_diff" not in event
+    assert client.get(root + restricted.id + "/history").status_code == 404
+    assert client.get("/api/control/audit").status_code == 403

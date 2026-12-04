@@ -1,24 +1,33 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Activity,
   Box,
-  ChevronDown,
+  Boxes,
   ClipboardList,
-  Globe,
+  FileClock,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
   RefreshCw,
-  Send,
-  Share2,
+  Settings,
   ShieldCheck,
+  UserRound,
   Users,
   Wallet,
   X,
 } from "lucide-react";
 import { ThemeProvider, MobileThemeSwitch } from "../Theme";
-import { api, type Row, type Staff } from "./api";
+import { api, staffRole, type Row, type Staff } from "./api";
 import { parseRoute } from "./model";
+import {
+  ActivityLog,
+  Administrators,
+  Catalogue,
+  ServiceStatus,
+  warehouseHref,
+} from "./Platform";
 import {
   Empty,
   Feedback,
@@ -36,6 +45,44 @@ import SecuritySettings from "./SecuritySettings";
 import "../tokens.css";
 import "../themes.css";
 import "./style.css";
+const navigation = [
+  {
+    label: "Робочий простір",
+    links: [
+      { view: "overview", name: "Головна", Icon: LayoutDashboard },
+      { view: "clients", name: "Клієнти", Icon: Users },
+      { view: "queue", name: "Завдання", Icon: ClipboardList },
+      { view: "billing", name: "Тарифи та платежі", Icon: Wallet },
+    ],
+  },
+  {
+    label: "Управління платформою",
+    links: [
+      { view: "catalogue", name: "Каталог та ціни", Icon: Boxes },
+      { view: "vin", name: "VIN та API", Icon: Activity },
+      { view: "status", name: "Стан системи", Icon: Activity },
+      { view: "administrators", name: "Адміністратори", Icon: ShieldCheck },
+      { view: "audit", name: "Журнал дій", Icon: FileClock },
+    ],
+  },
+  {
+    label: "Продукти",
+    links: [{ view: "warehouse", name: "Warehouse", Icon: Box }],
+  },
+  {
+    label: "Налаштування",
+    links: [
+      { view: "security", name: "Профіль", Icon: UserRound },
+      { view: "permissions", name: "Права доступу", Icon: KeyRound },
+      { view: "settings", name: "Загальні налаштування", Icon: Settings },
+    ],
+  },
+];
+const pageTitle = Object.fromEntries(
+  navigation.flatMap(({ links }) =>
+    links.map(({ view, name }) => [view, name]),
+  ),
+);
 function useRoute() {
   const [hash, setHash] = useState(() => location.hash);
   useEffect(() => {
@@ -59,7 +106,6 @@ function Workspace({
     overview = useLoad<Row>("/overview", revision),
     staffList = useLoad<Staff[]>(staff.can_assign ? "/staff" : null, revision);
   const [drawer, setDrawer] = useState(false),
-    [clientsOpen, setClientsOpen] = useState(true),
     [compact, setCompact] = useState(
       () => matchMedia("(max-width:1100px)").matches,
     ),
@@ -133,16 +179,14 @@ function Workspace({
       ?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [hash]);
-  const active = route.view === "company" ? "clients" : route.view,
-    title = {
-      overview: "Огляд",
-      clients: "Клієнти",
-      company: "Профіль клієнта",
-      queue: "Робоча черга",
-      security: "Безпека та налаштування",
-      missing: "Сторінка недоступна",
-    }[route.view];
+  const active = route.view === "company" ? "clients" : route.view;
+  const title =
+    route.view === "company"
+      ? "Профіль клієнта"
+      : pageTitle[route.view] || "Сторінка недоступна";
   const staffOptions = staffList.data || [];
+  const isOwner = staff.role === "Owner";
+  const warehouse = warehouseHref(status.environment);
   async function signOut() {
     setSigningOut(true);
     setError("");
@@ -192,113 +236,51 @@ function Workspace({
             CarPot<small>GLOBAL CRM</small>
           </span>
         </a>
-        <div className="cc-workspace">
-          <Box size={24} />
-          <div>
-            <strong>CarPot Workspace</strong>
-            <small>Внутрішня команда</small>
-          </div>
-        </div>
-        <nav className="cc-nav" aria-label="Global CRM">
-          <p className="cc-nav-label">УПРАВЛІННЯ</p>
-          <a
-            href="#/overview"
-            aria-current={active === "overview" ? "page" : undefined}
-          >
-            <LayoutDashboard size={18} /> Огляд
-          </a>
-          <button
-            className={"cc-nav-group " + (active === "clients" ? "active" : "")}
-            aria-expanded={clientsOpen}
-            aria-controls="cc-client-menu"
-            aria-current={
-              active === "clients" && !clientsOpen ? "page" : undefined
-            }
-            onClick={() => setClientsOpen((v) => !v)}
-          >
-            <Users size={18} /> Клієнти
-            <ChevronDown size={15} />
-          </button>
-          <div className="cc-submenu" id="cc-client-menu" hidden={!clientsOpen}>
-            <a
-              href="#/clients"
-              aria-current={
-                active === "clients" &&
-                !route.query.get("status") &&
-                !route.query.get("linking")
-                  ? "page"
-                  : undefined
-              }
-            >
-              Усі клієнти
-            </a>
-            <a
-              href="#/clients?status=EXPIRED"
-              aria-current={
-                active === "clients" && route.query.get("status") === "EXPIRED"
-                  ? "page"
-                  : undefined
-              }
-            >
-              Завершені періоди
-            </a>
-            <a
-              href="#/clients?status=UNKNOWN"
-              aria-current={
-                active === "clients" && route.query.get("status") === "UNKNOWN"
-                  ? "page"
-                  : undefined
-              }
-            >
-              Недостатньо даних
-            </a>
-          </div>
-          <a
-            href="#/queue"
-            aria-current={active === "queue" ? "page" : undefined}
-          >
-            <ClipboardList size={18} /> Робоча черга
-          </a>
-          <p className="cc-nav-label">ЕКОСИСТЕМА</p>
-          <a href="#/clients">
-            <Box size={18} /> Warehouse
-          </a>
-          {[
-            { name: "Telegram / Garage", Icon: Send },
-            { name: "Sites", Icon: Globe },
-            { name: "Billing", Icon: Wallet },
-            { name: "Реферальна програма", Icon: Share2 },
-          ].map(({ name, Icon }) => (
-            <button disabled key={name} title="Інтеграцію не підключено">
-              <Icon size={18} />
-              {name}
-              <small>План</small>
-            </button>
+        <nav className="cc-nav" aria-label="Розділи CRM">
+          {navigation.map(({ label, links }) => (
+            <div className="cc-nav-section" key={label}>
+              <p className="cc-nav-label">{label}</p>
+              {links.map(({ view, name, Icon }) => {
+                if (
+                  (view === "audit" && !isOwner) ||
+                  (view === "administrators" && !staff.can_assign)
+                )
+                  return null;
+                if (view === "warehouse")
+                  return warehouse ? (
+                    <a href={warehouse} key={view}>
+                      <Icon size={17} /> {name}
+                    </a>
+                  ) : (
+                    <span
+                      className="cc-nav-unavailable"
+                      key={view}
+                      title="Адреса Warehouse недоступна в цьому середовищі"
+                    >
+                      <Icon size={17} /> {name}
+                    </span>
+                  );
+                return (
+                  <a
+                    key={view}
+                    href={"#/" + view}
+                    aria-current={active === view ? "page" : undefined}
+                  >
+                    <Icon size={17} /> {name}
+                  </a>
+                );
+              })}
+            </div>
           ))}
         </nav>
         <div className="cc-sidebar-bottom">
-          <a
-            href="#/security"
-            aria-current={active === "security" ? "page" : undefined}
-          >
-            <ShieldCheck size={18} /> Безпека та налаштування
-          </a>
           <div className="cc-staff">
             <span className="cc-avatar">
               {staff.username.slice(0, 2).toUpperCase()}
             </span>
             <div>
               <strong>{staff.username}</strong>
-              <small>
-                {(
-                  {
-                    Owner: "Власник",
-                    Administrator: "Адміністратор",
-                    Manager: "Менеджер",
-                    Support: "Підтримка",
-                  } as Record<string, string>
-                )[staff.role] || staff.role}
-              </small>
+              <small>{staffRole[staff.role] || staff.role}</small>
             </div>
             <button
               disabled={signingOut}
@@ -365,9 +347,10 @@ function Workspace({
                 : "Реальне джерело ще не підключено."}
             </p>
           )}
-          {route.view !== "clients" && (
-            <Freshness source={overview.data?.source} />
-          )}
+          {route.view === "overview" &&
+            overview.data?.source?.state !== "fresh" && (
+              <Freshness source={overview.data?.source} />
+            )}
           {route.view === "overview" && (
             <Overview
               overview={overview.data}
@@ -392,19 +375,22 @@ function Workspace({
               key={route.id}
               id={route.id}
               section={route.section || "overview"}
+              query={route.query}
               staff={staff}
               staffOptions={staffOptions}
               staffError={staffList.error}
               revision={revision}
             />
           )}{" "}
-          {route.view === "queue" && <WorkQueue revision={revision} />}{" "}
+          {route.view === "queue" && (
+            <WorkQueue
+              revision={revision}
+              company={route.query.get("company") || undefined}
+            />
+          )}{" "}
           {route.view === "security" && (
             <>
-              <PageHeader
-                title="Безпека та налаштування"
-                subtitle="Особистий доступ і корпоративне оформлення."
-              />
+              <PageHeader title="Профіль" subtitle={staff.username} />
               <SecuritySettings
                 logout={logout}
                 passwordOnly={status.auth_mode === "password-only"}
@@ -412,6 +398,72 @@ function Workspace({
               />
             </>
           )}{" "}
+          {route.view === "billing" && <PlatformBilling />}
+          {route.view === "catalogue" && (
+            <Catalogue environment={status.environment} />
+          )}
+          {route.view === "vin" && (
+            <>
+              <PageHeader title="VIN та API" />
+              <div className="cc-table-panel">
+                <Empty title="Дані VIN недоступні">
+                  Баланс, витрати та помилки провайдера потребують окремого
+                  підключення.
+                </Empty>
+              </div>
+            </>
+          )}
+          {route.view === "status" && <ServiceStatus revision={revision} />}
+          {route.view === "administrators" && (
+            <Administrators
+              staff={staff}
+              members={staffOptions}
+              error={staffList.error}
+              loading={staffList.loading}
+              refresh={refresh}
+              passwordOnly={status.auth_mode === "password-only"}
+            />
+          )}
+          {route.view === "audit" && (
+            <>
+              <PageHeader title="Журнал дій" />
+              <ActivityLog revision={revision} allowed={isOwner} />
+            </>
+          )}
+          {route.view === "permissions" && (
+            <>
+              <PageHeader title="Права доступу" />
+              <dl className="cc-keyvalues cc-panel-body cc-table-panel">
+                <dt>Ваша роль</dt>
+                <dd>{staffRole[staff.role] || staff.role}</dd>
+                <dt>Клієнти</dt>
+                <dd>
+                  {staff.can_assign ? "Усі клієнти" : "Призначені клієнти"}
+                </dd>
+                <dt>Оплати</dt>
+                <dd>
+                  {staff.can_finance
+                    ? "Перегляд доступний"
+                    : "Перегляд обмежено"}
+                </dd>
+                <dt>Права адміністрації</dt>
+                <dd>
+                  {isOwner
+                    ? "Можна змінювати"
+                    : "Зміни доступні власнику платформи"}
+                </dd>
+              </dl>
+            </>
+          )}
+          {route.view === "settings" && (
+            <>
+              <PageHeader title="Загальні налаштування" />
+              <div className="cc-panel-body cc-table-panel cc-actions">
+                <strong>Оформлення</strong>
+                <MobileThemeSwitch />
+              </div>
+            </>
+          )}
           {route.view === "missing" && (
             <>
               <PageHeader title="Сторінку не знайдено" />
@@ -429,6 +481,23 @@ function Workspace({
     </div>
   );
 }
+function PlatformBilling() {
+  return (
+    <>
+      <PageHeader title="Тарифи та платежі" />
+      <div className="cc-table-panel cc-panel-body">
+        <p>
+          Виберіть клієнта, щоб переглянути тариф, доступні слоти та
+          підтверджені оплати.
+        </p>
+        <a className="cc-button cc-primary" href="#/clients?manage=finance">
+          Знайти клієнта
+        </a>
+      </div>
+    </>
+  );
+}
+
 function App() {
   const [staff, setStaff] = useState<Staff | null>(null),
     [status, setStatus] = useState<Row | null>(null),
