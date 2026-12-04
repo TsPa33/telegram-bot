@@ -43,13 +43,17 @@ async function nav(page, hash, heading) {
     await page.getByRole("heading", { name: heading, exact: true }).waitFor();
 }
 async function noOverflow(page) {
-  assert.equal(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > innerWidth + 1,
-    ),
-    false,
-    "no document horizontal overflow",
-  );
+  const layout = await page.evaluate(() => {
+    const viewport = innerWidth;
+    const width = document.documentElement.scrollWidth;
+    if (width <= viewport + 1) return null;
+    const elements = [...document.querySelectorAll(".cc-app, .cc-app *")]
+      .filter((element) => element.getBoundingClientRect().right > viewport + 1)
+      .slice(0, 12)
+      .map((element) => element.getAttribute("class") || element.localName);
+    return { viewport, width, elements };
+  });
+  assert.equal(layout, null, `Horizontal overflow: ${JSON.stringify(layout)}`);
 }
 for (const [engine, driver] of Object.entries(drivers)) {
   const browser = await driver.launch(

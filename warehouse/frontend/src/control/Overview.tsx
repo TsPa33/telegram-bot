@@ -112,7 +112,7 @@ export default function Overview({
           <article className="cc-metric" key={label}>
             {href ? (
               <a href={href}>
-                {label} <ArrowRight size={13} />
+                <span>{label}</span> <ArrowRight size={13} />
               </a>
             ) : (
               <span>{label}</span>
