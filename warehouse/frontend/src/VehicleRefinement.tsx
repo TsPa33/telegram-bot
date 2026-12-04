@@ -69,6 +69,10 @@ export default function VehicleRefinement({vehicle,onSaved}:{vehicle:Row;onSaved
    <p aria-label="Достовірність каталогу">
     Типів деталей: підтверджено джерелом {data.counts.confirmed} · визначено за конструкцією {data.counts.constructive} · не визначено {data.counts.undetermined}
    </p>
+   {editable&&data.factory_data&&<div className="part-modification-hint">
+    <span>Для цього VIN є заводський каталог: {data.factory_data.parts} деталей із номерами OEM. Склад, ціни й оброблені позиції не зміняться</span>
+    <button type="button" className="secondary" disabled={busy} onClick={()=>void save({})}>{busy?'Оновлюємо…':'Доповнити план'}</button>
+   </div>}
    {canChooseModification&&<div className="part-modification-hint">
     <span>Мало запчастин? Уточніть модифікацію автомобіля для отримання повнішого каталогу</span>
     <button type="button" className="secondary" disabled={busy} onClick={()=>{

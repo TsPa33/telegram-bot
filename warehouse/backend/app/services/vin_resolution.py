@@ -68,6 +68,9 @@ def _read(purpose, token, who, limit):
 
 
 def issue_context(decoded, who):
+    from app.services.vehicle_source import own_names
+
+    own_names(decoded)
     vehicle = decoded.get("vehicle", {})
     conflicts = decoded.get("conflicts") or {}
     issues = decoded.get("consistency_issues") or {}

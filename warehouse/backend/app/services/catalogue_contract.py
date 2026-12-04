@@ -431,7 +431,7 @@ def publish_and_attach(db, vehicle, ready, identity):
 
     version = publish_ready(db, vehicle, ready, identity)
     if identity:
-        vehicle_source.attach(db, vehicle.account_id, vehicle, identity)
+        vehicle_source.attach(db, vehicle, identity)
         _carry_at_intake(vehicle, identity.get("source_attributes") or getattr(ready, "attributes", None) or [])
     attach(db, vehicle, version, sources=constructive.base_of(ready))
     if isinstance(ready, Candidate) and ready.attributes and identity and not identity.get("source_attributes"):

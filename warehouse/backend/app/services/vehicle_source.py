@@ -1,8 +1,8 @@
 """Saved manufacturer data of one exact VIN, used by the ordinary VIN intake, vehicle card, plan and stock.
 
-A package is prepared outside the application from an answer that was already received and is stored like every other
-provider answer: one row of ``plan_parts_responses`` of one workspace. It therefore never reaches another workspace or
-another VIN, no request is sent and no VIN quota is used. Nothing here knows a manufacturer: the package states the
+A package is prepared outside the application from an answer that was already received. It is part of the shared catalogue:
+one row of ``vin_evidence_snapshots`` without an owner, read by every workspace that enters this VIN and by no other VIN.
+Vehicles, plans, stock, photos and prices stay in the workspace that made them. No request is sent and no VIN quota is used. Nothing here knows a manufacturer: the package states the
 facts, the parts and the OEM numbers; this module only joins them with the catalogue the Warehouse forms anyway.
 
 Switch: ``WAREHOUSE_VEHICLE_SOURCES_ENABLED``. Without it the application works exactly as before.
@@ -17,13 +17,14 @@ import re
 from collections import defaultdict
 from contextvars import ContextVar
 from copy import deepcopy
+from decimal import Decimal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
-from app.models import PlanPartsResponse, now
+from app.models.vin_evidence import VinEvidenceSnapshot as Evidence
 from app.services.catalogue_carpot_sections import SECTIONS
 from app.services.catalogue_format import digest
 
@@ -46,10 +47,6 @@ class PackageError(ValueError):
 
 def enabled():
     return os.getenv("WAREHOUSE_VEHICLE_SOURCES_ENABLED", "false").lower() == "true"
-
-
-def context_hash(vin):
-    return hashlib.sha256(("carpot/vehicle-source/v1:" + vin).encode()).hexdigest()
 
 
 # ---------------------------------------------------------------- package
@@ -101,22 +98,21 @@ def pack(package):
     return body
 
 
-def receipt(account_id, actor_id, body):
-    """The row that keeps a package. `estimated_max_tokens` is zero: nothing was requested."""
+def record(body):
+    """The shared row that keeps a package. The balances stay empty: nothing was requested."""
     package = unpack(body)
     sha = hashlib.sha256(body).hexdigest()
-    return dict(account_id=account_id, actor_id=actor_id, resource=RESOURCE, parameters={"vin": package["vin"]}, context_hash=context_hash(package["vin"]),
-                request_key=str(uuid5(NAMESPACE_URL, f"{RESOURCE}:{sha}")), status="validated", body=body, sha256=sha, http_status=200,
-                metadata_json={"provider": package["provider"], "schema": SCHEMA, "image": bool(package.get("image"))}, estimated_max_tokens=0, actual_tokens=0)
+    return dict(provider=package["provider"], vin=package["vin"], contract_version=sha[:20], source=RESOURCE, status="validated", missing=[],
+                logo_field_available=False, vehicle=dict(schema=SCHEMA, sha256=sha, image=bool(package.get("image")), package=base64.b64encode(body).decode()))
 
 
-def store(db, account_id, actor_id, body):
-    """Idempotent: the same package of one workspace is stored once. The newest package of a VIN is the active one."""
-    values = receipt(account_id, actor_id, body)
-    same = db.scalar(select(PlanPartsResponse).where(PlanPartsResponse.account_id == account_id, PlanPartsResponse.request_key == values["request_key"]))
+def store(db, body):
+    """Idempotent: one package is stored once for the whole installation. The newest package of a VIN is the active one."""
+    values = record(body)
+    same = db.scalar(select(Evidence).where(*(getattr(Evidence, k) == values[k] for k in ("provider", "vin", "contract_version"))))
     if same:
         return same
-    row = PlanPartsResponse(**values, received_at=now())
+    row = Evidence(**values)
     db.add(row)
     db.flush()
     return row
@@ -136,8 +132,11 @@ _packages = {}
 def _package(row_id, sha, db):
     """Parsed once per process. A stored body that no longer matches its checksum is not used."""
     if sha not in _packages:
-        body = db.scalar(select(PlanPartsResponse.body).where(PlanPartsResponse.id == row_id))
-        if not body or hashlib.sha256(body).hexdigest() != sha:
+        try:
+            body = base64.b64decode(db.scalar(select(Evidence.vehicle["package"].as_string()).where(Evidence.id == row_id)) or "", validate=True)
+        except ValueError:
+            return None
+        if hashlib.sha256(body).hexdigest() != sha:
             return None
         while len(_packages) >= 4:
             _packages.pop(next(iter(_packages)))
@@ -145,15 +144,17 @@ def _package(row_id, sha, db):
     return _packages[sha]
 
 
-def find(db, account_id, vin):
-    """The package of this workspace and this VIN or None."""
+SHA = Evidence.vehicle["sha256"].as_string()
+
+
+def find(db, vin):
+    """The package of this exact VIN or None. It belongs to the shared catalogue, so every workspace gets the same one."""
     vin = (vin or "").strip().upper()
-    if not enabled() or not vin or not account_id:
+    if not enabled() or not vin:
         return None
-    row = db.execute(select(PlanPartsResponse.id, PlanPartsResponse.sha256).where(
-        PlanPartsResponse.account_id == account_id, PlanPartsResponse.resource == RESOURCE, PlanPartsResponse.context_hash == context_hash(vin),
-        PlanPartsResponse.status == "validated").order_by(PlanPartsResponse.created_at.desc(), PlanPartsResponse.id).limit(1)).first()
-    package = _package(row.id, row.sha256, db) if row else None
+    row = db.execute(select(Evidence.id, SHA.label("sha")).where(Evidence.source == RESOURCE, Evidence.vin == vin, Evidence.status == "validated")
+                     .order_by(Evidence.observed_at.desc(), Evidence.id).limit(1)).first()
+    package = _package(row.id, row.sha, db) if row else None
     return package if package and package["vin"] == vin else None
 
 
@@ -170,9 +171,9 @@ def vin_report(package):
                 message="Перевірте знайдені характеристики. Невизначені поля можна уточнити.", cached=True)
 
 
-def announce(db, account_id, vin):
+def announce(db, vin):
     """Remember the saved answer for the rest of this request, so that the decoder uses it instead of the public sources."""
-    package = find(db, account_id, vin)
+    package = find(db, vin)
     report.set(vin_report(package) if package else None)
     return package
 
@@ -182,12 +183,20 @@ def announced(vin):
     return deepcopy(saved) if saved and saved["vin"] == vin else None
 
 
+def own_names(decoded):
+    """The intake route names its paid provider as the source of the maker and the model; here the saved package gave them."""
+    if announced(decoded.get("vin")):
+        for field in ("manufacturer", "model"):
+            if field in decoded.get("field_sources", {}):
+                decoded["field_sources"][field] = LABEL
+
+
 CARD = ("generation", "engine", "engine_variant")
 
 
-def fill_card(vehicle):
+def fill_card(vehicle, package=None):
     """Empty fields of a new card that the VIN answer itself does not carry. Nothing entered is replaced."""
-    package = getattr(vehicle, "_vehicle_source", None) or {}
+    package = package or getattr(vehicle, "_vehicle_source", None) or {}
     for field in CARD:
         value = (package.get("card") or {}).get(field)
         if value and not getattr(vehicle, field, None) and len(value) <= type(vehicle).__table__.c[field].type.length:
@@ -200,26 +209,21 @@ def images(rows):
     db = object_session(rows[0]) if rows else None
     if db is None:
         return {}
-    wanted = {(r.account_id, context_hash(r.vin.strip().upper())): r.id for r in rows}
-    found = db.execute(select(PlanPartsResponse.account_id, PlanPartsResponse.context_hash, PlanPartsResponse.sha256, PlanPartsResponse.metadata_json).where(
-        PlanPartsResponse.account_id.in_({a for a, _ in wanted}), PlanPartsResponse.resource == RESOURCE, PlanPartsResponse.status == "validated",
-        PlanPartsResponse.context_hash.in_({c for _, c in wanted})).order_by(PlanPartsResponse.created_at, PlanPartsResponse.id.desc()))
-    out = {}
-    for account, context, sha, meta in found:
-        if id := wanted.get((account, context)):
-            out[id] = dict(url="/api/v1/vehicle-photos/reference/" + sha, kind="factory_render", attribution=LABEL) if meta.get("image") else None
-    return {id: image for id, image in out.items() if image}
+    vins = {r.id: r.vin.strip().upper() for r in rows}
+    found = {vin: sha if picture else None for vin, sha, picture in db.execute(
+        select(Evidence.vin, SHA, Evidence.vehicle["image"].as_boolean()).where(Evidence.source == RESOURCE, Evidence.status == "validated", Evidence.vin.in_(set(vins.values())))
+        .order_by(Evidence.observed_at, Evidence.id.desc()))}
+    return {id: dict(url="/api/v1/vehicle-photos/reference/" + found[vin], kind="factory_render", attribution=LABEL) for id, vin in vins.items() if found.get(vin)}
 
 
 def image(key):
-    """Bytes of a render. The key is the checksum of a private package, known only to the workspace that has it."""
+    """Bytes of a render by the checksum of its package."""
     if not enabled() or not re.fullmatch("[a-f0-9]{64}", key or ""):
         return None
     from app.db import engine
 
     with Session(engine()) as db:
-        row = db.scalar(select(PlanPartsResponse.id).where(PlanPartsResponse.resource == RESOURCE, PlanPartsResponse.sha256 == key,
-                                                           PlanPartsResponse.status == "validated").limit(1))
+        row = db.scalar(select(Evidence.id).where(Evidence.source == RESOURCE, Evidence.contract_version == key[:20], SHA == key, Evidence.status == "validated").limit(1))
         package = _package(row, key, db) if row else None
     return base64.b64decode(package["image"]["webp"]) if package and package.get("image") else None
 
@@ -232,15 +236,46 @@ def attached(vehicle):
     return live["sha256"] if live else ((getattr(vehicle, "dismantling_v3", None) or {}).get("catalogue_contract") or {}).get(KEY)
 
 
-def attach(db, account_id, vehicle, identity):
+def speaks_about(package, identity):
+    own = package["identities"][0] if package else None
+    return bool(own and identity and all(identity.get(k) == own[k] for k in ("kind", "source_modification_id")))
+
+
+def attach(db, vehicle, identity):
     """Give the generator the saved package of this VIN when it speaks about the chosen modification."""
     pinned = attached(vehicle)
-    package = find(db, account_id, vehicle.vin)
-    own = package["identities"][0] if package else None
-    same = own and identity and all(identity.get(k) == own[k] for k in ("kind", "source_modification_id"))
-    vehicle._vehicle_source = package if same else None
+    package = find(db, vehicle.vin)
+    vehicle._vehicle_source = package if speaks_about(package, identity) else None
     if pinned and not vehicle._vehicle_source:
         raise HTTPException(409, "Заводські дані цього автомобіля зараз недоступні. Чинний план збережено")
+
+
+def offered(db, vehicle, identity=None):
+    """The package an existing vehicle could still be completed with; its plan changes only when the user asks for it."""
+    state = getattr(vehicle, "dismantling_v3", None) or {}
+    package = find(db, vehicle.vin)
+    return package if speaks_about(package, identity or state.get("oracle_vehicle_identity")) and (state.get("catalogue_contract") or {}).get(KEY) != package["sha256"] else None
+
+
+def complete_card(vehicle, package):
+    """Add the factory data to the card of an existing vehicle. Everything already stated there stays."""
+    from app.services.catalogue_contract import CARRIED
+
+    answer, details = vin_report(package), deepcopy(vehicle.vin_details or {})
+    for field in ("decoded", "characteristics", "field_sources"):
+        details[field] = dict(details.get(field) or {})
+    for field, value in answer["vehicle"].items():
+        if details["decoded"].get(field) in (None, ""):
+            details["decoded"][field], details["field_sources"][field] = value, LABEL
+        if details["characteristics"].get(field) in (None, ""):
+            details["characteristics"][field] = value
+    details["additional"] = {**(details.get("additional") or {}), **answer["additional"]}
+    vehicle.vin_details = dict(details, factory=dict(source=LABEL, observed_at=answer["observed_at"], vehicle=answer["vehicle"]))
+    for field in CARRIED:
+        value = answer["vehicle"].get(field)
+        if value and getattr(vehicle, field, None) in (None, ""):
+            setattr(vehicle, field, Decimal(value) if field == "engine_displacement_l" else value)
+    fill_card(vehicle, package)
 
 
 def facts(vehicle):

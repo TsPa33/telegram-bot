@@ -212,6 +212,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
           ['Модифікація', choice && modificationName(choice.candidate.modification, choice.candidate.model)],
           ['Об’єм', displacement(characteristics.engine_displacement_l)],
           ['Потужність', measurement(characteristics.engine_power_kw,'кВт') || measurement(characteristics.engine_power_hp,'к.с.')],
+          ['КПП', characteristics.transmission],
           ['Тип', characteristics.vehicle_type || (choice ? choice.candidate.kind==='commercial'?'Комерційний':'Легковий' : null)],
         ]}/>
       <IntakeDisclosure label="Виправити характеристики" variant="link">
