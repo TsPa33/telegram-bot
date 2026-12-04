@@ -23,10 +23,22 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
    await page.getByRole('button',{name:'Увійти',exact:true}).click();
   };
   await login(fixture.password);
-  await page.getByRole('heading',{name:'Огляд клієнтів',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Головна',exact:true}).waitFor();
   const denied=await page.evaluate(async()=>{
    const r=await fetch('/api/control/auth/logout',{method:'POST',headers:{'X-Control-CSRF':'bad','Content-Type':'application/json'}});return r.status;
   });assert.equal(denied,403);
+  if (engine === "chromium" && width === 1440) {
+   await page.getByRole("link", { name: "Адміністратори", exact: true }).click();
+   const member = page.locator(".cc-audit-list article").filter({ has: page.getByText("browser-38", { exact: true }) });
+   await member.getByRole("button", { name: "Змінити права" }).click();
+   await page.getByRole("combobox", { name: "Роль", exact: true }).selectOption("Manager");
+   await page.getByLabel("Причина зміни", { exact: true }).fill("Перевірка ізольованого акаунта");
+   await page.getByLabel("Ваш пароль", { exact: true }).fill(fixture.password);
+   await page.getByRole("button", { name: "Підтвердити зміни", exact: true }).click();
+   await page.getByText("Права адміністрації оновлено.").waitFor();
+   await page.getByRole("link", { name: "Журнал дій", exact: true }).click();
+   await page.getByText("Перевірка ізольованого акаунта", { exact: true }).waitFor();
+  }
   await page.evaluate(()=>location.hash='#/security');
   await page.getByRole('button',{name:'Змінити пароль',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Налаштувати новий ключ MFA',exact:true}).count(),0);
@@ -38,7 +50,7 @@ for(const [engine,driver] of Object.entries({chromium,webkit})){
   await page.getByRole('button',{name:'Змінити пароль',exact:true}).click();
   await page.getByLabel('Логін',{exact:true}).waitFor();
   await login(next);
-  await page.getByRole('heading',{name:'Безпека та налаштування',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Профіль',exact:true}).waitFor();
   await page.evaluate(()=>sessionStorage.removeItem('control.csrf'));
   if(width<=1100)await page.getByRole('button',{name:'Відкрити меню',exact:true}).click();
   await page.getByRole('button',{name:'Вийти',exact:true}).click();

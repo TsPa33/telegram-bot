@@ -44,7 +44,7 @@ for (const [engine, driver] of Object.entries({ chromium, webkit })) {
       await p.getByLabel("MFA-код", { exact: true }).fill(otp());
       await p.getByRole("button", { name: "Увійти", exact: true }).click();
       await p
-        .getByRole("heading", { name: "Огляд клієнтів", exact: true })
+        .getByRole("heading", { name: "Головна", exact: true })
         .waitFor();
       await p.route("**/api/control/overview", (r) =>
         r.fulfill({ status: 503, json: { detail: "Overview fault fixture" } }),
@@ -56,7 +56,7 @@ for (const [engine, driver] of Object.entries({ chromium, webkit })) {
         .waitFor();
       assert.deepEqual(
         await p.locator(".cc-metric strong").allTextContents(),
-        Array(4).fill("Немає даних"),
+        Array(5).fill("Немає даних"),
       );
       await p.unroute("**/api/control/overview");
       await p.getByRole("button", { name: "Оновити", exact: true }).click();
@@ -100,7 +100,6 @@ for (const [engine, driver] of Object.entries({ chromium, webkit })) {
           : r.continue(),
       );
       await p
-        .locator(".cc-profile-tabs")
         .getByRole("link", { name: "Нотатки", exact: true })
         .click();
       await p
@@ -113,10 +112,10 @@ for (const [engine, driver] of Object.entries({ chromium, webkit })) {
       );
       await p
         .locator(".cc-profile-tabs")
-        .getByRole("link", { name: "Продукти", exact: true })
+        .getByRole("link", { name: "Склад", exact: true })
         .click();
       await p
-        .getByRole("heading", { name: "Продукти клієнта", exact: true })
+        .getByRole("heading", { name: "Склад клієнта", exact: true })
         .waitFor();
       await p.unroute("**/api/control/companies/" + beta.id + "/notes");
       const long = "Я".repeat(120);

@@ -2792,3 +2792,91 @@ body:has(.cc-app) {
 }
 
 .cc-app td,.cc-app th{overflow-wrap:anywhere}
+
+/* CRM workspace and client operations */
+.cc-app .cc-nav-section + .cc-nav-section { margin-top: 0.75rem; }
+.cc-app .cc-nav-section .cc-nav-label { margin: 0 0 0.2rem; }
+.cc-app .cc-nav-section a,
+.cc-app .cc-nav-unavailable {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.15rem;
+  padding-inline: 0.65rem;
+  border-radius: 0.45rem;
+}
+.cc-app .cc-nav-unavailable { color: var(--cc-muted); }
+.cc-app .cc-nav-section a:hover { background: var(--cc-subtle); }
+.cc-app .cc-nav-section a[aria-current="page"] {
+  background: var(--cc-tint);
+  color: var(--cc-accent);
+  font-weight: 650;
+}
+.cc-app .cc-home-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-line);
+  border-radius: var(--cc-radius, 10px);
+}
+.cc-app .cc-home-actions form { min-width: 0; max-width: 44rem; }
+.cc-app .cc-home-actions label { display: block; font-weight: 650; margin-bottom: 0.4rem; }
+.cc-app .cc-search-line { display: flex; align-items: stretch; gap: 0.5rem; }
+.cc-app .cc-search-line input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+.cc-app .cc-search-line button { flex: none; }
+.cc-app .cc-shortcuts,
+.cc-app .cc-profile-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.cc-app .cc-shortcuts .cc-button { max-width: 100%; min-width: 0; white-space: normal; }
+.cc-app .cc-profile-actions { margin-bottom: 0.9rem; }
+.cc-app .cc-home-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cc-app .cc-home-metrics article { min-width: 0; min-height: 0; overflow-wrap: anywhere; }
+.cc-app .cc-home-metrics a { display: flex; align-items: center; gap: 0.25rem; }
+.cc-app .cc-home-metrics a span { min-width: 0; }
+.cc-app .cc-home-metrics a svg { flex: none; }
+.cc-app .cc-activity-row strong { min-width: 0; overflow-wrap: anywhere; }
+.cc-app .cc-directory-more { grid-column: 1 / -1; flex-basis: 100%; }
+.cc-app .cc-directory-more summary { cursor: pointer; width: fit-content; color: var(--cc-muted); }
+.cc-app .cc-directory-more .cc-actions { margin-top: 0.5rem; align-items: flex-end; }
+.cc-app .cc-table-panel .cc-client-table { table-layout: auto; min-width: 0; }
+.cc-app .cc-table-panel .cc-client-table th { width: auto; }
+.cc-app .cc-client-manage { font-weight: 650; white-space: nowrap; }
+.cc-app .cc-release-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cc-app .cc-release-summary > div { display: grid; gap: 0.2rem; align-content: start; }
+.cc-app .cc-release-summary .cc-pill { justify-self: start; }
+.cc-app .cc-profile-tabs a[aria-current="page"],
+.cc-app .cc-profile-actions .cc-action-active { font-weight: 700; }
+.cc-app .cc-integration-message {
+  margin: 0.7rem 1rem 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--cc-line);
+  border-inline-start-width: 3px;
+  border-radius: 0.4rem;
+}
+.cc-app .cc-integration-message p, .cc-app .cc-audit-list p { margin: 0.3rem 0 0; }
+.cc-app .cc-audit-list { display: grid; gap: 0.45rem; }
+.cc-app .cc-audit-list article {
+  display: flex; justify-content: space-between; align-items: start;
+  gap: 0.8rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--cc-line);
+}
+.cc-app .cc-audit-list small { display: block; color: var(--cc-muted); }
+.cc-app .cc-staff-editor { display: grid; gap: 0.6rem; max-width: 38rem; }
+.cc-app .cc-staff-editor input:not([type="checkbox"]), .cc-app .cc-staff-editor select { display: block; width: 100%; }
+.cc-app .cc-staff-editor input[type="checkbox"] { min-height: auto; }
+.cc-app .cc-keyvalue-pair { display: contents; }
+@media (max-width: 900px) {
+  .cc-app .cc-home-metrics, .cc-app .cc-release-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 580px) {
+  .cc-app .cc-home-metrics, .cc-app .cc-release-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cc-app .cc-home-actions { padding: 0.7rem; }
+  .cc-app .cc-profile-actions .cc-button { white-space: normal; }
+}

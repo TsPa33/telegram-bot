@@ -116,7 +116,6 @@ export function PageHeader({
   return (
     <div className="cc-page-head">
       <div>
-        <small className="cc-eyebrow">CARPOT / РОБОТА З КЛІЄНТАМИ</small>
         <h1 tabIndex={-1}>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>

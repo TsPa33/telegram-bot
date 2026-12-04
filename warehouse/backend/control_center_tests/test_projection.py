@@ -237,3 +237,38 @@ def test_rotation_audit_cannot_override_production_source_guard(db, monkeypatch)
 
     monkeypatch.setattr(sync_worker, "sync_batch", unexpected)
     assert sync_worker.refresh_once() == 300
+
+
+def test_operational_directory_filters_require_verified_test_marker(client, staff_factory, db):
+    at = now()
+    ordinary = record("ordinary", "Тестова автомайстерня")
+    ordinary["snapshot"].update(
+        people=[dict(role="DIRECTOR", name="Олена Годуван", active=True)],
+        access={"status": "ACTIVE", "continuous_paid_until": (at + timedelta(days=5)).isoformat()},
+        access_incomplete=False,
+    )
+    normal_company = upsert(db, ordinary, "local")
+    sample = record("sample", "Північний сервіс")
+    sample["snapshot"]["account_kind"] = "test"
+    sample_company = upsert(db, sample, "local")
+    demo = upsert(db, record("demo"), "local")
+    demo.labels = ["Демонстрація"]
+    attention = upsert(db, record("attention"), "local")
+    db.add(SourceState(key="warehouse:local", environment="local", schema_version="1", last_success=at))
+    db.commit()
+    authenticate(client, staff_factory())
+
+    def ids(**params):
+        response = client.get("/api/control/companies", params=params)
+        assert response.status_code == 200
+        return {item["id"] for item in response.json()["items"]}
+
+    assert ids(kind="client", q="годуван") == {normal_company.id}
+    assert ids(kind="test") == {sample_company.id}
+    assert ids(kind="demo") == {demo.id}
+    assert ids(kind="client", focus="expiring") == {normal_company.id}
+    assert ids(kind="client", focus="attention") == {attention.id}
+    overview = client.get("/api/control/overview").json()
+    assert {k: overview[k] for k in ("workspaces", "active_clients", "expiring_14d", "attention")} == dict(
+        workspaces=2, active_clients=1, expiring_14d=1, attention=1
+    )

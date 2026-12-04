@@ -6,6 +6,7 @@ export type Staff = {
   active: boolean;
   can_finance: boolean;
   can_assign: boolean;
+  finance_enabled: boolean;
 };
 let expectedStaff: string | null = null;
 const storageKey = "control.csrf";
@@ -111,4 +112,17 @@ export const reasonName: Record<string, string> = {
     "Фінансовий доступ сервісу ще не налаштовано",
   billing_read_failed: "Billing тимчасово недоступний",
   invalid_verified_binding: "Зв’язок потребує перевірки",
+};
+
+export const staffRole: Record<string, string> = {
+  Owner: "Власник платформи",
+  Administrator: "Адміністратор платформи",
+  Manager: "Менеджер",
+  Support: "Підтримка",
+};
+
+export const planName = (row: Row) => {
+  const plan = row.access?.plan;
+  if (row.access_incomplete || !plan) return "Немає даних";
+  return ({ standard: "Standard", premium: "Premium" } as Record<string, string>)[plan] || plan;
 };

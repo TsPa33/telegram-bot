@@ -45,7 +45,7 @@ for (const [engine, driver] of Object.entries({ chromium, webkit })) {
       await p.getByLabel("MFA-код", { exact: true }).fill(otp());
       await p.getByRole("button", { name: "Увійти", exact: true }).click();
       await p
-        .getByRole("heading", { name: "Огляд клієнтів", exact: true })
+        .getByRole("heading", { name: "Головна", exact: true })
         .waitFor();
       await p.evaluate(() => (location.hash = "#/clients"));
       await p
@@ -76,20 +76,14 @@ for (const [engine, driver] of Object.entries({ chromium, webkit })) {
           .count(),
         0,
       );
-      assert.equal(
-        await p
-          .locator(".cc-profile-tabs")
-          .getByRole("link", { name: "Фінанси", exact: true })
-          .count(),
-        0,
-      );
+      await p.locator(".cc-profile-tabs a[href*='/finance']").waitFor();
       await p.evaluate(
         (id) => (location.hash = "#/company/" + id + "/finance"),
         fixture.companies[0].id,
       );
       await p
         .getByRole("heading", {
-          name: "Фінансовий контекст недоступний вашій ролі",
+          name: "Перегляд оплат недоступний вашій ролі",
           exact: true,
         })
         .waitFor();
