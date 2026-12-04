@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { all, api, labels, money, physicalLocation, type Page, type Row } from "../api";
+import { all, api, labels, money, physicalLocation, priceCurrency, type Page, type Row } from "../api";
 import {
   Badge,
   Empty,
@@ -88,7 +88,7 @@ export function partFields(vehicles: Row[], categories: Row[]): Field[] {
       type: "text",
       min: 0,
     },
-    {key:"currency",label:"Валюта ціни",options:[option("UAH","UAH"),option("USD","USD")]},
+    {key:"currency",label:"Валюта ціни",options:[option("USD","USD"),option("UAH","UAH")]},
     { key: "location", label: "Місце зберігання" },
     {
       key: "availability",
@@ -473,7 +473,7 @@ export default function Inventory({ notify }: { notify: Notify }) {
           </div>
           <RecordForm
             fields={partFields(vehicles, categories)}
-            initial={edit}
+            initial={{...edit, currency: priceCurrency(edit)}}
             onSave={async (d) => {
               await api(
                 "/parts" + (edit.id ? "/" + edit.id : ""),

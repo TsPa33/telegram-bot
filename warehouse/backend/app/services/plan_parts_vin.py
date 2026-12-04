@@ -15,6 +15,17 @@ from app.services.plan_parts_persistence import safe_body, policy
 from app.services.catalogue_import import platform_admin
 
 UNAVAILABLE = "Сервіс визначення автомобілів за VIN тимчасово недоступний. Зверніться до служби підтримки або виберіть автомобіль із каталогу."
+NO_TOKENS = "Токени для нових VIN-запитів закінчилися. Цей запит не списано. Виберіть автомобіль із каталогу або введіть дані вручну; раніше визначені VIN доступні без обмежень."
+RATE_LIMITED = "Сервіс VIN отримує забагато запитів. Цей запит не списано. Повторіть за хвилину."
+IN_PROGRESS = "Цей VIN уже визначається або результат попереднього запиту не підтверджено. Повторно платний запит не надсилаємо. Спробуйте за хвилину або виберіть автомобіль із каталогу."
+# The provider charges successful responses only (plan.parts/openapi.json), so a refusal is neither a paid lookup
+# nor a reason to keep the VIN closed.
+REFUSED = (400, 401, 402, 403, 404, 429)
+DAILY_ATTEMPTS = 20  # every answer of the provider counts here, also the free refusals
+LIMIT = ("Використано {used} із {limit} нових VIN-запитів{period}. Їх кількість дорівнює місцям у гаражі за вашим тарифом. "
+         "Раніше визначені VIN доступні без обмежень. Додайте місця в гаражі або виберіть автомобіль із каталогу.")
+TRIAL_LIMIT = ("Використано {used} із {limit} безкоштовних VIN-запитів. Оформіть підписку, щоб визначати нові VIN, "
+               "або виберіть автомобіль із каталогу. Раніше визначені VIN доступні без обмежень.")
 
 
 def parse(raw, vin):
@@ -40,7 +51,7 @@ def parse(raw, vin):
         if not all(isinstance(v, str) and 0 < len(v) <= 200 for v in (make, model, row["vehicle_type"])):
             raise ValueError("Invalid VIN labels")
         out.append(dict(kind="passenger", manufacturer_id=mid, model_id=mod,
-                        source_modification_id=car, manufacturer=make, model=model))
+                        source_modification_id=car, manufacturer=make, model=model, name=row["vehicle_type"]))
     if len({(r["kind"], r["source_modification_id"]) for r in out}) != len(out):
         raise ValueError("Duplicate VIN identity")
     return out
@@ -51,15 +62,50 @@ def _lock(db, value):
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
 
 
-def _receipts(vin):
+def shared_between_accounts():
+    """The provider allows internal use of a result. One account sees the answer bought by another
+    only after the owner has confirmed that right with the provider."""
+    return os.getenv("WAREHOUSE_VIN_SHARED_CACHE_APPROVED", "").lower() == "true"
+
+
+def _receipts(vin, workspace):
     context_hash = hashlib.sha256(("carpot/vin/v1:" + vin).encode()).hexdigest()
-    return select(PlanPartsResponse).where(PlanPartsResponse.resource == "vin",
-                                           PlanPartsResponse.context_hash == context_hash)
+    query = select(PlanPartsResponse).where(PlanPartsResponse.resource == "vin",
+                                            PlanPartsResponse.context_hash == context_hash)
+    return query if shared_between_accounts() else query.where(PlanPartsResponse.account_id == workspace)
 
 
-def cached_identities(db, vin):
-    """Read the shared identity only. This path never reserves or spends tokens."""
-    saved = db.scalar(_receipts(vin).where(PlanPartsResponse.http_status == 200,
+def allowance(db, workspace, at=None):
+    """(limit, counted since, purchased). The limit is the number of purchased garage places in the current paid period.
+    Receipts are counted, not vehicles: removing a vehicle never gives a VIN back."""
+    from app.services import entitlements
+
+    at = at or now()
+    current = entitlements.state(db, workspace, at=at)
+    if current["status"] in ("ACTIVE", "GRACE"):
+        intervals = entitlements.projection(db, workspace).intervals
+        started = max(datetime.fromisoformat(i["effective_from"]) for i in intervals
+                      if i["kind"] == "base" and datetime.fromisoformat(i["effective_from"]) <= at)
+        return current["vehicle_capacity"], started, True
+    try:
+        free = max(0, int(os.getenv("WAREHOUSE_VIN_FREE_LIMIT", "3")))
+    except ValueError:
+        free = 3
+    return free, None, False
+
+
+def spent(db, workspace, since=None):
+    """Lookups that the provider may have charged. An answered refusal or failure is free by the provider's contract."""
+    paid = select(func.count()).select_from(PlanPartsResponse).where(
+        PlanPartsResponse.resource == "vin", PlanPartsResponse.account_id == workspace, PlanPartsResponse.status != "rejected",
+        ~((PlanPartsResponse.status == "uncertain") & PlanPartsResponse.http_status.is_not(None)))
+    return db.scalar(paid.where(PlanPartsResponse.created_at >= since) if since else paid)
+
+
+def cached_identities(db, vin, workspace=None):
+    """Read a saved identity only. This path never reserves or spends tokens."""
+    workspace = workspace or db.info.get("workspace_account_id")
+    saved = db.scalar(_receipts(vin, workspace).where(PlanPartsResponse.http_status == 200,
         PlanPartsResponse.body.is_not(None)).order_by(PlanPartsResponse.created_at.desc()).limit(1))
     if not saved:
         return None
@@ -76,23 +122,29 @@ def lookup(db, who, vin, transport=None):
     require_permission(who, "vehicles.create", "catalog.view")
     ctx = hashlib.sha256(("carpot/vin/v1:" + vin).encode()).hexdigest()
     _lock(db, "vin:" + vin)
-    rows = cached_identities(db, vin)
+    rows = cached_identities(db, vin, who.workspace_account_id)
     if rows is not None:
         return rows, True
-    query = _receipts(vin)
+    query = _receipts(vin, who.workspace_account_id)
     if db.scalar(query.where(PlanPartsResponse.status.in_(["pending", "uncertain"])).limit(1)):
-        raise HTTPException(503, UNAVAILABLE)
+        raise HTTPException(503, IN_PROGRESS)
     key = os.getenv("PLAN_PARTS_API_KEY", "").strip()
     if os.getenv("PLAN_PARTS_ENABLED", "").lower() != "true" or not policy()["terms_confirmed"] or not key:
         raise HTTPException(503, UNAVAILABLE)
     _lock(db, "vin-account:" + who.workspace_account_id)
     midnight = datetime.combine(datetime.now(ZoneInfo("Europe/Kyiv")).date(), time.min,
                                 tzinfo=ZoneInfo("Europe/Kyiv")).astimezone(timezone.utc)
-    used = db.scalar(select(func.count()).select_from(PlanPartsResponse).where(
+    attempts = db.scalar(select(func.count()).select_from(PlanPartsResponse).where(
         PlanPartsResponse.resource == "vin", PlanPartsResponse.account_id == who.workspace_account_id,
         PlanPartsResponse.created_at >= midnight))
-    if not platform_admin(who.user) and used >= 4:
-        raise HTTPException(429, "Добовий ліміт визначення нових VIN вичерпано. Виберіть автомобіль із каталогу або повторіть завтра.")
+    if not platform_admin(who.user):
+        limit, since, purchased = allowance(db, who.workspace_account_id)
+        used = spent(db, who.workspace_account_id, since)
+        if used >= limit:
+            raise HTTPException(429, LIMIT.format(used=used, limit=limit, period=" за поточний період підписки") if purchased
+                                else TRIAL_LIMIT.format(used=used, limit=limit))
+        if attempts >= DAILY_ATTEMPTS:
+            raise HTTPException(429, "Сьогодні вже надіслано забагато VIN-запитів. Виберіть автомобіль із каталогу або повторіть завтра.")
     receipt = PlanPartsResponse(account_id=who.workspace_account_id, actor_id=who.actor_id,
         resource="vin", parameters={"vin": vin}, context_hash=ctx, request_key=str(uuid4()),
         status="pending", estimated_max_tokens=50, metadata_json={})
@@ -103,10 +155,12 @@ def lookup(db, who, vin, transport=None):
                           headers={"Authorization": "Bearer " + key, "Accept": "application/json"}) as client:
             with client.stream("GET", BASE_URL + "/v1/vin/" + vin) as response:
                 if response.status_code != 200:
-                    receipt.status = "rejected" if response.status_code in (400, 401, 402, 403, 404, 429) else "uncertain"
+                    receipt.status = "rejected" if response.status_code in REFUSED else "uncertain"
                     receipt.http_status = response.status_code
                     db.commit()
-                    raise HTTPException(503, UNAVAILABLE)
+                    if response.status_code == 404:
+                        return [], False  # an unknown VIN: continue with the free sources and the catalogue
+                    raise HTTPException(503, {402: NO_TOKENS, 429: RATE_LIMITED}.get(response.status_code, UNAVAILABLE))
                 raw = bytearray()
                 for chunk in response.iter_bytes():
                     raw.extend(chunk)

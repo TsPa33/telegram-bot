@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {Package,Search,SlidersHorizontal,ChevronDown,MoreHorizontal,ChartNoAxesCombined,BadgeCheck,CircleHelp} from 'lucide-react';
 import {labels,money,type Row} from './api';
 import {SellerPriceEditor} from './MarketPricing';
+import {PriceReference} from './PriceReference';
 import {priceCounts,priceKind} from './partsPresentation';
 const status:Record<string,string>={available:'В наявності',reserved:'Зарезервована',sold:'Продана'};
 export function PriceStatistics({items,rows,filter,onFilter,error}:{items:Row[];rows:Record<string,Row>;filter:string;onFilter:(v:string)=>void;error:string}){
@@ -17,6 +18,7 @@ export function PartsFilters({q,category,sub,state,items,onChange}:{q:string;cat
 }
 export function PriceSummary({g,showRelated=false}:{g?:Row;showRelated?:boolean}){
  if(!storedPriceReferenceEnabled)return null;
+ if(g?.reference)return <div className="ux1-market"><PriceReference value={g.reference}/></div>;
  const kind=priceKind(g),quotes=g?.cohorts||[],examples=[...quotes.flatMap((c:Row)=>c.examples||[]),...(g?.examples||[])];
  return <div className="ux1-market">{kind==='loading'?<span className="ux1-muted">Завантаження…</span>:kind==='none'?<><span className="ux1-no-price">Ціну не визначено</span><small>{g?.reasons?.stale_observation?'Знайдені ціни застаріли — чекаємо свіжих пропозицій':g?.reasons?.unpublished_or_stale_canonical?'Довідник оновлюється, ціна з’явиться автоматично':g?.reasons?.missing_constructive_identity||g?.reasons?.no_verified_source_mapping?'Для цієї деталі ще немає перевірених пропозицій':'Свіжих пропозицій поки немає'}</small></>:<><span className="ux1-price-label">{kind==='recommended'?'Ринковий орієнтир':'Схожі ціни'}</span>{kind==='recommended'?quotes.filter((c:Row)=>c.level==='A').map((c:Row)=><div key={c.id}><strong>{money(c.minimum,c.currency)} – {money(c.maximum,c.currency)}</strong><small>Медіана {money(c.median,c.currency)} · {c.offer_count} пропозицій</small></div>):<><strong>{[...new Set(examples.slice(0,3).map((e:Row)=>money(e.amount,e.currency)))].join(' · ')}</strong><small>{g?.offer_count} пропозицій · {g?.level==='B'?'Мало даних':'Сумісність не підтверджено'}</small></>}{showRelated&&kind==='recommended'&&((g?.examples||[]).length>0||quotes.some((c:Row)=>c.level==='B'))&&<details className="ux1-price-examples"><summary>Схожі ціни</summary><div>{[...quotes.filter((c:Row)=>c.level==='B').flatMap((c:Row)=>c.examples||[]),...(g?.examples||[])].slice(0,10).map((e:Row,index:number)=><p key={index}>{money(e.amount,e.currency)} · {labels[e.condition]||'Стан невідомий'}</p>)}<small>Мала вибірка або непідтверджена сумісність. Це не рекомендована ціна.</small></div></details>}{examples.length>0&&<details className="ux1-price-examples"><summary>Переглянути ціни</summary><div>{examples.slice(0,10).map((e:Row,index:number)=><p key={index}>{money(e.amount,e.currency)} · {labels[e.condition]||'Стан невідомий'}</p>)}<small>Ціни в оригінальній валюті. Це не підтвердження взаємозамінності.</small></div></details>}</>}</div>;
 }

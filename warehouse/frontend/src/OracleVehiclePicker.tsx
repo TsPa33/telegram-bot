@@ -1,5 +1,6 @@
 import {useContext, useEffect, useRef, useState} from 'react';
 import {api, type Row} from './api';
+import SearchSelect from './SearchSelect';
 import {ConstructionFields, type ConstructionFacts, DonorSummary, IntakeDisclosure, IntakeFeedback, PlanReady, displacement, measurement, modificationName} from './DonorIntakePresentation';
 
 import {TeamIdentity, useCan} from './permissions';
@@ -17,6 +18,14 @@ type Graph = {
 export type OracleVehicle = {manufacturer: string; model: string; identity: Row; graph: Graph};
 type OracleModel = {manufacturer: string; model: string; kind: Kind; manufacturer_id: number; model_id: number};
 type DirectoryPage = {items: Entry[]; next_after: number | null};
+export type KnownVehicle = {
+  kind: Kind | null; manufacturer_id: number | null; manufacturer: string; model_id: number | null; model: string | null;
+  reported: string | null; compatible: number[];
+};
+
+// Lists of the directory that were read whole; they are the same for every vehicle of the session.
+const readLists = new Map<string, {until: number; items: Entry[]}>();
+const LIST_MS = 30 * 60 * 1000;
 
 function useDirectory(path: string) {
   const [view, setView] = useState({path: '', items: [] as Entry[], next: null as number | null,
@@ -27,6 +36,11 @@ function useDirectory(path: string) {
     const controller = new AbortController();
     request.current = controller;
     setView(old => ({path, items: after ? old.items : [], next: after ? old.next : null, loading: true, error: false}));
+    const saved = readLists.get(path);
+    if (!after && saved && saved.until > Date.now()) {
+      setView({path, items: saved.items, next: null, loading: false, error: false});
+      return;
+    }
     const entries = new Map<number, Entry>();
     let cursor: number | null = after;
     function finish(error: boolean) {
@@ -46,6 +60,8 @@ function useDirectory(path: string) {
         for (const entry of page.items) entries.set(entry.id, entry);
         cursor = page.next_after;
       }
+      if (!after) readLists.set(path, {until: Date.now() + LIST_MS,
+        items: [...entries.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)});
       finish(false);
     } catch {
       finish(true);
@@ -86,31 +102,21 @@ function productionYears(model: Entry | null, variant: Entry | null) {
   return Array.from({length: Math.max(0, last - first + 1)}, (_, index) => String(last - index));
 }
 
-function DirectorySelect({label, value, onChange, page, disabled, year, searchable, searchTerm, modelName, hint, wide, compact}: {
+function DirectorySelect({label, value, onChange, page, disabled, year, modelName, hint, wide, only}: {
   label: string; value: Entry | null; onChange: (value: Entry | null) => void;
-  page: ReturnType<typeof useDirectory>; disabled: boolean; year?: string; searchable?: boolean;
-  searchTerm?: string; modelName?: string; hint?: string; wide?: boolean; compact?: boolean;
+  page: ReturnType<typeof useDirectory>; disabled: boolean; year?: string;
+  modelName?: string; hint?: string; wide?: boolean; only?: number[];
 }) {
-  const [filter, setFilter] = useState('');
-  const items = page.items.filter(entry => (!year || inProductionYear(entry, year)) &&
-    entry.name.toLocaleLowerCase().includes((searchTerm ?? filter).trim().toLocaleLowerCase()));
+  const items = page.items.filter(entry => (!year || inProductionYear(entry, year)) && (!only || only.includes(entry.id)));
   if (value && !items.some(item => item.id === value.id)) items.unshift(value);
-  const options = items.map(entry => ({entry, name: modelName ? modificationName(entry.name, modelName) : entry.name}));
+  const names = items.map(entry => modelName ? modificationName(entry.name, modelName) : entry.name);
+  const options = items.map((entry, index) => ({value: String(entry.id), label: names[index] + (entry.construction_interval &&
+    (modelName === undefined || names.indexOf(names[index]) !== names.lastIndexOf(names[index]))
+      ? ' · ' + entry.construction_interval.trim() : '')}));
   return <div className={'vin-directory-field'+(wide?' vin-field-wide':'')}>
-    {searchable && page.items.length > 12 && <label>Пошук · {label.toLocaleLowerCase()}
-      <input value={filter} disabled={disabled} onChange={e => setFilter(e.target.value)}/>
-    </label>}
-    <label>{label}
-      <select value={value?.id ?? ''} disabled={disabled || !items.length}
-        onChange={e => onChange(items.find(entry => entry.id === Number(e.target.value)) || null)}>
-        <option value="">{page.loading ? 'Завантажуємо…' : hint || 'Оберіть зі списку'}</option>
-        {options.map(({entry, name}) => <option key={entry.id} value={entry.id} title={entry.name}>
-          {name}{entry.construction_interval && (compact
-            ? options.some(other => other.entry !== entry && other.name === name) : !!year)
-            ? ' · ' + entry.construction_interval.trim() : ''}
-        </option>)}
-      </select>
-    </label>
+    <SearchSelect label={label} value={value ? String(value.id) : ''} options={options} disabled={disabled || !items.length}
+      placeholder={page.loading ? 'Завантажуємо…' : hint || 'Оберіть або введіть…'}
+      onChange={id => onChange(items.find(entry => String(entry.id) === id) || null)}/>
     {page.error ? <IntakeFeedback kind="error"><p>Довідник тимчасово недоступний.</p>
       <button type="button" disabled={disabled} onClick={() => void page.load(page.next ?? 0)}>Повторити</button>
     </IntakeFeedback> : !disabled && !page.loading && !items.length && <p role="status">За цими умовами варіантів немає.</p>}
@@ -124,34 +130,56 @@ const graphMessage: Record<string, string> = {
   identity_mismatch: 'Модифікація змінилася в каталозі. Повторіть вибір.',
   unverified: 'Не вдалося підтвердити запчастини для цієї модифікації.',
 };
-export default function OracleVehiclePicker({year, onYearChange, initialManufacturer = '', onChange, disabled, construction = false, onModelChange}: {
-  year: string; initialManufacturer?: string; onChange: (value: OracleVehicle | null) => void; disabled: boolean;
+/** The picker of a vehicle that is already in the warehouse: everything known about it is filled in. */
+export function KnownVehiclePicker({vehicle, disabled, onChange}: {
+  vehicle: Row; disabled: boolean; onChange: (value: OracleVehicle | null) => void;
+}) {
+  const [known, setKnown] = useState<KnownVehicle | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    setKnown(null);
+    api<KnownVehicle>('/vehicles/' + vehicle.id + '/modification-candidates', 'GET', undefined, undefined, {signal: controller.signal})
+      .catch(() => ({kind: null, manufacturer_id: null, manufacturer: vehicle.manufacturer, model_id: null, model: null, reported: null, compatible: []}))
+      .then(result => {if (!controller.signal.aborted) setKnown(result);});
+    return () => controller.abort();
+  }, [vehicle.id]);
+  const facts = [vehicle.manufacturer, vehicle.model, vehicle.year, vehicle.fuel_type,
+    vehicle.engine_displacement_l && displacement(vehicle.engine_displacement_l), vehicle.drive_type, vehicle.transmission].filter(Boolean);
+  if (!known) return <IntakeFeedback kind="loading">Підбираємо модифікації за відомими характеристиками…</IntakeFeedback>;
+  return <>
+    <p className="vin-known-facts">Відомо: {facts.join(' · ')}</p>
+    {known.reported && <IntakeFeedback>За VIN визначено «{known.reported}». Якщо точної модифікації у списку немає, вибирати не обов’язково: план уже працює.</IntakeFeedback>}
+    <OracleVehiclePicker year={String(vehicle.year || '')} known={known} disabled={disabled} onChange={onChange}/>
+  </>;
+}
+
+export default function OracleVehiclePicker({year, onYearChange, initialManufacturer = '', known, onChange, disabled, construction = false, onModelChange}: {
+  year: string; initialManufacturer?: string; known?: KnownVehicle; onChange: (value: OracleVehicle | null) => void; disabled: boolean;
   onYearChange?: (year: string) => void;
   construction?: boolean; onModelChange?: (value: OracleModel | null) => void;
 }) {
-  const [kind, setKind] = useState<Kind>('passenger');
-  const [query, setQuery] = useState(initialManufacturer);
-  const [search, setSearch] = useState(initialManufacturer);
-  const [scope, setScope] = useState<'maker'|'model'|'variant'>('maker');
-  const [modelFilter, setModelFilter] = useState('');
-  const [variantFilter, setVariantFilter] = useState('');
-  const [maker, setMaker] = useState<Entry | null>(null);
-  const [model, setModel] = useState<Entry | null>(null);
+  const [kind, setKind] = useState<Kind>(known?.kind || 'passenger');
+  const [maker, setMaker] = useState<Entry | null>(known?.manufacturer_id ? {id: known.manufacturer_id, name: known.manufacturer} : null);
+  const [model, setModel] = useState<Entry | null>(known?.model_id && known.model ? {id: known.model_id, name: known.model} : null);
+  const [allVariants, setAllVariants] = useState(false);
   const [variant, setVariant] = useState<Entry | null>(null);
   const [graph, setGraph] = useState<Graph | null>(null);
   const [attempt, setAttempt] = useState(0);
   const directory = '/vehicles/vin/source-';
-  const makers = useDirectory(directory + 'manufacturer-directory?kind=' + kind + '&name=' + encodeURIComponent(search));
+  const makers = useDirectory(directory + 'manufacturer-directory?kind=' + kind + '&name=');
   const models = useDirectory(maker ? directory + 'models?kind=' + kind + '&manufacturer_id=' + maker.id : '');
   const variants = useDirectory(model ? directory + 'modifications?kind=' + kind + '&model_id=' + model.id : '');
+  const compatible = known?.compatible.length && model?.id === known.model_id && !allVariants ? known.compatible : undefined;
   const yearOptions = onYearChange ? productionYears(model, variant) : [];
   const validYear = /^\d{4}$/.test(year) && Number(year) >= 1886 && Number(year) <= 2100;
   const yearMatches = !variant || (inProductionYear(variant, year) && (!model || inProductionYear(model, year)));
 
+  const named = (known?.manufacturer || initialManufacturer).trim().toLocaleLowerCase();
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearch(query), 250);
-    return () => window.clearTimeout(timer);
-  }, [query]);
+    if (maker || !named) return;
+    const found = makers.items.filter(entry => entry.name.toLocaleLowerCase() === named);
+    if (found.length === 1) setMaker(found[0]);
+  }, [makers.items, named]);
 
   useEffect(() => {
     setGraph(null);
@@ -185,9 +213,6 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
     setMaker(value);
     setModel(null);
     setVariant(null);
-    setModelFilter('');
-    setVariantFilter('');
-    setScope('maker');
   }
 
   function chooseModel(value: Entry | null) {
@@ -195,8 +220,6 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
     onYearChange?.('');
     setModel(value);
     setVariant(null);
-    setVariantFilter('');
-    if (scope === 'variant') setScope('model');
   }
 
   function chooseVariant(value: Entry | null) {
@@ -206,40 +229,16 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
   }
 
   return <>
-    {onYearChange && <div className="vin-catalogue-heading">
-      <h3>Підбір із каталогу</h3>
-      <IntakeDisclosure label="Пошук у каталозі" variant="link">
-        <div className="vin-directory-search">
-          <label>Шукати серед
-            <select value={scope} disabled={disabled} onChange={e => setScope(e.target.value as typeof scope)}>
-              <option value="maker">Марки</option>
-              <option value="model" disabled={!maker}>Моделі</option>
-              <option value="variant" disabled={!model}>Модифікації</option>
-            </select>
-          </label>
-          {scope === 'maker' ? <label>Пошук марки
-            <input value={query} maxLength={100} disabled={disabled} onChange={e => setQuery(e.target.value)}/>
-          </label> : scope === 'model' ? <label>Пошук моделі
-            <input value={modelFilter} maxLength={100} disabled={disabled} onChange={e => setModelFilter(e.target.value)}/>
-          </label> : <label>Пошук модифікації
-            <input value={variantFilter} maxLength={100} disabled={disabled} onChange={e => setVariantFilter(e.target.value)}/>
-          </label>}
-        </div>
-      </IntakeDisclosure>
-    </div>}
+    {onYearChange && <div className="vin-catalogue-heading"><h3>Підбір із каталогу</h3></div>}
     <div className={'vin-fields'+(onYearChange?' vin-catalogue-fields':'')}>
       <label>Тип автомобіля
         <select value={kind} disabled={disabled} onChange={e => {chooseMaker(null); setKind(e.target.value as Kind);}}>
           <option value="passenger">Легковий</option><option value="commercial">Комерційний</option>
         </select>
       </label>
-      {!onYearChange && <label>Пошук марки<input value={query} maxLength={100} disabled={disabled} onChange={e => {
-        setQuery(e.target.value);
-      }}/></label>}
-      <DirectorySelect label="Марка" value={maker} onChange={chooseMaker} page={makers} disabled={disabled}/>
+      <DirectorySelect label="Марка" value={maker} onChange={chooseMaker} page={makers} disabled={disabled} modelName=""/>
       {(maker || onYearChange) && <DirectorySelect key={kind + ':' + maker?.id} label="Модель" value={model} onChange={chooseModel}
-        page={models} disabled={disabled || !maker} hint={maker?undefined:'Спочатку оберіть марку'}
-        year={year} searchable={!onYearChange} searchTerm={onYearChange ? modelFilter : undefined} compact={!!onYearChange}/>}
+        page={models} disabled={disabled || !maker} hint={maker?undefined:'Спочатку оберіть марку'} year={year}/>}
       {onYearChange && <label className="vin-year">Рік автомобіля
         <select required value={year} disabled={disabled || !model} onChange={e => {
           onChange(null);
@@ -252,13 +251,16 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
       </label>}
       {(model || onYearChange) && <DirectorySelect key={kind + ':variant:' + model?.id} label="Модифікація" value={variant}
         onChange={chooseVariant} page={variants} disabled={disabled || !model} hint={model?undefined:'Спочатку оберіть модель'}
-        year={year} searchable={!onYearChange} searchTerm={onYearChange ? variantFilter : undefined}
-        modelName={model?.name} wide={!!onYearChange} compact={!!onYearChange}/>}
+        year={year} modelName={model?.name || ''} wide={!!onYearChange} only={compatible}/>}
     </div>
+    {compatible && variants.items.length > compatible.length && <IntakeFeedback>
+      <p>Показано модифікації, які відповідають відомим характеристикам: {compatible.length} із {variants.items.length}.</p>
+      <button type="button" disabled={disabled} onClick={() => setAllVariants(true)}>Показати всі модифікації моделі</button>
+    </IntakeFeedback>}
     {!variant && construction && model && maker && validYear && <>
       <DonorSummary title={[maker.name, model.name, year].join(' · ')}
         facts={[['Тип', kind === 'commercial' ? 'Комерційний' : 'Легковий']]}/>
-      <IntakeFeedback>Модифікацію можна додати, якщо вона відома. Master сформує план за даними автомобіля.</IntakeFeedback>
+      <IntakeFeedback>Модифікацію можна вказати зараз або пізніше. План розбору буде сформовано за даними автомобіля.</IntakeFeedback>
     </>}
     {variant && <>
       <DonorSummary title={[maker?.name, model?.name, validYear ? year : null].filter(Boolean).join(' · ')} facts={[
@@ -273,7 +275,7 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
         !graph ? <IntakeFeedback kind="loading">Готуємо план розбору…</IntakeFeedback> :
         graph.source_snapshot_sha ? <PlanReady counts={graph.counts} construction={construction}/> :
         construction && ['absent', 'unsupported', 'unverified'].includes(graph.status) ?
-        <IntakeFeedback>Master сформує план за характеристиками обраної модифікації.</IntakeFeedback> :
+        <IntakeFeedback>План розбору буде сформовано за характеристиками обраної модифікації.</IntakeFeedback> :
         <IntakeFeedback kind={graph.status === 'absent' ? 'note' : 'error'}>
           <p>{graphMessage[graph.status] || graphMessage.unavailable}</p>
           {graph.status !== 'absent' && <button type="button" disabled={disabled} onClick={() => setAttempt(n => n + 1)}>Повторити</button>}

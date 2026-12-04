@@ -46,7 +46,7 @@ export function singleOptions(groups:Row[],truncated=false){
  });
 }
 export function defaultSingleOption(groups:Row[],part:Row,options:ReturnType<typeof singleOptions>){
- const matches=groups.map((g,i)=>({g,i})).filter(({g,i})=>g.currency===(part.currency||'UAH')&&g.condition===part.condition&&options.some(o=>o.group===i&&o.key===i+':average'));
+ const matches=groups.map((g,i)=>({g,i})).filter(({g,i})=>g.currency===(part.selling_price==null?'USD':part.currency||'UAH')&&g.condition===part.condition&&options.some(o=>o.group===i&&o.key===i+':average'));
  const exact=matches.filter(({g})=>g.match==='exact');
  return exact.length===1?exact[0].i+':average':exact.length===0&&matches.length===1?matches[0].i+':average':'';
 }

@@ -1,7 +1,8 @@
 import {storedPriceReferenceEnabled} from './marketReferenceEnabled';
 import {useContext,useEffect,useRef,useState} from 'react';
-import {api,ApiError,labels,type Row} from './api';
+import {api,ApiError,labels,priceCurrency,type Row} from './api';
 import {TeamIdentity,useCan} from './permissions';
+import {PriceReference} from './PriceReference';
 import './pricing.css';
 export const pricesChanged=()=>{window.dispatchEvent(new Event('warehouse:prices-changed'));window.dispatchEvent(new Event('warehouse:inventory-changed'));};
 export function useMarketPrices(ids:string[]){
@@ -21,7 +22,17 @@ export function useMarketPrices(ids:string[]){
      if(!active)return;
      for(const row of r.items)found[row.part_id]=row;
     }
-    if(active)setRows(found);
+    if(active){setRows({...found});setResolved(requestKey);}
+    // The first question about a model waits for the stored price base; only those rows are asked again.
+    for(let attempt=0;attempt<20;attempt++){
+     const pending=all.filter(id=>found[id]?.reference?.status==='preparing').slice(0,200);
+     if(!active||!pending.length)break;
+     await new Promise(done=>setTimeout(done,3000));
+     if(!active)return;
+     const r=await api('/pricing/guidance','POST',{ids:pending}).catch(()=>null);
+     for(const row of r?.items||[])found[row.part_id]=row;
+     if(active)setRows({...found});
+    }
    }catch(e){if(active){setRows({});setError((e as Error).message);}}
    finally{if(active)setResolved(requestKey);}
   },100);
@@ -32,10 +43,10 @@ export function useMarketPrices(ids:string[]){
 }
 export function SellerPriceEditor({part,initialOpen=false,compact=false,onSaved,deferRefresh=false}:{part:Row;initialOpen?:boolean;compact?:boolean;onSaved?:(row:Row)=>void;deferRefresh?:boolean}){
  const can=useCan(),identity=useContext(TeamIdentity),scope=JSON.stringify([identity?.id,identity?.workspace_account_id||identity?.id,part.id]),storage='warehouse.seller-price.1:'+scope;
- const [open,setOpen]=useState(initialOpen),[amount,setAmount]=useState(part.selling_price??''),[currency,setCurrency]=useState(part.currency||'UAH'),[context,setContext]=useState<Row|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[pending,setPending]=useState<Row|null>(null),[saved,setSaved]=useState<Row|null>(null);const guard=useRef(false);
- useEffect(()=>{setContext(null);setSaved(null);setAmount(part.selling_price??'');setCurrency(part.currency||'UAH');setError('');setPending(null);try{const r=JSON.parse(sessionStorage.getItem(storage)||'null');if(r?.scope===scope&&r.body&&/^[a-f0-9-]{36}$/.test(r.body.request_key)){setPending(r.body);setOpen(true);setAmount(r.body.selling_price??'');setCurrency(r.body.currency);}}catch{setError('Не вдалося відновити збережений запит.');}},[scope]);
+ const [open,setOpen]=useState(initialOpen),[amount,setAmount]=useState(part.selling_price??''),[currency,setCurrency]=useState(priceCurrency(part)),[context,setContext]=useState<Row|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[pending,setPending]=useState<Row|null>(null),[saved,setSaved]=useState<Row|null>(null);const guard=useRef(false);
+ useEffect(()=>{setContext(null);setSaved(null);setAmount(part.selling_price??'');setCurrency(priceCurrency(part));setError('');setPending(null);try{const r=JSON.parse(sessionStorage.getItem(storage)||'null');if(r?.scope===scope&&r.body&&/^[a-f0-9-]{36}$/.test(r.body.request_key)){setPending(r.body);setOpen(true);setAmount(r.body.selling_price??'');setCurrency(r.body.currency);}}catch{setError('Не вдалося відновити збережений запит.');}},[scope]);
  useEffect(()=>setSaved(null),[part.selling_price,part.currency]);
- async function current(preserve=false){if(guard.current)return;guard.current=true;setError('');setBusy(true);try{const r=await api('/parts/'+part.id+'/price-context');setContext(r);if(!preserve&&!JSON.parse(sessionStorage.getItem(storage)||'null')?.body){setAmount(r.selling_price??'');setCurrency(r.currency);}setOpen(true);}catch(e){setError((e as Error).message);}finally{guard.current=false;setBusy(false);}}
+ async function current(preserve=false){if(guard.current)return;guard.current=true;setError('');setBusy(true);try{const r=await api('/parts/'+part.id+'/price-context');setContext(r);if(!preserve&&!JSON.parse(sessionStorage.getItem(storage)||'null')?.body){setAmount(r.selling_price??'');setCurrency(priceCurrency(r));}setOpen(true);}catch(e){setError((e as Error).message);}finally{guard.current=false;setBusy(false);}}
  useEffect(()=>{if(initialOpen)current();},[scope,initialOpen]);
  async function send(clear=false){if(guard.current)return;guard.current=true;setBusy(true);setError('');try{let body=pending;if(!body){if(!context)throw Error('Спочатку перечитайте поточну ціну');const value=clear?'':String(amount).replace(',','.').trim();if(value&&!/^\d{1,12}(\.\d{1,2})?$/.test(value))throw Error('Вкажіть суму з точністю до двох знаків');body={selling_price:value||null,currency,expected_token:context.price_token,request_key:crypto.randomUUID()};sessionStorage.setItem(storage,JSON.stringify({scope,body}));setPending(body);}await api('/parts/'+part.id+'/price','PATCH',body);const latest=await api('/parts/'+part.id);const latestPrice=await api('/parts/'+part.id+'/price-context');const row={...latest,selling_price:latestPrice.selling_price,currency:latestPrice.currency,price_token:latestPrice.price_token};sessionStorage.removeItem(storage);setPending(null);setSaved(row);setContext({selling_price:row.selling_price,currency:row.currency,price_token:row.price_token});setAmount(row.selling_price??'');setCurrency(row.currency);setOpen(false);if(!deferRefresh)pricesChanged();onSaved?.(row);}catch(e){if(e instanceof ApiError&&e.status<500){sessionStorage.removeItem(storage);setPending(null);}setError(e instanceof TypeError?'З’єднання перервано. Повторіть збережений запит; ціна не запишеться двічі.':(e as Error).message);}finally{guard.current=false;setBusy(false);}}
  const shown=saved||part;
@@ -51,7 +62,7 @@ export function MarketPriceCard({part,guidance,onSaved}:{part:Row;guidance?:Row;
  return <div className="market-pricing" aria-label={`Ціни ${part.id}`}>
   <div>
    <strong>Ринковий орієнтир</strong>
-   {!g?<small>Завантажуємо ціни…</small>:g.level==='D'?<small>Немає даних про ціни</small>:null}
+   {!g?<small>Завантажуємо ціни…</small>:g.reference?<PriceReference value={g.reference}/>:g.level==='D'?<small>Немає даних про ціни</small>:null}
    {g?.cohorts?.map((c:Row)=><div className="market-cohort" key={c.id}>
     {c.level==='A'?<><strong className="market-amount">{marketMoney(c.median,c.currency)}</strong>
      <small>{marketMoney(c.minimum,c.currency)} – {marketMoney(c.maximum,c.currency)} · Пропозицій: {c.offer_count}</small></>:

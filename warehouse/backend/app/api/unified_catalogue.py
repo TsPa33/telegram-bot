@@ -460,6 +460,7 @@ class ExistingOracleSelection(Input):
 def select_existing_oracle(id: str, data: ExistingOracleSelection, db: DB, who: Auth):
     from app.api.routes import vehicle_view
     from app.services import vin_resolution, vin_source_directory
+    from app.services.catalogue_contract import carry_characteristics
     from app.services.dismantling_plan_v3 import generator_basis
 
     require_permission(who, 'vehicles.view', 'vehicles.edit', 'catalog.view', 'dismantling.manage')
@@ -494,6 +495,7 @@ def select_existing_oracle(id: str, data: ExistingOracleSelection, db: DB, who: 
     if saved or state.get("global_selection") or generator_basis(vehicle) != data.expected_basis:
         raise HTTPException(409, "Дані автомобіля змінилися. Оновіть картку")
 
+    carry_characteristics(vehicle, attributes)
     prior_base = state.get("unified_base") or service.has_plan_history(db, vehicle)
     vehicle.dismantling_v3 = {
         **{key: value for key, value in state.items() if key != "unified_base"},

@@ -1,6 +1,6 @@
 import type {Row} from './api';
 // Presentation only: authority, cohort classification and money stay on the server.
-export function priceKind(g?:Row){return !g?'loading':g.level==='A'?'recommended':g.level==='B'||g.level==='C'?'similar':'none';}
+export function priceKind(g?:Row){return !g||g.reference?.status==='preparing'?'loading':g.level==='A'?'recommended':g.level==='B'||g.level==='C'?'similar':'none';}
 export function priceCounts(items:Row[],guidance:Record<string,Row>){
  const counts={total:items.length,market:0,recommended:0,none:0,loading:0};
  for(const item of items){const k=item.part_id?priceKind(guidance[item.part_id]):'none';if(k==='loading')counts.loading++;else if(k==='none')counts.none++;else{counts.market++;if(k==='recommended')counts.recommended++;}}

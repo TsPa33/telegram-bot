@@ -8,6 +8,8 @@ from app.services.inventory import owned
 from app.services.virtual_inventory import lock_workspace
 from app.services.catalogue_import import LOCK
 from app.services import pricing
+from app.price_engine import warehouse as price_engine
+from app.services.market_reference_public import without_sources
 from app.services.price_guidance import parts_for,guidance
 from app.schemas import Input
 from app.schemas.pricing import PriceBatch,PricePreview,PriceApply
@@ -20,9 +22,17 @@ def require_market_reference():
 def require_stored_price_reference():
     # Explicit opt-in for reading the imported price catalogue. It does not
     # enable external lookup, bulk selling-price previews or price writes.
+    if price_engine.enabled():
+        return
     if os.getenv("WAREHOUSE_STORED_PRICE_REFERENCE_ENABLED", "false").lower() == "true":
         return
     require_market_reference()
+
+
+def stored_reference(db,parts,account):
+    # The flag selects the Price Engine; switching it off returns the previous projection.
+    if price_engine.enabled():return price_engine.for_parts(db,parts,account)
+    return without_sources(guidance(db,parts,account))
 
 
 def catalogue_lock(db):
@@ -31,33 +41,33 @@ def catalogue_lock(db):
 @router.get('/parts/{id}/price-guidance')
 def single(id:str,db:DB,who:Auth):
     require_stored_price_reference()
-    parts=parts_for(db,who.workspace_account_id,[id]);market=guidance(db,parts,who.workspace_account_id)
+    parts=parts_for(db,who.workspace_account_id,[id]);market=stored_reference(db,parts,who.workspace_account_id)
     return {**market[id],'part_revision':pricing.revisions(db,parts)[id]}
 
 @router.post('/pricing/guidance')
 def batch(data:PriceBatch,db:DB,who:Auth):
     require_stored_price_reference()
-    parts=parts_for(db,who.workspace_account_id,data.ids);market=guidance(db,parts,who.workspace_account_id);versions=pricing.revisions(db,parts)
+    parts=parts_for(db,who.workspace_account_id,data.ids);market=stored_reference(db,parts,who.workspace_account_id);versions=pricing.revisions(db,parts)
     return {'items':[{**market[p.id],'part_revision':versions[p.id]} for p in parts]}
 
 @router.post('/pricing/previews')
 def preview(data:PricePreview,db:DB,who:Auth):
     require_market_reference()
     pricing.owner(who);lock_workspace(db,who.workspace_account_id);catalogue_lock(db)
-    result=pricing.preview(db,who,data);db.commit();return result
+    result=pricing.preview(db,who,data);db.commit();return without_sources(result)
 
 @router.get('/pricing/previews/{id}')
 def status(id:str,db:DB,who:Auth):
     pricing.owner(who)
     job=db.scalar(select(PriceDecision).where(PriceDecision.id==id,PriceDecision.account_id==who.workspace_account_id,PriceDecision.actor_id==who.actor_id))
     if not job:raise HTTPException(404,'Перевірку не знайдено')
-    return pricing.view(job)
+    return without_sources(pricing.view(job))
 
 @router.post('/pricing/previews/{id}/apply')
 def apply(id:str,data:PriceApply,db:DB,who:Auth):
     require_market_reference()
     pricing.owner(who);lock_workspace(db,who.workspace_account_id)
-    result=pricing.apply(db,who,id,data);db.commit();return result
+    result=pricing.apply(db,who,id,data);db.commit();return without_sources(result)
 
 @router.get('/vehicles/{id}/parts-valuation')
 def valuation(id:str,db:DB,who:Auth):

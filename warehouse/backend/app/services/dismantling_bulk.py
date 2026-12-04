@@ -10,6 +10,7 @@ from app.services import dismantling_plan_v3 as plan
 from app.services.catalogue_format import digest
 from app.services.plan_item_binding import KEY, active_binding, recoverable_bindings
 from app.services import unified_catalogue as catalogue
+NOT_IN_PLAN='Запис попереднього каталогу. Оновіть план розбору автомобіля'
 ACTIONS=('present','absent','not_applicable','unchecked','exclude','restore','dismantled','receipt')
 
 
@@ -59,7 +60,7 @@ def source_receipt_eligible(vehicle, row, products=None, recovered=None):
 
 def eligibility(row,archived=False,source_receipt=False,contract_receipt=False):
     blocked={a:None for a in ACTIONS}
-    common='Архівовано' if archived else 'Уже оприбутковано; використайте складські операції' if plan.protected(row) else 'Потрібне зіставлення з планом' if not row.plan_v3.get('placement_id') and not source_receipt and not contract_receipt else None
+    common='Архівовано' if archived else 'Уже оприбутковано; використайте складські операції' if plan.protected(row) else NOT_IN_PLAN if not row.plan_v3.get('placement_id') and not source_receipt and not contract_receipt else None
     if common:return {a:common for a in ACTIONS}
     if not row.included:
         for a in ACTIONS:
@@ -74,7 +75,7 @@ def eligibility(row,archived=False,source_receipt=False,contract_receipt=False):
     if present:blocked['present']='Наявність уже підтверджено'
     if not present:
         blocked['dismantled']='Спочатку підтвердіть наявність на автомобілі'
-        blocked['receipt']='Наявність на автомобілі не підтверджена'
+        blocked['receipt']='Позначено відсутньою на автомобілі' if plan.inspection(row)=='absent' else 'Наявність на автомобілі не підтверджена'
     # Receipt explicitly confirms both physical dismantling and stock intake.
     # In one transaction, execute() records dismantling before the existing receipt ledger.
     if row.status=='dismantled':blocked['dismantled']='Уже демонтовано'
@@ -97,10 +98,8 @@ def preview(db,v,ids,action,confirm_physical=False):
         source_receipt=source_receipt_eligible(v,r,products,recovered)
         contract_receipt=pinned_for(v,r)
         reason=eligibility(r,v.archived or r.part_id in archived,source_receipt,contract_receipt)[action]
-        if reason == 'Потрібне зіставлення з планом' and r.source == 'carpot.catalogue.v1' and action == 'receipt':
-            detail = source_receipt_block_reason(v,r,products,recovered)
-            if detail:
-                reason += ': ' + detail
+        if reason == NOT_IN_PLAN and r.source == 'carpot.catalogue.contract.v1':
+            reason = 'Марку або модель автомобіля змінено після створення плану. Поверніть їх у картці автомобіля'
         needs_confirmation=plan.inspection(r)=='unchecked'
         if (action=='receipt' and confirm_physical and needs_confirmation
                 and not plan.protected(r) and r.included and not v.archived

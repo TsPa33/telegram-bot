@@ -191,6 +191,10 @@ dialog.vin-intake-dialog :is(button, select, input, summary):focus-visible {
 }
 .vin-directory-field { min-width: 0; }
 .vin-directory-field > button, .vin-directory-field > p, .vin-directory-field > .vin-feedback { margin-top: 7px; }
+.vin-intake-dialog .vehicle-combobox ul { background: var(--vin-control); color: var(--vin-ink); border-color: var(--vin-line); }
+.vin-intake-dialog .vehicle-combobox li { color: var(--vin-ink); }
+.vin-intake-dialog .vehicle-combobox li:is(:hover, [aria-selected=true]) { background: var(--vin-raised); color: var(--vin-ink); outline: 1px solid var(--vin-gold); }
+.vin-known-facts { color: var(--color-text); }
 .vin-field-wide, .vin-corrections > button { grid-column: 1 / -1; }
 .vin-corrections > button { justify-self: end; }
 .vin-intake .vin-summary {
@@ -299,6 +303,7 @@ dialog.vin-intake-dialog :is(button, select, input, summary):focus-visible {
   line-height: 1.4;
 }
 .vin-feedback > svg { flex: none; }
+.vin-intake .vin-feedback p { color: inherit; }
 .vin-intake .vin-feedback-error {
   border-color: var(--vin-error-border, var(--color-danger));
   background: var(--vin-error-bg, var(--color-danger-surface));

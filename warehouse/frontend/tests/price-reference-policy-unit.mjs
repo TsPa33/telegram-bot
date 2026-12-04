@@ -40,7 +40,9 @@ test('single price chooser separates cohorts and currencies and permits individu
  const g={...group,examples:[{amount:'1100.00',currency:'UAH'},{amount:'5',currency:'USD'}]};
  const options=singleOptions([g]);
  assert.deepEqual(options.map(o=>o.key),['0:average','0:minimum','0:maximum','0:offer-0']);
- assert.equal(defaultSingleOption([g],ctx,options),'0:average');
+ assert.equal(defaultSingleOption([g],{...ctx,selling_price:'900.00'},options),'0:average');
+ assert.equal(defaultSingleOption([g],ctx,options),'','a part without a price starts in USD');
+ const usd={...g,currency:'USD'};assert.equal(defaultSingleOption([usd],ctx,singleOptions([usd])),'0:average');
  const ambiguous=[g,{...g}];assert.equal(defaultSingleOption(ambiguous,ctx,singleOptions(ambiguous)),'');
  assert.deepEqual(singleOptions([g],true),[]);
  assert.deepEqual(singleOptions([{...g,offer_count:1,average:null}]).map(o=>o.key),['0:offer-0']);

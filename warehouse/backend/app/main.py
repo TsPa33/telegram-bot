@@ -17,6 +17,8 @@ from app.db import engine
 async def lifespan(app):
     from app.services.catalogue_jobs import start_worker
     stop,thread=start_worker()
+    from app.services.vin_source_directory import warm
+    warm()
     from app.services.auto_oem import start_worker as start_oem_worker
     oem_stop,oem_thread=start_oem_worker()
     from app.services.model_reference_photos import start_worker as start_model_photo_worker
@@ -63,6 +65,8 @@ from app.api.canonical import router as canonical_router
 app.include_router(canonical_router)
 from app.api.vehicle_configuration import router as configuration_router
 app.include_router(configuration_router)
+from app.api.vehicle_removal import router as vehicle_removal_router
+app.include_router(vehicle_removal_router)
 from app.api.catalogue_limits import CatalogueJsonLimit
 app.add_middleware(CatalogueJsonLimit)
 from app.api.workshop import router as workshop_router

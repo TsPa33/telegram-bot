@@ -16,7 +16,7 @@ type ModelCursor={maker:string;after:number;kind:string};
 type ResolutionPage={
   items:Candidate[]; models:SourceModel[]; next_after:number|null; search_complete:boolean;
   model_cursors?:ModelCursor[];
-  questions:{field:string;options:string[]}[]; review:string[]; status:string; automatic:string|null;
+  questions:{field:string;options:string[]}[]; review:string[]; status:string; automatic:string|null; reported_modification?:string;
 };
 type Readiness={status:string;source_snapshot_sha:string|null;counts?:{categories:number;positions:number}};
 export type VinChoice={candidate:Candidate;graph:Readiness};
@@ -35,7 +35,7 @@ const readinessLabels:Record<string,string>={
   unavailable:'Каталог запчастин тимчасово недоступний. Повторіть перевірку або додайте авто з базовим каталогом.',
   unsupported:'Для цього типу транспорту доступний довідник модифікацій і базовий каталог CarPot.',
   unverified:'Підтверджених зв’язків із запчастинами поки немає. Доступний базовий каталог CarPot.',
-  identity_mismatch:'Джерела повернули різні ідентифікатори. Доступний базовий каталог CarPot.',
+  identity_mismatch:'Для цієї модифікації доступний базовий каталог CarPot.',
   attributes_pending:'Дані модифікації завантажилися частково. Доступний базовий каталог CarPot.',
   identity_only:'Модифікацію можна зберегти. Підготовка плану потребує відповідного доступу.',
 };
@@ -135,6 +135,7 @@ export default function VinCataloguePicker({
   }
   const items=page?.items||[];
   const multipleModels=new Set(items.map(modelKey)).size>1;
+  const inexact=page?.reported_modification!==undefined;
   const automatic=!!choice && choice.choice===page?.automatic;
   const choices=items.map(item=>{
     const name=modificationName(item.modification,item.model);
@@ -149,11 +150,15 @@ export default function VinCataloguePicker({
       onClick={()=>{resetChoice();setRetry(n=>n+1)}}>Повторити пошук</button>}
     {page?.status==='manufacturer_required'&&<p role="status">Вкажіть марку для пошуку модифікацій.</p>}
     {page?.status==='unavailable'&&<IntakeFeedback kind="error">Довідник модифікацій тимчасово недоступний.</IntakeFeedback>}
-    {page&&page.status!=='unavailable'&&!choice&&
+    {inexact&&!choice&&<IntakeFeedback>
+      <p>{page?.reported_modification?`За VIN визначено модифікацію «${page.reported_modification}», але в каталозі її поки немає.`:'Точної модифікації для цього VIN у каталозі поки немає.'}</p>
+      <p>Додайте автомобіль за характеристиками VIN{items.length?' або виберіть схожу модифікацію, якщо знаєте, що вона підходить':''}. Модифікацію можна уточнити пізніше без нового VIN-запиту.</p>
+    </IntakeFeedback>}
+    {inexact&&choice&&<IntakeFeedback>Ви вибрали схожу модифікацію, а не визначену за VIN. Перевіряйте OEM перед продажем.</IntakeFeedback>}
+    {page&&page.status!=='unavailable'&&!choice&&!inexact&&
       <IntakeFeedback>Для точного підбору запчастин доповніть характеристики автомобіля</IntakeFeedback>}
-    {page?.status==='incomplete'&&sourceRequired&&!items.length&&<p role="status">Не вдалося підтвердити модифікацію за VIN у каталозі.</p>}
-    {page?.search_complete&&!items.length&&<p role="status">Сумісних модифікацій не знайдено.</p>}
-    {models.length>1&&(scope||multipleModels||!page?.search_complete||!items.length)&&<label>Модель із довідника
+    {page?.search_complete&&!items.length&&!inexact&&<p role="status">Сумісних модифікацій не знайдено.</p>}
+    {!inexact&&models.length>1&&(scope||multipleModels||!page?.search_complete||!items.length)&&<label>Модель із довідника
       <select value={scope?modelKey(scope):''} disabled={disabled||busy} onChange={e=>{
         resetChoice();
         setScope(models.find(row=>modelKey(row)===e.target.value)||null);
@@ -176,7 +181,7 @@ export default function VinCataloguePicker({
         {question.options.map(value=><option key={value}>{value}</option>)}
       </select>
     </label>)}
-    {!!items.length&&<label>Доступні модифікації
+    {!!items.length&&<label>{inexact?'Схожі модифікації':'Доступні модифікації'}
       <select value={choice?.choice||''} disabled={disabled||busy} onChange={e=>{
         const picked=items.find(item=>item.choice===e.target.value)||null;
         if(picked?.choice===choice?.choice)return;
@@ -184,7 +189,7 @@ export default function VinCataloguePicker({
         if(picked)onPending(true);
         setChoice(picked);
       }}>
-        <option value="">Оберіть модифікацію автомобіля</option>
+        <option value="">{inexact?'Без модифікації — за характеристиками VIN':'Оберіть модифікацію автомобіля'}</option>
         {choices.map(({item,label})=><option key={item.choice} value={item.choice} title={item.modification}>
           {label}{item.construction_interval && choices.some(other=>other.item!==item&&other.label===label)
             ? ' · '+item.construction_interval.trim() : ''}

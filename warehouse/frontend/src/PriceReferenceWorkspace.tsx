@@ -1,6 +1,6 @@
 import {marketReferenceEnabled} from './marketReferenceEnabled';
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
-import {api,ApiError,csrf,money,type Row} from './api';
+import {api,ApiError,csrf,money,priceCurrency,type Row} from './api';
 import {TeamIdentity,useCan} from './permissions';
 import {pricesChanged} from './MarketPricing';
 import {chooseReference,defaultRule,summary,rowsForApply,type Rule} from './priceReferencePolicy';
@@ -51,7 +51,7 @@ function JobProvider({children,storage,selectedIds,vehicleId,query}:{children:Re
   for(const r of current.current!.rows){
    if(r.state!=='pending')continue;fence();
    try{
-    const ctx=await api('/parts/'+r.id+'/price-context');fence();
+    const ctx=await api('/parts/'+r.id+'/price-context');fence();ctx.currency=priceCurrency(ctx);
     if(!ctx.eligible||(!current.current!.overwrite&&ctx.selling_price!=null)){change(r.id,{state:'skipped',name:ctx.name,reason:!ctx.eligible?'Неактивна деталь':'Власну ціну збережено'});continue;}
     const result=await api('/parts/'+r.id+'/market-reference','POST',{});fence();
     if(result.price_token!==ctx.price_token){change(r.id,{state:'attention',name:ctx.name,reason:'Дані змінилися — потрібна повторна перевірка'});continue;}

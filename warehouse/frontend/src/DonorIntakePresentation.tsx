@@ -19,11 +19,11 @@ export function PlanReady({counts, construction = false}: {counts?: {categories:
     <span className="vin-ready-icon" aria-hidden="true"><Check size={22}/></span>
     <div className="vin-ready-copy">
       <strong>План розбору готовий</strong>
-      <p>{construction ? "Master доповнить план конструктивними позиціями під час додавання" : "Каталог сформовано з вибраної модифікації"}</p>
+      <p>{construction ? "Конструктивні позиції буде додано до плану під час створення автомобіля" : "Каталог сформовано з вибраної модифікації"}. Один тип може мати кілька місць встановлення, тому позицій у плані буде більше.</p>
     </div>
     {counts && <div className="vin-ready-counts">
       <span>Категорії: <b>{counts.categories}</b></span>
-      <span>{construction ? "Типи Oracle" : "Запчастини"}: <b>{counts.positions}</b></span>
+      <span>Типів деталей: <b>{counts.positions}</b></span>
     </div>}
   </div>;
 }

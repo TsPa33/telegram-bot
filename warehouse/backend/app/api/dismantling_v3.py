@@ -82,6 +82,16 @@ def read_refinement(id: str, db: DB, who: Auth, q: str = Query('', max_length=10
     return {'available': True, **constructive.overview(db, vehicle, version.payload, search=q)}
 
 
+@router.get('/api/v1/vehicles/{id}/modification-candidates')
+def modification_candidates(id: str, db: DB, who: Auth):
+    """Preselection for a later choice of the modification: no VIN request and no change of the vehicle."""
+    from app.services import vin_resolution
+    from app.services.unified_catalogue import CatalogueAdapter
+
+    require_permission(who, 'vehicles.view', 'catalog.view')
+    return vin_resolution.for_vehicle(CatalogueAdapter(), owned(db, Vehicle, id, who.workspace_account_id), who)
+
+
 @router.post('/api/v1/vehicles/{id}/catalogue-refinement')
 def refine_contract(id: str, data: ContractRefinement, db: DB, who: Auth):
     from app.services import constructive_catalogue as constructive
@@ -163,9 +173,12 @@ def item_references(id: str, item_id: str, db: DB, who: Auth):
     if item.vehicle_id != vehicle.id:
         raise HTTPException(404, 'Позицію автомобіля не знайдено')
     origin = (item.plan_v3 or {}).get('catalogue_contract')
-    if origin:
-        return {'catalogue_contract': origin}
-    return references(db, vehicle, item)
+    result = {'catalogue_contract': origin} if origin else references(db, vehicle, item)
+    from app.price_engine import warehouse as price_engine
+    if price_engine.enabled():
+        # One reference instead of the previous price list; articles and OEM stay as they are.
+        result = {**result, 'price_references': [], 'market_reference': price_engine.for_plan_row(db, vehicle, item)}
+    return result
 
 
 @router.post('/api/v1/vehicles/{id}/dismantling-v3/preview')

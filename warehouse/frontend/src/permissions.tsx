@@ -7,3 +7,5 @@ export const useCan=()=>{const user=useContext(TeamIdentity);return (permission:
 export function Permit({permission,children}:{permission:string;children:React.ReactNode}){
  const can=useCan();return can(permission)?children:null;
 }
+// The workspace owner, as entitlements.owner checks it on the server: an invited director is not one.
+export function useOwner(){const who=useContext(TeamIdentity);return who?.role==='DIRECTOR'&&(!who.workspace_account_id||who.workspace_account_id===who.id);}

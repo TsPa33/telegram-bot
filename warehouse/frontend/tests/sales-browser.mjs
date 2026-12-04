@@ -104,7 +104,8 @@ try{for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
    const id=route.request().url().split('/').at(-2);
    const ctx=await get('/parts/'+id+'/price-context');
    lookups++;
-   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({price_token:ctx.price_token,price_mode:'stored',live_enabled:false,references:[{currency:'UAH',condition:'used',match:'exact',offer_count:3,minimum:'1000.00',maximum:'2000.00',average:'1500.00',observed_at:stamp,examples:[1000,1500,2000].map(amount=>({amount:String(amount)+'.00',currency:'UAH',observed_at:stamp}))}],truncated:false})});
+   const currency=ctx.selling_price==null?'USD':ctx.currency; // a part without a price starts in the base currency
+   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({price_token:ctx.price_token,price_mode:'stored',live_enabled:false,references:[{currency,condition:'used',match:'exact',offer_count:3,minimum:'1000.00',maximum:'2000.00',average:'1500.00',observed_at:stamp,examples:[1000,1500,2000].map(amount=>({amount:String(amount)+'.00',currency,observed_at:stamp}))}],truncated:false})});
  });
  await toolbar.getByRole('button',{name:'Отримати орієнтири',exact:true}).click();
  await expect(toolbar.getByText('Готово: 2',{exact:true})).toBeVisible();

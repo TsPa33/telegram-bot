@@ -229,7 +229,8 @@ def capabilities(who:Auth):
 @router.get('/admin/studio-profiles')
 def studio_profiles(owner:Admin):
     from app.config import is_staging
-    return {'studio_profiles':['prices','oem','catalogue','all'] if is_staging() else []}
+    from app.price_engine.warehouse import enabled
+    return {'studio_profiles':['prices','oem','catalogue','all'] if is_staging() else ['prices'] if enabled() else []}
 
 
 def store_upload(db,actor,raw,filename,price_only=False,profile=None):
@@ -270,7 +271,9 @@ async def upload(request:Request,db:DB,owner:Admin,price_only:bool=False,profile
         raise HTTPException(422,'Оберіть один режим імпорту')
     if price_only or profile:
         from app.config import is_staging
-        if not is_staging():
+        from app.price_engine.warehouse import enabled
+        # The own price base is replenished wherever the Price Engine works.
+        if not is_staging() and not (profile=='prices' and enabled()):
             raise HTTPException(403,'Режим Aleto 2.0 доступний у staging')
     # Auth+CSRF+platform role are checked BEFORE reading a bounded binary stream.
     filename=unquote(request.headers.get('X-Catalogue-Filename','catalogue'))
@@ -324,7 +327,9 @@ class PreviewInput(BaseModel):
 def preview_job(id:str,data:PreviewInput,db:DB,owner:Admin,who:Auth):
     if data.auto_apply:
         from app.config import is_staging
-        if not is_staging():
+        from app.price_engine.warehouse import enabled
+        prices=enabled() and db.scalar(select(Job.format).where(Job.id==id))=='studio-prices'
+        if not is_staging() and not prices:
             raise HTTPException(403,'Автоматичне завантаження доступне у staging')
         if not data.verified_only or data.resolutions:
             raise HTTPException(422,'Автоматичне завантаження приймає лише перевірені записи')

@@ -29,11 +29,13 @@ try {
   }
   const volvo = await api('/vehicles', { manufacturer: 'Volvo', model: 'XC90 II', year: 2016 });
   const skoda = await api('/vehicles', { manufacturer: 'Škoda', model: 'Octavia', year: 2017 });
+  const emptyCategory = 'Комплекти прокладок і кріплення головки блока циліндрів';
   await api('/categories/import', { source: 'inventory-category-fixture', nodes: [
     { key: 'engine', name: 'Двигун та його системи', kind: 'category' },
     { key: 'details', parent_key: 'engine', name: 'Деталі двигуна', kind: 'subcategory' },
     { key: 'engine-alias', name: 'Двигун', kind: 'category' },
     { key: 'cooling', parent_key: 'engine-alias', name: 'Охолодження', kind: 'subcategory' },
+    { key: 'empty', parent_key: 'engine', name: emptyCategory, kind: 'subcategory' },
     { key: 'custom', name: 'Деталі власника', kind: 'category' },
     { key: 'unknown', name: 'Потребує уточнення', kind: 'category' },
     { key: 'unknown-child', parent_key: 'unknown', name: 'Потребує уточнення', kind: 'subcategory' },
@@ -125,9 +127,15 @@ try {
   await count(/^Деталі двигуна/, 318);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const activeFilter = page.getByRole('group', { name: 'Активний фільтр категорій' });
+  const activeCount = activeFilter.locator('.stock-category-count');
   await expect(panelButton).toBeVisible();
   await expect(nav).toBeHidden();
+  await expect(activeFilter).toContainText('Двигун та його системи / Деталі двигуна');
+  await expect(activeCount).toHaveText('318');
+  await screenshot('mobile-selected');
   await panelButton.click();
+  await expect(activeFilter).toBeHidden();
   await expect(label(/^Деталі двигуна/)).toHaveAttribute('aria-pressed', 'true');
   await screenshot('mobile-categories');
   await label(/^Без класифікації/).click();
@@ -136,7 +144,29 @@ try {
   const legacy = inventory.getByRole('article', { name: 'Стара складська позиція' });
   await expect(legacy.locator('.wpc-category')).toContainText('Без класифікації');
   await expect(legacy).not.toContainText('Потребує уточнення');
+  await expect(activeFilter).toContainText('Без класифікації');
+  await expect(activeCount).toHaveText('1');
   await screenshot('mobile-unclassified');
+  await panelButton.click();
+  await nav.getByRole('button', { name: new RegExp('^' + emptyCategory) }).click();
+  await panelButton.click();
+  await expect(activeFilter).toContainText(emptyCategory);
+  await expect(activeCount).toHaveText('0');
+  await expect(total).toHaveText('0 позицій');
+  await expect(inventory.getByText('Нічого не знайдено')).toBeVisible();
+  await page.getByRole('button', { name: 'День', exact: true }).click();
+  await screenshot('mobile-empty-light');
+  for (const theme of ['forest', 'onyx', 'gold']) {
+    await page.getByLabel('Стиль нічного режиму').selectOption(theme);
+    await expect(activeFilter).toContainText(emptyCategory);
+    await expect(activeCount).toHaveText('0');
+    await screenshot('mobile-empty-' + theme);
+  }
+  await activeFilter.getByRole('button', { name: 'Скинути фільтр категорій' }).click();
+  await expect(activeFilter).toBeHidden();
+  await expect(nav).toBeHidden();
+  await expect(panelButton).toBeFocused();
+  await expect(total).toHaveText('1–100 із 321');
   assert.deepEqual(errors, []);
   console.log('PASS full-stock category filters, 321 active positions, 318 filtered positions spanning four pages, three views, desktop and mobile');
   await context.close();

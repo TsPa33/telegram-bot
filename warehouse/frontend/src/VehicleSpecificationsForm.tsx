@@ -2,13 +2,14 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {Cog,Fuel,Save,Wrench} from 'lucide-react';
 import {api,type Row} from './api';
 import {useCan} from './permissions';
+import {modificationFacts} from './modificationFacts';
 
 const fuels=['Дизель','Бензин','Гібрид','Електро','Газ'];
 const variants=['D3','D4','D5','T4','T5','T6','B4','B5','T8'];
 const gearboxes=['Механіка','Автомат','Варіатор','Робот'];
 const gearboxPrecise=['6-ступ. автомат','8-ступ. автомат','6-ступ. механіка','7-ступ. робот'];
 const drives=[['','Не уточнено'],['FWD','Передній (FWD)'],['RWD','Задній (RWD)'],['AWD','Повний (AWD)'],['4WD','Повний (4WD)']];
-const prepare=(v:Row)=>({fuel_type:String(v.fuel_type||''),engine_displacement_l:String(v.engine_displacement_l||''),engine_variant:String(v.engine_variant||''),engine_code:String(v.engine_code||''),transmission:String(v.transmission||''),drive_type:String(v.drive_type||'')});
+const prepare=(v:Row)=>({fuel_type:String(v.fuel_type||''),engine_displacement_l:String(v.engine_displacement_l||modificationFacts(v).displacement||''),engine_variant:String(v.engine_variant||''),engine_code:String(v.engine_code||''),transmission:String(v.transmission||''),drive_type:String(v.drive_type||'')});
 export default function VehicleSpecificationsForm({vehicle,onSaved}:{vehicle:Row;onSaved:(v:Row)=>void}){
  const can=useCan(),editable=can('vehicles.edit')&&!vehicle.archived;
  const [form,setForm]=useState(()=>prepare(vehicle)),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');

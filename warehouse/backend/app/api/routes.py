@@ -384,7 +384,9 @@ def catalogue_intake_fields(values, fields, *, check_profile=False):
     for field, (value, label) in fields.items():
         if field in ("engine_code", "fuel_type", "drive_type", "transmission"):
             if not values.get(field):
-                values[field] = value if field == "drive_type" else label
+                from app.services.catalogue_contract import card_label
+
+                values[field] = value if field == "drive_type" else card_label(field, value, label)
             elif check_profile and field != "engine_code":
                 from app.services.vin_resolution_policy import normalized
 
@@ -487,8 +489,12 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
         evidence = vin_resolution.effective_evidence(context, resolution.clarifications)
         vin_resolution.validate_vehicle_fields(values, evidence)
         values["vin_details"] = vin_resolution.vehicle_details(context, evidence)
-        if context["details"].get("plan_parts_identities") and not resolution.choice:
-            raise HTTPException(422, "Підтвердьте модифікацію автомобіля перед додаванням")
+        provider = context["details"].get("plan_parts_identities") or []
+        if provider and not resolution.choice and len({row["kind"] for row in provider}) == 1:
+            # The paid answer names the class even when the directory has no row for its modification.
+            facts.setdefault("kind", provider[0]["kind"])
+            if len({row["model_id"] for row in provider}) == 1:
+                facts["model_id"] = provider[0]["model_id"]
         if resolution.choice:
             require_permission(who, "vehicles.create", "catalog.view")
             adapter = CatalogueAdapter()
@@ -508,7 +514,7 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
                 raise HTTPException(503, "Каталог запчастин для визначеної модифікації недоступний. Повторіть перевірку")
             if readiness == "identity_mismatch":
                 raise HTTPException(409, "Модифікація змінилася. Повторіть вибір")
-            if context["details"].get("plan_parts_identities") and can_prepare and not (stage13_plan or ready_catalogue):
+            if provider and can_prepare and not (stage13_plan or ready_catalogue):
                 raise HTTPException(409, "Для визначеної модифікації немає доступного каталогу запчастин")
             current_source_sha = (stage13_plan["payload"]["source_snapshot_sha"] if stage13_plan else
                                   catalogue_contract.source_token(ready_catalogue) if ready_catalogue else None)
@@ -681,10 +687,13 @@ def vin_manufacturer_directory(who: Auth, kind: Literal["passenger", "commercial
                                name: str = Query("", max_length=100), after: int = Query(0, ge=0)):
     from app.permissions import require_permission
     from app.services.unified_catalogue import CatalogueAdapter
-    from app.services.vin_source_directory import manufacturer_page
+    from app.services.vin_source_directory import browse, manufacturer_page
 
     require_permission(who, "vehicles.view", "catalog.view")
-    return manufacturer_page(CatalogueAdapter(), kind=kind, name=name, after=after)
+    adapter = CatalogueAdapter()
+    if name:
+        return manufacturer_page(adapter, kind=kind, name=name, after=after)
+    return browse(lambda cursor: manufacturer_page(adapter, kind=kind, after=cursor), ("makers", kind), after)
 
 
 @router.get("/vehicles/vin/source-graph", tags=["Vehicles"])
@@ -714,9 +723,9 @@ def vin_source_models(who: Auth, manufacturer_id: int=Query(gt=0),
                       kind: Literal["passenger","commercial"]=Query(),
                       after: int=Query(default=0,ge=0)):
     from app.permissions import require_permission
-    from app.services.vin_source_directory import source_page
+    from app.services.vin_source_directory import browse, source_page
     require_permission(who,"vehicles.view","catalog.view")
-    return source_page("models",source_id=manufacturer_id,kind=kind,after=after)
+    return browse(lambda cursor: source_page("models",source_id=manufacturer_id,kind=kind,after=cursor),("models",kind,manufacturer_id),after)
 
 
 @router.get("/vehicles/vin/source-modifications", tags=["Vehicles"])
@@ -724,9 +733,9 @@ def vin_source_modifications(who: Auth, model_id: int=Query(gt=0),
                              kind: Literal["passenger","commercial"]=Query(),
                              after: int=Query(default=0,ge=0)):
     from app.permissions import require_permission
-    from app.services.vin_source_directory import source_page
+    from app.services.vin_source_directory import browse, source_page
     require_permission(who,"vehicles.view","catalog.view")
-    return source_page("modifications",source_id=model_id,kind=kind,after=after)
+    return browse(lambda cursor: source_page("modifications",source_id=model_id,kind=kind,after=cursor),("modifications",kind,model_id),after)
 
 
 @router.get("/vehicles/vin/catalogue-candidates", tags=["Vehicles"])

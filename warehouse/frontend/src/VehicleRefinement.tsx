@@ -1,7 +1,7 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {api,type Row} from './api';
 import {useCan} from './permissions';
-import OracleVehiclePicker,{type OracleVehicle} from './OracleVehiclePicker';
+import {KnownVehiclePicker,type OracleVehicle} from './OracleVehiclePicker';
 import './vin-intake.css';
 import './vehicle-refinement.css';
 
@@ -22,6 +22,7 @@ export function CertaintyBadge({value}:{value?:string|null}) {
 /** Counts of the pinned catalogue and optional questions about this vehicle. Nothing has to be answered. */
 export default function VehicleRefinement({vehicle,onSaved}:{vehicle:Row;onSaved:()=>void}) {
  const can=useCan();
+ const disclosure=useRef<HTMLDetailsElement>(null);
  const [data,setData]=useState<Row|null>(null),[q,setQ]=useState(''),[draft,setDraft]=useState<Record<string,Answer>>({});
  const [choosing,setChoosing]=useState(false),[choice,setChoice]=useState<OracleVehicle|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState(''),[revision,setRevision]=useState(0);
@@ -37,6 +38,7 @@ export default function VehicleRefinement({vehicle,onSaved}:{vehicle:Row;onSaved
  if(!data?.available)return null;
  const editable=data.editable&&!vehicle.archived&&can('vehicles.edit')&&can('dismantling.manage');
  const changed=Object.keys(draft).length;
+ const canChooseModification=editable&&data.identified===false&&can('catalog.view');
  async function save(answers:Record<string,Answer>,modification?:OracleVehicle) {
   if(busy)return;
   setBusy(true);setError('');setDone('');
@@ -63,19 +65,28 @@ export default function VehicleRefinement({vehicle,onSaved}:{vehicle:Row;onSaved
   </label>;
  };
  return <div className="vehicle-refinement">
-  <p aria-label="Достовірність каталогу">
-   Типів деталей: підтверджено джерелом {data.counts.confirmed} · визначено за конструкцією {data.counts.constructive} · не визначено {data.counts.undetermined}
-  </p>
-  {editable&&<details>
+  <div className="part-catalogue-summary">
+   <p aria-label="Достовірність каталогу">
+    Типів деталей: підтверджено джерелом {data.counts.confirmed} · визначено за конструкцією {data.counts.constructive} · не визначено {data.counts.undetermined}
+   </p>
+   {canChooseModification&&<div className="part-modification-hint">
+    <span>Мало запчастин? Уточніть модифікацію автомобіля для отримання повнішого каталогу</span>
+    <button type="button" className="secondary" disabled={busy} onClick={()=>{
+     setChoosing(true);
+     if(disclosure.current)disclosure.current.open=true;
+    }}>Вказати модифікацію</button>
+   </div>}
+  </div>
+  {editable&&<details ref={disclosure}>
    <summary>Уточнити комплектацію (необов’язково)</summary>
    {!!data.answers.length&&<ul aria-label="Уточнені характеристики">{data.answers.map((a:Row)=><li key={a.path}>
     {a.label}: {a.value===true?'так':a.value===false?'ні':String(a.value_label??a.value)}
     <button type="button" className="secondary" disabled={busy} onClick={()=>void save({[a.path]:null})}>Скасувати</button>
    </li>)}</ul>}
    {data.suggestions.map((group:Row)=><details key={group.id} className="refinement-group"><summary>{group.text}</summary><div className="refinement-fields">{group.fields.map(field)}</div></details>)}
-   {!data.identified&&can('catalog.view')&&<div className="vin-intake">
+   {canChooseModification&&<div className="vin-intake">
     <button type="button" className="secondary" onClick={()=>setChoosing(v=>!v)}>{choosing?'Закрити вибір':'Вибрати модифікацію з довідника'}</button>
-    {choosing&&<><OracleVehiclePicker year={String(vehicle.year||'')} initialManufacturer={vehicle.manufacturer} disabled={busy} onChange={setChoice}/>
+    {choosing&&<><KnownVehiclePicker vehicle={vehicle} disabled={busy} onChange={setChoice}/>
      <button type="button" className="primary" disabled={!choice||busy} onClick={()=>void save({},choice!)}>{busy?'Оновлюємо…':'Додати дані модифікації'}</button></>}
    </div>}
    <label>Знайти деталь, якої немає у плані<input type="search" value={q} maxLength={100} onChange={e=>setQ(e.target.value)}/></label>

@@ -207,7 +207,14 @@ def vehicle_basis(vehicle):
 
 def needs_review(vehicle):
     state=saved_state(vehicle)
-    return bool(state and state.get('vehicle_basis')!=vehicle_basis(vehicle))
+    if not state or state.get('vehicle_basis')==vehicle_basis(vehicle):return False
+    # The same characteristic in other words, or one the plan did not know, is not another vehicle.
+    # ktype is cleared by every edit of the card and says nothing about the saved plan.
+    from app.services.vin_resolution_policy import normalized
+    stored,current=state.get('vehicle_basis') or {},vehicle_basis(vehicle)
+    same=lambda k:(stored.get(k)==current[k] or k=='ktype' and current[k] is None
+        or k in ('fuel_type','transmission') and 'fuel_type' in stored and (not stored.get(k) or normalized(k,stored[k]) is not None and normalized(k,stored[k])==normalized(k,current[k])))
+    return not stored or not all(map(same,current))
 
 
 def saved_state(vehicle):

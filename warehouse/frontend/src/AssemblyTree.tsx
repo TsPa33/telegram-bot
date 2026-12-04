@@ -1,5 +1,7 @@
+import PartCategoryRail from './PartCategoryRail';
 import {Modal} from './components';
 import OemField from './OemField';
+import {PriceReference} from './PriceReference';
 import {CertaintyBadge} from './VehicleRefinement';
 import {OrderComposer} from './Orders';
 import {Link} from 'react-router-dom';
@@ -21,7 +23,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  const [doorGroupOpen,setDoorGroupOpen]=useState(true),[manualComponents,setManualComponents]=useState(false),[assemblyToolsOpen,setAssemblyToolsOpen]=useState(false);
  const [splitSelected,setSplitSelected]=useState<number[]>([]),[splitConditions,setSplitConditions]=useState<Record<number,string>>({}),[splitConfirmed,setSplitConfirmed]=useState(false),[splitResult,setSplitResult]=useState<Row|null>(null);
  const splitPending=useRef<{fingerprint:string;key:string}|null>(null);
- const [price,setPrice]=useState(''),[currency,setCurrency]=useState('UAH'),[description,setDescription]=useState(''),[remainder,setRemainder]=useState(false),[confirmSale,setConfirmSale]=useState(false),[confirmReturn,setConfirmReturn]=useState(false);
+ const [price,setPrice]=useState(''),[currency,setCurrency]=useState('USD'),[description,setDescription]=useState(''),[remainder,setRemainder]=useState(false),[confirmSale,setConfirmSale]=useState(false),[confirmReturn,setConfirmReturn]=useState(false);
  const [photo,setPhoto]=useState('');
  const [reference,setReference]=useState<string|null>(null);
  const [checkout,setCheckout]=useState<Row|null>(null);
@@ -30,10 +32,12 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  useEffect(()=>{
   if(!selectedItemId||!can('catalog.view'))return;
   const controller=new AbortController();
-  api<Row>(`/vehicles/${vehicle.id}/dismantling-v3/items/${selectedItemId}/references`,'GET',undefined,undefined,{signal:controller.signal})
-   .then(data=>{if(!controller.signal.aborted)setCatalogueReference({id:selectedItemId,data});})
-   .catch(()=>{if(!controller.signal.aborted)setCatalogueReference({id:selectedItemId,data:{}});});
-  return()=>controller.abort();
+  let timer=0,attempts=0;
+  const read=()=>{api<Row>(`/vehicles/${vehicle.id}/dismantling-v3/items/${selectedItemId}/references`,'GET',undefined,undefined,{signal:controller.signal})
+   .then(data=>{if(controller.signal.aborted)return;setCatalogueReference({id:selectedItemId,data});if(data.market_reference?.status==='preparing'&&attempts++<20)timer=window.setTimeout(read,3000);})
+   .catch(()=>{if(!controller.signal.aborted)setCatalogueReference({id:selectedItemId,data:{}});});};
+  read();
+  return()=>{controller.abort();window.clearTimeout(timer);};
  },[scope,revision,selectedItemId]);
  const catalogueDetails=catalogueReference?.id===selectedItemId?catalogueReference?.data:null;
  useEffect(()=>{let active=true;setPhoto('');if(selected?.part_id)api(`/parts/${selected.part_id}/photos`).then(rows=>{if(active)setPhoto(rows[0]?.url||'')}).catch(()=>{});return()=>{active=false}},[selected?.part_id]);
@@ -44,9 +48,11 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  useEffect(()=>{if(selected&&preview&&window.innerWidth<=650){inspectorRef.current?.focus({preventScroll:true});inspectorRef.current?.scrollIntoView({block:'start',behavior:'instant'});}},[selected?.id,preview?.token]);
  const previewEpoch=useRef(0);
  const epoch=useRef(0),pending=useRef<{fingerprint:string;key:string}|null>(null),writing=useRef(false);
- const [bulkPlan,setBulkPlan]=useState<Row|null>(null),[checkedIds,setCheckedIds]=useState<string[]>([]),[receiptOpen,setReceiptOpen]=useState(false),[toolbarHeight,setToolbarHeight]=useState(0);
+ const [bulkPlan,setBulkPlan]=useState<Row|null>(null),[checkedIds,setCheckedIds]=useState<string[]>([]),[receiptIds,setReceiptIds]=useState<string[]|null>(null),[toolbarHeight,setToolbarHeight]=useState(0);
  const planPath=`/vehicles/${vehicle.id}/dismantling-v3`;
- const bulk=usePlanBulk({path:planPath,scope:{actor:String(who?.id||''),workspace:String(who?.workspace_account_id||who?.id||''),vehicle:String(vehicle.id)},onLoad:()=>load(),onSelection:setCheckedIds,onComplete:()=>{setReceiptOpen(false);window.dispatchEvent(new Event('warehouse:inventory-changed'));}});
+ const bulk=usePlanBulk({path:planPath,scope:{actor:String(who?.id||''),workspace:String(who?.workspace_account_id||who?.id||''),vehicle:String(vehicle.id)},onLoad:()=>load(),onSelection:ids=>setCheckedIds(current=>ids.length?ids:current.filter(id=>receiptIds&&!receiptIds.includes(id))),onComplete:()=>{setReceiptIds(null);window.dispatchEvent(new Event('warehouse:inventory-changed'));}});
+ const receiptOpen=receiptIds!==null;
+ const openReceipt=(ids:string[])=>{bulk.resetFeedback();setReceiptIds(ids);};
  const busy=commandBusy||bulk.busy||!!bulk.intent;
  const editable=can('dismantling.manage')&&can('inventory.edit')&&can('inventory.adjust_quantity');
  async function load(ticket=epoch.current) {
@@ -55,7 +61,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
   if(ticket===epoch.current){setData(result);setBulkPlan(managed);const fresh=result.items.find((n:Row)=>n.id===selectedId.current);if(fresh){setSelected(fresh);if(fresh.part_id)api(`/vehicles/${vehicle.id}/assemblies/${fresh.id}/preview`).then(p=>{if(ticket===epoch.current&&selectedId.current===fresh.id)setPreview(p)}).catch(e=>setError(e.message));}setCheckedIds(ids=>ids.filter(id=>managed?.items.some((n:Row)=>n.id===id)));}return result;
  }
  useEffect(()=>{
-  const ticket=++epoch.current;setData(null);setBulkPlan(null);setCheckedIds([]);setReceiptOpen(false);setEnabled(false);setCategory('');setStatus('all');setMode('tree');setSelected(null);selectedId.current=null;setPreview(null);setQuantityDraft({});setDoorGroupOpen(true);setManualComponents(false);setAssemblyToolsOpen(false);setError('');setOpen(new Set());setQ('');setLimit(50);pending.current=null;splitPending.current=null;setSplitSelected([]);setSplitConditions({});setSplitConfirmed(false);setSplitResult(null);writing.current=false;setBusy(false);
+  const ticket=++epoch.current;setData(null);setBulkPlan(null);setCheckedIds([]);setReceiptIds(null);setEnabled(false);setCategory('');setStatus('all');setMode('tree');setSelected(null);selectedId.current=null;setPreview(null);setQuantityDraft({});setDoorGroupOpen(true);setManualComponents(false);setAssemblyToolsOpen(false);setError('');setOpen(new Set());setQ('');setLimit(50);pending.current=null;splitPending.current=null;setSplitSelected([]);setSplitConditions({});setSplitConfirmed(false);setSplitResult(null);writing.current=false;setBusy(false);
   api(`/vehicles/${vehicle.id}/assemblies/readiness`).then(async r=>{if(ticket!==epoch.current)return;setAssemblyEnabled(r.enabled);const ready=r.workspace_enabled??r.enabled;setEnabled(ready);onReady?.(ready&&can('inventory.view'));if(ready&&can('inventory.view'))await load(ticket)}).catch(e=>{if(ticket===epoch.current){setError(e.message)}});
   return()=>{epoch.current++};
  },[scope,revision]);
@@ -94,8 +100,20 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  items.forEach(n=>{if(n.parent_id)children.set(n.parent_id,[...(children.get(n.parent_id)||[]),n]);else if(n.plan_parent_id&&byId.has(n.plan_parent_id))planChildren.set(n.plan_parent_id,[...(planChildren.get(n.plan_parent_id)||[]),n])});
  children.forEach(rows=>rows.sort((a,b)=>String(a.name).localeCompare(String(b.name),'uk',{numeric:true})));
  planChildren.forEach(rows=>rows.sort((a,b)=>String(a.name).localeCompare(String(b.name),'uk',{numeric:true})));
- const categories=[...new Set(items.map(n=>String(n.category||'Інші деталі')))];
  function icon(name:string){const Icon=/двер/i.test(name)?DoorOpen:/двиг|трансм/i.test(name)?Cog:/електр/i.test(name)?Zap:/салон|інтер/i.test(name)?Armchair:/клімат/i.test(name)?Wind:/безпек/i.test(name)?ShieldCheck:/освіт/i.test(name)?Lightbulb:/гальм/i.test(name)?Disc:/кермов|підвіск/i.test(name)?Settings:Box;return <Icon size={20} strokeWidth={1.6}/>;}
+ const categoryCounts = new Map<string, { count: number; children: Map<string, number> }>();
+ for (const item of items) {
+  const root = String(item.category || 'Інші деталі');
+  const child = String(item.subcategory || 'Без підкатегорії');
+  const group = categoryCounts.get(root) ?? { count: 0, children: new Map<string, number>() };
+  group.count += 1;
+  group.children.set(child, (group.children.get(child) ?? 0) + 1);
+  categoryCounts.set(root, group);
+ }
+ const categoryGroups = Array.from(categoryCounts, ([id, group]) => ({
+  id, label: id === 'Потребує уточнення' ? 'Без категорії' : id, icon: icon(id), count: group.count,
+  children: Array.from(group.children, ([name, count]) => ({ id: name, label: name, count })),
+ }));
  const checked=items.filter(n=>['present','damaged'].includes(n.presence)).length,attention=items.filter(n=>['unchecked','damaged','absent'].includes(n.presence)||n.completeness==='incomplete'||n.category==='Потребує уточнення').length,stocked=items.filter(n=>n.part_id&&!n.parent_id&&!n.consumed_operation_id&&!n.archived&&n.quantity>0).length;
  // Never hide a recognized assembly's split workflow due to a permission or stock guard.
  // A visible, precise reason is preferable to silently removing the action.
@@ -170,6 +188,8 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
   items.filter(n=>n.id!==selected?.id&&!n.parent_id&&!n.consumed_operation_id);
  const preciseCandidates=selected&&isGenericDoor(selected)?
   items.filter(n=>n.id!==selected.id&&!n.parent_id&&!n.consumed_operation_id&&!n.archived&&isKnownDoorComponent(n)&&sameDoorInstallation(selected,n)).length:0;
+ // Adding to stock confirms the presence itself; only a part marked absent has to be changed first.
+ const receivable=(n:Row)=>!n.part_id&&!n.parent_id&&!n.consumed_operation_id&&editable&&can('inventory.create')&&(['present','damaged'].includes(n.presence)||managedById.has(n.id)&&n.included!==false&&n.presence!=='absent');
  function render(node:Row):ReactNode {
   const kids=(children.get(node.id)||[]).filter(n=>matching.has(n.id)),expanded=open.has(node.id)||!!q||status!=='all';
   const savedAmount=node.parent_id?node.planned_quantity:node.part_id?node.quantity:node.planned_quantity;
@@ -193,8 +213,8 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
     <span className="assembly-row-category" title={node.category}>{node.category==='Потребує уточнення'?'Без категорії':node.category}</span>
     <button className={`assembly-status is-${node.presence}`} title={node.presence==='present'?'Наявність підтверджена':'Переглянути наявність та стан'} aria-label={`Статус: ${node.name}, ${presenceLabel(node)}`} onClick={()=>void select(node)}>{node.presence==='present'?<Check size={14}/>:node.presence==='damaged'?<TriangleAlert size={14}/>:node.presence==='absent'?<X size={14}/>:<Search size={14}/>} {presenceLabel(node)}</button>
     <div className="assembly-counter" role="group" aria-label={`Кількість: ${visibleName}`} title={individual?'Одна фізична позиція; дублювання кількості заборонене':node.part_id?'Залишок змінюється тільки у складі':'Кількість у плані; для запису натисніть зберегти'}><button aria-label={`Зменшити кількість: ${visibleName}`} disabled={locked||amount<=1} onClick={()=>setQuantityDraft(d=>({...d,[node.id]:amount-1}))}><Minus size={14}/></button><output>{amount??'—'}</output><button aria-label={`Збільшити кількість: ${visibleName}`} disabled={locked} onClick={()=>setQuantityDraft(d=>({...d,[node.id]:(amount??0)+1}))}><Plus size={14}/></button><button className="assembly-counter-save" aria-label={`Зберегти кількість: ${visibleName}`} title="Зберегти зміну кількості" disabled={locked||!quantityChanged} onClick={()=>void saveQuantity(node)}><Check size={14}/></button></div>
-    {!node.part_id&&!node.parent_id&&!node.consumed_operation_id&&editable&&can('inventory.create')&&['present','damaged'].includes(node.presence)?<button className="assembly-receipt" disabled={busy||node.planned_quantity==null} onClick={()=>void receive(node)}><Box size={14}/>Додати на склад</button>:<span className="assembly-row-stock">{stockLabel(node)}</span>}
-    {!node.part_id&&!['present','damaged'].includes(node.presence)&&!node.parent_id&&<button className="assembly-row-action" onClick={()=>void select(node)}>Підтвердити</button>}
+    {receivable(node)?<button className="assembly-receipt" disabled={busy||!managedById.has(node.id)&&node.planned_quantity==null} onClick={()=>managedById.has(node.id)?openReceipt([node.id]):void receive(node)}><Box size={14}/>Додати на склад</button>:<span className="assembly-row-stock">{stockLabel(node)}</span>}
+    {!node.part_id&&!receivable(node)&&!['present','damaged'].includes(node.presence)&&!node.parent_id&&<button className="assembly-row-action" onClick={()=>void select(node)}>{node.presence==='absent'?'Змінити':'Підтвердити'}</button>}
     {node.part_id&&<button className="assembly-row-action" onClick={()=>void select(node)}>Переглянути</button>}
     <button className="assembly-more" aria-label={`Дії: ${node.name}`} onClick={()=>void select(node)}><MoreHorizontal size={18}/></button>
    </div>{expanded&&mode==='tree'&&expandable&&<ul className="assembly-children">
@@ -226,17 +246,19 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  }
  return <section className="assembly-tree" aria-label="Фізичний склад вузлів" style={{paddingBottom:toolbarHeight?toolbarHeight+16:undefined}}>
   {checkout&&<OrderComposer accountId={String(who?.workspace_account_id||who?.id||'')} initialPart={checkout} onClose={()=>setCheckout(null)} onCreated={()=>{setCheckout(null);void load();void select(selected!);window.dispatchEvent(new Event('warehouse:inventory-changed'));}}/>}
-  <div className="assembly-plan-ready"><h2>Розбір автомобіля</h2><span>{items.length?'План сформовано':'Сформуйте список деталей'}</span></div>
-  <header className="assembly-overview"><div className="assembly-metrics" role="region" aria-label="Показники розбору">{[['У плані',items.length],['Підтверджено',checked],['На складі',stocked],['Потребує уточнення',attention]].map(([label,value])=><div key={label}><span>{label==='На складі'?<Box size={22}/>:label==='Потребує уточнення'?<TriangleAlert size={22}/>:<Check size={22}/>}</span><div><small>{label}</small><strong>{value}</strong></div></div>)}</div><div className="assembly-top-actions"><details><summary><Settings2 size={16}/>Швидкі дії</summary><button disabled={busy} onClick={()=>void load().catch(e=>setError(e.message))}>Оновити список</button><button onClick={()=>{setQ('');setCategory('');setStatus('unchecked')}}>Знайти непідтверджені</button><button onClick={()=>{setQ('');setCategory('');setStatus('damaged')}}>Переглянути пошкодження</button></details></div></header>
+  <header className="assembly-overview"><h2>Розбір автомобіля</h2><div className="assembly-metrics" role="region" aria-label="Показники розбору">{[['У плані',items.length],['Підтверджено',checked],['На складі',stocked],['Потребує уточнення',attention]].map(([label,value])=><div key={label}><span>{label==='На складі'?<Box size={22}/>:label==='Потребує уточнення'?<TriangleAlert size={22}/>:<Check size={22}/>}</span><div><small>{label}</small><strong>{value}</strong></div></div>)}</div><div className="assembly-top-actions"><details><summary><Settings2 size={16}/>Швидкі дії</summary><button disabled={busy} onClick={()=>void load().catch(e=>setError(e.message))}>Оновити список</button><button onClick={()=>{setQ('');setCategory('');setStatus('unchecked')}}>Знайти непідтверджені</button><button onClick={()=>{setQ('');setCategory('');setStatus('damaged')}}>Переглянути пошкодження</button></details></div></header>
   {error&&<p role="alert">{error}</p>}
   {commandBusy&&<OperationProgress label="Виконуємо операцію зі складом…"/>}
   {!receiptOpen&&<BulkStatus bulk={bulk}/>}
-  {receiptOpen&&<Modal className="dv2-receipt-dialog" title="Підтвердження надходження" onClose={()=>{if(!busy)setReceiptOpen(false)}}><GuidedReceipt path={planPath} ids={checkedIds} bulk={bulk} onBack={()=>setReceiptOpen(false)}/></Modal>}
+  {receiptIds&&<Modal className="dv2-receipt-dialog" title="Підтвердження надходження" onClose={()=>{if(!busy)setReceiptIds(null)}}><GuidedReceipt path={planPath} ids={receiptIds} bulk={bulk} quantities={quantityDraft} onBack={()=>setReceiptIds(null)}/></Modal>}
   {editable&&bulkPlan&&chosen.length===0&&<div className="assembly-selection"><label className="dv2-select-all"><SelectionCheck ids={selectable} selected={new Set(checkedIds)} disabled={busy||receiptOpen} label="Вибрати всі за поточними фільтрами" onToggle={value=>setCheckedIds(ids=>value?[...new Set([...ids,...selectable])]:ids.filter(id=>!selectable.includes(id)))}/>Усі за фільтром ({selectable.length})</label></div>}
-  {editable&&chosen.length>0&&!receiptOpen&&<BulkActionBar items={chosen} selection={<label className="dv2-select-all"><SelectionCheck ids={selectable} selected={new Set(checkedIds)} disabled={busy||receiptOpen} label="Вибрати всі за поточними фільтрами" onToggle={value=>setCheckedIds(ids=>value?[...new Set([...ids,...selectable])]:ids.filter(id=>!selectable.includes(id)))}/>Усі за фільтром ({selectable.length})</label>} disabled={busy} onAction={(action,reason)=>void bulk.start(action,checkedIds,bulkPlan!.etag,reason)} onReceipt={()=>{bulk.resetFeedback();setReceiptOpen(true);}} onClear={()=>setCheckedIds([])} onHeight={setToolbarHeight}/>}
+  {editable&&chosen.length>0&&!receiptOpen&&<BulkActionBar items={chosen} selection={<label className="dv2-select-all"><SelectionCheck ids={selectable} selected={new Set(checkedIds)} disabled={busy||receiptOpen} label="Вибрати всі за поточними фільтрами" onToggle={value=>setCheckedIds(ids=>value?[...new Set([...ids,...selectable])]:ids.filter(id=>!selectable.includes(id)))}/>Усі за фільтром ({selectable.length})</label>} disabled={busy} onAction={(action,reason)=>void bulk.start(action,checkedIds,bulkPlan!.etag,reason)} onReceipt={()=>openReceipt(checkedIds)} onClear={()=>setCheckedIds([])} onHeight={setToolbarHeight}/>}
   <div className="assembly-workspace has-inspector">
-   <nav className="assembly-categories" aria-label="Категорії запчастин"><h3>Категорії запчастин</h3><button aria-pressed={!category} onClick={()=>{setCategory('');setSubcategory('');setLimit(50)}}><Layers size={20}/><span>Усі категорії</span><b>{items.length}</b></button>{categories.map(c=><details key={c} open={category===c}><summary><button aria-pressed={category===c&&!subcategory} onClick={()=>{setCategory(c);setSubcategory('');setLimit(50)}}>{icon(c)}<span>{c==='Потребує уточнення'?'Без категорії':c}</span><b>{items.filter(n=>(n.category||'Інші деталі')===c).length}</b></button></summary>{[...new Set(items.filter(n=>(n.category||'Інші деталі')===c).map(n=>String(n.subcategory||'Без підкатегорії')))].map(sub=><button className="dv2-subcategory" key={sub} aria-pressed={category===c&&subcategory===sub} onClick={()=>{setCategory(c);setSubcategory(sub);setLimit(50)}}><span>{sub}</span><b>{items.filter(n=>(n.category||'Інші деталі')===c&&(n.subcategory||'Без підкатегорії')===sub).length}</b></button>)}</details>)}</nav>
-   <div className="assembly-center"><div className="assembly-toolbar"><label><Search size={18}/><input aria-label="Пошук у дереві" placeholder="Пошук запчастини…" value={q} onChange={e=>{setQ(e.target.value);setLimit(50)}}/></label><select aria-label="Статус деталей" value={status} onChange={e=>{setStatus(e.target.value);setLimit(50)}}>{[['all','Усі статуси'],['unchecked','Перевірити наявність'],['present','Є в автомобілі'],['confirmed','Наявність підтверджено'],['damaged','Пошкоджена'],['absent','Відсутня'],['stock','На складі'],['sold','Продано']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select><div className="assembly-view"><button aria-pressed={mode==='tree'} onClick={()=>setMode('tree')}><Network size={16}/>Дерево</button><button aria-pressed={mode==='list'} onClick={()=>setMode('list')}><List size={16}/>Список</button></div></div>
+   <PartCategoryRail groups={categoryGroups} category={category} subcategory={subcategory}
+    className="assembly-category-panel" allLabel="Усі категорії" alwaysOpenAt={651}
+    allCount={items.length} resultCount={matches.length}
+    onSelect={(root, child)=>{setCategory(root);setSubcategory(child);setLimit(50);}}/>
+   <div className="assembly-center"><div className="assembly-toolbar parts-sticky-search"><label><Search size={18}/><input aria-label="Пошук у дереві" placeholder="Пошук запчастини…" value={q} onChange={e=>{setQ(e.target.value);setLimit(50)}}/></label><select aria-label="Статус деталей" value={status} onChange={e=>{setStatus(e.target.value);setLimit(50)}}>{[['all','Усі статуси'],['unchecked','Перевірити наявність'],['present','Є в автомобілі'],['confirmed','Наявність підтверджено'],['damaged','Пошкоджена'],['absent','Відсутня'],['stock','На складі'],['sold','Продано']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select><div className="assembly-view"><button aria-pressed={mode==='tree'} onClick={()=>setMode('tree')}><Network size={16}/>Дерево</button><button aria-pressed={mode==='list'} onClick={()=>setMode('list')}><List size={16}/>Список</button></div></div>
     <div className="assembly-filter-tabs" role="group" aria-label="Швидкі фільтри">{[['all','Усі'],['unchecked','Потрібно підтвердити'],['confirmed','Підтверджено'],['stock','На складі']].map(([value,label])=><button key={value} aria-pressed={status===value} onClick={()=>{setStatus(value);setLimit(50)}}>{label}</button>)}</div>
     <div className="assembly-column-head" aria-hidden="true"><span>Запчастина</span><span>Категорія</span><span>Кількість</span><span>Статус</span><span>Дія</span></div>
     {!matches.length&&<p className="assembly-empty">Деталей за цими умовами немає.</p>}<ul className="assembly-roots">
@@ -292,7 +314,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
     {!!catalogueDetails?.catalogue_contract?.oem?.length&&<details>
       <summary>OEM каталогу · {catalogueDetails.catalogue_contract.oem.length}</summary>
       <ul>{catalogueDetails.catalogue_contract.oem.map((item:Row)=><li key={item.code}>
-        {item.code} · {({source_linked:'Зв’язок із модифікацією',generation_candidate:'Кандидат Aleto',cross_type_conflict:'Конфлікт типів',needs_review:'Потребує перевірки'} as Record<string,string>)[item.status]}
+        {item.code} · {({source_linked:'Зв’язок із модифікацією',generation_candidate:'Кандидат для покоління',cross_type_conflict:'Конфлікт типів',needs_review:'Потребує перевірки'} as Record<string,string>)[item.status]}
       </li>)}</ul>
     </details>}
     {!!catalogueDetails?.articles?.length&&<details>
@@ -301,6 +323,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
         {[item.article_number,item.brand].filter(Boolean).join(' · ')}
       </li>)}</ul>
     </details>}
+    {catalogueDetails?.market_reference&&<div className="assembly-price-references" aria-label="Ринковий орієнтир"><PriceReference value={catalogueDetails.market_reference}/></div>}
     {!!catalogueDetails?.price_references?.length&&<div className="assembly-price-references" aria-label="Довідкові ціни">
       {catalogueDetails.price_references.map((item:Row)=><p key={JSON.stringify([item.variant_id,item.currency,item.condition,item.condition_details])}>
         <strong>{item.label} · {item.average??item.median} {item.currency}</strong><br/>
@@ -318,7 +341,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
     <p className="assembly-stock-label">{stockLabel(selected)} · Кількість: {(selected.parent_id?selected.planned_quantity:selected.part_id?selected.quantity:selected.planned_quantity)??'не визначено'}</p>
     <label>Примітка<textarea maxLength={2000} value={note} disabled={!editable||busy||!!selected.consumed_type||!!selected.consumed_operation_id} onChange={e=>setNote(e.target.value)} placeholder="Стан, особливості, пошкодження…"/></label>
     <button className="secondary" disabled={busy||!editable||!!selected.consumed_type||!!selected.consumed_operation_id||note===(selected.note||'')} onClick={()=>void inspect(selected,selected.presence,selected.part_id?selected.quantity:selected.planned_quantity,note)}>Зберегти примітку</button>
-    {editable&&!selected.part_id&&!selected.parent_id&&!selected.consumed_operation_id&&can('inventory.create')&&<button className="primary" disabled={busy||selected.planned_quantity==null||!['present','damaged'].includes(selected.presence)} onClick={()=>void receive(selected)}><Box size={18}/>Додати на склад</button>}
+    {receivable(selected)&&<button className="primary" disabled={busy||!managedById.has(selected.id)&&selected.planned_quantity==null} onClick={()=>managedById.has(selected.id)?openReceipt([selected.id]):void receive(selected)}><Box size={18}/>Додати на склад</button>}
     {selected.part_id&&<Link className="assembly-part-link" to={'/inventory?vehicle_id='+vehicle.id}>Перейти до складу автомобіля</Link>}
     {editable&&assemblyEnabled&&!!assemblyUnitFor(selected)&&selected.part_id&&Number(selected.quantity)===1&&!selected.parent_id&&!selected.consumed_operation_id&&!selected.consumed_type&&<button type="button" className="secondary assembly-manage-shortcut" onClick={()=>setAssemblyToolsOpen(open=>!open)}>
       <Layers size={17}/>{preview.memberships?.length?'Керувати складом вузла':'Підтвердити вузол у зборі'}

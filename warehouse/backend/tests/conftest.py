@@ -25,6 +25,9 @@ def migrated():
 
 @pytest.fixture(autouse=True)
 def clean(migrated):
+    from app.services import vin_source_directory
+
+    vin_source_directory.LISTS.clear()
     with engine().begin() as conn:
         conn.execute(
             text(

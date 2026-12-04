@@ -2,6 +2,7 @@ import {useState, type FormEvent} from 'react';
 import {Cog, Fuel, Gauge, Wrench, GitFork, AlertCircle} from 'lucide-react';
 import {api, type Row} from './api';
 import {useCan} from './permissions';
+import {modificationFacts} from './modificationFacts';
 
 type SpecKey = 'engine_displacement_l'|'fuel_type'|'engine_variant'|'transmission'|'drive_type';
 const volumes = ['1.0','1.2','1.4','1.5','1.6','1.8','2.0','2.2','2.4','2.5','3.0','3.2','3.5','4.0'];
@@ -34,7 +35,7 @@ export default function VehicleQuickPowertrain({vehicle,onSaved}:{vehicle:Row;on
  const [custom,setCustom]=useState<SpecKey|null>(null),[customValue,setCustomValue]=useState('');
  const suggested=legacyEngineSuggestion(vehicle.engine);
  const pendingLegacy=!!suggested&&(!vehicle.engine_displacement_l||!vehicle.fuel_type);
- const volume=String(vehicle.engine_displacement_l||suggested?.volume||'');
+ const volume=String(vehicle.engine_displacement_l||suggested?.volume||modificationFacts(vehicle).displacement||'');
  const fuel=String(vehicle.fuel_type||suggested?.fuel||'');
  async function save(patch:Partial<Record<SpecKey,string|number|null>>){
   if(!editable||busy)return;

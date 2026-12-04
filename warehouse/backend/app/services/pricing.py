@@ -54,7 +54,7 @@ def calculate(db,parts,account,command):
     for p in parts:
         g=market[p.id];c=comparable(g,command['currency']);reason=None;value=None
         if p.archived or not p.assortment_enabled or p.quantity<=0:reason='Неактивна, архівна або нульовий залишок'
-        elif p.currency!=command['currency']:reason='Валюта Part не збігається; конвертація заборонена'
+        elif p.selling_price is not None and p.currency!=command['currency']:reason='Валюта Part не збігається; конвертація заборонена'
         elif p.selling_price is not None and not command['overwrite']:reason='Власну ціну збережено; потрібен явний дозвіл перезапису'
         elif command['mode']!='fixed' and not c:reason='Немає єдиної точної когорти з 3+ пропозиціями у цій валюті'
         else:
@@ -65,7 +65,7 @@ def calculate(db,parts,account,command):
             value=value.quantize(Decimal('.01'))
             if value>Decimal('999999999999.99'):reason='Ціна перевищує допустиму межу';value=None
         if value is not None and value==p.selling_price and not reason:reason='Ціна вже відповідає розрахунку'
-        rows.append(dict(part_id=p.id,name=p.name,current_price=str(p.selling_price) if p.selling_price is not None else None,new_price=str(value) if value is not None else None,currency=p.currency,reason=reason,
+        rows.append(dict(part_id=p.id,name=p.name,current_price=str(p.selling_price) if p.selling_price is not None else None,new_price=str(value) if value is not None else None,currency=command['currency'] if p.selling_price is None else p.currency,reason=reason,
             source='Явно задана ціна власника' if command['mode']=='fixed' else 'Перевірена медіана' if c else g['label'],cohort=c,part_revision=versions[p.id]))
     fingerprint=digest([VERSION,command,versions,market])
     return dict(items=rows,changed=sum(not r['reason'] for r in rows),skipped=sum(bool(r['reason']) for r in rows),policy=VERSION,rule={k:v for k,v in command.items() if k!='ids'}),fingerprint

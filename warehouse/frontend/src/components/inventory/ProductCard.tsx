@@ -24,7 +24,7 @@ export type MarketReference =
       recommended?: Amount;
       range?: readonly [Amount, Amount];
       offerCount?: number;
-      updatedAt?: string;
+      updatedAt?: string; note?: string;
     };
 
 export type InventoryProduct = {
@@ -59,6 +59,8 @@ export type ProductCardProps = {
   onPreview?: () => void;
   selection?: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean };
   open?: () => void;
+  identityNote?: ReactNode;
+  marketDisplay?: ReactNode;
   saleEditor?: ReactNode;
   saleFooter?: ReactNode;
   quantityControls?: ReactNode;
@@ -147,6 +149,7 @@ function ProductMarket({ market }: { market: MarketReference }) {
         <>
           {market.recommended != null && <strong title="Рекомендована ціна">{money(market.recommended, market.currency)}</strong>}
           {market.range && <small className="wpc-market-range">{market.range.map(amount => money(amount, market.currency)).join(' – ')}</small>}
+          {market.note && <small className="wpc-muted">{market.note}</small>}
           {(market.offerCount != null || date) && (
             <small className="wpc-market-meta">
               {market.offerCount != null && <span>Пропозицій {formatNumber.format(market.offerCount)}</span>}
@@ -181,7 +184,7 @@ function ProductStock({ stock, controls }: { stock: InventoryProduct['stock']; c
 }
 
 export const ProductCard = memo(function ProductCard({
-  product, view, photo, active, onPreview, selection, open, saleEditor, saleFooter, quantityControls, actions,
+  product, view, photo, active, onPreview, selection, open, identityNote, marketDisplay, saleEditor, saleFooter, quantityControls, actions,
 }: ProductCardProps) {
   const { name, donor, category, subcategory, condition, characteristics, description, sale } = product;
   const detailed = view === 'detailed';
@@ -208,10 +211,11 @@ export const ProductCard = memo(function ProductCard({
               {(category || subcategory) && condition && ' · '}{condition}
             </small>
           )}
+          {identityNote}
         </div>
       </div>
       <ProductNumbers product={product} detailed={detailed} />
-      <ProductMarket market={product.market} />
+      {marketDisplay ?? <ProductMarket market={product.market} />}
       <div className="wpc-sale" aria-label="Ціна продажу">
         <span className="wpc-label">Ціна продажу</span>
         {saleEditor ?? (sale ? <strong>{money(sale.amount, sale.currency)}</strong> : (

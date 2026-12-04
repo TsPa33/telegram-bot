@@ -1,4 +1,4 @@
-import {Permit,useCan} from '../permissions';
+import {Permit,useCan,useOwner} from '../permissions';
 import { ArrowLeft, CarFront, Pencil, Plus, Search, LayoutGrid, List, ClipboardCheck, History, Package, Wrench, Cog, Info, Images, Coins, ScanLine, BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -14,6 +14,8 @@ import VehicleChecklist from "../VehicleChecklist";
 import Dismantling from "../Dismantling";
 import ManagedDismantling from "../ManagedDismantling";
 import VehicleCard,{VehicleDeleteActions} from "../VehicleCard";
+import VehicleRemoval from "../VehicleRemoval";
+import {modificationFacts} from "../modificationFacts";
 import "../warehouse-ux1.css";
 import "../vehicles-r114.css";
 import "../vehicles-r1144.css";
@@ -77,6 +79,7 @@ function filterOptions(values: unknown[]) {
 
 export default function Vehicles({notify}:{notify:Notify}) {
   const can=useCan();
+  const owner=useOwner(),canPurge=can('vehicles.delete'),canDelete=owner||canPurge;
   const [deleting,setDeleting]=useState<Row|null>(null);
   const [intakeMode,setIntakeMode]=useState<"vin"|"catalogue"|"manual">("vin");
   const [intakeSaving,setIntakeSaving]=useState(false);
@@ -100,8 +103,8 @@ export default function Vehicles({notify}:{notify:Notify}) {
   const visible=filtered.slice(page*50,(page+1)*50);
   const navigate=useNavigate(),[params,setParams]=useSearchParams(),donorId=params.get('donor');
   function openDetail(row:Row,info=false){setShowInfo(info);setDetail(row);setParams({donor:row.id,...(info?{info:'1'}:{})});}
-  function openExisting(row:Row){setEdit(null);openDetail(row,true);notify('Картку автомобіля відкрито');}
-  function finishIntake(row:Row){setCreated(row);saved(row);openExisting(row);}
+  function openExisting(row:Row){setEdit(null);openDetail(row);notify('Автомобіль відкрито');}
+  function finishIntake(row:Row){setCreated(row);saved(row);setEdit(null);openDetail(row);notify('Автомобіль додано. План розбору відкрито');}
   function closeDetail(){setDetail(null);setParams({});}
   function saved(row:Row){setDetail(current=>current?.id===row.id?row:current);setCreated(current=>current?.id===row.id?row:current);reload();}
   async function refresh(){reload();if(detail){try{setDetail(await api(`/vehicles/${detail.id}`));}catch(e){notify((e as Error).message);}}}
@@ -128,11 +131,11 @@ export default function Vehicles({notify}:{notify:Notify}) {
     {data&&<div className="r114-summary" aria-label="Показники автомобілів"><div><CarFront size={18}/><span><strong>{vehicles.length}</strong><small>Усього автомобілів</small></span></div><div><Wrench size={18}/><span><strong>{vehicles.filter(v=>v.status==='dismantling').length}</strong><small>На розборі</small></span></div><div><Package size={18}/><span><strong>{vehicles.reduce((n,v)=>n+(Number(v.stock_positions)||0),0).toLocaleString('uk-UA')}</strong><small>Позицій на складі</small></span></div><div><ClipboardCheck size={18}/><span><strong>{vehicles.filter(v=>v.status==='completed').length}</strong><small>Завершено</small></span></div></div>}
     {data&&<div className="r1146-result-meta"><span>Знайдено: <strong>{filtered.length}</strong> автомобілів</span>{(q||statusFilter||brandFilter||modelFilter||yearFilter)&&<button type="button" onClick={()=>{setQ('');setStatusFilter('');setBrandFilter('');setModelFilter('');setYearFilter('');setPage(0)}}>Скинути фільтри</button>}</div>}
     {view==='cards'?<section className="vehicle-grid r114-grid" aria-label="Список автомобілів">
-     {visible.map(v=><VehicleCard key={v.id} vehicle={v} context="vehicles" onParts={()=>openDetail(v)} onData={()=>openDetail(v,true)} onSaved={saved} onDelete={can('vehicles.delete')?()=>setDeleting(v):undefined}/>)}
+     {visible.map(v=><VehicleCard key={v.id} vehicle={v} context="vehicles" onParts={()=>openDetail(v)} onData={()=>openDetail(v,true)} onSaved={saved} onDelete={canDelete?()=>setDeleting(v):undefined}/>)}
      {!loading&&!visible.length&&<Empty title={q||statusFilter||brandFilter||modelFilter||yearFilter?'Автомобілів не знайдено':'Додайте перший автомобіль'}>Змініть фільтри або створіть автомобіль.</Empty>}
     </section>:<section className="r114-table-wrap" aria-label="Таблиця автомобілів">
      <table><thead><tr><th>Автомобіль</th><th>Рік / №</th><th>Двигун / паливо</th><th>КПП</th><th>Статус</th><th>Запчастин / на складі</th><th>Дії</th></tr></thead>
-      <tbody>{visible.map(v=><tr key={v.id}><td><strong>{v.manufacturer} {v.model}</strong><small>{v.vin?'VIN: '+v.vin:'VIN не вказано'}</small></td><td>{v.year??'—'} · №{v.number??'—'}</td><td>{[v.engine_displacement_l?v.engine_displacement_l+' л':null,v.fuel_type,v.engine_variant].filter(Boolean).join(' · ')||v.engine||'Не вказано'}</td><td>{v.transmission||'Не вказано'}{v.drive_type?' · '+v.drive_type:''}</td><td>{labels[v.status]||'Не уточнено'}</td><td>{v.registered_parts??'—'} / {v.stock_positions??'—'}</td><td><button onClick={()=>openDetail(v,true)}>Картка авто</button><button onClick={()=>openDetail(v)}>Розбір</button>{can('vehicles.delete')&&<VehicleDeleteActions onDelete={()=>setDeleting(v)}/>}</td></tr>)}</tbody>
+      <tbody>{visible.map(v=><tr key={v.id}><td><strong>{v.manufacturer} {v.model}</strong><small>{v.vin?'VIN: '+v.vin:'VIN не вказано'}</small></td><td>{v.year??'—'} · №{v.number??'—'}</td><td>{[v.engine_displacement_l?v.engine_displacement_l+' л':null,v.fuel_type,v.engine_variant].filter(Boolean).join(' · ')||v.engine||'Не вказано'}</td><td>{v.transmission||'Не вказано'}{v.drive_type?' · '+v.drive_type:''}</td><td>{labels[v.status]||'Не уточнено'}</td><td>{v.registered_parts??'—'} / {v.stock_positions??'—'}</td><td><button onClick={()=>openDetail(v,true)}>Картка авто</button><button onClick={()=>openDetail(v)}>Розбір</button>{canDelete&&<VehicleDeleteActions onDelete={()=>setDeleting(v)}/>}</td></tr>)}</tbody>
      </table>{!loading&&!visible.length&&<p>Автомобілів не знайдено.</p>}
     </section>}
     {filtered.length>50&&<Pager total={filtered.length} page={page} setPage={setPage}/>}</>}
@@ -155,15 +158,12 @@ export default function Vehicles({notify}:{notify:Notify}) {
       </>}
     </Modal>}
     {detail&&<section className="ux1-workspace" aria-label="Автомобіль і запчастини"><button className="ux1-back" onClick={closeDetail}><ArrowLeft size={16}/>Автомобілі</button>
-      <VehicleDetail key={detail.id} vehicle={detail} showInfo={showInfo} onSaved={saved} onDelete={can('vehicles.delete')?()=>setDeleting(detail):undefined} onArchive={()=>{setConfirm(detail);}} onEdit={async()=>{try{const row=await api(`/vehicles/${detail.id}`);setEdit(row);}catch(e){notify((e as Error).message);}}} onRefresh={refresh} notify={notify} onInventory={()=>navigate(`/inventory?vehicle_id=${detail.id}`)}/>
+      <VehicleDetail key={detail.id} vehicle={detail} showInfo={showInfo} onSaved={saved} onDelete={canDelete?()=>setDeleting(detail):undefined} onArchive={()=>{setConfirm(detail);}} onEdit={async()=>{try{const row=await api(`/vehicles/${detail.id}`);setEdit(row);}catch(e){notify((e as Error).message);}}} onRefresh={refresh} notify={notify} onInventory={()=>navigate(`/inventory?vehicle_id=${detail.id}`)}/>
     </section>}
-    {deleting&&<Confirm destructive title="Видалити автомобіль?"
-      text={`${deleting.manufacturer} ${deleting.model} · донор №${deleting.number??deleting.donor_id??'—'} · VIN ${deleting.vin||'не вказано'}. Автомобіль, пов’язані тестові деталі, план і фото буде видалено назавжди.`}
-      onClose={()=>setDeleting(null)} onConfirm={async()=>{
-        await api('/vehicles/'+deleting.id,'DELETE');
+    {deleting&&<VehicleRemoval vehicle={deleting} onClose={()=>setDeleting(null)} onDone={message=>{
         setCreated(current=>current?.id===deleting.id?null:current);
         if(detail?.id===deleting.id)closeDetail();
-        setDeleting(null);setPage(0);reload();notify('Автомобіль видалено');
+        setDeleting(null);setPage(0);reload();notify(message);
       }}/>}
     {confirm&&<Confirm destructive title="Архівувати автомобіль?" text="Автомобіль залишиться в історії. Його запчастини залишаться на складі." onClose={()=>setConfirm(null)} onConfirm={async()=>{await api('/archive/vehicles/'+confirm.id,'POST');setConfirm(null);closeDetail();reload();notify('Автомобіль переміщено в архів');}}/>}
   </>;
@@ -191,6 +191,7 @@ function VehicleDetail({
 }) {
   const can=useCan();
   const canCatalog=['dismantling.manage','vehicles.view','catalog.view'].every(can);
+  const facts=modificationFacts(v);
   const canReceipt=canCatalog&&can('inventory.create')&&can('inventory.adjust_quantity');
   const {
     data: d,
@@ -211,7 +212,7 @@ function VehicleDetail({
        <div className="r1144-donor-main">
         <div className="r1144-donor-title"><h1>{v.manufacturer} {v.model} · {v.year??'Рік не визначено'} · №{v.number??'—'}</h1><span className="r1144-status">{labels[v.status]||'Не уточнено'}</span></div>
         <div className="r1144-donor-spec-line">
-         <span><Wrench size={16}/>{[v.fuel_type,v.engine_displacement_l?v.engine_displacement_l+' л':null,v.engine_variant||v.engine].filter(Boolean).join(' · ')||'Двигун не уточнено'}</span>
+         <span><Wrench size={16}/>{[v.fuel_type,(v.engine_displacement_l||facts.displacement)?(v.engine_displacement_l||facts.displacement)+' л':null,facts.power,v.engine_variant||v.engine].filter(Boolean).join(' · ')||'Двигун не уточнено'}</span>
          <span><Cog size={16}/>{[v.transmission,v.drive_type].filter(Boolean).join(' · ')||'КПП не уточнено'}</span>
          <span><ClipboardCheck size={16}/> VIN: {v.vin||'Не вказано'}</span>
         </div>
@@ -247,7 +248,7 @@ function VehicleDetail({
        <div className="r1144-donor-meta">
         <div><small>Придбання</small><strong>{v.acquisition_date||'Не вказано'}</strong></div>
         {can('parts.view_cost')&&<div><small>Вартість придбання</small><strong>{v.acquisition_cost==null?'Не вказано':money(v.acquisition_cost)}</strong></div>}
-        <div><small>Запчастин у картці</small><strong>{v.registered_parts??'—'}</strong><small>На складі: {v.stock_positions??'—'}</small></div>
+        <div><small>Складських карток</small><strong>{v.registered_parts??'—'}</strong><small>З них у наявності: {v.stock_positions??'—'}</small></div>
         <div><small>Дані двигуна</small><strong>{v.engine_code||'Код не вказано'}</strong></div>
        </div>
        {!v.dismantling_v3?.global_selection&&!v.dismantling_v3?.catalogue_contract&&<details className="r1144-advanced"><summary>Додаткові інструменти каталогу та чекліста</summary>

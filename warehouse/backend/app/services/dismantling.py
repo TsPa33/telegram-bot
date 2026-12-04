@@ -168,7 +168,7 @@ def receipt(db, row, data, account_id, *, confirmed=False):
     from app.services.catalogue_contract import KEY as CONTRACT_KEY, pinned_for, receive_origin
     origin = (row.plan_v3 or {}).get(CONTRACT_KEY)
     if origin and not pinned_for(owned(db, Vehicle, row.vehicle_id, account_id), row):
-        raise HTTPException(409, 'Модифікація змінилася. Перевірте закріплений каталог')
+        raise HTTPException(409, 'Марку або модель автомобіля змінено після створення плану. Поверніть їх у картці автомобіля')
     if row.part_id:
         linked = owned(db, Part, row.part_id, account_id)
         if linked.inventory_origin == 'virtual_donor':
@@ -243,7 +243,7 @@ def receipt(db, row, data, account_id, *, confirmed=False):
         db.add(part)
         record(db, account_id, part, 'part_create', 'Позиція розбору перед явним надходженням', {})
     if origin:
-        receive_origin(part, origin)
+        receive_origin(part, origin, db.get(Vehicle, row.vehicle_id))
     else:
         from app.services.auto_oem import receipt_oem
         receipt_oem(db,row,part)
