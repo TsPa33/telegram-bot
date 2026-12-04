@@ -111,7 +111,7 @@ try {
   await expect(total).toHaveText('1–1 із 1');
   await count(/^Двигун та його системи/, 1);
   await count(/^Деталі двигуна/, 1);
-  await count(/^Без класифікації/, 0);
+  await expect(label(/^Без класифікації/)).toHaveCount(0); // an empty category is not shown
   await page.getByRole('combobox', { name: 'Стан запчастини' }).selectOption('');
   await page.getByLabel('Тільки в наявності').uncheck();
   await expect(total).toHaveText('1–25 із 318');

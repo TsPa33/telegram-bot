@@ -1,0 +1,39 @@
+.assembly-tree .assembly-inspector>*{flex-shrink:0}
+.part-thumb{display:grid;place-items:center;flex:none;width:64px;height:64px;overflow:hidden;border-radius:8px;background:var(--color-subtle)}
+.part-thumb[data-kind=own],.part-thumb[data-kind=reference],.part-thumb[data-kind=scheme]{background:#fff;border:1px solid var(--color-border)}
+.part-thumb img{display:block;width:100%;height:100%;object-fit:contain}
+.part-thumb[data-kind=own] img{object-fit:cover}
+.reference-photo{--frame:260px;position:relative;display:grid;gap:5px;margin:0;min-width:0}
+.assembly-tree .reference-photo-open,.reference-photo-open{position:relative;display:grid;place-items:center;width:100%;height:var(--frame);padding:8px;overflow:hidden;container-type:inline-size;border:1px solid var(--color-border);border-radius:10px;background:#fff;box-shadow:none;cursor:zoom-in}
+.reference-photo-open img{display:block;max-width:100%;max-height:100%;min-height:0;object-fit:contain}
+.reference-photo-open svg{position:absolute;right:8px;bottom:8px;color:#5b6b66}
+.reference-photo-kind{position:absolute;left:8px;bottom:8px;padding:3px 8px;border-radius:99px;background:rgba(24,40,35,.78);color:#fff;font-size:.68rem;font-weight:600}
+.reference-scheme{position:relative;display:block;width:fit-content;max-width:100%;margin:0 auto;background:#fff}
+.reference-scheme>img{display:block;max-width:100%}
+.reference-scheme.is-focused{position:absolute;left:0;width:100%;max-width:none}
+.reference-photo-open .reference-scheme.is-focused>img{width:100%;max-height:none}
+.reference-scheme>i{position:absolute;width:6.4%;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #e0462f;border-radius:50%;background:rgba(224,70,47,.14);pointer-events:none}
+.reference-photo figcaption{color:var(--muted);font-size:.72rem;line-height:1.35}
+.reference-photo-nav{display:flex;align-items:center;justify-content:center;gap:8px;font-size:.76rem}
+.reference-photo-nav button{display:grid;place-items:center;min-width:32px;min-height:32px;padding:4px}
+.reference-photo-dialog img{display:block;max-width:100%;max-height:70dvh;margin:0 auto;object-fit:contain;background:#fff;border-radius:10px}
+.reference-photo-dialog .reference-scheme>img{max-height:none;border-radius:0}
+.reference-photo-dialog p{color:var(--muted);font-size:.85rem}
+.part-prices{display:grid;gap:0;margin:0;border:1px solid var(--color-border);border-radius:10px;overflow:hidden}
+.part-prices>div{display:grid;grid-template-columns:minmax(88px,.8fr) minmax(0,1.2fr);gap:10px;padding:9px 11px}
+.part-prices>div+div{border-top:1px solid var(--color-border)}
+.part-prices dt{color:var(--muted);font-size:.76rem}
+.part-prices dd{display:grid;gap:2px;margin:0;min-width:0;font-size:.84rem;text-align:right;justify-items:end}
+.part-prices dd strong{font-size:.95rem;font-variant-numeric:tabular-nums}
+.part-prices dd small{color:var(--muted);font-size:.7rem;line-height:1.35}
+.part-prices .price-reference{display:grid;justify-items:end;gap:2px}
+.part-prices .ux1-price-label{display:none}
+.part-price-empty{color:var(--muted);font-size:.78rem}
+.reference-attributes dl{margin:6px 0 0}
+.reference-attributes dl>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:.78rem}
+.reference-attributes dt{color:var(--muted)}
+.reference-attributes dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.assembly-name .assembly-row-prices{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--color-text);font-variant-numeric:tabular-nums}
+.assembly-row-prices b{font-weight:650}
+.catalogue-new-price{display:block;margin-top:3px;color:var(--muted);font-size:.74rem}
+@media(max-width:650px){.reference-photo{--frame:280px}.part-thumb{width:56px;height:56px}}

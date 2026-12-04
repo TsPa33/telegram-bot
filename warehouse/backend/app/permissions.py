@@ -99,6 +99,7 @@ def route_permissions(method,path,body):
     if path.endswith('/catalogue-refinement'):return ['vehicles.view','catalog.view'] if read else ['vehicles.view','vehicles.edit','dismantling.manage']
     if path.endswith('/modification-candidates'):return ['vehicles.view','catalog.view']
     if path.startswith('/dismantling/catalog/'):return ['catalog.import']
+    if path=='/parts-reference':return ['inventory.view']
     if path=='/vehicle-catalog':return ['vehicles.view']
     if path.startswith('/vehicle-directory/'):return ['vehicles.view'] if read else ['catalog.import']
     if path.endswith('/aleto-catalog'):return ['vehicles.view','catalog.view']

@@ -7,7 +7,8 @@ from app.models import Vehicle,Part,PriceDecision
 from app.services.inventory import owned
 from app.services.virtual_inventory import lock_workspace
 from app.services.catalogue_import import LOCK
-from app.services import pricing
+from app.permissions import require_permission
+from app.services import part_reference,pricing
 from app.price_engine import warehouse as price_engine
 from app.services.market_reference_public import without_sources
 from app.services.price_guidance import parts_for,guidance
@@ -37,6 +38,12 @@ def stored_reference(db,parts,account):
 
 def catalogue_lock(db):
     if not db.scalar(text('SELECT pg_try_advisory_xact_lock(:key)'),{'key':LOCK}):raise HTTPException(409,'Каталог оновлюється; повторіть перевірку після завершення')
+
+@router.get('/parts-reference')
+def parts_reference(db:DB,who:Auth,ids:str=Query(max_length=2000)):
+    """Shared catalogue pictures and prices of the OEM numbers of these stock parts."""
+    require_permission(who,'inventory.view')
+    return part_reference.for_parts(db,who.workspace_account_id,[x for x in dict.fromkeys(ids.split(',')) if x][:50])
 
 @router.get('/parts/{id}/price-guidance')
 def single(id:str,db:DB,who:Auth):

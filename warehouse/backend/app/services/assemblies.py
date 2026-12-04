@@ -146,6 +146,8 @@ def tree(db,account,vehicle):
     from app.services.catalogue_contract import contradicted
     from app.services.vehicle_source import exact_oem, factory_codes
     contradictory=contradicted(v)
+    from app.services import part_reference
+    photos=part_reference.own_photos(db,account,list(parts))
     items=[]
     linked={*attached,*attached.values()}
     for n in nodes.values():
@@ -167,7 +169,12 @@ def tree(db,account,vehicle):
         items.append(dict(**oem_view,id=n.id,name=display.get('name', n.name),position=n.position or '',installation_position=(n.plan_v3 or {}).get('snapshot',{}).get('installation_position') or {},placement_id=(n.plan_v3 or {}).get('placement_id'),plan_parent_id=(n.plan_v3 or {}).get('assembly_reference_parent_id'),category=category,subcategory=subcategory,parent_id=attached.get(n.id),part_id=n.part_id,
             completeness='incomplete' if n.id in affected and (n.assembly_completeness is not None or n.id in assembly_parents) else n.assembly_completeness,consumed_operation_id=n.assembly_consumed_operation_id,consumed_type=consumed_types.get(n.assembly_consumed_operation_id) or (last_stock.get(p.id) if p and p.quantity==0 and n.id not in attached else None),
             presence='absent' if 'absent' in inspection_issues(n,p) else 'damaged' if 'damaged' in inspection_issues(n,p) else 'present' if n.part_id or n.status=='dismantled' else n.plan_v3.get('inspection','unchecked'),condition=p.condition if p else n.condition,note=n.plan_v3.get('inspection_note',''),planned_quantity=n.quantity,certainty=(((n.plan_v3 or {}).get('catalogue_contract') or {}).get('constructive') or {}).get('certainty'),individually_tracked=bool(p and p.individually_tracked),archived=bool(p and p.archived),quantity=p.quantity if p else 0,reserved=p.reserved_quantity if p else 0,
+            photo=photos.get(n.part_id),selling_price=str(p.selling_price) if p and p.selling_price is not None else None,currency=p.currency if p else None,
             standalone=bool(p and p.available_quantity>0 and p.assortment_enabled and not p.archived and n.id not in attached and not n.assembly_consumed_operation_id)))
+    exact=lambda i:i['stock_oem'] or i['reference_oem']
+    shared=part_reference.find(db,{(v.manufacturer,n) for i in items for n in ([exact(i)] if exact(i) else i.get('catalogue_oem',()))})
+    for i in items:
+        if saved:=part_reference.for_row(shared,v.manufacturer,exact(i),i.get('catalogue_oem',())):i['part_reference']=saved
     unlinked=list(db.scalars(select(Part).where(Part.account_id==account,Part.vehicle_id==vehicle,Part.archived.is_(False),Part.quantity==1,Part.reserved_quantity==0,~select(DismantlingItem.id).where(DismantlingItem.part_id==Part.id).exists()).order_by(Part.name,Part.id).limit(1000)))
     return dict(items=items,unlinked_parts=[{'id':p.id,'name':p.name} for p in unlinked],counts=dict(potential=len(items),confirmed_attached=sum('absent' not in inspection_issues(nodes[e.child_item_id],parts.get(nodes[e.child_item_id].part_id)) for e in edges),
         standalone=sum(i['standalone'] for i in items),included_in_sale=sum(bool(i['consumed_type']=='sale' and i['parent_id']) for i in items)))
