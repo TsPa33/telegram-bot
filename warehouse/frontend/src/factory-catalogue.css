@@ -57,6 +57,7 @@ nav.fc-views,nav.fc-crumbs{display:flex;flex-direction:row;flex-wrap:wrap;align-
 .fc-number{min-width:36px;min-height:36px;padding:4px;font-weight:700;justify-content:center}
 .fc-filters{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}.fc-filters select{min-height:42px;max-width:260px}
 .fc-plan{display:grid}.fc-plan article{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr) minmax(0,3fr) 64px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--color-border);font-size:13px}
+.fc-plan--priced article{grid-template-columns:minmax(0,5fr) minmax(0,3fr) minmax(0,3fr) minmax(0,3fr) 64px}.fc-priced{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px}.fc-priced input{width:18px;height:18px;flex:none;margin:0}
 .fc-path{display:block;margin-top:2px}.fc-codes{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .fc-pager{display:flex;gap:12px;align-items:center;justify-content:center;font-size:13px}
 .fc-scroll{overflow-x:auto}.fc-panel table{width:100%;border-collapse:collapse;font-size:13px}
@@ -65,7 +66,7 @@ nav.fc-views,nav.fc-crumbs{display:flex;flex-direction:row;flex-wrap:wrap;align-
 @media(max-width:860px){
  .fc-car,.fc-node,.fc-suggest{grid-template-columns:minmax(0,1fr)}.fc-diagram{position:static}.fc-parts{max-height:none}
  .fc-panel{padding:14px}.fc-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.fc-filters{grid-template-columns:1fr 1fr}.fc-filters .fc-search{grid-column:1/-1}.fc-filters select{max-width:none;min-width:0}
- .fc-plan article{grid-template-columns:minmax(0,1fr) auto;gap:8px}.fc-plan article>div:first-child,.fc-plan article>.fc-badges{grid-column:1/-1;justify-content:flex-start}
+ .fc-plan article{grid-template-columns:minmax(0,1fr) auto;gap:8px}.fc-plan article>div:first-child,.fc-plan article>.fc-badges,.fc-plan .fc-price{grid-column:1/-1;justify-content:flex-start}
  .fc-result{grid-template-columns:minmax(0,1fr) auto}.fc-result .fc-badge{grid-column:1/-1;justify-self:start}
  .fc-part{grid-template-columns:40px minmax(0,1fr)}.fc-part .fc-badges{grid-column:2;justify-content:flex-start}
 }

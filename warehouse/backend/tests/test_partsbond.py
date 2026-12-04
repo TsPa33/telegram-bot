@@ -279,6 +279,17 @@ def test_plan_counts_places_not_catalogue_rows(tmp_path):
     assert not any("9001003" in p["oem"] for p in plan)
 
 
+def test_plan_shows_saved_market_references_only_where_they_exist(tmp_path):
+    data = sample.built(tmp_path)
+    data["node_ids"] = {key: f"n{i}" for i, key in enumerate(data["tree"]["order"])}
+    assert service.plan_view(data)["priced"] == 0 and service.plan_view(data, priced=True)["items"] == []
+    chosen = data["plan"][0]
+    chosen["reference"] = dict(status="limited", recommended="10.00", currency="USD")
+    view = service.plan_view(data, priced=True)
+    assert view["priced"] == view["total"] == 1 and view["items"][0]["id"] == chosen["id"] and view["items"][0]["reference"]["recommended"] == "10.00"
+    assert service.plan_view(data)["total"] == len(data["plan"])
+
+
 def test_comparison_keeps_the_denominators_apart(tmp_path):
     data = sample.built(tmp_path)
     lamp = Rules(sample.NAMES).by_name["Основна фара"]

@@ -36,7 +36,7 @@
 ```
 python -m app.partsbond import DIR PACKAGE.zip --sha256 …
 python -m app.partsbond image DIR VIN FILE
-python -m app.partsbond build DIR VIN [--evidence …] [--compare …] [--market …]
+python -m app.partsbond build DIR VIN [--evidence …] [--compare …] [--market …] [--references …]
 python -m app.partsbond fetch DIR requests.json          # лише оцінка вартості
 python -m app.partsbond reconcile DIR BEFORE AFTER       # звірка балансу
 ```

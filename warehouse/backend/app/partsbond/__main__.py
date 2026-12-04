@@ -56,6 +56,12 @@ def build(args):
         for name, positions in json.loads(Path(args.market).read_text("utf-8")).items():  # counted by the Price Engine
             if name in ("a", "b", "c"):
                 data["comparison"][name]["market"] = positions
+    if args.references:  # answers of the stored price base for this plan, one snapshot with its own dates
+        references = json.loads(Path(args.references).read_text("utf-8"))
+        if set(references) - {p["id"] for p in data["plan"]}:
+            raise PartsBondError("Ринкові орієнтири не відповідають цьому плану")
+        for position in data["plan"]:
+            position["reference"] = references.get(position["id"])
     service.save(args.root, data)
     return dict(stats=data["stats"], agreement=data["agreement"], comparison=data.get("comparison"))
 
@@ -118,7 +124,7 @@ def main(argv=None):
     sub.add_argument("--received", default="")
     sub = command("build", build)
     sub.add_argument("vin")
-    for option in ("--evidence", "--compare", "--market"):
+    for option in ("--evidence", "--compare", "--market", "--references"):
         sub.add_argument(option)
     sub = command("fetch", fetch)
     sub.add_argument("requests")

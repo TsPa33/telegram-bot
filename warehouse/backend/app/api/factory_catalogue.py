@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, Response
 from app.api.catalogue import DB, Auth
 from app.api.secure_route import SecureRoute
 from app.models import Vehicle
-from app.partsbond import service
+from app.partsbond import media, service
 from app.services.catalogue_import import platform_admin
 from app.services.inventory import owned
 
@@ -52,8 +52,8 @@ def search(id: str, db: DB, who: Auth, q: Annotated[str, Query(min_length=3, max
 
 @router.get("/plan")
 def plan(id: str, db: DB, who: Auth, q: Annotated[str, Query(max_length=80)] = "", category: Annotated[str, Query(max_length=120)] = "",
-         status: Annotated[str, Query(max_length=30)] = "", offset: Annotated[int, Query(ge=0, le=20000)] = 0, limit: Annotated[int, Query(ge=1, le=200)] = 100):
-    return service.plan_view(required(db, who, id)[2], q=q, category=category, status=status, offset=offset, limit=limit)
+         status: Annotated[str, Query(max_length=30)] = "", priced: bool = False, offset: Annotated[int, Query(ge=0, le=20000)] = 0, limit: Annotated[int, Query(ge=1, le=200)] = 100):
+    return service.plan_view(required(db, who, id)[2], q=q, category=category, status=status, priced=priced, offset=offset, limit=limit)
 
 
 @router.get("/image")
@@ -71,4 +71,4 @@ def diagram(id: str, node_id: str, db: DB, who: Auth):
     path = service.diagram_file(root, data["diagrams"].get(data["node_keys"].get(node_id)))
     if path is None:
         raise HTTPException(404, "Схему не збережено")
-    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "private, no-store"})
+    return FileResponse(path, media_type=media.inspect(path.read_bytes())["media_type"], headers={"Cache-Control": "private, no-store"})

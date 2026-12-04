@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Check,ChevronRight,CircleHelp,FileSearch,Folder,Minus,Search} from 'lucide-react';
 import {api,type Row} from './api';
 import {Empty} from './components';
+import {PriceReference} from './PriceReference';
 import {State,useLoad} from './shared';
 import {box,placement,plural,splitParts} from './factoryCatalogueView';
 import './factory-catalogue.css';
@@ -126,22 +127,24 @@ function Part({part:p,active,onPick}:{part:Row;active:boolean;onPick:()=>void}){
 }
 
 function Plan({base,onNode}:{base:string;onNode:(id:string)=>void}){
- const [q,setQ]=useState(''),[term,setTerm]=useState(''),[category,setCategory]=useState(''),[status,setStatus]=useState(''),[offset,setOffset]=useState(0);
+ const [q,setQ]=useState(''),[term,setTerm]=useState(''),[category,setCategory]=useState(''),[status,setStatus]=useState(''),[priced,setPriced]=useState(false),[offset,setOffset]=useState(0);
  useEffect(()=>{const timer=setTimeout(()=>{setTerm(q.trim());setOffset(0)},300);return()=>clearTimeout(timer)},[q]);
- const {data,error,loading}=useLoad<Row>(()=>api(base+'/plan?'+new URLSearchParams({q:term,category,status,offset:String(offset),limit:String(PAGE)})),[base,term,category,status,offset]);
+ const {data,error,loading}=useLoad<Row>(()=>api(base+'/plan?'+new URLSearchParams({q:term,category,status,priced:String(priced),offset:String(offset),limit:String(PAGE)})),[base,term,category,status,priced,offset]);
  return <div className="fc-panel">
   <p className="notice">Це довідковий план за заводським каталогом. Він не змінює склад: деталь з’являється у залишках лише після підтвердженого надходження в розділі «Розбір і запчастини».</p>
   <div className="fc-filters">
    <label className="fc-search"><Search size={16} aria-hidden="true"/><input type="search" maxLength={80} value={q} placeholder="Назва або OEM" aria-label="Пошук у плані" onChange={e=>setQ(e.target.value)}/></label>
    <select aria-label="Категорія" value={category} onChange={e=>{setCategory(e.target.value);setOffset(0)}}><option value="">Усі категорії</option>{data?.categories.map((c:Row)=><option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}</select>
    <select aria-label="Статус" value={status} onChange={e=>{setStatus(e.target.value);setOffset(0)}}><option value="">Усі статуси</option><option value="confirmed">Підтверджено</option><option value="candidate">Потребує перевірки</option><option value="unresolved">Немає типу в довіднику</option></select>
+   {data?.priced>0&&<label className="fc-priced"><input type="checkbox" checked={priced} onChange={e=>{setPriced(e.target.checked);setOffset(0)}}/>З ринковим орієнтиром ({data?.priced})</label>}
   </div>
   <State error={error} loading={loading&&!data}/>
   {data&&<><p className="fc-note" role="status">{plural(data.total,'позиція','позиції','позицій')}</p>
-   <div className="fc-plan">{data.items.map((p:Row)=><article key={p.id}>
+   <div className={'fc-plan'+(data.priced>0?' fc-plan--priced':'')}>{data.items.map((p:Row)=><article key={p.id}>
     <div><strong>{p.name}</strong>{placement(p)&&<small> · {placement(p)}</small>}<small className="fc-path">{[p.category,p.subcategory].filter(Boolean).join(' › ')}</small>{p.part_of.length>0&&<small className="fc-path">Входить у вузол: {p.part_of.join(', ')}. Не оприбутковуйте окремо, якщо продаєте вузол цілим.</small>}</div>
     <div className="fc-codes">{p.oem.slice(0,3).map((c:string)=><span className="fc-code" key={c}>{c}</span>)}{p.oem_total>3&&<small>ще {p.oem_total-3}</small>}{p.oem_total>1&&<small>варіанти однієї деталі</small>}</div>
     <div className="fc-badges"><span className={'fc-badge fc-'+p.status}>{p.status_label}</span><span className={'fc-badge fc-'+p.fitment}>{p.fitment_label}</span></div>
+    {data.priced>0&&<div className="fc-price">{p.reference?<PriceReference value={p.reference}/>:<small>Орієнтира немає</small>}</div>}
     {p.nodes[0]&&<button type="button" className="text-button" onClick={()=>onNode(p.nodes[0].id)}>Схема</button>}
    </article>)}</div>
    {!data.items.length&&<Empty title="Позицій не знайдено"/>}

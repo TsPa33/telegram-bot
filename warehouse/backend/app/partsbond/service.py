@@ -202,18 +202,19 @@ def search(data, query, limit=60, admin=False):
     return dict(total=len(found), items=[dict(public_row(r, admin), node=data["node_ids"][r["node"]], path=breadcrumbs(data, r["node"])) for r in found[:limit]])
 
 
-def plan_view(data, *, q="", category="", status="", offset=0, limit=100):
+def plan_view(data, *, q="", category="", status="", priced=False, offset=0, limit=100):
     words = q.casefold().split()
     items = [p for p in data["plan"] if (not category or p["category"] == category) and (not status or p["status"] == status)
+             and (not priced or p.get("reference"))
              and all(w in (p["name"] + " " + " ".join(p["oem"])).casefold() for w in words)]
     categories = {}
     for p in data["plan"]:
         categories[p["category"]] = categories.get(p["category"], 0) + 1
-    return dict(total=len(items), categories=[dict(name=k, count=v) for k, v in sorted(categories.items())],
+    return dict(total=len(items), priced=sum(bool(p.get("reference")) for p in data["plan"]), categories=[dict(name=k, count=v) for k, v in sorted(categories.items())],
                 items=[dict(id=p["id"], name=p["name"], category=p["category"], subcategory=p["subcategory"], side=p["side"], position=p["position"],
                             part_class=p["part_class"], status=p["status"], status_label=STATUS[p["status"]], fitment=p["fitment"],
                             fitment_label=APPLICABILITY[p["fitment"]], oem=p["oem"][:12], oem_total=len(p["oem"]), reference_quantity=p["reference_quantity"],
-                            part_of=p["part_of"], nodes=[dict(id=data["node_ids"][n], name=title(data["tree"]["nodes"][n])) for n in p["nodes"][:4]])
+                            part_of=p["part_of"], reference=p.get("reference"), nodes=[dict(id=data["node_ids"][n], name=title(data["tree"]["nodes"][n])) for n in p["nodes"][:4]])
                        for p in items[offset:offset + limit]])
 
 
