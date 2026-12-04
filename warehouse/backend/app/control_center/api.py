@@ -12,10 +12,19 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import DateTime, cast, delete, func, select, tuple_, update
+from sqlalchemy import DateTime, cast, delete, func, or_, select, tuple_, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
 from . import security as sec
-from .config import cipher, enabled, environment, get_db, origin
+from .config import (
+    cipher,
+    enabled,
+    environment,
+    get_db,
+    origin,
+    auth_mode,
+    password_only,
+)
 from .models import (
     Audit,
     Company,
@@ -36,7 +45,7 @@ class Input(BaseModel):
 class Login(Input):
     username: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=128)
-    code: str = Field(min_length=6, max_length=6)
+    code: str | None = Field(default=None, min_length=6, max_length=6)
 
 
 class Rotate(Input):
@@ -45,6 +54,12 @@ class Rotate(Input):
     new_password: str = Field(min_length=12, max_length=128)
     new_code: str = Field(pattern=r"^[0-9]{6}$")
     enrollment: str = Field(min_length=1, max_length=2048)
+
+
+class PasswordChange(Input):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+    mfa_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
 
 
 class NoteInput(Input):
@@ -56,6 +71,8 @@ class Assign(Input):
 
 
 class StaffUpdate(Input):
+    current_password: str | None = Field(default=None, max_length=128)
+    mfa_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
     role: str = Field(pattern="^(Owner|Administrator|Manager|Support)$")
     active: bool
     finance: bool = False
@@ -76,6 +93,7 @@ def staff_view(staff):
         active=staff.active,
         can_finance=sec.finance_access(staff),
         can_assign=sec.global_access(staff),
+        finance_enabled=staff.finance,
     )
 
 
@@ -111,6 +129,7 @@ def company_view(row, staff, detail=False):
         "mode",
         "status",
         "plan",
+        "period_start",
         "period_end",
         "cutoff",
         "vehicle_capacity",
@@ -133,25 +152,72 @@ def company_view(row, staff, detail=False):
         access=access,
         access_incomplete=snapshot.get("access_incomplete", True),
         usage=snapshot.get("usage"),
+        account_kind=account_kind(row),
         business_activity_at=snapshot.get("business_activity_at"),
         business_activity_coverage=snapshot.get("business_activity_coverage"),
     )
     # Binding ownership references are not financial amounts, still hidden from Support.
     if staff.role != "Support":
         value["binding"] = snapshot.get("binding")
-    full_contacts = staff.role == "Owner" and row.environment == "staging" and snapshot.get("source_environment") == "staging" and "Демонстрація" not in row.labels
+    full_contacts = (
+        staff.role == "Owner"
+        and row.environment == "staging"
+        and snapshot.get("source_environment") == "staging"
+        and "Демонстрація" not in row.labels
+    )
     people = snapshot.get("people", [])
     owner = next((p for p in people if p.get("role") == "DIRECTOR"), None)
     if owner:
-        value["owner_email"] = owner.get("email", "") if full_contacts else mask_email(owner.get("email", ""))
+        value["owner_email"] = (
+            owner.get("email", "")
+            if full_contacts
+            else mask_email(owner.get("email", ""))
+        )
         value["owner_name"] = owner.get("name")
+        value["owner_active"] = owner.get("active")
+        if full_contacts and owner.get("phone"):
+            value["owner_phone"] = owner["phone"]
         value["last_login_at"] = owner.get("last_login_at")
     if detail:
         value["people"] = [
-            {**p, "email": p.get("email", "") if full_contacts else mask_email(p.get("email", ""))}
+            {
+                **{k: p.get(k) for k in ("id", "name", "role", "active", "last_login_at")},
+                "email": p.get("email", "")
+                if full_contacts
+                else mask_email(p.get("email", "")),
+            }
             for p in people
         ]
     return value
+
+
+def account_kind(company):
+    if "Демонстрація" in company.labels:
+        return "demo"
+    return "test" if company.snapshot.get("account_kind") == "test" else "client"
+
+
+def kind_query():
+    # Match the explicit CRM demo label and the authoritative source marker.
+    return (
+        func.coalesce(Company.snapshot["account_kind"].as_string() == "test", False),
+        Company.labels.cast(JSONB).contains(["Демонстрація"]),
+    )
+
+
+def directory_signals(at):
+    access = Company.snapshot["access"]
+    end = cast(access["continuous_paid_until"].as_string(), DateTime(timezone=True))
+    expiring = (end >= at) & (end <= at + timedelta(days=14))
+    conflict = Company.id.in_(
+        select(SourceLink.company_id).where(SourceLink.status == "conflict")
+    )
+    attention = or_(
+        func.coalesce(Company.snapshot["access_incomplete"].as_boolean(), True),
+        access["status"].as_string().in_(["EXPIRED", "UNKNOWN"]),
+        conflict,
+    )
+    return expiring, attention
 
 
 def create_app():
@@ -205,7 +271,7 @@ def create_app():
 
     @app.get("/status")
     def status():
-        return dict(enabled=True, environment=environment())
+        return dict(enabled=True, environment=environment(), auth_mode=auth_mode())
 
     @app.post("/auth/login")
     def login(data: Login, request: Request, response: Response, db=Depends(get_db)):
@@ -213,7 +279,7 @@ def create_app():
             db,
             data.username,
             data.password,
-            data.code,
+            data.code or "",
             request.client.host if request.client else "unknown",
         )
         response.set_cookie(
@@ -230,6 +296,19 @@ def create_app():
     @app.get("/auth/me")
     def me(staff=Depends(sec.identity)):
         return staff_view(staff)
+
+    @app.get("/auth/csrf")
+    def csrf(request: Request, staff=Depends(sec.identity)):
+        # No session mutation, no CORS, no cache. Reject cross-origin requests
+        # even if a browser supplies an authenticated cookie.
+        supplied = request.headers.get("origin")
+        site = request.headers.get("sec-fetch-site")
+        if (supplied and supplied != origin()) or site in {"cross-site", "same-site"}:
+            raise HTTPException(403, "Недійсне джерело запиту")
+        return {
+            "csrf": sec.session_csrf(request.cookies[sec.COOKIE]),
+            "staff_id": staff.id,
+        }
 
     @app.post("/auth/logout", status_code=204)
     def logout(
@@ -249,21 +328,89 @@ def create_app():
             samesite="strict",
         )
 
+    @app.post("/auth/password", status_code=204)
+    def change_password(
+        data: PasswordChange,
+        request: Request,
+        response: Response,
+        staff=Depends(sec.identity),
+        db=Depends(get_db),
+    ):
+        sec.throttle(
+            db,
+            staff.username,
+            request.client.host if request.client else "unknown",
+            operation="password-change",
+            commit=False,
+        )
+        try:
+            sec.hasher.verify(staff.password_hash, data.current_password)
+            if data.new_password == data.current_password:
+                raise ValueError()
+        except (VerificationError, InvalidHashError, ValueError):
+            sec.audit(db, staff.id, "auth.password", "staff", staff.id, result="denied")
+            db.commit()
+            raise HTTPException(422, "Перевірте поточний і новий пароль") from None
+        if not password_only():
+            sec.require_step_up(
+                db,
+                staff,
+                data.mfa_code,
+                ip=request.client.host if request.client else "unknown",
+            )
+        staff.password_hash = sec.hasher.hash(data.new_password)
+        sec.revoke(db, staff.id)
+        sec.audit(db, staff.id, "auth.password", "staff", staff.id)
+        db.commit()
+        response.delete_cookie(
+            sec.COOKIE,
+            path=sec.COOKIE_PATH,
+            secure=environment() != "local",
+            httponly=True,
+            samesite="strict",
+        )
+
     @app.post("/auth/enrollment")
     def enrollment(request: Request, staff=Depends(sec.identity)):
         if staff.role != "Owner":
             raise HTTPException(403, "Лише власник")
+        if password_only():
+            raise HTTPException(409, "MFA-налаштування вимкнено політикою staging")
         seed = base64.b32encode(secrets.token_bytes(20)).decode()
-        payload = json.dumps({"staff": staff.id, "session": request.state.control_session.token_hash, "seed": seed})
+        payload = json.dumps(
+            {
+                "staff": staff.id,
+                "session": request.state.control_session.token_hash,
+                "seed": seed,
+            }
+        )
         return {"seed": seed, "enrollment": cipher().encrypt(payload.encode()).decode()}
 
     @app.post("/auth/rotate", status_code=204)
-    def rotate(data: Rotate, request: Request, response: Response, staff=Depends(sec.identity), db=Depends(get_db)):
+    def rotate(
+        data: Rotate,
+        request: Request,
+        response: Response,
+        staff=Depends(sec.identity),
+        db=Depends(get_db),
+    ):
         if staff.role != "Owner":
             raise HTTPException(403, "Лише власник")
+        if password_only():
+            raise HTTPException(409, "Скористайтеся звичайною зміною пароля")
+        sec.throttle(
+            db,
+            staff.username,
+            request.client.host if request.client else "unknown",
+            operation="credential-rotation",
+            commit=False,
+        )
         try:
             payload = json.loads(cipher().decrypt(data.enrollment.encode(), ttl=600))
-            if payload["staff"] != staff.id or payload["session"] != request.state.control_session.token_hash:
+            if (
+                payload["staff"] != staff.id
+                or payload["session"] != request.state.control_session.token_hash
+            ):
                 raise ValueError()
             sec.hasher.verify(staff.password_hash, data.current_password)
             if data.new_password == data.current_password:
@@ -276,15 +423,35 @@ def create_app():
             step = sec.mfa_step(payload["seed"], data.new_code)
             if step is None:
                 raise ValueError()
-        except (ValueError, TypeError, KeyError, InvalidToken, VerificationError, InvalidHashError):
-            raise HTTPException(422, "Перевірте пароль і обидва коди. Старий код має бути новішим за код входу.") from None
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            InvalidToken,
+            VerificationError,
+            InvalidHashError,
+        ):
+            sec.audit(
+                db, staff.id, "auth.rotate_denied", "staff", staff.id, result="denied"
+            )
+            db.commit()
+            raise HTTPException(
+                422,
+                "Перевірте пароль і обидва коди. Старий код має бути новішим за код входу.",
+            ) from None
         staff.password_hash = sec.hasher.hash(data.new_password)
         staff.mfa_ciphertext = cipher().encrypt(payload["seed"].encode()).decode()
         staff.last_totp_step = step
         sec.revoke(db, staff.id)
         sec.audit(db, staff.id, "auth.rotate", "staff", staff.id)
         db.commit()
-        response.delete_cookie(sec.COOKIE, path=sec.COOKIE_PATH, secure=environment() != "local", httponly=True, samesite="strict")
+        response.delete_cookie(
+            sec.COOKIE,
+            path=sec.COOKIE_PATH,
+            secure=environment() != "local",
+            httponly=True,
+            samesite="strict",
+        )
 
     @app.get("/readiness")
     def readiness(staff=Depends(sec.identity), db=Depends(get_db)):
@@ -309,6 +476,7 @@ def create_app():
     def update_staff(
         staff_id: str,
         data: StaffUpdate,
+        request: Request,
         staff=Depends(sec.identity),
         db=Depends(get_db),
     ):
@@ -318,6 +486,13 @@ def create_app():
             raise HTTPException(
                 409, "Власний привілейований доступ змінює інший Owner або оператор"
             )
+        sec.require_step_up(
+            db,
+            staff,
+            data.mfa_code,
+            password=data.current_password,
+            ip=request.client.host if request.client else "unknown",
+        )
         target = db.get(Staff, staff_id, with_for_update=True)
         if not target:
             raise HTTPException(404)
@@ -329,7 +504,11 @@ def create_app():
         )
         # A different role must not inherit company grants from the old role.
         if before["role"] != target.role:
-            db.execute(update(Company).where(Company.manager_id == target.id).values(manager_id=None))
+            db.execute(
+                update(Company)
+                .where(Company.manager_id == target.id)
+                .values(manager_id=None)
+            )
             db.execute(delete(Grant).where(Grant.staff_id == target.id))
         sec.revoke(db, target.id)
         sec.audit(
@@ -361,12 +540,25 @@ def create_app():
         since: datetime | None = None,
         registered_from: date | None = None,
         sort: str = Query("name", pattern="^(name|registered)$"),
+        kind: str = Query("", pattern="^(|client|test|demo)$"),
+        focus: str = Query("", pattern="^(|expiring|attention)$"),
         staff=Depends(sec.identity),
         db=Depends(get_db),
     ):
         query = select(Company).where(
             Company.environment == environment(), sec.scope_query(staff)
         )
+        if kind:
+            is_test, is_demo = kind_query()
+            kind_filter = {
+                "client": ~is_test & ~is_demo,
+                "test": is_test & ~is_demo,
+                "demo": is_demo,
+            }
+            query = query.where(kind_filter[kind])
+        if focus:
+            expiring, attention = directory_signals(now())
+            query = query.where(expiring if focus == "expiring" else attention)
         if q.strip():
             # Escape wildcard metacharacters; searchable only within staff scope.
             clean = (
@@ -428,6 +620,8 @@ def create_app():
             registered_from.isoformat() if registered_from else None,
             sort,
         ]
+        if kind or focus:
+            filters.extend([kind, focus])
         if cursor:
             try:
                 data = json.loads(base64.urlsafe_b64decode(cursor))
@@ -482,7 +676,13 @@ def create_app():
 
     @app.get("/overview")
     def overview(staff=Depends(sec.identity), db=Depends(get_db)):
-        base = (Company.environment == environment(), sec.scope_query(staff))
+        is_test, is_demo = kind_query()
+        base = (
+            Company.environment == environment(),
+            sec.scope_query(staff),
+            ~is_test,
+            ~is_demo,
+        )
         total = db.scalar(select(func.count()).select_from(Company).where(*base))
         linked_ids = select(SourceLink.company_id).where(
             SourceLink.system == "billing", SourceLink.status == "verified"
@@ -496,15 +696,21 @@ def create_app():
         rows = db.execute(
             select(access_status, func.count()).where(*base).group_by(access_status)
         ).all()
-        paid_until = cast(
-            Company.snapshot["access"]["continuous_paid_until"].as_string(),
-            DateTime(timezone=True),
+        expiring_filter, attention_filter = directory_signals(now())
+        # The directory source identifies the owner explicitly. Existing records
+        # with a missing people array do not count as active.
+        owner_active = Company.snapshot.cast(JSONB).contains(
+            {"people": [{"role": "DIRECTOR", "active": True}]}
         )
-        expiring = db.scalar(
-            select(func.count())
+        active, expiring, attention = db.execute(
+            select(
+                func.count().filter(owner_active),
+                func.count().filter(expiring_filter),
+                func.count().filter(attention_filter),
+            )
             .select_from(Company)
-            .where(*base, paid_until >= now(), paid_until <= now() + timedelta(days=14))
-        )
+            .where(*base)
+        ).one()
         conflicts = db.scalar(
             select(func.count())
             .select_from(Company)
@@ -517,14 +723,40 @@ def create_app():
         )
         source_row = db.get(SourceState, "warehouse:" + environment())
         source = freshness(source_row)
-        demo = environment() == "staging" and os.getenv("CONTROL_CENTER_PREVIEW", "false") == "true" and (not source_row or source_row.schema_version == "001")
-        rotated = bool(db.scalar(select(Audit.id).where(Audit.permission == "auth.rotate", Audit.actor == staff.id).limit(1))) if staff.role == "Owner" else False
-        new_count = db.scalar(select(func.count()).select_from(Company).where(*base, Company.registered_at >= now() - timedelta(days=30)))
+        demo = (
+            environment() == "staging"
+            and os.getenv("CONTROL_CENTER_PREVIEW", "false") == "true"
+            and (not source_row or source_row.schema_version == "001")
+        )
+        rotated = (
+            bool(
+                db.scalar(
+                    select(Audit.id)
+                    .where(
+                        Audit.permission == "auth.rotate",
+                        Audit.result == "success",
+                        Audit.actor == staff.id,
+                    )
+                    .limit(1)
+                )
+            )
+            if staff.role == "Owner"
+            else False
+        )
+        new_count = db.scalar(
+            select(func.count())
+            .select_from(Company)
+            .where(*base, Company.registered_at >= now() - timedelta(days=30))
+        )
         return dict(
             new_30d=new_count if source["state"] != "unavailable" else None,
             credentials_rotated=rotated,
+            auth_mode=auth_mode(),
+            sync_requires_rotation=False,
             source_configured=bool(os.getenv("CONTROL_CENTER_WAREHOUSE_SOURCE_URL")),
             expiring_14d=expiring if source["state"] != "unavailable" else None,
+            active_clients=active if source["state"] != "unavailable" else None,
+            attention=attention if source["state"] != "unavailable" else None,
             conflicts=conflicts if source["state"] != "unavailable" else None,
             workspaces=total if source["state"] != "unavailable" else None,
             linked=linked_count if source["state"] != "unavailable" else None,
@@ -610,22 +842,21 @@ def create_app():
     def assign(
         company_id: str, data: Assign, staff=Depends(sec.identity), db=Depends(get_db)
     ):
-        sec.company(db, staff, company_id)
         if not sec.global_access(staff):
             raise HTTPException(403)
         # Lock the target before the company, consistent with staff role updates.
         # This prevents a concurrent role change from leaving a stale grant.
-        target = db.scalar(select(Staff).where(Staff.id == data.staff_id)
-                           .with_for_update(read=True).execution_options(populate_existing=True))
+        target = db.scalar(
+            select(Staff)
+            .where(Staff.id == data.staff_id)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        )
         if not target or not target.active or target.role not in {"Manager", "Support"}:
-            raise HTTPException(422, "Оберіть активного менеджера або працівника підтримки")
-        # Serialize replacements on the company. Refresh after waiting: the ORM
-        # may already hold the pre-lock company loaded by the permission check.
-        row = db.scalar(select(Company).where(
-            Company.id == company_id, Company.environment == environment()
-        ).with_for_update(key_share=True).execution_options(populate_existing=True))
-        if not row:
-            raise HTTPException(404, "Компанію не знайдено")
+            raise HTTPException(
+                422, "Оберіть активного менеджера або працівника підтримки"
+            )
+        row = sec.company(db, staff, company_id, write=True)
         # Assignment grants company context; replacing a manager revokes old scope.
         old_manager = row.manager_id
         if target.role != "Support":
@@ -644,13 +875,23 @@ def create_app():
             "assignments.write",
             row.id,
             row.id,
-            diff=dict(staff_id=target.id),
+            diff=dict(
+                staff_id=target.id,
+                before={"manager_id": old_manager},
+                after={"manager_id": row.manager_id, "granted_staff_id": target.id},
+            ),
         )
         db.commit()
         return {"assigned": True}
 
     @app.get("/tasks")
-    def tasks(staff=Depends(sec.identity), db=Depends(get_db)):
+    def tasks(
+        company_id: str | None = Query(None, max_length=36),
+        staff=Depends(sec.identity),
+        db=Depends(get_db),
+    ):
+        if company_id is not None:
+            sec.company(db, staff, company_id)
         allowed = select(Company.id).where(
             Company.environment == environment(), sec.scope_query(staff)
         )
@@ -660,6 +901,8 @@ def create_app():
             .join(Staff, Staff.id == Task.assignee_id)
             .where(Task.company_id.in_(allowed))
         )
+        if company_id is not None:
+            query = query.where(Task.company_id == company_id)
         if not sec.global_access(staff):
             query = query.where(Task.assignee_id == staff.id)
         return [
@@ -717,6 +960,9 @@ def create_app():
             raise HTTPException(404)
         if not data.next_action.strip() or data.due_at and data.due_at.tzinfo is None:
             raise HTTPException(422)
+        before = dict(
+            status=row.status, due_at=row.due_at.isoformat() if row.due_at else None
+        )
         row.next_action, row.status, row.due_at = (
             data.next_action.strip(),
             data.status,
@@ -728,10 +974,37 @@ def create_app():
             "tasks.write",
             row.company_id,
             row.id,
-            diff={"status": row.status},
+            diff=dict(
+                status=row.status,
+                before=before,
+                after=dict(
+                    status=row.status,
+                    due_at=row.due_at.isoformat() if row.due_at else None,
+                ),
+            ),
         )
         db.commit()
         return {"updated": True}
+
+    @app.get("/companies/{company_id}/history")
+    def company_history(company_id: str, staff=Depends(sec.identity), db=Depends(get_db)):
+        sec.company(db, staff, company_id)
+        return [
+            dict(
+                id=event.id,
+                actor_name=actor_name,
+                permission=event.permission,
+                result=event.result,
+                occurred_at=event.occurred_at,
+            )
+            for event, actor_name in db.execute(
+                select(Audit, Staff.username)
+                .outerjoin(Staff, Staff.id == Audit.actor)
+                .where(Audit.scope == company_id)
+                .order_by(Audit.occurred_at.desc(), Audit.id)
+                .limit(100)
+            )
+        ]
 
     @app.get("/audit")
     def audit_list(staff=Depends(sec.identity), db=Depends(get_db)):
@@ -739,7 +1012,11 @@ def create_app():
             raise HTTPException(403)
         return [
             dict(
+                id=a.id,
                 actor=a.actor,
+                actor_name=actor_name,
+                company_name=company_name,
+                reason=a.reason,
                 permission=a.permission,
                 scope=a.scope,
                 target=a.target,
@@ -748,8 +1025,12 @@ def create_app():
                 result=a.result,
                 occurred_at=a.occurred_at,
             )
-            for a in db.scalars(
-                select(Audit).order_by(Audit.occurred_at.desc(), Audit.id).limit(100)
+            for a, actor_name, company_name in db.execute(
+                select(Audit, Staff.username, Company.display_name)
+                .outerjoin(Staff, Staff.id == Audit.actor)
+                .outerjoin(Company, Company.id == Audit.scope)
+                .order_by(Audit.occurred_at.desc(), Audit.id)
+                .limit(100)
             )
         ]
 
