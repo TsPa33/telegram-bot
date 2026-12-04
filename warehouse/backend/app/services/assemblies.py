@@ -143,6 +143,9 @@ def tree(db,account,vehicle):
     from app.services.unified_catalogue import display_source_taxonomy, row_product_id, saved_state
     saved_payload = (saved_state(v) or {}).get('payload', {})
     taxonomy = display_source_taxonomy(db, saved_payload, list(nodes.values()))
+    from app.services.catalogue_contract import contradicted
+    from app.services.vehicle_source import exact_oem, factory_codes
+    contradictory=contradicted(v)
     items=[]
     for n in nodes.values():
         category, subcategory = display_path(n, navigation)
@@ -153,6 +156,10 @@ def tree(db,account,vehicle):
         from app.services.auto_oem import CANDIDATES_KEY,options,valid_reference
         valid=bool(ref and valid_reference(v,n,ref)) if refs else False
         oem_view=dict(stock_oem=p.oem_number if p else '',reference_oem=ref['oem_number'] if valid else '',reference_oem_stale=bool(ref and not valid),oem_options=options(p.oem_provenance) if p and p.oem_number else options(ref) if valid else [])
+        if not oem_view['stock_oem'] and not oem_view['reference_oem'] and not contradictory:
+            oem_view['reference_oem']=exact_oem((n.plan_v3 or {}).get('catalogue_contract')) or ''
+        if codes:=factory_codes((n.plan_v3 or {}).get('catalogue_contract')):
+            oem_view['catalogue_oem']=codes
         oem_view['unconfirmed_oem_candidates']=(v.dismantling_v3 or {}).get(CANDIDATES_KEY,{}).get(n.id,[])
         items.append(dict(**oem_view,id=n.id,name=display.get('name', n.name),position=n.position or '',installation_position=(n.plan_v3 or {}).get('snapshot',{}).get('installation_position') or {},placement_id=(n.plan_v3 or {}).get('placement_id'),plan_parent_id=(n.plan_v3 or {}).get('assembly_reference_parent_id'),category=category,subcategory=subcategory,parent_id=attached.get(n.id),part_id=n.part_id,
             completeness='incomplete' if n.id in affected and (n.assembly_completeness is not None or n.id in assembly_parents) else n.assembly_completeness,consumed_operation_id=n.assembly_consumed_operation_id,consumed_type=consumed_types.get(n.assembly_consumed_operation_id) or (last_stock.get(p.id) if p and p.quantity==0 and n.id not in attached else None),

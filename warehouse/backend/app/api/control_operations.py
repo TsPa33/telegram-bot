@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import os
 import time
+from types import SimpleNamespace
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
@@ -92,6 +93,12 @@ class StaffScope:
         # Existing foreign keys require a local account reference. Operation metadata
         # and the independent receipt identify the platform staff member.
         return self.workspace_account_id
+
+    @property
+    def session(self):
+        # Reused intake code binds its plan token to the caller's session. Staff have no
+        # customer session, so bind to the staff member; this never matches a stored hash.
+        return SimpleNamespace(token_hash="control-staff:" + self.staff_id)
 
 
 # Only capabilities required by the reused intake functions. This is not an owner identity.

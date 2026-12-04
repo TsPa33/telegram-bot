@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState,type ReactNode} from 'react';
 import {CarFront} from 'lucide-react';
 import {resolvePlaceholderBody} from './vehicleBodyClassification';
 import type {Row} from './api';
@@ -11,6 +11,9 @@ const resolveBody=createVehicleImageResolver(bodyOnlyManifest,vehicleImageURLs);
 export default function VehicleImage({vehicle,referenceOnly=false}:{vehicle:Row;referenceOnly?:boolean}){
  const identity={manufacturer:vehicle.manufacturer,model:vehicle.model,generation:vehicle.generation,year:vehicle.year};
  const key=JSON.stringify([normalizeVehicleName(identity.manufacturer),normalizeVehicleName(identity.model),normalizeVehicleName(identity.generation),identity.year]);
+ const render=vehicle.reference_image;
+ if(render?.kind==='factory_render'&&/^\/api\/v1\/vehicle-photos\/reference\/[a-f0-9]{64}$/.test(String(render.url)))
+  return <FactoryRender key={render.url} url={render.url} alt={`Заводське зображення ${vehicle.manufacturer} ${vehicle.model}`}><VehicleImage vehicle={{...vehicle,reference_image:null}} referenceOnly={referenceOnly}/></FactoryRender>;
  const candidates=resolve(identity).filter(c=>!c.asset.referencePhoto||c.asset.transparentCutout===true);
  if(bodyLibraryReady){
   const bodyType=resolvePlaceholderBody(vehicle)||'unknown';
@@ -19,6 +22,14 @@ export default function VehicleImage({vehicle,referenceOnly=false}:{vehicle:Row;
  const photo=vehicle.reference_image;
  const safePhoto=photo&&typeof photo.url==='string'&&/^\/api\/v1\/vehicle-photos\/reference\/[a-f0-9]{64}$/.test(photo.url)&&typeof photo.attribution==='string'&&typeof photo.license==='string'&&typeof photo.source_url==='string'&&photo.source_url.startsWith('https://')&&typeof photo.license_url==='string'&&photo.license_url.startsWith('https://')?photo:undefined;
  return <ImageContent key={key+String(referenceOnly)+(safePhoto?.url||'')} candidates={referenceOnly?candidates.filter(c=>c.asset.referencePhoto===true&&c.asset.source.type!=='generated'):candidates} referenceOnly={referenceOnly} photo={safePhoto}/>;
+}
+/** Manufacturer picture saved for the exact VIN. If it cannot be loaded, the ordinary illustration stays. */
+function FactoryRender({url,alt,children}:{url:string;alt:string;children:ReactNode}){
+ const [failed,setFailed]=useState(false),[loaded,setLoaded]=useState(false);
+ if(failed)return children;
+ return <div className="vehicle-image-shell vehicle-image-shell--body"><div className="vehicle-silhouette vehicle-image" data-match="vin" data-source="factory" data-image-state={loaded?'loaded':'loading'}>
+  <img src={url} alt={alt} title="Заводське зображення моделі, не фото цього авто" loading="lazy" decoding="async" draggable={false} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>
+ </div></div>;
 }
 function PhotoCredit({attribution,source,license,licenseUrl,unknownYear=false}:{attribution:string;source:string;license:string;licenseUrl?:string;unknownYear?:boolean}){
  return <details className="vehicle-image-attribution">

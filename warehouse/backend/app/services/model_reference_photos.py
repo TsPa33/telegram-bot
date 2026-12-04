@@ -194,6 +194,11 @@ def process_one(path, settings, now=None, fetch=fetch_photo):
     return True
 
 def read_metadata(rows):
+    """Library photo of the model, replaced by the manufacturer render saved for the exact VIN. An own photo is always shown first."""
+    from app.services.vehicle_source import images
+    return {**library_metadata(rows),**images(rows)}
+
+def library_metadata(rows):
     path=library_path()
     if not path or not path.is_file(): return {}
     keys={row.id:key_for(i) for row in rows if (i:=row_identity(row))}
@@ -208,6 +213,10 @@ def read_metadata(rows):
         return {}
 
 def read_image(key):
+    from app.services.vehicle_source import image
+    return library_image(key) or image(key)
+
+def library_image(key):
     path=library_path()
     if not path or not path.is_file() or not re.fullmatch("[a-f0-9]{64}",key):return None
     try:

@@ -115,3 +115,19 @@ def test_owner_can_block_restore_workspace_and_view_associated_history(peer):
     success(call("account.access", {"version": blocked["version"], "is_active": True}))
     assert success(call("account.read"))["active"] is True
     assert success(call("history.list"))["items"][0]["action"] == "account.access"
+
+
+def test_staff_intake_works_with_the_staging_master_construction_plan(peer, monkeypatch):
+    call, owner, _, _ = peer
+    # Enabled on staging; it builds the new donor's plan inside the same command.
+    monkeypatch.setenv("WAREHOUSE_MASTER_PARTS_ENABLED", "true")
+    args = {"manufacturer": "Toyota", "model": "Corolla", "year": 2020,
+            "vin_intake_mode": "manual", "accept_base_catalogue": True}
+    new = success(call("vehicles.create", args))["data"]
+    with Session(engine()) as db:
+        assert db.get(Vehicle, new["id"]).account_id == owner["id"]
+    request = {"ids": [new["id"]], "operation": "purge"}
+    preview = success(call("vehicles.preview", request))
+    success(call("vehicles.purge", {**request, "preview_id": preview["preview_id"], "confirm": True}))
+    with Session(engine()) as db:
+        assert db.get(Vehicle, new["id"]) is None
