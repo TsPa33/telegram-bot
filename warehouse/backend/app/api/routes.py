@@ -61,7 +61,8 @@ def user_info(user):
     from app.services.catalogue_import import platform_admin
     from app.services.master_parts_managed import enabled
     from app.services import constructive_catalogue
-    return {**info(user), 'catalogue_platform_admin': platform_admin(user),
+    from app.services.control_navigation import crm_url
+    return {**info(user), 'crm_url': crm_url(user), 'catalogue_platform_admin': platform_admin(user),
             'construction_intake': enabled() or constructive_catalogue.enabled()}
 
 

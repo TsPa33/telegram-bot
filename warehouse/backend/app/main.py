@@ -7,6 +7,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi import HTTPException
 from app.config import allowed_hosts, is_staging, public_origin, secure_cookies
 from app.api.routes import router
+from app.api.control_operations import router as control_operations_router
+from app.services.control_peer import PATH as control_operations_path
 from app.api.plan_parts import router as plan_parts_router
 from app.api.checklists import router as checklists_router
 from app.api.dismantling import router as dismantling_router
@@ -53,6 +55,7 @@ app.include_router(smart_search_router)
 from app.api.team import router as team_router
 app.include_router(team_router)
 app.include_router(router)
+app.include_router(control_operations_router)
 app.include_router(plan_parts_router)
 app.include_router(checklists_router)
 app.include_router(dismantling_router)
@@ -92,7 +95,10 @@ async def integrity_error(request: Request, exc: IntegrityError):
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    if is_staging() and request.method not in ("GET", "HEAD", "OPTIONS"):
+    if (
+        is_staging() and request.method not in ("GET", "HEAD", "OPTIONS")
+        and request.url.path != control_operations_path
+    ):
         if request.headers.get("origin") != public_origin():
             return JSONResponse(
                 status_code=403, content={"detail": "Недійсне джерело запиту"}

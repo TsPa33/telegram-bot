@@ -208,3 +208,56 @@ architecture approval or ask for new credentials. No Draft PR exists yet.
 Warehouse-only staging endpoint /internal/control/warehouse-directory is OFF unless WAREHOUSE_ENV=staging and WAREHOUSE_CONTROL_DIRECTORY_ENABLED=true. A separate >=32 byte HMAC key signs method/path/environment/timestamp/cursor/limit. Bounded pages, read-only repeatable-read transactions, short query timeout. No new Warehouse DB roles, passwords or migrations. CRM validates HTTPS origin, signed request, response environment and bounded size. The original DB reader remains an explicit alternative; do not configure both. Source key is independent of Billing.
 
 The isolated preview Owner must replace the initial password AND MFA seed in the Security screen. Enrollment is encrypted, session-bound and expires in 10 minutes; fresh old MFA and new MFA proof required; all prior sessions revoked atomically. The automatic staging-only refresh starts only after successful rotation. First valid source page moves demo companies and source links to a separate preview namespace; their internal history is preserved. No demo entries are included in the connected directory. Owner sees real contacts; delegated roles remain masked. Refresh completes bounded pages then repeats every 5 minutes. Source errors retain prior data and are marked stale. No real financial totals, Telegram or Sites data are connected by this package.
+
+## Stabilization — 2026-11-16
+
+Draft PR: https://github.com/TsPa33/telegram-bot/pull/539. Checkpoint 007 records
+the clean older frozen baseline and integration onto subsequent preview/source/UX
+commits; older counts are not attributed to the later code. Staff privilege
+changes additionally require a fresh single-use `mfa_code` with durable budgets.
+Company scope is rechecked after row-lock waits; assignment keeps target-staff
+then company lock order. Existing cookie-derived CSRF recovery is preserved; no
+new readable auth/CSRF cookie is introduced. Browser actor assertions and revoked
+session clearing prevent stale protected UI. Final independent gate runs the
+whole Warehouse backend and unit suite, rather than the earlier selected cases.
+No staging/production actions were performed by this stabilization task.
+
+Credential-rotation failures have their own durable account/IP attempt budget.
+Denied rotation audits cannot satisfy the source-refresh gate, which requires
+`auth.rotate` with result `success`. Existing CSRF proof recovery and signed
+source/deployment contracts from the intervening commits remain unchanged.
+
+
+## Staging password-only policy — 2026-11-16 (supersedes rotation prerequisite)
+
+Owner-authorized simplified access is opt-in with CONTROL_CENTER_AUTH_MODE=password-only.
+For Railway staging it additionally requires CONTROL_CENTER_SOURCE_ENVIRONMENT=staging,
+the actual RAILWAY_ENVIRONMENT_NAME=warehouse-staging, and a nonempty
+CONTROL_CENTER_PASSWORD_ONLY_ENVIRONMENT_ID matching RAILWAY_ENVIRONMENT_ID.
+Copying staging configuration into a different runtime/production environment cannot
+activate it. Local mode requires a loopback/test origin and no Railway environment
+identity. All other configurations, including the default, require MFA.
+
+The login form reads the server policy; password-only hides Authenticator. Sessions
+retain Argon2 verification, durable account/IP limits, hashed opaque tokens, separate
+audience, CSRF/Origin protection, HttpOnly/Secure/SameSite cookies, RBAC and safe audit.
+A password-only session is not MFA-verified and is rejected if MFA policy returns.
+Staff privilege step-up uses the current password in simplified mode and a fresh
+single-use MFA code otherwise. All staff can change their own password in Settings;
+this revokes all their sessions. No public registration or reset endpoint exists.
+
+At simplified-mode startup, existing preview Owner MFA seeds are replaced once with
+unshared random material, old sessions are revoked and auth.mfa_retired is audited.
+No screenshot seed is read, installed or reused. Pending session-bound enrollments
+cannot be completed: enrollment/combined rotation are disabled under this policy.
+The password remains unchanged. Retired preview keys require secure operator
+re-enrollment before returning that same database to MFA use; toggling back must
+not restore a disclosed key. This does not touch the separate production database.
+
+Automatic source sync now depends on the existing AUTO_SYNC/ENABLED/PREVIEW/staging
+source configuration and signed staging HTTPS authorization, not staff rotation.
+Successful pages preserve historical demo records in the preview namespace. Logs
+emit only aggregate counts, source coverage and freshness; failures are sanitized.
+Do not interpret projected directory counts as a live census with tombstones applied.
+No migration, seed reset, customer/finance mutation or other product adapter is added.
+See Checkpoint 009 for deployment and actual acceptance evidence.

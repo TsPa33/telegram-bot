@@ -43,7 +43,7 @@ def preview(db, vehicle):
                 shipped_orders=[order.number for order in waiting if order.status == "shipped"])
 
 
-def _leave_order(db, order, part_ids):
+def _leave_order(db, order, part_ids, reason):
     """Take the vehicle's lines out of an open order; the other lines keep their reserve."""
     held = bool(orders.reservations(db, order))
     if held:
@@ -54,14 +54,14 @@ def _leave_order(db, order, part_ids):
             line.active = False
     db.flush()
     left = orders.lines(db, order)
-    orders.event(db, order, "lines_changed", {"before": before, "after": [snapshot(line) for line in left], "reason": REASON})
+    orders.event(db, order, "lines_changed", {"before": before, "after": [snapshot(line) for line in left], "reason": reason})
     if not left:
         orders.action(db, order, "cancel")
     elif held:
         orders.action(db, order, "reserve")
 
 
-def remove(db, vehicle_id, account_id):
+def remove(db, vehicle_id, account_id, *, reason=REASON):
     """One transaction; the caller commits."""
     vehicle = owned(db, Vehicle, vehicle_id, account_id, lock=True)
     if KEY in (vehicle.dismantling_v3 or {}):
@@ -73,20 +73,20 @@ def remove(db, vehicle_id, account_id):
                                  "Завершіть або скасуйте їх, потім повторіть видалення.")
     part_ids = {part.id for part in _parts(db, vehicle)}
     for order in waiting:
-        _leave_order(db, order, part_ids)
+        _leave_order(db, order, part_ids, reason)
     released = written_off = 0
     for part in _parts(db, vehicle, lock=True):
         part.archived = False if part.quantity else part.archived  # an archived card may still hold stock
         if part.reserved_quantity:
             released += part.reserved_quantity
-            stock(db, part, StockInput(type="release", quantity=part.reserved_quantity, reason=REASON), account_id, _assembly_internal=True)
+            stock(db, part, StockInput(type="release", quantity=part.reserved_quantity, reason=reason), account_id, _assembly_internal=True)
         if part.quantity:
             written_off += part.quantity
-            stock(db, part, StockInput(type="write_off", quantity=part.quantity, reason=REASON), account_id, _assembly_internal=True)
+            stock(db, part, StockInput(type="write_off", quantity=part.quantity, reason=reason), account_id, _assembly_internal=True)
         if not part.archived:
             before = snapshot(part)
             part.archived = True
-            record(db, account_id, part, "archive", REASON, before)
+            record(db, account_id, part, "archive", reason, before)
     db.flush()
     before = snapshot(vehicle)
     summary = dict(at=now().isoformat(), vin=vehicle.vin, released_quantity=released, written_off_quantity=written_off,
@@ -95,5 +95,5 @@ def remove(db, vehicle_id, account_id):
     vehicle.vin = None
     vehicle.archived = True
     vehicle.dismantling_v3 = {**(vehicle.dismantling_v3 or {}), KEY: summary}
-    record(db, account_id, vehicle, "vehicle_remove", REASON, before)
+    record(db, account_id, vehicle, "vehicle_remove", reason, before)
     return summary

@@ -38,7 +38,7 @@ def blocked():
                              'Збережіть історію в архіві та передайте випадок власнику для окремої перевірки.')
 
 
-def purge(db, vehicle_id, account_id, actor_id):
+def purge(db, vehicle_id, account_id, actor_id, *, schedule_cleanup=None):
     db.scalar(select(Account.id).where(Account.id == account_id).with_for_update())
     vehicle = db.scalar(select(Vehicle).where(Vehicle.account_id == account_id,
                                               Vehicle.id == vehicle_id).with_for_update())
@@ -112,6 +112,19 @@ def purge(db, vehicle_id, account_id, actor_id):
         db.rollback()
         raise blocked() from None
 
+    if schedule_cleanup:
+        schedule_cleanup(cleanup, files)
+    else:
+        cleanup(files, db=db)
+
+
+def cleanup(files, db=None):
+    if db is None:
+        from sqlalchemy.orm import Session
+        from app.db import engine
+        with Session(engine()) as session:
+            cleanup(files, db=session)
+        return
     folder = photo_dir()
     if folder is not None:
         for filename in files:

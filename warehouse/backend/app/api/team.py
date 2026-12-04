@@ -84,12 +84,16 @@ def create(data:CreateEmployee,db:DB,who:Auth):
 
 @router.patch('/team/{id}')
 def update(id:str,data:UpdateEmployee,db:DB,who:Auth):
-    row=team.visible(db,who,id,lock=True)
-    team.authorize_target(who,row.role,[])
+    return update_employee(id, data, db, who)
+
+
+def update_employee(id, data, db, who, *, platform_staff=False):
+    row=team.visible(db,who,id,lock=True,platform_staff=platform_staff)
+    team.authorize_target(who,row.role,[],platform_staff=platform_staff)
     if set(data.permissions)-PERMISSIONS.keys():raise HTTPException(422,'Невідомий дозвіл')
     # Reactivation restores effective access, so all retained permissions are grants.
-    grants=data.permissions if who.user.role=='DIRECTOR' or (data.is_active and not row.is_active) else sorted(set(data.permissions)-set(row.permissions))
-    team.authorize_target(who,data.role,grants)
+    grants=data.permissions if platform_staff or who.user.role=='DIRECTOR' or (data.is_active and not row.is_active) else sorted(set(data.permissions)-set(row.permissions))
+    team.authorize_target(who,data.role,grants,platform_staff=platform_staff)
     if data.is_active and not row.is_active:
         from app.services.billing import employee_limit
         from app.services import entitlements

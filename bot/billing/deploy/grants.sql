@@ -31,3 +31,5 @@ GRANT UPDATE(state,provider_subscription_id,next_payment_at,last_failure_at) ON 
 -- No DELETE/TRUNCATE/DDL, catalogue mutation, schema version mutation or identity mutation.
 GRANT UPDATE(principal_id) ON billing.memberships TO :"app_role";
 GRANT UPDATE(id) ON billing.settlements,billing.referral_rewards TO :"app_role";
+
+GRANT INSERT ON billing.staff_grants TO :"app_role";
