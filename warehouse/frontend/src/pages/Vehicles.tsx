@@ -23,6 +23,7 @@ import "../vehicles-r1146.css";
 import VehicleDonorPhotos from "../VehicleDonorPhotos";
 import VehicleIdentityForm from "../VehicleIdentityForm";
 import VehicleSpecificationsForm from "../VehicleSpecificationsForm";
+import VehicleFactoryData from "../VehicleFactoryData";
 import VehicleFinance from "../VehicleFinance";
 import {choices, Confirm, Heading, option, State, useLoad, type Notify} from "../shared";
 const vehicleFields: Field[] = [
@@ -245,6 +246,7 @@ function VehicleDetail({
         <VehicleIdentityForm vehicle={v} onSaved={onSaved} onArchive={onArchive}/>
         <VehicleSpecificationsForm vehicle={v} onSaved={onSaved}/>
        </div>
+       <VehicleFactoryData vehicle={v}/>
        <div className="r1144-donor-meta">
         <div><small>Придбання</small><strong>{v.acquisition_date||'Не вказано'}</strong></div>
         {can('parts.view_cost')&&<div><small>Вартість придбання</small><strong>{v.acquisition_cost==null?'Не вказано':money(v.acquisition_cost)}</strong></div>}

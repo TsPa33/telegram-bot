@@ -568,7 +568,7 @@ def validate_contract(payload):
         if t.get("applicability_detail", {}).get("blocks_receiving") is not False:
             errors.append(f"invalid applicability on {t.get('canonical_type_id')}")
         for o in t.get("oem", []):
-            if (not o.get("code") or o.get("source") not in ("oracle", "aleto") or not o.get("raw")
+            if (not o.get("code") or o.get("source") not in ("oracle", "aleto", "factory") or not o.get("raw")
                     or o.get("fitment") not in ("modification", "generation")
                     or o.get("status") not in ("source_linked", "generation_candidate", "cross_type_conflict", "needs_review")
                     or (o["status"] == "source_linked" and o["fitment"] != "modification")):
