@@ -161,7 +161,7 @@ jobs:
       WAREHOUSE_DATABASE_URL: postgresql+psycopg://postgres:disposable-control-tests-only@127.0.0.1:5432/warehouse_crm_stage_test
       CARPOT_BILLING_TEST_DSN: host=127.0.0.1 port=5432 user=postgres password=disposable-control-tests-only dbname=carpot_billing_crm_stage_test
       CONTROL_CENTER_BROWSER_ADMIN_URL: postgresql+psycopg://postgres:disposable-control-tests-only@127.0.0.1:5432/warehouse_crm_browser_stage_test
-      CONTROL_CENTER_INTEGRATION_DIR: "${{ runner.temp }}/carpot-integration"
+      CONTROL_CENTER_INTEGRATION_DIR: /tmp/carpot-ci-integration
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -190,9 +190,9 @@ jobs:
         with:
           name: control-center-integration
           path: |
-            ${{ runner.temp }}/carpot-integration/scenarios.json
-            ${{ runner.temp }}/carpot-integration/screenshots/
-            ${{ runner.temp }}/carpot-integration/*.log
+            ${{ env.CONTROL_CENTER_INTEGRATION_DIR }}/scenarios.json
+            ${{ env.CONTROL_CENTER_INTEGRATION_DIR }}/screenshots/
+            ${{ env.CONTROL_CENTER_INTEGRATION_DIR }}/*.log
   standalone-image:
     runs-on: ubuntu-latest
     timeout-minutes: 20
