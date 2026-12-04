@@ -33,6 +33,8 @@ ENGINE = "carpot.price-engine." + VERSION
 MIN_SAMPLE, FRESH_DAYS, MAX_AGE_DAYS = 3, 14, 90  # the accepted policy of Price Engine 1.0
 WAIT_SECONDS = 1  # the request holds a workspace lock, so the client asks again instead
 RETRY_SECONDS = 60
+# Every offer states both amounts, so no rate is applied here. The currency of the client's own price changes nothing.
+CURRENCY = "USD"
 MAX_VIEWS = 8
 LABELS = {"recommended": "Ринковий орієнтир", "limited": "Мало пропозицій", "none": "Немає даних про ціни", "preparing": "Готуємо орієнтир"}
 REASONS = {
@@ -197,7 +199,7 @@ class Views:
 views = Views()
 
 
-def question(values, type_id, name, *, codes=(), place=None, condition="used", currency="UAH"):
+def question(values, type_id, name, *, codes=(), place=None, condition="used", currency=CURRENCY):
     """A request of the engine, or None when the position cannot be asked about."""
     place = place or {}
     details = place.get("details") if isinstance(place.get("details"), dict) else {}
@@ -255,7 +257,7 @@ def empty(status, currency):
 
 def references(db, requests, *, wait=WAIT_SECONDS, now=None):
     """{key: public reference} for {key: request or None}. A failure never reaches the caller: the reference is optional."""
-    out = {key: empty("none", r.currency if r else "UAH") for key, r in requests.items()}
+    out = {key: empty("none", r.currency if r else CURRENCY) for key, r in requests.items()}
     asked = {key: r for key, r in requests.items() if r}
     if not asked:
         return out
@@ -322,11 +324,11 @@ def for_parts(db, parts, account, *, wait=WAIT_SECONDS):
         values = dict(ctx["values"], drive_type=getattr(ctx["vehicle"], "drive_type", None))
         type_id = ctx["type_id"] if name else recognised_type(part.name, ctx["type_id"], values)
         requests[part.id] = question(values, type_id, name or part.name, codes=[part.oem_number, *codes], place=place or ctx["placement"],
-                                     condition=part.condition, currency=part.currency) if type_id else None
+                                     condition=part.condition) if type_id else None
     found = references(db, requests, wait=wait)
     level = {"recommended": "A", "limited": "B"}
     return {p.id: dict(part_id=p.id, level=level.get(found[p.id]["status"], "D"), label=found[p.id]["label"], cohorts=[], examples=[], example_count=0,
-                       offer_count=found[p.id]["offer_count"], reasons={}, policy=ENGINE, reference=dict(found[p.id], currency=p.currency),
+                       offer_count=found[p.id]["offer_count"], reasons={}, policy=ENGINE, reference=found[p.id],
                        seller_price=str(p.selling_price) if p.selling_price is not None else None, seller_currency=p.currency) for p in parts}
 
 

@@ -26,7 +26,7 @@ FORBIDDEN = ("aleto", "https://", "source_url", "source_article", "evidence", "l
 
 def offer(number, price, name="Генератор Volvo XC90 16-22 T6 Б/В", **changes):
     values = dict(manufacturer="VOLVO", model="XC90", year_from="2016", category="Електрика", subcategory="Генератор", part_name=name, oem="36011427",
-                  condition="Б/В", price_uah=str(price), price_usd="", source_url=f"{URL}{number}/", observed_at=(utcnow() - timedelta(days=1)).isoformat())
+                  condition="Б/В", price_uah=str(price * 42), price_usd=str(price), source_url=f"{URL}{number}/", observed_at=(utcnow() - timedelta(days=1)).isoformat())
     return row(f"listing-{number}", **{**values, **changes})
 
 
@@ -244,7 +244,7 @@ def test_exported_package_loads_into_the_base(shop, vehicle, tmp_path):
         for number in (1, 2, 3, 3):
             db.execute("INSERT INTO parts VALUES (1,?)", (json.dumps(dict(
                 source_article=f"listing-{number}", part_name="Генератор Volvo XC90 16-22 T6 Б/В", oem="36011427", condition="Б/В", category="Електрика",
-                subcategory="Генератор", price_uah="2100", price_usd="", source_url=f"{URL}{number}/", observed_at=utcnow().isoformat())),))
+                subcategory="Генератор", price_uah="88200", price_usd="2100", source_url=f"{URL}{number}/", observed_at=utcnow().isoformat())),))
     db.close()
     content = path.read_bytes()
     tool.main(tmp_path / "out", str(path))

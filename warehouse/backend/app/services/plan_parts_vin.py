@@ -51,7 +51,7 @@ def parse(raw, vin):
         if not all(isinstance(v, str) and 0 < len(v) <= 200 for v in (make, model, row["vehicle_type"])):
             raise ValueError("Invalid VIN labels")
         out.append(dict(kind="passenger", manufacturer_id=mid, model_id=mod,
-                        source_modification_id=car, manufacturer=make, model=model))
+                        source_modification_id=car, manufacturer=make, model=model, name=row["vehicle_type"]))
     if len({(r["kind"], r["source_modification_id"]) for r in out}) != len(out):
         raise ValueError("Duplicate VIN identity")
     return out

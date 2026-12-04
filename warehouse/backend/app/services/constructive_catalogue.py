@@ -430,7 +430,7 @@ def refine(db, who, vehicle, changes, expected, selected=None):
         identity, envelope = selected
         contracts.carry_characteristics(vehicle, identity.get("source_attributes"))
         state["oracle_vehicle_identity"] = identity = dict(identity, identity_fingerprint=generator_basis(vehicle))
-    if pin["named"] != named(vehicle):
+    if not contracts.same_vehicle(vehicle, pin):
         raise HTTPException(409, "Марку або модель змінено. Для іншого автомобіля створіть окрему картку")
     check_answers(changes)
     answers = {**(state.get(STATE) or {}).get("answers", {}), **changes}

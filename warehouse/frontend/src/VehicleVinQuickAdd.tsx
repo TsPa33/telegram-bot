@@ -95,7 +95,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
   const hasGraph=choice?.graph.status==='exact'||choice?.graph.status==='partial';
   const ready=(manual||result)&&(!vin||valid)&&!!String(manualSelection?.manufacturer||choice?.candidate.manufacturer||characteristics.manufacturer||'').trim()
     &&!!String(manualSelection?.model||characteristics.model||choice?.candidate.model||'').trim()&&!checkingChoice&&
-    (manual?(manualSelection?.graph.status!=='unavailable'&&(canUseMaster||!!manualSelection||acceptBase)):(sourceRequired?(can('dismantling.manage')?hasGraph:!!choice):!sourceUnavailable&&(canUseMaster||hasGraph||acceptBase)));
+    (manual?(manualSelection?.graph.status!=='unavailable'&&(canUseMaster||!!manualSelection||acceptBase)):(sourceRequired&&choice?!can('dismantling.manage')||hasGraph:!sourceUnavailable&&(canUseMaster||hasGraph||acceptBase)));
 
   async function create(){
     if(!ready||writing.current)return;
@@ -199,7 +199,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
         </label>)}</div>
       </details>
       {canUseMaster&&!manualSelection&&<ConstructionFields value={construction} onChange={setConstruction} disabled={saving}/>}
-      {canUseMaster&&!manualSelection&&<IntakeFeedback>Master сформує план за відомими характеристиками автомобіля.</IntakeFeedback>}
+      {canUseMaster&&!manualSelection&&<IntakeFeedback>План розбору буде сформовано за відомими характеристиками автомобіля.</IntakeFeedback>}
       {!canUseMaster&&!manualSelection&&<label className="vin-confirm"><input type="checkbox" checked={acceptBase}
         disabled={saving} onChange={e=>setAcceptBase(e.target.checked)}/>Додати з базовим каталогом CarPot</label>}
     </>}
@@ -243,10 +243,10 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
         context={result.resolution_context} sourceRequired={sourceRequired} clarifications={clarifications} disabled={saving}
         onAnswer={(field,value)=>setAnswer(field,value==='unknown'?null:value)} onSelect={select} onPending={setCheckingChoice}/>}
       {hasGraph&&<PlanReady counts={choice?.graph.counts} construction={canUseMaster}/>}
-      {sourceRequired&&!hasGraph&&!checkingChoice&&can('dismantling.manage')&&<IntakeFeedback>Підтвердьте модифікацію та дочекайтеся готовності каталогу запчастин.</IntakeFeedback>}
-      {canUseMaster&&!sourceRequired&&!sourceUnavailable&&!hasGraph&&!checkingChoice&&characteristics.manufacturer&&characteristics.model&&
-        <IntakeFeedback>Master сформує план за визначеними характеристиками автомобіля.</IntakeFeedback>}
-      {!canUseMaster&&!sourceRequired&&!sourceUnavailable&&!hasGraph&&!checkingChoice&&<label className="vin-confirm"><input type="checkbox" checked={acceptBase}
+      {sourceRequired&&choice&&!hasGraph&&!checkingChoice&&can('dismantling.manage')&&<IntakeFeedback>Для цієї модифікації каталог зараз недоступний. Повторіть перевірку або приберіть вибір і додайте автомобіль за характеристиками VIN.</IntakeFeedback>}
+      {canUseMaster&&!(sourceRequired&&choice)&&!sourceUnavailable&&!hasGraph&&!checkingChoice&&characteristics.manufacturer&&characteristics.model&&
+        <IntakeFeedback>План розбору буде сформовано за визначеними характеристиками автомобіля.</IntakeFeedback>}
+      {!canUseMaster&&!(sourceRequired&&choice)&&!sourceUnavailable&&!hasGraph&&!checkingChoice&&<label className="vin-confirm"><input type="checkbox" checked={acceptBase}
         disabled={saving||checkingChoice} onChange={e=>{setAcceptBase(e.target.checked)}}/>
         Додати з базовим каталогом без підтвердженого переліку запчастин</label>}
       <IntakeDisclosure label="Усі характеристики">

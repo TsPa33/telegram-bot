@@ -85,6 +85,8 @@ export const money = (value: unknown, currency = "UAH") => {
   const cents=BigInt(match[2])*100n+BigInt(fraction.slice(0,2))+(Number(fraction[2]||'0')>=5?1n:0n);
   return `${match[1]}${new Intl.NumberFormat('uk-UA',{maximumFractionDigits:0}).format(cents/100n)},${String(cents%100n).padStart(2,'0')} ${currency}`;
 };
+/** A stated price keeps its currency; a new one starts in the base currency of the warehouse. */
+export const priceCurrency = (part: Row): string => part.selling_price == null ? 'USD' : part.currency || 'UAH';
 export const when = (value: string) =>
   new Date(value).toLocaleString("uk-UA", {
     dateStyle: "short",

@@ -4,7 +4,7 @@ import SearchPartPhoto from './SearchPartPhoto';
 import {Permit,useCan,TeamIdentity} from './permissions';
 import {useContext,useEffect,useRef,useState} from 'react';
 import {Link,useNavigate,useParams,Navigate} from 'react-router-dom';
-import {all,api,money,when,type Row,type Page} from './api';
+import {all,api,money,priceCurrency,when,type Row,type Page} from './api';
 import {Empty,Modal,Pager} from './components';
 import {Confirm,State,useLoad,type Notify} from './shared';
 import {useOrderRequests} from './orderRequests';
@@ -62,7 +62,7 @@ function BuyerPicker({selected,onSelect}:{selected:Row|null;onSelect:(value:Row|
 }
 
 
-const draft=(part:Row):LineDraft=>({part_id:part.part_id||part.id,vehicle_id:part.vehicle_id||part.donor_snapshot?.id,name:part.name,donor:donor(part),quantity:String(part.quantity&&part.part_id?part.quantity:1),unit_price:String(part.unit_price??part.selling_price??''),currency:part.currency||'UAH',oem:part.current_part?.oem_number||part.oem_number||'',available:part.current_part?.available_quantity??part.available_quantity,...((part.assembly_token||part.donor_snapshot?.assembly_confirmation?.token)?{assembly_token:part.assembly_token||part.donor_snapshot.assembly_confirmation.token,assembly_description:part.assembly_description||part.donor_snapshot?.assembly_confirmation?.description,assembly_remainder:part.assembly_remainder??part.donor_snapshot?.assembly_confirmation?.remainder}:{})});
+const draft=(part:Row):LineDraft=>({part_id:part.part_id||part.id,vehicle_id:part.vehicle_id||part.donor_snapshot?.id,name:part.name,donor:donor(part),quantity:String(part.quantity&&part.part_id?part.quantity:1),unit_price:String(part.unit_price??part.selling_price??''),currency:part.unit_price==null?priceCurrency(part):part.currency||'UAH',oem:part.current_part?.oem_number||part.oem_number||'',available:part.current_part?.available_quantity??part.available_quantity,...((part.assembly_token||part.donor_snapshot?.assembly_confirmation?.token)?{assembly_token:part.assembly_token||part.donor_snapshot.assembly_confirmation.token,assembly_description:part.assembly_description||part.donor_snapshot?.assembly_confirmation?.description,assembly_remainder:part.assembly_remainder??part.donor_snapshot?.assembly_confirmation?.remainder}:{})});
 function DraftTotals({lines}:{lines:LineDraft[]}){return <p className="order-totals">{Object.entries(draftAmounts(lines)).map(([currency,value])=><strong key={currency}>{money(value,currency)}</strong>)}</p>;}
 
 function AssemblyApproval({line,onConfirm}:{line:LineDraft;onConfirm:(value:Partial<LineDraft>)=>void}){

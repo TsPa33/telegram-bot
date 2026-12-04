@@ -4,9 +4,38 @@ The Oracle directory is NOT a pinned parts graph: discovering a modification
 does not establish VIN fitment, OEM applicability, or a source dismantling plan.
 """
 import re
+import time
 import unicodedata
 from fastapi import HTTPException
 from app.services.unified_catalogue import CatalogueAdapter, CatalogueUnavailable
+
+
+# The lists of makes, models and modifications are the same for every account and change rarely. Only browsing uses this copy:
+# a chosen vehicle is always confirmed against the directory itself.
+LIST_SECONDS, LIST_DEADLINE, LISTS = 30 * 60, 10, {}
+
+
+def browse(read, key, after=0):
+    """The rest of a directory list from ``after``: one answer instead of a request per 50 rows."""
+    saved = LISTS.get(key)
+    if saved and saved[0] > time.monotonic():
+        items, cursor = [row for row in saved[1] if row["id"] > after], None
+    else:
+        items, cursor, deadline = [], after, time.monotonic() + LIST_DEADLINE
+        while cursor is not None and (cursor == after or time.monotonic() < deadline):
+            try:
+                page = read(cursor)
+            except HTTPException:
+                if not items:
+                    raise
+                break                                       # the client asks for the rest from the last row it has
+            items += page["items"]
+            cursor = page["next_after"]
+        if after == 0 and cursor is None:
+            if len(LISTS) >= 500:
+                LISTS.clear()
+            LISTS[key] = (time.monotonic() + LIST_SECONDS, items)
+    return dict(items=items, next_after=cursor, identity_only=True, vin_fitment_verified=False)
 
 
 def norm(value):

@@ -22,9 +22,14 @@ test('physical confirmation survives uncertain response and scope-bound restore'
 test('legacy receipt payload does not invent new physical confirmation flags',async()=>{const intent=m.newIntent(scope,'receipt',['one'],etag,'',{one:{id:'one',quantity:1}});await m.runBatches(intent,{checkpoint:()=>{},preview:async()=>({etag,eligible_ids:['one'],preview_token:'d'.repeat(64)}),post:async p=>{assert.equal(Object.hasOwn(p,'confirm_physical'),false);return {etag,updated:1,skipped:0}}});});
 test('receipt names every concrete reason that keeps the button closed',()=>{
  const names={a:'Бампер',b:'Фара',c:'Капот',d:'Двері'},lines=Object.fromEntries(Object.keys(names).map(id=>[id,{id,quantity:null,condition:'used'}])),ids=Object.keys(names);
- assert.deepEqual(m.receiptBlockers([],lines,names,true),['Не вибрано жодної деталі.']);
- assert.deepEqual(m.receiptBlockers(ids,lines,names,false),['Не вказано фактичну кількість: Бампер, Фара, Капот та ще 1.','Не підтверджено фактичну наявність і демонтаж.']);
+ assert.deepEqual(m.receiptBlockers([],lines,names),['Не вибрано жодної деталі.']);
+ assert.deepEqual(m.receiptBlockers(ids,lines,names),['Не вказано фактичну кількість: Бампер, Фара, Капот та ще 1.']);
  for(const id of ids)lines[id].quantity=1;
- assert.deepEqual(m.receiptBlockers(ids,lines,names,false),['Не підтверджено фактичну наявність і демонтаж.']);
- assert.deepEqual(m.receiptBlockers(ids,lines,names,true),[]);
+ assert.deepEqual(m.receiptBlockers(ids,lines,names),[]);
+});
+test('receipt proposes one used piece and keeps what the user has already stated',()=>{
+ assert.deepEqual(m.receiptLine({id:'a',quantity:null,contract_quantity:true,condition:null}),{id:'a',quantity:1,condition:'used',location:'',selling_price:null});
+ assert.deepEqual(m.receiptLine({id:'a',quantity:3,condition:'damaged'}),{id:'a',quantity:3,condition:'damaged',location:'',selling_price:null});
+ assert.equal(m.receiptLine({id:'a',quantity:3},5).quantity,5);assert.equal(m.receiptLine({id:'a'},undefined,false).condition,null);
+ assert.deepEqual([1,2,5,11,21,100].map(m.partsCount),['1 деталь','2 деталі','5 деталей','11 деталей','21 деталь','100 деталей']);
 });

@@ -188,6 +188,16 @@ def _eligible(evidence, candidate):
     return "mismatch" not in policy.compare(evidence, candidate).values()
 
 
+def electrified(context):
+    """The decoder reports a hybrid drive; a catalogue row that does not name it is another modification."""
+    reported = str((context["details"].get("vehicle") or {}).get("electrification") or "")
+    return bool(re.search(r"hev\b|hybrid|гібрид", reported, re.I))
+
+
+def names_hybrid(candidate):
+    return "hybrid" in candidate["specs"].get("fuel_type", {}) or bool(re.search(r"hybrid|hev\b|гібрид", candidate["modification"], re.I))
+
+
 def _automatic_match(evidence, candidate):
     matches = policy.compare(evidence, candidate)
     if (matches.get("manufacturer") != "compatible" or matches.get("model") != "compatible"
@@ -248,6 +258,7 @@ def search(adapter, context, clarifications, who, *, selected_maker=None, select
     evidence = effective_evidence(context, clarifications)
     review = [field for field, observation in evidence.items() if observation["confidence"] == "conflict"]
     direct = context["details"].get("plan_parts_identities", [])
+    reported = None
     if direct:
         candidates = []
         missing = False
@@ -276,10 +287,14 @@ def search(adapter, context, clarifications, who, *, selected_maker=None, select
             ) if value and _value(field, value) is not None))
             if options:
                 questions.append({"field": field, "options": options})
-        return dict(items=items, models=[], questions=questions,
-                    review=review, search_complete=not missing, next_after=None, model_cursors=[],
-                    status="incomplete" if missing else "complete",
-                    automatic=items[0]["choice"] if len(items) == 1 and not missing and not critical_review else None)
+        if items or questions:
+            return dict(items=items, models=[], questions=questions,
+                        review=review, search_complete=not missing, next_after=None, model_cursors=[],
+                        status="incomplete" if missing else "complete",
+                        automatic=items[0]["choice"] if len(items) == 1 and not missing and not critical_review else None)
+        # The VIN names a modification the directory does not have. Rows that agree with the characteristics
+        # are offered for a person to choose; none of them is the modification of this VIN.
+        reported = next((row["name"] for row in direct if row.get("name")), "")
     make = evidence.get("manufacturer", {}).get("reported")
     if not make or not evidence.get("manufacturer", {}).get("value"):
         return dict(items=[], models=[], questions=[], review=review, search_complete=False,
@@ -310,6 +325,11 @@ def search(adapter, context, clarifications, who, *, selected_maker=None, select
                 model_cursors.append({"maker": f'{maker["kind"]}:{maker["manufacturer_id"]}',
                                       "after": model_cursor, "kind": maker["kind"]})
             model_rows.extend((maker, model) for model in models)
+        if reported is not None and not selected_model:
+            # The provider still names the model itself, for example the second generation and not the first.
+            named = {(row["kind"], row["manufacturer_id"], row["model_id"]) for row in direct}
+            model_rows = [(maker, model) for maker, model in model_rows
+                          if (maker["kind"], maker["manufacturer_id"], model["id"]) in named] or model_rows
         model_rows = [pair for pair in model_rows if _eligible(evidence, _model_facts(*pair))]
         model_rows.sort(key=lambda pair: (
             policy.compare(evidence, _model_facts(*pair)).get("model") != "compatible",
@@ -362,16 +382,53 @@ def search(adapter, context, clarifications, who, *, selected_maker=None, select
     for candidate in candidates:
         locator = {field: candidate[field] for field in ("kind", "manufacturer_id", "model_id", "source_modification_id")}
         token = _sign("choice", {"locator": locator, "snapshot": _candidate_revision(candidate),
-                                 "evidence": revision, "vin": context["vin"]}, who)
+                                 "evidence": revision, "vin": context["vin"], "by_characteristics": True}, who)
         items.append({**locator, **{field: candidate[field] for field in (
             "model", "manufacturer", "modification", "construction_interval", "attributes_complete")},
             "matches": policy.compare(evidence, candidate), "choice": token})
-    auto = items[0]["choice"] if complete and len(items) == 1 and _automatic_match(evidence, candidates[0]) else None
+    auto = (items[0]["choice"] if complete and len(items) == 1 and reported is None and _automatic_match(evidence, candidates[0])
+            and (not electrified(context) or names_hybrid(candidates[0])) else None)
     return dict(items=items, models=[{**_locator(maker, model, {"id": 0}), "model": model["name"],
                                     "construction_interval": model.get("construction_interval")}
                                    for maker, model in model_rows],
                 questions=policy.needed_questions(evidence, candidates, clarifications.answers), review=review,
-                search_complete=complete, next_after=next_after, model_cursors=model_cursors, status=status, automatic=auto)
+                search_complete=complete, next_after=next_after, model_cursors=model_cursors, status=status, automatic=auto,
+                **({"reported_modification": reported} if reported is not None else {}))
+
+
+def for_vehicle(adapter, vehicle, who):
+    """What the card and its saved VIN report already tell about the modification. Uses the directory only, never a VIN provider."""
+    from app.schemas import VinClarifications
+
+    details = vehicle.vin_details or {}
+    card = {field: getattr(vehicle, field, None) for field in ("manufacturer", "model", "year", "fuel_type", "engine", "engine_code",
+                                                                "engine_displacement_l", "transmission", "drive_type")}
+    if card["engine_displacement_l"] is not None:
+        card["engine_displacement_l"] = f"{card['engine_displacement_l']} л"
+    known = {**{k: v for k, v in (details.get("characteristics") or {}).items() if k in policy.FIELDS},
+             **{k: v for k, v in card.items() if v not in (None, "")}}
+    if known.get("engine_power_hp"):
+        known.pop("engine_power_kw", None)                  # older reports repeat the horsepower as kilowatts
+    context = trusted_context(issue_context({"vin": vehicle.vin or "", "vehicle": known}, who), who)
+    named = {(r["kind"], r["manufacturer_id"], r["model_id"], r["manufacturer"], r["model"]) for r in details.get("provider_identities") or []}
+    facts = ((vehicle.dismantling_v3 or {}).get("master_construction_intake") or {}).get("facts") or {}
+    scope = {}
+    if len(named) == 1:
+        kind, maker, model = next(iter(named))[:3]
+        scope = dict(selected_maker=f"{kind}:{maker}", selected_model=model)
+    page = search(adapter, context, VinClarifications(), who, **scope)
+    models = {(r["kind"], r["manufacturer_id"], r["model_id"], r["manufacturer"], r["model"]) for r in page["items"]} or named
+    if len(models) != 1 and facts.get("model_id"):
+        models = {row for row in models if row[2] == facts["model_id"]} or models
+    if not models:                                          # nothing is compatible: the named model still saves the search
+        compatible = [r for r in page["models"] if policy.model_relation(vehicle.model, r["model"]) == "compatible"]
+        models = {(r["kind"], r["manufacturer_id"], r["model_id"], "", r["model"]) for r in compatible}
+    makers = {(row[0], row[1]) for row in models}
+    chosen = next(iter(models)) if len(models) == 1 else None
+    first = min(models) if len(makers) == 1 else None
+    return dict(kind=first and first[0], manufacturer_id=first and first[1], manufacturer=(first and first[3]) or vehicle.manufacturer,
+                model_id=chosen and chosen[2], model=chosen and chosen[4], reported=next((r.get("name") for r in details.get("provider_identities") or []), None),
+                compatible=sorted(r["source_modification_id"] for r in page["items"] if chosen and r["model_id"] == chosen[2]))
 
 
 def selected_candidate(adapter, context, clarifications, token, who):
@@ -381,7 +438,7 @@ def selected_candidate(adapter, context, clarifications, token, who):
         raise HTTPException(409, "Характеристики змінилися. Повторіть вибір модифікації")
     locator = signed["locator"]
     direct = context["details"].get("plan_parts_identities")
-    if direct:
+    if direct and not signed.get("by_characteristics"):
         identity = next((row for row in direct if all(row[key] == locator[key] for key in _LOCATOR_FIELDS)), None)
         candidate = _direct_candidate(adapter, identity) if identity else None
         if not candidate or signed["snapshot"] != _directory_revision(candidate):
@@ -420,10 +477,14 @@ def vehicle_details(context, evidence):
     decoded = original.get("vehicle", {})
     characteristics = {**decoded, **{field: item["reported"] if item["value"] is not None else None
                                      for field, item in evidence.items()}}
+    power = evidence.get("engine_power_kw") or {}
+    if power.get("value") is not None and power["reported"] == str(decoded.get("engine_power_hp")) and not decoded.get("engine_power_kw"):
+        characteristics["engine_power_kw"] = f'{power["value"]:.0f}'     # reported in horsepower
     return dict(
         source=original.get("source") or "server_vin_resolution", observed_at=original.get("observed_at") or "",
         decoded=decoded, field_sources=original.get("field_sources") or {},
         conflicts=original.get("conflicts") or {}, consistency_issues=original.get("consistency_issues") or {},
+        **({"provider_identities": original["plan_parts_identities"]} if original.get("plan_parts_identities") else {}),
         diagnostics=original.get("diagnostics") or {}, additional=original.get("additional") or {},
         decoded_additional=original.get("additional") or {}, characteristics=characteristics,
         trust="server_vin_report_with_operator_review",

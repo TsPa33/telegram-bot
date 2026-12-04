@@ -103,8 +103,8 @@ export default function Vehicles({notify}:{notify:Notify}) {
   const visible=filtered.slice(page*50,(page+1)*50);
   const navigate=useNavigate(),[params,setParams]=useSearchParams(),donorId=params.get('donor');
   function openDetail(row:Row,info=false){setShowInfo(info);setDetail(row);setParams({donor:row.id,...(info?{info:'1'}:{})});}
-  function openExisting(row:Row){setEdit(null);openDetail(row,true);notify('Картку автомобіля відкрито');}
-  function finishIntake(row:Row){setCreated(row);saved(row);openExisting(row);}
+  function openExisting(row:Row){setEdit(null);openDetail(row);notify('Автомобіль відкрито');}
+  function finishIntake(row:Row){setCreated(row);saved(row);setEdit(null);openDetail(row);notify('Автомобіль додано. План розбору відкрито');}
   function closeDetail(){setDetail(null);setParams({});}
   function saved(row:Row){setDetail(current=>current?.id===row.id?row:current);setCreated(current=>current?.id===row.id?row:current);reload();}
   async function refresh(){reload();if(detail){try{setDetail(await api(`/vehicles/${detail.id}`));}catch(e){notify((e as Error).message);}}}

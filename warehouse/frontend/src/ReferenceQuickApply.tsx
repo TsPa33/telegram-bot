@@ -43,7 +43,7 @@ export function ReferenceQuickApply({part,groups,token,truncated=false,onSaved}:
      {group?.match==='similar'&&<small>Схожа деталь: сумісність не підтверджено.</small>}
      {group?.condition!==part.condition&&<small>Стан пропозиції відрізняється від стану вашої деталі.</small>}
      {choice.key.includes(':offer-')&&<small>Ціна окремої пропозиції, не середня ринкова ціна.</small>}
-     {part.currency&&choice.currency!==part.currency&&<small>Зміна валюти на {choice.currency}; автоматичного перерахунку немає.</small>}
+     {part.selling_price!=null&&part.currency&&choice.currency!==part.currency&&<small>Зміна валюти на {choice.currency}; автоматичного перерахунку немає.</small>}
      <button className="primary reference-apply-button" type="button" disabled={busy||!valid} onClick={()=>void save()}>{busy?'Збереження…':(part.selling_price!=null?'Замінити на ':'Встановити ')+(valid?money(formatCents(value!),choice.currency):'ціну')}</button>
     </>}
    </>}

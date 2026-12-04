@@ -177,7 +177,7 @@ def test_source_change_requires_normalization_and_future_missing_dates(platform,
 def test_mixed_selection_fixed_currency_and_rollback(platform,vehicle,monkeypatch):
     p=setup(platform,vehicle,[item(i) for i in range(3)])
     with Session(engine()) as db:
-        p2=db.scalar(select(Part).where(Part.id!=p));p2.currency='USD';p2id=p2.id
+        p2=db.scalar(select(Part).where(Part.id!=p));p2.currency='USD';p2.selling_price=10;p2id=p2.id
         p3=db.scalar(select(Part).where(Part.id.notin_([p,p2id])));p3id=p3.id;db.commit()
     j=preview(platform,[p,p2id],mode='fixed',fixed_price='123.45',rounding=1)
     assert j['report']['changed']==1 and j['report']['skipped']==1

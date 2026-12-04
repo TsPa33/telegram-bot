@@ -9,7 +9,7 @@ import CategoryRepair from './CategoryRepair';
 import PartActionMenu from './PartActionMenu';
 import {useCan,TeamIdentity} from './permissions';
 import {useContext,useEffect,useRef,useState} from 'react';
-import {all,api,ApiError,labels,money,type Page,type Row} from './api';
+import {all,api,ApiError,labels,money,priceCurrency,type Page,type Row} from './api';
 import {Modal,RecordForm,Empty} from './components';
 import {Confirm,State,useLoad,type Notify} from './shared';
 import {partFields,PartDetail} from './pages/Inventory';
@@ -286,7 +286,7 @@ function OperationDialog({action,onClose,onSaved}:{action:Action;onClose:()=>voi
  const {part,type}=action,[quantity,setQuantity]=useState('1'),[location,setLocation]=useState(part.location||''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  // Persist unresolved requests across modal/page reload. Retries must keep the
  // exact body/key; after a completed operation a new deliberate action gets a new key.
- const [salePrice,setSalePrice]=useState(part.selling_price??''),[saleCurrency,setSaleCurrency]=useState(part.currency||'UAH');
+ const [salePrice,setSalePrice]=useState(part.selling_price??''),[saleCurrency,setSaleCurrency]=useState(priceCurrency(part));
  const pendingKey='warehouse-stock-pending:'+part.account_id+':'+part.id+':'+type;
  const pending=useRef<Row|null>(null),submitting=useRef(false);
  const [storageBlocked,setStorageBlocked]=useState(false);

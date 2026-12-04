@@ -277,12 +277,44 @@ def marker(vehicle, version, previous=(), sources=None):
     return pin
 
 
-def pinned_for(vehicle, row):
-    from app.services.dismantling_plan_v3 import generator_basis
+def same_vehicle(vehicle, pinned):
+    """Is the pinned catalogue still about this vehicle?
 
+    Wording and later details of the card ("Бензиновий двигун" -> "Бензин", a gearbox entered afterwards) do not make it another
+    vehicle. Another manufacturer or model does.
+    """
+    from app.services import constructive_catalogue as constructive
+    from app.services.dismantling_plan_v3 import generator_basis
+    from app.services.vin_resolution_policy import model_relation
+
+    if pinned["basis"] == generator_basis(vehicle):
+        return True
+    stated, now_named = pinned.get("named"), constructive.named(vehicle)
+    if stated and (stated == now_named or stated[0] != now_named[0]):
+        return stated == now_named
+    identity = (vehicle.dismantling_v3 or {}).get("oracle_vehicle_identity") or {}
+    return bool(identity.get("model")) and model_relation(vehicle.model, identity["model"]) == "compatible"
+
+
+def contradicted(vehicle):
+    """The card or the VIN states something else than the chosen modification: its OEM numbers are not proven for this vehicle."""
+    from app.services.vin_resolution_policy import equivalent, source_specs
+
+    identity = (vehicle.dismantling_v3 or {}).get("oracle_vehicle_identity") or {}
+    reported = (vehicle.vin_details or {}).get("provider_identities") or []
+    if identity and reported and identity.get("source_modification_id") not in {row["source_modification_id"] for row in reported}:
+        return True
+    for field, values in source_specs(identity.get("source_attributes") or []).items():
+        stated = normalized(field, getattr(vehicle, field)) if field in CARRIED else None
+        if stated is not None and not any(equivalent(field, stated, value) for value in values):
+            return True
+    return False
+
+
+def pinned_for(vehicle, row):
     pinned = (vehicle.dismantling_v3 or {}).get(KEY)
     origin = (row.plan_v3 or {}).get(KEY)
-    if not pinned or not origin or pinned["basis"] != generator_basis(vehicle):
+    if not pinned or not origin or not same_vehicle(vehicle, pinned):
         return False
     # A row a person had already checked keeps the version it came from after the vehicle was refined.
     return any(version["content_sha"] == origin["content_sha"] and version["scope"] == origin["scope"]
@@ -331,8 +363,19 @@ def attach(db, vehicle, version, sources=None):
     record(db, vehicle.account_id, vehicle, "catalogue_contract_pin", "Закріплено каталог Data Engine", before)
 
 
-LABELS = {"fuel_type": {"diesel": "Дизель", "petrol": "Бензин", "gasoline": "Бензин", "electric": "Електро", "hybrid": "Гібрид"},
-          "transmission": {"manual": "Механічна", "manualtransmission": "Механічна", "automatic": "Автоматична", "automatictransmission": "Автоматична"}}
+LABELS = {"fuel_type": {"diesel": "Дизель", "petrol": "Бензин", "electric": "Електро", "hybrid": "Гібрид"},
+          "transmission": {"manual": "Механічна", "automatic": "Автоматична"}}
+
+
+def card_label(field, value, label):
+    """The word of the card for a value of the directory, whatever language the directory states it in.
+
+    A precise gearbox name stays as it is: "8-ступенева автоматична" says more than its class."""
+    from app.services.vin_resolution_policy import key
+
+    words = LABELS.get(field, {})
+    plain = field == "fuel_type" or key(label) in ("manual", "automatic", "manualtransmission", "automatictransmission")
+    return words[value] if plain and value in words else str(label).strip()
 
 
 CARRIED = ("fuel_type", "transmission", "drive_type", "engine_code", "engine_displacement_l")
@@ -343,7 +386,7 @@ def carry_characteristics(vehicle, attributes):
 
     A field the user or the VIN has filled is never replaced, and a source that gives two values fills nothing.
     """
-    from app.services.vin_resolution_policy import key, source_specs
+    from app.services.vin_resolution_policy import source_specs
 
     for field, values in source_specs(attributes or []).items():
         value, label = next(iter(values.items()))
@@ -352,7 +395,7 @@ def carry_characteristics(vehicle, attributes):
             if present is None and 0.05 <= value <= 99.9:
                 vehicle.engine_displacement_l = Decimal(str(value)).quantize(Decimal("0.1"), ROUND_HALF_UP)
         elif not present or present == label:
-            text = value if field == "drive_type" else LABELS.get(field, {}).get(key(label), str(label).strip())
+            text = value if field == "drive_type" else card_label(field, value, label)
             if len(text) <= Vehicle.__table__.c[field].type.length and normalized(field, text) == value:
                 setattr(vehicle, field, text)
 
@@ -393,9 +436,9 @@ def publish_and_attach(db, vehicle, ready, identity):
     return version
 
 
-def receive_origin(part, origin):
+def receive_origin(part, origin, vehicle=None):
     part.catalogue_origin = origin
-    if part.oem_number:
+    if part.oem_number or vehicle is not None and contradicted(vehicle):
         return
     candidates = [item for item in origin["oem"] if item["status"] == "source_linked"
                   and item["fitment"] == "modification"

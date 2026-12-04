@@ -138,7 +138,7 @@ export default function Settings({user}:{user:Row}){
         </div>
         <State error={error} loading={loading}/>
         <dl className="r123-detail-list">
-          <div><dt>Валюта обліку</dt><dd>Гривня (UAH)</dd></div>
+          <div><dt>Базова валюта цін</dt><dd>Долар США (USD)</dd></div>
           <div><dt>Зберігання фотографій</dt><dd className="r123-feature">{loading?'Перевірка…':error?'Стан невідомий':data?.photos_enabled?<><Check size={15}/>Увімкнено</>:'Не налаштовано'}</dd></div>
           <div><dt>Тип складу</dt><dd>Незалежний облік</dd></div>
           <div><dt>Доступ до операцій</dt><dd>{user.role==='DIRECTOR'?'Повний доступ':permissionCount+' дозволів'}</dd></div>

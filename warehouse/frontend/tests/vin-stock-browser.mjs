@@ -41,7 +41,7 @@ try{
  // The explicit receipt also confirms actual dismantling: no separate mass action.
  await all.check();await tree.getByRole('button',{name:'Додати вибрані на склад',exact:true}).click();
  const receipt=page.getByRole('dialog',{name:'Підтвердження надходження'});await expect(receipt).toContainText('Можна додати на склад: 1');
- await receipt.getByLabel(/Підтверджую фактичну наявність і демонтаж 1/).check();await receipt.getByRole('button',{name:'Додати 1 деталей на склад'}).click();await expect(receipt).not.toBeVisible();
+ await receipt.getByRole('button',{name:'Додати 1 деталь на склад'}).click();await expect(receipt).not.toBeVisible();
  const cookie=(await c.cookies()).find(r=>r.name==='warehouse_session').value;
  const vehicles=await (await c.request.get('/api/v1/vehicles')).json();assert.equal(vehicles.items.length,1);const v=vehicles.items[0];
  const parts=await (await c.request.get('/api/v1/parts?vehicle_id='+v.id)).json();assert.equal(parts.items.length,1);assert.equal(parts.items[0].quantity,1);assert.match(parts.items[0].name,/Тестовий стартер/);

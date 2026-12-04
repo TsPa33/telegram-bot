@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {api,type Row} from './api';
 import {useCan} from './permissions';
-import OracleVehiclePicker,{type OracleVehicle} from './OracleVehiclePicker';
+import {KnownVehiclePicker,type OracleVehicle} from './OracleVehiclePicker';
 import './vin-intake.css';
 import './vehicle-refinement.css';
 
@@ -86,7 +86,7 @@ export default function VehicleRefinement({vehicle,onSaved}:{vehicle:Row;onSaved
    {data.suggestions.map((group:Row)=><details key={group.id} className="refinement-group"><summary>{group.text}</summary><div className="refinement-fields">{group.fields.map(field)}</div></details>)}
    {canChooseModification&&<div className="vin-intake">
     <button type="button" className="secondary" onClick={()=>setChoosing(v=>!v)}>{choosing?'Закрити вибір':'Вибрати модифікацію з довідника'}</button>
-    {choosing&&<><OracleVehiclePicker year={String(vehicle.year||'')} initialManufacturer={vehicle.manufacturer} disabled={busy} onChange={setChoice}/>
+    {choosing&&<><KnownVehiclePicker vehicle={vehicle} disabled={busy} onChange={setChoice}/>
      <button type="button" className="primary" disabled={!choice||busy} onClick={()=>void save({},choice!)}>{busy?'Оновлюємо…':'Додати дані модифікації'}</button></>}
    </div>}
    <label>Знайти деталь, якої немає у плані<input type="search" value={q} maxLength={100} onChange={e=>setQ(e.target.value)}/></label>

@@ -65,7 +65,7 @@ def test_persisted_vin_is_shared_and_concurrent_request_cannot_charge_twice(clie
     assert cached is False
     assert lookup(first) == (observed, True)
     assert lookup(second) == (observed, True)
-    assert set(observed[0]) == {"kind", "manufacturer_id", "model_id", "source_modification_id", "manufacturer", "model"}
+    assert set(observed[0]) == {"kind", "manufacturer_id", "model_id", "source_modification_id", "manufacturer", "model", "name"}
     assert calls == ["/api/v1/vin/" + VIN]
 
     with Session(engine()) as db:

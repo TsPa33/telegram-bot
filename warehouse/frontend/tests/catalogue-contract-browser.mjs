@@ -43,25 +43,22 @@ try {
     }
 
     await page.goto('/vehicles?donor=' + vehicle.id);
-    await expect(page.getByText('Каталог Data Engine · L', { exact: true })).toBeVisible();
+    await expect(page.getByText('План розбору · L', { exact: true })).toBeVisible();
     const search = page.getByRole('textbox', { name: 'Пошук у дереві' });
     await search.fill(item.name);
     await page.locator('#assembly-node-' + item.id).click();
     const inspector = page.getByRole('region', { name: 'Картка запчастини' });
     await expect(inspector).toContainText('Кількість: не визначено');
     await shot('01-catalogue');
-    await inspector.getByRole('button', { name: 'Підтвердити наявність' }).click();
-    const receive = inspector.getByRole('button', { name: 'Додати на склад' });
-    await expect(receive).toBeDisabled();
     await inspector.getByRole('button', { name: 'Закрити картку' }).click();
+    // One part: the button in its row, the proposed quantity and condition, one confirmation.
     const row = page.locator('.assembly-node').filter({ has: page.locator('#assembly-node-' + item.id) });
-    await row.getByRole('button', { name: /^Збільшити кількість/ }).click();
-    await row.getByRole('button', { name: /^Зберегти кількість/ }).click();
-    await expect(row.locator('output')).toHaveText('1');
-    await page.locator('#assembly-node-' + item.id).click();
-    await expect(receive).toBeEnabled();
+    await row.getByRole('button', { name: /^Додати на склад/ }).click();
+    const single = page.getByRole('region', { name: 'Керування складом' });
+    await expect(single.getByRole('spinbutton')).toHaveValue('1');
+    assert.equal((await api('/parts?vehicle_id=' + vehicle.id)).total, 0, 'Stock does not change before the confirmation');
     await shot('02-physical-receipt');
-    await receive.click();
+    await single.getByRole('button', { name: 'Додати 1 деталь на склад', exact: true }).click();
     await expect(row.locator('.assembly-row-stock')).toHaveText('На складі');
     const stock = await api('/parts?vehicle_id=' + vehicle.id);
     assert.equal(stock.total, 1);
@@ -94,23 +91,18 @@ try {
     await expect(page.getByRole('heading', { name: 'Замовлення №' + order.number, exact: true })).toBeVisible();
     await shot('05-sale');
 
-    // The rest of the plan has no quantity: the user states one for the whole group, nothing is filled in silently.
+    // The rest of the plan: one piece of each part and «Вживана» are proposed, the group button confirms them.
     await page.goto('/vehicles?donor=' + vehicle.id);
     await page.getByRole('checkbox', { name: 'Вибрати всі за поточними фільтрами', exact: true }).check();
     await page.getByRole('button', { name: 'Додати вибрані на склад', exact: true }).click();
     const receipt = page.getByRole('region', { name: 'Керування складом' });
-    const reasons = receipt.locator('#receipt-blockers');
-    const add = receipt.getByRole('button', { name: /^Додати \d+ деталей на склад$/ });
-    await expect(reasons).toContainText('Не вказано фактичну кількість');
-    await expect(reasons).toContainText('Не підтверджено фактичну наявність');
-    await expect(receipt.getByLabel('Стан для групи')).toHaveValue('used');
-    await expect(add).toBeDisabled();
-    await receipt.getByLabel('Кількість для групи').fill('1');
-    await receipt.getByRole('button', { name: /^Заповнити без кількості/ }).click();
-    await expect(reasons).not.toContainText('Не вказано фактичну кількість');
-    await expect(add).toBeDisabled();
-    await receipt.getByRole('checkbox', { name: /^Підтверджую фактичну наявність/ }).check();
-    await expect(reasons).toHaveCount(0);
+    const add = receipt.getByRole('button', { name: /^Додати \d+ детал(ь|і|ей) на склад$/ });
+    await expect(add).toBeEnabled();
+    if (await receipt.getByLabel('Стан для групи').count()) {
+      await expect(receipt.getByLabel('Стан для групи')).toHaveValue('used');
+      await expect(receipt.getByLabel('Кількість для групи')).toHaveValue('1');
+    }
+    await expect(receipt.locator('#receipt-blockers')).toHaveCount(0);
     await shot('06-group-receipt');
     await add.click();
     await expect(page.getByRole('status').filter({ hasText: 'Додано на склад' })).toBeVisible({ timeout: 120000 });

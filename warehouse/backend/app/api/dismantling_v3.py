@@ -82,6 +82,16 @@ def read_refinement(id: str, db: DB, who: Auth, q: str = Query('', max_length=10
     return {'available': True, **constructive.overview(db, vehicle, version.payload, search=q)}
 
 
+@router.get('/api/v1/vehicles/{id}/modification-candidates')
+def modification_candidates(id: str, db: DB, who: Auth):
+    """Preselection for a later choice of the modification: no VIN request and no change of the vehicle."""
+    from app.services import vin_resolution
+    from app.services.unified_catalogue import CatalogueAdapter
+
+    require_permission(who, 'vehicles.view', 'catalog.view')
+    return vin_resolution.for_vehicle(CatalogueAdapter(), owned(db, Vehicle, id, who.workspace_account_id), who)
+
+
 @router.post('/api/v1/vehicles/{id}/catalogue-refinement')
 def refine_contract(id: str, data: ContractRefinement, db: DB, who: Auth):
     from app.services import constructive_catalogue as constructive
