@@ -186,7 +186,7 @@ function Workspace({
       : pageTitle[route.view] || "Сторінка недоступна";
   const staffOptions = staffList.data || [];
   const isOwner = staff.role === "Owner";
-  const warehouse = warehouseHref(status.environment);
+  const warehouse = status.warehouse_url || warehouseHref(status.environment);
   async function signOut() {
     setSigningOut(true);
     setError("");
@@ -400,7 +400,7 @@ function Workspace({
           )}{" "}
           {route.view === "billing" && <PlatformBilling />}
           {route.view === "catalogue" && (
-            <Catalogue environment={status.environment} />
+            <Catalogue environment={status.environment} allowed={staff.can_assign} revision={revision} />
           )}
           {route.view === "vin" && (
             <>

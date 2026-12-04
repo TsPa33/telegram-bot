@@ -289,25 +289,52 @@ export function ServiceStatus({ revision }: { revision: number }) {
   );
 }
 
-export function Catalogue({ environment }: { environment: string }) {
+export function Catalogue({
+  environment,
+  allowed,
+  revision,
+}: {
+  environment: string;
+  allowed: boolean;
+  revision: number;
+}) {
   const href = warehouseHref(environment, "/administration/catalogue/import");
+  const [localRevision, retry] = useRevision();
+  const resource = useLoad<Row>(
+    allowed ? "/warehouse/catalogue" : null,
+    revision + localRevision,
+  );
+  const data = resource.data;
   return (
     <>
       <PageHeader title="Каталог та ціни" />
       <Panel title="Глобальний каталог">
+        <Feedback
+          error={resource.error}
+          loading={resource.loading}
+          retry={retry}
+        />
         <dl className="cc-keyvalues cc-panel-body">
-          {[
-            "Ринкові пропозиції",
-            "Пропозиції з OEM",
-            "Пропозиції з цінами",
-            "Останній імпорт",
-          ].map((metric) => (
-            <div className="cc-keyvalue-pair" key={metric}>
-              <dt>{metric}</dt>
-              <dd>Немає даних</dd>
-            </div>
-          ))}
+          <dt>Ринкові пропозиції</dt>
+          <dd>{data?.offers ?? "Немає даних"}</dd>
+          <dt>Пропозиції з OEM</dt>
+          <dd>{data?.with_oem ?? "Немає даних"}</dd>
+          <dt>Пропозиції з цінами</dt>
+          <dd>{data?.priced ?? "Немає даних"}</dd>
+          <dt>Джерела</dt>
+          <dd>{data?.sources ?? "Немає даних"}</dd>
+          <dt>Останній імпорт</dt>
+          <dd>{date(data?.last_import)}</dd>
         </dl>
+        {data && data.jobs.length > 0 && (
+          <ul className="cc-panel-body">
+            {data.jobs.map((job: Row, index: number) => (
+              <li key={index}>
+                {job.filename} · {date(job.created_at)}
+              </li>
+            ))}
+          </ul>
+        )}
         {href && (
           <div className="cc-panel-body">
             <a className="cc-button" href={href}>

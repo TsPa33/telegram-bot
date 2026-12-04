@@ -17,6 +17,12 @@ import {
   type Section,
 } from "./model";
 import { ActivityLog } from "./Platform";
+import BillingOperations from "./BillingOperations";
+import {
+  WarehouseAccount,
+  WarehouseInventory,
+  WarehouseVin,
+} from "./WarehouseOperations";
 import {
   Badge,
   Empty,
@@ -77,10 +83,12 @@ function Tariff({
   company,
   staff,
   focus,
+  onProjection,
 }: {
   company: Row;
   staff: Staff;
   focus: string | null;
+  onProjection: (value: Row) => void;
 }) {
   const access = company.access_incomplete ? {} : company.access || {};
   return (
@@ -101,15 +109,24 @@ function Tariff({
           <dd>{availableSlots(company)}</dd>
         </dl>
         <Quota company={company} />
-        <Unavailable>
-          {focus === "slots"
-            ? "Додавання слотів"
-            : focus === "plan"
-              ? "Зміна тарифу"
-              : "Призначення й продовження тарифу, додавання слотів та пробний період"}
-          {" потребує адміністративного підключення Billing."}
-        </Unavailable>
+        {!company.billing_admin && (
+          <Unavailable>
+            {focus === "slots"
+              ? "Додавання слотів"
+              : focus === "plan"
+                ? "Зміна тарифу"
+                : "Призначення й продовження тарифу, додавання слотів та пробний період"}
+            {" потребує адміністративного підключення Billing."}
+          </Unavailable>
+        )}
       </Panel>
+      {company.billing_admin && (
+        <BillingOperations
+          id={company.id}
+          focus={focus}
+          onProjection={onProjection}
+        />
+      )}
       {staff.can_finance ? (
         <Finance key={company.id} id={company.id} />
       ) : (
@@ -565,6 +582,8 @@ export default function CompanyProfile({
   );
   const [taskOpen, setTaskOpen] = useState(false);
   const [taskNotice, setTaskNotice] = useState("");
+  const [stockVehicle, setStockVehicle] = useState<Row>();
+  const [projection, setProjection] = useState<Row>();
   const [taskRevision, refreshTasks] = useRevision();
   const tabs = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -589,7 +608,11 @@ export default function CompanyProfile({
     }
   }, [section, request.data]);
 
-  const company = request.data;
+  const company =
+    request.data &&
+    (projection
+      ? { ...request.data, ...projection, access_incomplete: false }
+      : request.data);
   return (
     <>
       <a className="cc-back" href={directoryBack(from)}>
@@ -739,7 +762,22 @@ export default function CompanyProfile({
               </div>
             </div>
           )}
-          {section === "garage" && (
+          {company.warehouse_admin &&
+            (section === "garage" || section === "stock") && (
+              <WarehouseInventory
+                key={section}
+                id={id}
+                kind={section === "garage" ? "vehicles" : "parts"}
+                staff={staff}
+                test={company.account_kind === "test"}
+                vehicle={stockVehicle}
+                onVehicle={(vehicle) => {
+                  setStockVehicle(vehicle);
+                  if (vehicle) window.location.hash = href("stock");
+                }}
+              />
+            )}
+          {!company.warehouse_admin && section === "garage" && (
             <Panel title="Гараж клієнта">
               <dl className="cc-keyvalues cc-panel-body">
                 <dt>Авто, які займають тарифну квоту</dt>
@@ -760,7 +798,7 @@ export default function CompanyProfile({
               )}
             </Panel>
           )}
-          {section === "stock" && (
+          {!company.warehouse_admin && section === "stock" && (
             <Panel title="Склад клієнта">
               <dl className="cc-keyvalues cc-panel-body">
                 <dt>Остання складська операція</dt>
@@ -777,38 +815,56 @@ export default function CompanyProfile({
               company={company}
               staff={staff}
               focus={query.get("action")}
+              onProjection={setProjection}
             />
           )}
-          {section === "people" && <People company={company} />}
-          {section === "vin" && (
-            <Panel title="VIN та ліміти">
-              <dl className="cc-keyvalues cc-panel-body">
-                <dt>Тарифний ліміт</dt>
-                <dd>Немає даних</dd>
-                <dt>Використано нових VIN</dt>
-                <dd>Немає даних</dd>
-                <dt>Залишок</dt>
-                <dd>Немає даних</dd>
-                <dt>Повторні запити з кешу</dt>
-                <dd>Немає даних</dd>
-                <dt>Останні запити</dt>
-                <dd>Немає даних</dd>
-              </dl>
-            </Panel>
-          )}
+          {section === "people" &&
+            (company.warehouse_admin ? (
+              <WarehouseAccount
+                id={id}
+                mode="team"
+                staff={staff}
+                fallback={<People company={company} />}
+              />
+            ) : (
+              <People company={company} />
+            ))}
+          {section === "vin" &&
+            (company.warehouse_admin ? (
+              <WarehouseVin id={id} />
+            ) : (
+              <Panel title="VIN та ліміти">
+                <dl className="cc-keyvalues cc-panel-body">
+                  <dt>Тарифний ліміт</dt>
+                  <dd>Немає даних</dd>
+                  <dt>Використано нових VIN</dt>
+                  <dd>Немає даних</dd>
+                  <dt>Залишок</dt>
+                  <dd>Немає даних</dd>
+                  <dt>Повторні запити з кешу</dt>
+                  <dd>Немає даних</dd>
+                  <dt>Останні запити</dt>
+                  <dd>Немає даних</dd>
+                </dl>
+              </Panel>
+            ))}
           {section === "access" && (
             <>
-              <Panel title="Доступ клієнта">
-                <Unavailable>
-                  Блокування й відновлення клієнтського доступу потребують
-                  адміністративного підключення Warehouse.
-                </Unavailable>
-                <div className="cc-panel-body">
-                  <a href={href("people")}>
-                    Переглянути доступ учасників команди →
-                  </a>
-                </div>
-              </Panel>
+              {company.warehouse_admin ? (
+                <WarehouseAccount id={id} mode="access" staff={staff} />
+              ) : (
+                <Panel title="Доступ клієнта">
+                  <Unavailable>
+                    Блокування й відновлення клієнтського доступу потребують
+                    адміністративного підключення Warehouse.
+                  </Unavailable>
+                  <div className="cc-panel-body">
+                    <a href={href("people")}>
+                      Переглянути доступ учасників команди →
+                    </a>
+                  </div>
+                </Panel>
+              )}
               {staff.can_assign && (
                 <Assignment
                   company={company}
@@ -819,22 +875,25 @@ export default function CompanyProfile({
               )}
             </>
           )}
-          {section === "profile" && (
-            <Panel title="Профіль і контакт">
-              <dl className="cc-keyvalues cc-panel-body">
-                <dt>Клієнт</dt>
-                <dd>{company.display_name}</dd>
-                <dt>Основний контакт</dt>
-                <dd>{company.owner_name || "Немає даних"}</dd>
-                <dt>Email</dt>
-                <dd>{company.owner_email || "Немає даних"}</dd>
-              </dl>
-              <Unavailable>
-                Для редагування контактів і назви потрібне адміністративне
-                підключення Warehouse.
-              </Unavailable>
-            </Panel>
-          )}
+          {section === "profile" &&
+            (company.warehouse_admin ? (
+              <WarehouseAccount id={id} mode="profile" staff={staff} />
+            ) : (
+              <Panel title="Профіль і контакт">
+                <dl className="cc-keyvalues cc-panel-body">
+                  <dt>Клієнт</dt>
+                  <dd>{company.display_name}</dd>
+                  <dt>Основний контакт</dt>
+                  <dd>{company.owner_name || "Немає даних"}</dd>
+                  <dt>Email</dt>
+                  <dd>{company.owner_email || "Немає даних"}</dd>
+                </dl>
+                <Unavailable>
+                  Для редагування контактів і назви потрібне адміністративне
+                  підключення Warehouse.
+                </Unavailable>
+              </Panel>
+            ))}
           {section === "products" && (
             <Panel title="Продукти клієнта">
               <div className="cc-panel-body">
@@ -857,10 +916,15 @@ export default function CompanyProfile({
           {section === "activity" && <BusinessActivity company={company} />}
           {section === "notes" && <Notes key={id} id={id} />}
           {section === "history" && (
-            <ActivityLog
-              companyId={id}
-              revision={revision + localRevision + taskRevision}
-            />
+            <>
+              {company.warehouse_admin && staff.role !== "Support" && (
+                <WarehouseAccount id={id} mode="history" staff={staff} />
+              )}
+              <ActivityLog
+                companyId={id}
+                revision={revision + localRevision + taskRevision}
+              />
+            </>
           )}
           {taskOpen && (
             <TaskComposer

@@ -481,6 +481,8 @@ def create_app(
 
     from .staff_read import register as register_staff_read
     register_staff_read(app, db, peer_keys, limiter)
+    from .staff_admin import register as register_staff_admin
+    register_staff_admin(app, db, peer_keys, limiter, delivery)
     return app
 
 

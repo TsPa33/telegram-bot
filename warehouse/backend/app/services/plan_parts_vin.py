@@ -82,7 +82,8 @@ def allowance(db, workspace, at=None):
 
     at = at or now()
     current = entitlements.state(db, workspace, at=at)
-    if current["status"] in ("ACTIVE", "GRACE"):
+    if current["status"] in ("ACTIVE", "GRACE") and not current.get("administrative"):
+        # A non-financial staging grant has no purchased VIN entitlement.
         intervals = entitlements.projection(db, workspace).intervals
         started = max(datetime.fromisoformat(i["effective_from"]) for i in intervals
                       if i["kind"] == "base" and datetime.fromisoformat(i["effective_from"]) <= at)

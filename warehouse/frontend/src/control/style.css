@@ -2880,3 +2880,12 @@ body:has(.cc-app) {
   .cc-app .cc-home-actions { padding: 0.7rem; }
   .cc-app .cc-profile-actions .cc-button { white-space: normal; }
 }
+
+.cc-app .cc-stock-search { align-items: end; margin-bottom: 1rem; }
+.cc-app .cc-stock-search label:first-child { flex: 1 1 200px; }
+.cc-app .cc-stock-search label:first-child input { display: block; width: 100%; }
+.cc-app .cc-stock-search input[type="checkbox"], .cc-app .cc-operations-table input { min-height: 0; }
+.cc-app .cc-operations-table { overflow: auto; }
+.cc-app .cc-operations-table table { width: 100%; min-width: 650px; }
+.cc-app .cc-operation-preview { max-height: 42vh; overflow: auto; }
+.cc-app .cc-operation-preview small { display: block; }

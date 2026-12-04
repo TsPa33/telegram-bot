@@ -122,6 +122,24 @@ with Session(engine) as db:
             db.flush()
             if role in {"Manager", "Support"}:
                 db.add(Grant(company_id=companies[0]["id"], staff_id=member.id))
+    if integration_path := os.getenv("CONTROL_CENTER_BROWSER_INTEGRATION_FILE"):
+        info = json.loads(Path(integration_path).read_text())
+        company = upsert(db, {
+            "workspace_id": info["workspace_id"],
+            "display_name": info["name"],
+            "owner_email": info["email"],
+            "registered_at": now(),
+            "snapshot": {
+                "account_kind": "test",
+                "people": [{
+                    "id": info["workspace_id"], "name": info["name"], "email": info["email"],
+                    "role": "DIRECTOR", "active": True,
+                }],
+                "binding": {"id": info["binding_id"], "account_id": info["billing_account_id"], "environment": "sandbox"},
+                "usage": {"vehicles": 0, "employees": 1},
+            },
+        }, "local")
+        companies.append({"id": company.id, "name": info["name"]})
     db.add(
         SourceState(
             key="warehouse:local",
@@ -149,4 +167,8 @@ else:
     parent = FastAPI()
     parent.mount("/api/control", create_app())
     port = 8029
-uvicorn.run(parent, host="127.0.0.1", port=port, log_level="warning", access_log=False)
+uvicorn.run(
+    parent, host="127.0.0.1", port=port, log_level="warning", access_log=False,
+    ssl_certfile=os.getenv("CONTROL_CENTER_BROWSER_TLS_CERT"),
+    ssl_keyfile=os.getenv("CONTROL_CENTER_BROWSER_TLS_KEY"),
+)

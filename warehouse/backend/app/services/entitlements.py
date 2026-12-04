@@ -71,7 +71,7 @@ def validate_intervals(intervals):
             "employee_seats",
         }:
             raise HTTPException(422, "Некоректний часовий контракт")
-        if i["kind"] not in ("base", "trial", "addon") or i["plan"] not in PLANS:
+        if i["kind"] not in ("base", "trial", "addon", "administrative") or i["plan"] not in PLANS:
             raise HTTPException(422, "Невідомий тариф")
         if any(
             type(i[k]) is not int or i[k] < 0
@@ -150,11 +150,14 @@ def state(db, workspace, *, at=None):
         end = datetime.fromisoformat(chosen["effective_until"])
         result.update(
             plan=chosen["plan"],
+            period_start=datetime.fromisoformat(chosen["effective_from"]),
             period_end=end,
             vehicle_capacity=chosen["vehicle_capacity"],
             employee_seats=chosen["employee_seats"],
             cutoff=end if chosen["kind"] == "trial" else end + timedelta(hours=72),
         )
+        if chosen["kind"] == "administrative":
+            result["administrative"] = True
         result["vehicle_capacity"] += sum(
             i["vehicle_capacity"]
             for i in p.intervals

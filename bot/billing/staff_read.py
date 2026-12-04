@@ -7,6 +7,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from .models import BillingError
 from .transport import Transport
+from .staff_admin import key_for
 
 
 def register(app, db, peer_keys, limiter):
@@ -14,18 +15,10 @@ def register(app, db, peer_keys, limiter):
     async def warehouse_read(binding: str, request: Request):
         if os.getenv("BILLING_STAFF_READ_ENABLED", "false") != "true":
             raise HTTPException(404)
-        if (
-            request.headers.get("X-CarPot-Peer") != "control-center"
-            or "control-center" not in peer_keys
-        ):
+        key = key_for(peer_keys)
+        if request.headers.get("X-CarPot-Peer") != "control-center" or not key:
             raise HTTPException(401)
         limiter.acquire()
-        if any(
-            key == peer_keys["control-center"]
-            for name, key in peer_keys.items()
-            if name != "control-center"
-        ):
-            raise HTTPException(503, "Dedicated staff peer key required")
         body = await request.body()
         authorization = request.headers.get("Authorization", "")
         if body or len(binding) > 80 or not authorization.startswith("Bearer "):
@@ -34,7 +27,7 @@ def register(app, db, peer_keys, limiter):
         def read():
             try:
                 e = Transport(
-                    peer_keys["control-center"],
+                    key,
                     "control-center",
                     "billing-api",
                     "billing.staff.read",

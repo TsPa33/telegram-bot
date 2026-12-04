@@ -8,6 +8,8 @@ from argon2.exceptions import VerificationError, InvalidHashError
 from cryptography.fernet import InvalidToken
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
+from uuid import UUID, uuid4
+from urllib.parse import urlsplit
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -70,6 +72,22 @@ class Assign(Input):
     staff_id: str = Field(min_length=1, max_length=36)
 
 
+class WarehouseOperation(Input):
+    request_id: UUID
+    args: dict = Field(default_factory=dict)
+    reason: str | None = Field(default=None, min_length=3, max_length=300)
+
+
+class BillingOperation(Input):
+    phase: str = Field(pattern="^(view|preview|execute)$")
+    operation: str | None = Field(default=None, max_length=20)
+    sku: str | None = Field(default=None, max_length=80)
+    request_id: UUID
+    reason: str | None = Field(default=None, min_length=3, max_length=300)
+    preview_id: str | None = Field(default=None, max_length=4096)
+    confirm: bool = False
+
+
 class StaffUpdate(Input):
     current_password: str | None = Field(default=None, max_length=128)
     mfa_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
@@ -95,6 +113,16 @@ def staff_view(staff):
         can_assign=sec.global_access(staff),
         finance_enabled=staff.finance,
     )
+
+
+def warehouse_url():
+    value = os.getenv("CONTROL_CENTER_WAREHOUSE_WEB_ORIGIN", "")
+    parsed = urlsplit(value)
+    if parsed.scheme == "https" and parsed.hostname and not (
+        parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment
+    ):
+        return value + "/"
+    return None
 
 
 def freshness(row):
@@ -271,7 +299,7 @@ def create_app():
 
     @app.get("/status")
     def status():
-        return dict(enabled=True, environment=environment(), auth_mode=auth_mode())
+        return dict(enabled=True, environment=environment(), auth_mode=auth_mode(), warehouse_url=warehouse_url())
 
     @app.post("/auth/login")
     def login(data: Login, request: Request, response: Response, db=Depends(get_db)):
@@ -778,6 +806,14 @@ def create_app():
     def detail(company_id: str, staff=Depends(sec.identity), db=Depends(get_db)):
         row = sec.company(db, staff, company_id)
         value = company_view(row, staff, True)
+        from .warehouse_peer import configured
+        from .billing_admin import available as billing_admin_available
+        value["billing_admin"] = billing_admin_available() and staff.role in {"Owner", "Administrator"}
+        try:
+            configured()
+            value["warehouse_admin"] = True
+        except HTTPException:
+            value["warehouse_admin"] = False
         links = list(
             db.scalars(select(SourceLink).where(SourceLink.company_id == row.id))
         )
@@ -795,6 +831,48 @@ def create_app():
             for l in links
         ]
         return value
+
+    @app.get("/warehouse/catalogue")
+    def warehouse_catalogue(staff=Depends(sec.identity)):
+        from .warehouse_peer import call
+
+        if not sec.global_access(staff):
+            raise HTTPException(403, "Каталог доступний адміністрації платформи")
+        return call(None, staff, "catalogue.read", WarehouseOperation(request_id=uuid4()))
+
+    @app.post("/companies/{company_id}/warehouse/{action}")
+    def warehouse_operation(
+        company_id: str, action: str, data: WarehouseOperation,
+        staff=Depends(sec.identity), db=Depends(get_db),
+    ):
+        from .warehouse_peer import call
+        from app.services.control_peer import READ_ACTIONS
+
+        if len(action) > 40:
+            raise HTTPException(404)
+        company = sec.company(db, staff, company_id, write=action not in READ_ACTIONS)
+        warehouse_link = db.scalar(select(SourceLink).where(
+            SourceLink.company_id == company.id, SourceLink.system == "warehouse",
+            SourceLink.status == "verified", SourceLink.environment == company.environment,
+            SourceLink.source_id == company.workspace_id,
+        ))
+        if not warehouse_link:
+            raise HTTPException(409, "Зв’язок клієнта з Warehouse потребує перевірки")
+        result = call(company.workspace_id, staff, action, data)
+        if action == "history.list":
+            for event in result.get("items", []):
+                actor = db.get(Staff, event["actor_id"])
+                event["actor_name"] = actor.username if actor else None
+        return result
+
+    @app.post("/companies/{company_id}/billing/administration")
+    def billing_administration(
+        company_id: str, data: BillingOperation, staff=Depends(sec.identity), db=Depends(get_db),
+    ):
+        from .billing_admin import process
+
+        company = sec.company(db, staff, company_id, write=data.phase == "execute")
+        return process(company, staff, data, db)
 
     @app.get("/companies/{company_id}/finance")
     def finance(company_id: str, staff=Depends(sec.identity), db=Depends(get_db)):

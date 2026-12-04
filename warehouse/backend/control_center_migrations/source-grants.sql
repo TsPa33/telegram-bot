@@ -13,3 +13,5 @@ GRANT SELECT (part_id,vehicle_id,workspace_id) ON public.warehouse_donor_provena
 GRANT SELECT (account_id,created_at) ON public.operations TO :"reader_role";
 -- Apply ALTER ROLE <reader> SET default_transaction_read_only=on and
 -- statement_timeout='5s' as operator. No grants on auth sessions or password hashes.
+
+GRANT SELECT (workspace_id) ON public.control_test_workspaces TO :"reader_role";

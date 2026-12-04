@@ -39,12 +39,15 @@ def record(db, account_id, row, type, reason, before, *, after_extra=None, flush
     # Batch callers must flush assigned IDs/defaults before deferring audit inserts.
     if flush_before:db.flush()
     actor=db.get(Account,db.info.get('actor_id',account_id))
+    actor_identity = {"id": actor.id, "name": actor.name, "role": actor.role} if actor else None
+    if staff_id := db.info.get("control_staff_id"):
+        actor_identity = {"id": staff_id, "name": "Адміністрація CarPot", "role": "PLATFORM_STAFF"}
     operation = Operation(
         account_id=account_id, actor_id=db.info.get("actor_id",account_id),
         part_id=row.id if isinstance(row, Part) else None,
         vehicle_id=row.vehicle_id if isinstance(row, (Part, VehicleChecklistItem, DismantlingItem)) else row.id if isinstance(row, Vehicle) else None,
         entity_id=row.id, entity_type=row.__tablename__, type=type, reason=reason,
-        before=before, after={**snapshot(row), **(after_extra or {}), 'actor_identity':{'id':actor.id,'name':actor.name,'role':actor.role} if actor else None},
+        before=before, after={**snapshot(row), **(after_extra or {}), 'actor_identity':actor_identity},
     )
     db.add(operation)
     return operation
