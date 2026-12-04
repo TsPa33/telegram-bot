@@ -12,7 +12,7 @@ from app.services.unified_catalogue import CatalogueAdapter, CatalogueUnavailabl
 
 # The lists of makes, models and modifications are the same for every account and change rarely. Only browsing uses this copy:
 # a chosen vehicle is always confirmed against the directory itself.
-LIST_SECONDS, LIST_DEADLINE, LISTS = 30 * 60, 10, {}
+LIST_SECONDS, LIST_DEADLINE, LISTS = 12 * 60 * 60, 20, {}
 
 
 def browse(read, key, after=0):
@@ -36,6 +36,27 @@ def browse(read, key, after=0):
                 LISTS.clear()
             LISTS[key] = (time.monotonic() + LIST_SECONDS, items)
     return dict(items=items, next_after=cursor, identity_only=True, vin_fitment_verified=False)
+
+
+def warm():
+    """The longest list is read once after a start, so that no user waits for its ten pages."""
+    import os
+    from threading import Thread
+
+    from app.services.unified_catalogue import CatalogueAdapter
+
+    if not os.getenv("WAREHOUSE_CATALOGUE_URL"):
+        return None
+
+    def read():
+        for kind in ("passenger", "commercial"):
+            try:
+                browse(lambda cursor: manufacturer_page(CatalogueAdapter(), kind=kind, after=cursor), ("makers", kind))
+            except Exception:
+                pass                                        # the first user reads it instead
+    thread = Thread(target=read, daemon=True, name="vehicle-directory")
+    thread.start()
+    return thread
 
 
 def norm(value):

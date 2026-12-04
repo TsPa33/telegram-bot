@@ -17,6 +17,8 @@ from app.db import engine
 async def lifespan(app):
     from app.services.catalogue_jobs import start_worker
     stop,thread=start_worker()
+    from app.services.vin_source_directory import warm
+    warm()
     from app.services.auto_oem import start_worker as start_oem_worker
     oem_stop,oem_thread=start_oem_worker()
     from app.services.model_reference_photos import start_worker as start_model_photo_worker

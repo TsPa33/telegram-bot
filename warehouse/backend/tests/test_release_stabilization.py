@@ -180,6 +180,13 @@ def test_known_facts_preselect_the_modification_of_a_vehicle_without_vin(logged,
     assert (known["manufacturer_id"], known["model_id"], known["compatible"]) == (840, 701, [900]), "901 is a petrol engine"
 
 
+def test_the_exact_name_of_the_card_decides_between_generations(logged, mild_hybrid):
+    donor = manual(logged, manufacturer="VOLVO", model="XC60 II (246)", year=2022, fuel_type="Бензин", drive_type="AWD", engine_displacement_l="2.0",
+                   construction={"kind": "passenger"})
+    known = response(logged.get(f'/api/v1/vehicles/{donor["id"]}/modification-candidates'))
+    assert (known["model_id"], known["compatible"]) == (37773, [126480, 126481, 126482])
+
+
 def test_directory_lists_are_whole_and_read_once(logged, new):
     new.makers["passenger"] = [{"id": i, "name": f"Make {i}"} for i in range(1, 131)]
     path = "/api/v1/vehicles/vin/source-manufacturer-directory"

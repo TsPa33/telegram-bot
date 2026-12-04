@@ -423,6 +423,8 @@ def for_vehicle(adapter, vehicle, who):
     if not models:                                          # nothing is compatible: the named model still saves the search
         compatible = [r for r in page["models"] if policy.model_relation(vehicle.model, r["model"]) == "compatible"]
         models = {(r["kind"], r["manufacturer_id"], r["model_id"], "", r["model"]) for r in compatible}
+    if len(models) > 1:                                     # the card often holds the very name of the directory
+        models = {row for row in models if policy.key(row[4]) == policy.key(vehicle.model)} or models
     makers = {(row[0], row[1]) for row in models}
     chosen = next(iter(models)) if len(models) == 1 else None
     first = min(models) if len(makers) == 1 else None
