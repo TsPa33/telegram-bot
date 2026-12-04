@@ -291,7 +291,7 @@ def prepare(db, who, vehicle, identity, envelope, *, answers=None, saved=None):
     from app.services import catalogue_contract as contracts
 
     account = who.workspace_account_id
-    vehicle_source.attach(db, account, vehicle, identity)
+    vehicle_source.attach(db, vehicle, identity)
     base = contracts.prepare_sources(db, who, vehicle, identity, envelope) if identity else None
     if base is None and saved and saved.get("sources"):
         base = contracts.stored(db, account, saved["sources"]["scope"], saved["sources"]["content_sha"])
@@ -439,6 +439,13 @@ def refine(db, who, vehicle, changes, expected, selected=None):
         state["oracle_vehicle_identity"] = identity = dict(identity, identity_fingerprint=generator_basis(vehicle))
     if not contracts.same_vehicle(vehicle, pin):
         raise HTTPException(409, "Марку або модель змінено. Для іншого автомобіля створіть окрему картку")
+    if package := vehicle_source.offered(db, vehicle, identity):      # shared factory data appeared after this vehicle was added
+        old = generator_basis(vehicle)
+        vehicle_source.complete_card(vehicle, package)
+        for name, field in (("oracle_vehicle_identity", "identity_fingerprint"), ("master_construction_intake", "vehicle_basis"), ("global_selection", "identity_fingerprint")):
+            if (state.get(name) or {}).get(field) == old:
+                state[name] = {**state[name], field: generator_basis(vehicle)}
+        identity = state.get("oracle_vehicle_identity")
     check_answers(changes)
     answers = {**(state.get(STATE) or {}).get("answers", {}), **changes}
     answers = {k: (sorted(v) if isinstance(v, list) else v) for k, v in sorted(answers.items()) if v is not None}
@@ -542,7 +549,8 @@ def overview(db, vehicle, payload, *, search=""):
     counts = dict(confirmed=0, constructive=0, undetermined=0)
     for t in payload["types"]:
         counts[certainty(t["constructive"])] += 1
-    return dict(content_sha256=payload["content_sha256"], editable=enabled(), identified=bool(state.get("oracle_vehicle_identity")), counts=counts, possible_more=len(x["unknown_types"]), answers=[dict(path=k, value=v, label=_title(k), value_label=CHOICES.get(k, {}).get(v) if isinstance(v, str) else None) for k, v in answers.items()],
+    package = vehicle_source.offered(db, vehicle) if enabled() else None
+    return dict(content_sha256=payload["content_sha256"], editable=enabled(), factory_data=dict(label=vehicle_source.LABEL, parts=len(package["parts"])) if package else None, identified=bool(state.get("oracle_vehicle_identity")), counts=counts, possible_more=len(x["unknown_types"]), answers=[dict(path=k, value=v, label=_title(k), value_label=CHOICES.get(k, {}).get(v) if isinstance(v, str) else None) for k, v in answers.items()],
                 suggestions=groups, found=found, rows=sum(1 for _ in contracts.plan_rows_of(payload)))
 
 

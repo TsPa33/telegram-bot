@@ -7,9 +7,10 @@ const named:[string,string][]=[['trim','Комплектація'],['engine_code
 /** Factory characteristics saved with the VIN answer. Values the factory did not state are absent, not guessed. */
 export default function VehicleFactoryData({vehicle}:{vehicle:Row}){
  const details=vehicle.vin_details;
- if(details?.source!==FACTORY_SOURCE)return null;
+ const stated:Row|undefined=details?.factory?.vehicle||(details?.source===FACTORY_SOURCE?details.decoded:undefined);
+ if(!stated)return null;
  const extra=Object.entries((details.additional||{}) as Record<string,Row>).filter(([,item])=>item?.source===FACTORY_SOURCE);
- const facts=[...named.filter(([key])=>details.decoded?.[key]).map(([key,label])=>[key,label,String(details.decoded[key])]),
+ const facts=[...named.filter(([key])=>stated[key]).map(([key,label])=>[key,label,String(stated[key])]),
   ...extra.filter(([key])=>!/^factory_(equipment|not_installed)/.test(key)).map(([key,item])=>[key,item.label,String(item.value)])];
  const groups=extra.filter(([key])=>/^factory_(equipment|not_installed)/.test(key));
  if(!facts.length&&!groups.length)return null;

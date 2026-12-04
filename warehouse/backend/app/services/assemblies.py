@@ -147,7 +147,10 @@ def tree(db,account,vehicle):
     from app.services.vehicle_source import exact_oem, factory_codes
     contradictory=contradicted(v)
     items=[]
+    linked={*attached,*attached.values()}
     for n in nodes.values():
+        if not n.included and (n.plan_v3 or {}).get('refined_out') and not n.part_id and n.id not in linked:
+            continue                                        # replaced by a more precise row when the vehicle was refined; kept in the history only
         category, subcategory = display_path(n, navigation)
         display = taxonomy.get(row_product_id(n), {}) if n.source == 'carpot.catalogue.v1' else {}
         category, subcategory = display.get('category', category), display.get('subcategory', subcategory)
@@ -166,7 +169,7 @@ def tree(db,account,vehicle):
             presence='absent' if 'absent' in inspection_issues(n,p) else 'damaged' if 'damaged' in inspection_issues(n,p) else 'present' if n.part_id or n.status=='dismantled' else n.plan_v3.get('inspection','unchecked'),condition=p.condition if p else n.condition,note=n.plan_v3.get('inspection_note',''),planned_quantity=n.quantity,certainty=(((n.plan_v3 or {}).get('catalogue_contract') or {}).get('constructive') or {}).get('certainty'),individually_tracked=bool(p and p.individually_tracked),archived=bool(p and p.archived),quantity=p.quantity if p else 0,reserved=p.reserved_quantity if p else 0,
             standalone=bool(p and p.available_quantity>0 and p.assortment_enabled and not p.archived and n.id not in attached and not n.assembly_consumed_operation_id)))
     unlinked=list(db.scalars(select(Part).where(Part.account_id==account,Part.vehicle_id==vehicle,Part.archived.is_(False),Part.quantity==1,Part.reserved_quantity==0,~select(DismantlingItem.id).where(DismantlingItem.part_id==Part.id).exists()).order_by(Part.name,Part.id).limit(1000)))
-    return dict(items=items,unlinked_parts=[{'id':p.id,'name':p.name} for p in unlinked],counts=dict(potential=len(nodes),confirmed_attached=sum('absent' not in inspection_issues(nodes[e.child_item_id],parts.get(nodes[e.child_item_id].part_id)) for e in edges),
+    return dict(items=items,unlinked_parts=[{'id':p.id,'name':p.name} for p in unlinked],counts=dict(potential=len(items),confirmed_attached=sum('absent' not in inspection_issues(nodes[e.child_item_id],parts.get(nodes[e.child_item_id].part_id)) for e in edges),
         standalone=sum(i['standalone'] for i in items),included_in_sale=sum(bool(i['consumed_type']=='sale' and i['parent_id']) for i in items)))
 
 
