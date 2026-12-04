@@ -1,6 +1,6 @@
 import {Permit,useCan,useOwner} from '../permissions';
 import { ArrowLeft, CarFront, Pencil, Plus, Search, LayoutGrid, List, ClipboardCheck, History, Package, Wrench, Cog, Info, Images, Coins, ScanLine, BookOpen } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, all, labels, money, when, type Row } from "../api";
 import { Empty, Modal, Pager, RecordForm, type Field } from "../components";
@@ -25,6 +25,7 @@ import VehicleIdentityForm from "../VehicleIdentityForm";
 import VehicleSpecificationsForm from "../VehicleSpecificationsForm";
 import VehicleFinance from "../VehicleFinance";
 import {choices, Confirm, Heading, option, State, useLoad, type Notify} from "../shared";
+const FactoryCatalogue=lazy(()=>import("../FactoryCatalogue"));
 const vehicleFields: Field[] = [
   { key: "manufacturer", label: "Виробник", required: true },
   { key: "model", label: "Модель", required: true },
@@ -204,11 +205,12 @@ function VehicleDetail({
   const [legacyVehicle,setLegacyVehicle]=useState('');
   const [tab,setTab]=useState(showInfo?'info':'parts');
   useEffect(()=>setTab(showInfo?'info':'parts'),[showInfo]);
+  const factory=useLoad<Row|null>(()=>can('catalog.view')&&v.vin?api(`/vehicles/${v.id}/factory-catalogue`):Promise.resolve(null),[v.id,v.vin]).data;
   const history=useLoad(()=>tab==='history'&&can('audit.view')?api(`/audit?vehicle_id=${v.id}&limit=50`):Promise.resolve(null),[v.id,tab]);
   return (
     <>
       <header className={"r1144-donor-header"+(["parts","partSettings"].includes(tab)?" uf-car-context":"")}>
-       <VehicleDonorPhotos vehicle={v} mode="hero" revision={photoRevision} onChanged={()=>setPhotoRevision(i=>i+1)}/>
+       <VehicleDonorPhotos vehicle={v} mode="hero" render={factory?.image} revision={photoRevision} onChanged={()=>setPhotoRevision(i=>i+1)}/>
        <div className="r1144-donor-main">
         <div className="r1144-donor-title"><h1>{v.manufacturer} {v.model} · {v.year??'Рік не визначено'} · №{v.number??'—'}</h1><span className="r1144-status">{labels[v.status]||'Не уточнено'}</span></div>
         <div className="r1144-donor-spec-line">
@@ -229,6 +231,7 @@ function VehicleDetail({
       <nav className="r1144-tabs" aria-label="Розділи автомобіля">
        {[
         ['info','Основне'],['parts','Розбір і запчастини'],['partSettings','Налаштування запчастин'],['photos','Фото'],
+        ...(factory?.available?[['factory','Заводський каталог']]:[]),
         ...(can('parts.view_cost')?[['finance','Фінанси']]:[]),
         ...(can('audit.view')?[['history','Історія операцій']]:[])
        ].map(([key,label])=><button type="button" key={key} className={tab===key?'active':''} aria-current={tab===key?'page':undefined} onClick={()=>setTab(key)}>{label}</button>)}
@@ -257,7 +260,8 @@ function VehicleDetail({
         <button type="button" disabled={busy||!canReceipt} onClick={async()=>{setBusy(true);try{const r=await api(`/vehicles/${v.id}/checklist`,'POST');notify(`Додано: ${r.created}. Уже існує: ${r.existing}`);}catch(e){notify((e as Error).message)}finally{setBusy(false)}}}>Сформувати ручний список запчастин</button>
        </details>}
       </div>
-      {tab==='photos'&&<VehicleDonorPhotos vehicle={v} mode="gallery" revision={photoRevision} onChanged={()=>setPhotoRevision(i=>i+1)}/>}
+      {tab==='photos'&&<VehicleDonorPhotos vehicle={v} mode="gallery" render={factory?.image} revision={photoRevision} onChanged={()=>setPhotoRevision(i=>i+1)}/>}
+      {tab==='factory'&&factory?.available&&<Suspense fallback={<State error="" loading/>}><FactoryCatalogue key={v.id} vehicle={v} overview={factory} onSaved={onSaved}/></Suspense>}
       {tab==='finance'&&can('parts.view_cost')&&<VehicleFinance vehicle={v} analytics={d??null} onSaved={onSaved}/>}
 
     </>
