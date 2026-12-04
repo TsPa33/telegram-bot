@@ -4,13 +4,14 @@ import {api,type Row} from './api';
 import {useCan} from './permissions';
 import VehicleImage from './VehicleImage';
 
-export default function VehicleDonorPhotos({vehicle,mode='hero',revision=0,onChanged}:{
- vehicle:Row;mode?:'hero'|'gallery';revision?:number;onChanged?:()=>void
+export default function VehicleDonorPhotos({vehicle,mode='hero',revision=0,render,onChanged}:{
+ vehicle:Row;mode?:'hero'|'gallery';revision?:number;render?:Row|null;onChanged?:()=>void
 }){
  const can=useCan();
  const input=useRef<HTMLInputElement>(null);
  const [photos,setPhotos]=useState<Row[]>([]);
  const [index,setIndex]=useState(0);
+ const [renderFailed,setRenderFailed]=useState('');
  const [enabled,setEnabled]=useState(false);
  const [busy,setBusy]=useState(false);
  const [loading,setLoading]=useState(false);
@@ -37,7 +38,7 @@ export default function VehicleDonorPhotos({vehicle,mode='hero',revision=0,onCha
  }
  return <section className={'r1144-photos r1144-photos-'+mode} aria-label="Фотографії автомобіля">
   <div className="r1144-photo-frame">
-   {current?<img className="r1144-own-photo" src={current.url} alt={vehicle.manufacturer+' '+vehicle.model+' — завантажена фотографія донора'}/>:<><VehicleImage vehicle={vehicle}/><span className="r1144-reference-label">Довідкова ілюстрація, не фото цього донора</span></>}
+   {current?<img className="r1144-own-photo" src={current.url} alt={vehicle.manufacturer+' '+vehicle.model+' — завантажена фотографія донора'}/>:render&&renderFailed!==render.url?<><img className="r1144-render" src={render.url} width={render.width} height={render.height} alt={vehicle.manufacturer+' '+vehicle.model+' — заводське зображення'} onError={()=>setRenderFailed(render.url)}/><span className="r1144-reference-label">{render.note}</span></>:<><VehicleImage vehicle={vehicle}/><span className="r1144-reference-label">Довідкова ілюстрація, не фото цього донора</span></>}
    {mode==='hero'&&editable&&<button type="button" className="r1144-photo-change" disabled={!enabled||busy} title={!enabled?'Сховище фотографій не підключене':'Змінити фотографію'} onClick={()=>input.current?.click()}><Camera size={15}/> {photos.length?'Додати фото':'Змінити фото'}</button>}
   </div>
   {mode==='gallery'&&<>

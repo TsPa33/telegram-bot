@@ -67,6 +67,8 @@ from app.api.vehicle_configuration import router as configuration_router
 app.include_router(configuration_router)
 from app.api.vehicle_removal import router as vehicle_removal_router
 app.include_router(vehicle_removal_router)
+from app.api.factory_catalogue import router as factory_catalogue_router
+app.include_router(factory_catalogue_router)
 from app.api.catalogue_limits import CatalogueJsonLimit
 app.add_middleware(CatalogueJsonLimit)
 from app.api.workshop import router as workshop_router
