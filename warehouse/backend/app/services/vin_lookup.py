@@ -157,6 +157,8 @@ def _lookup(vin, *, public_only=False):
 def lookup(vin, *, public_only=False):
     vin=vin.strip().upper()
     if not re.fullmatch('[A-HJ-NPR-Z0-9]{17}',vin):raise ValueError('Invalid VIN')
+    from app.services.vehicle_source import announced
+    if saved:=announced(vin):return saved
     with _locks[int(hashlib.sha256(vin.encode()).hexdigest()[:8],16)%len(_locks)]:
         now=monotonic()
         cache_key = (vin, public_only)

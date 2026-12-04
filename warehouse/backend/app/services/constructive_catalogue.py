@@ -19,7 +19,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import Account, AssemblyMembership, DismantlingItem, Vehicle
-from app.services import constructive_contract, constructive_profile, constructive_trust, data_engine
+from app.services import constructive_contract, constructive_profile, constructive_trust, data_engine, vehicle_source
 from app.services.catalogue_format import digest
 from app.services.constructive_engine import DATA, VERSION, generate, master
 from app.services.vin_resolution_policy import key, normalized
@@ -59,6 +59,8 @@ def engine_identity(vehicle, identity):
         value = normalized(field, getattr(vehicle, field, None))
         if value is not None:
             out[name] = value.casefold() if isinstance(value, str) else value
+    if sha := vehicle_source.attached(vehicle):             # saved data of one VIN never form the catalogue of another vehicle
+        out["vehicle_source_sha256"] = sha
     return out
 
 
@@ -214,7 +216,9 @@ def build(vehicle, identity, *, base=None, attributes=None, answers=None):
     who = engine_identity(vehicle, identity); card, axles = vehicle_facts(vehicle, identity)
     if answers:
         who["answers_sha256"] = digest(answers)
-    facts = {**card, **{path: dict(value=value) for path, value in (answers or {}).items()}}
+    factory = getattr(vehicle, "_vehicle_source", None)
+    stated = {path: dict(level="owner_statement", source=vehicle_source.LABEL, record="vehicle_source", value=value) for path, value in vehicle_source.facts(vehicle).items()}
+    facts = {**card, **stated, **{path: dict(value=value) for path, value in (answers or {}).items()}}
     trust = constructive_trust.load(); packages, outside = [], []
     if base and {"ktype", "oracle_commercial_id"} & set(who):
         package, outside = source_package(base, who)
@@ -235,6 +239,8 @@ def build(vehicle, identity, *, base=None, attributes=None, answers=None):
         payload["types"].append(dict(row, unverified=True, quantity=None, constructive=dict(state="type_in_review", origin="source", proven=False, reliability="not_proven", role=None, unit=None,
                                      decided_by=None, reason=dict(code="type_outside_master", condition=None, facts=[]), clarify=[], consists_of=[])))
     payload["types"].sort(key=lambda t: (t["category"], t["subcategory"], t["name_uk"], t["canonical_type_id"], digest(t["placement"])))
+    if factory:
+        vehicle_source.enrich(payload, factory, excluded={r["type_id"] for r in catalogue["excluded"]})
     payload["excluded"], payload["unresolved"] = (base["excluded"], base["unresolved"]) if packages else ([], [])
     payload.pop("content_sha256"); payload["content_sha256"] = digest(payload)
     lost = {(t["canonical_type_id"], o["code"]) for t in (base["types"] if packages else ()) for o in t["oem"]} - {(t["canonical_type_id"], o["code"]) for t in payload["types"] for o in t["oem"]}
@@ -285,6 +291,7 @@ def prepare(db, who, vehicle, identity, envelope, *, answers=None, saved=None):
     from app.services import catalogue_contract as contracts
 
     account = who.workspace_account_id
+    vehicle_source.attach(db, account, vehicle, identity)
     base = contracts.prepare_sources(db, who, vehicle, identity, envelope) if identity else None
     if base is None and saved and saved.get("sources"):
         base = contracts.stored(db, account, saved["sources"]["scope"], saved["sources"]["content_sha"])
