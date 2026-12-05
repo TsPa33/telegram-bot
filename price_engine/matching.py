@@ -36,6 +36,7 @@ REASONS = {
     "unreliable_price": "ціни у гривні та доларах суперечать одна одній",
     "too_old": "застаріле спостереження",
     "lower_priority": "достатньо точніших збігів",
+    "other_number": "інший номер деталі, а точні збіги номера є",
 }
 KIT = re.compile(r"(?<!\w)(?:комплект\w*|набір|набор|пара|[2-9]\s*шт)(?!\w)", re.I)
 FOR_PARTS = re.compile(r"(?<!\w)(?:на\s+з\s*/\s*ч|на\s+запчаст\w*|не\s*працю\w*|не\s*робоч\w*|неробоч\w*|не\s*рабоч\w*|під\s+відновлення|под\s+восстановление)", re.I)
@@ -51,6 +52,7 @@ def type_of(source_id):
 
 
 KIT_TYPES = {type_of(sid) for sid, entry in CURATED.items() if entry["kind"] == "kit"}
+KNOWN_TYPES = {t for t in (*PRD_TYPES.values(), *CATALOGUE_TYPES.values()) if t}
 
 
 def oem_code(raw):
@@ -102,12 +104,18 @@ def profile(request):
 
 
 def function(parsed, wanted, name_phrase, exact):
-    """(basis, rejection). (None, None) = the offer is about another part and does not concern the request."""
+    """(basis, rejection). (None, None) = the offer is about another part and does not concern the request.
+
+    The exact OEM number is the strongest evidence. A title the classifier cannot read (another language, a synonym,
+    a word order it does not know) does not reject it; only a recognised type that contradicts the request does.
+    """
     known = parsed["types"] | ({parsed["head"]} if parsed["head"] else set())
     if wanted in known:
         if parsed["head"] and parsed["head"] != wanted or len(parsed["types"]) > 1 and parsed["head"] != wanted:
-            return None, "ambiguous_function"
+            return ("oem", None) if exact and parsed["head"] in (wanted, None) else (None, "ambiguous_function")
         return "type", None
+    if exact and (not known or wanted not in KNOWN_TYPES):
+        return "oem", None
     if known:
         return None, "other_type" if exact else None
     words, own = parsed["phrase"].split(), name_phrase.split()
@@ -151,10 +159,11 @@ def exchange_rates(offers):
     return {day: median(v) for day, v in ratios.items() if len(v) >= 20}
 
 
-def match(request, offers, parsed_by_article, rates, model_link):
+def match(request, offers, parsed_by_article, rates, model_link, trace=None):
     """Returns (candidates with tier, rejection counter, offers that concern the request).
 
     model_link: articles the source itself lists in the catalogue of the requested model and generation.
+    trace: an optional list that receives one decision per offer that concerns the request (for audits).
     """
     wanted = str(request.canonical_type_id)
     codes = {c for c in map(oem_code, request.oem) if c}
@@ -175,7 +184,7 @@ def match(request, offers, parsed_by_article, rates, model_link):
         if not basis and not reason:
             continue
         found += 1
-        flags = ["name_only"] if basis == "name" else []
+        flags = {"name": ["name_only"], "oem": ["oem_only"]}.get(basis, [])
         tier = "exact_oem" if exact else "name_model" if p["names_model"] else "compatible_link"
         reason = reason or condition_problem(offer, request.condition)
         if not reason and wanted not in KIT_TYPES and KIT.search(offer["title"]) and not KIT.search(request.name):
@@ -184,6 +193,9 @@ def match(request, offers, parsed_by_article, rates, model_link):
             reason = "incomplete"
         reason = reason or place_problem(p, request.placement, exact, oem_places)
         if not reason and request.assembly and p["assembly"] not in (request.assembly, "unspecified"):
+            reason = "other_assembly"
+        if not reason and not request.assembly and p["assembly"] == "bare" and not BARE.search(request.name):
+            # A bare unit is a different, cheaper product than the assembly a plain request asks for.
             reason = "other_assembly"
         if not reason and not exact:
             reason, weak = evidence.powertrain_problem(p["features"], own_profile)
@@ -208,8 +220,22 @@ def match(request, offers, parsed_by_article, rates, model_link):
             reason = "no_price"
         if not reason and rate and offer["uah"] and offer["usd"] and abs(offer["uah"] / offer["usd"] / rate - 1) > 0.15:
             reason = "unreliable_price"
+        if trace is not None:
+            trace.append(dict(article=offer["article"], basis=basis, tier=tier, reason=reason, flags=list(flags), amount=amount))
         if reason:
             rejected[reason] += 1
         else:
             accepted.append(dict(offer=offer, parsed=p, tier=tier, flags=flags, amount=amount))
+    if any(a["tier"] == "exact_oem" for a in accepted):
+        # The exact number answers the request. Another number named by an offer is another variant of the part:
+        # it may not fill the sample. Offers without a number keep their place.
+        other = [a for a in accepted if a["tier"] != "exact_oem" and a["parsed"]["code"] and a["parsed"]["code"] not in codes]
+        if other:
+            accepted = [a for a in accepted if a not in other]
+            rejected["other_number"] += len(other)
+            if trace is not None:
+                ids = {a["offer"]["article"] for a in other}
+                for decision in trace:
+                    if decision["article"] in ids and not decision["reason"]:
+                        decision["reason"] = "other_number"
     return accepted, rejected, found

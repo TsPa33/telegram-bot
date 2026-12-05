@@ -85,13 +85,15 @@ def make(tmp_path):
 def test_every_offer_is_used_or_has_a_reason_and_the_numbers_are_exact(make):
     result = make().run(ask())
     m = result["market_reference"]
-    assert {e["article"]: e["tier"] for e in result["evidence"]} == {"1": "exact_oem", "2": "name_model", "3": "compatible_link"}
-    assert (m["minimum"], m["maximum"], m["average"], m["median"], m["recommended"]) == ("2275.00", "2500.00", "2350.00", "2275.00", "2350.00")
+    # The exact number exists, so offers naming another number (2, 3) are another variant and do not fill the sample.
+    assert {e["article"]: e["tier"] for e in result["evidence"]} == {"1": "exact_oem"}
+    assert (m["minimum"], m["maximum"], m["average"], m["median"], m["recommended"]) == ("2275.00", "2275.00", "2275.00", "2275.00", "2275.00")
     reasons = {r["reason"]: r["count"] for r in result["rejections"]}
-    assert reasons == dict(new_analogue=1, other_condition=1, other_years=1, other_engine=1, no_price=1, sold_for_parts=1, kit=1, other_type=1, too_old=1)
+    assert reasons == dict(new_analogue=1, other_condition=1, other_years=1, other_engine=1, no_price=1, sold_for_parts=1, kit=1, other_type=1,
+                           other_number=3)  # 13 also names another number (and is old)
     assert m["found"] == m["accepted"] + sum(reasons.values()) == 12  # the bracket is another part and is not counted
-    assert result["is_sale_price"] is False and m["currency"] == "UAH" and not m["limited_sample"]
-    assert "single_source" in m["confidence_reasons"] and m["confidence"] != "high"
+    assert result["is_sale_price"] is False and m["currency"] == "UAH" and m["limited_sample"]
+    assert "single_source" in m["confidence_reasons"] and m["confidence"] == "low"
 
 
 def test_missing_oem_does_not_block_and_exact_oem_comes_first(make):
@@ -100,7 +102,7 @@ def test_missing_oem_does_not_block_and_exact_oem_comes_first(make):
     assert by_name["tiers"] == dict(exact_oem=0, name_model=4, compatible_link=0)
     exact = engine.run(ask())
     assert exact["tiers"] == dict(exact_oem=3, name_model=0, compatible_link=0)
-    assert {r["reason"]: r["count"] for r in exact["rejections"]}["lower_priority"] == 2
+    assert {r["reason"]: r["count"] for r in exact["rejections"]}["other_number"] == 3  # 2, 3 and 13 name another number
 
 
 def test_no_offers_means_no_price(make):
@@ -235,7 +237,7 @@ def test_external_search_reads_only_pages_of_this_part_and_remembers_them(make, 
 
 def test_enough_local_data_or_a_disabled_switch_means_no_request(make, tmp_path):
     site = Site({})
-    rows = [dict(r, observed_at=current().isoformat()) for r in CARDS[:3]]
+    rows = [dict(r, source_article=f"{r['source_article']}{i}", oem="31407197", observed_at=current().isoformat()) for i, r in enumerate(CARDS[:3])]
     assert make(rows, parser=with_site(site, tmp_path), clock=current).run(ask())["search"]["external"] == "not_needed"
     assert make(rows).run(ask(canonical_type_id=MIRROR, name="Дзеркало", oem=[]))["search"]["external"] == "disabled"
     assert site.requested == []
@@ -429,7 +431,7 @@ def test_full_path_public_answer_and_audit(app, make):
     assert worker.step() is True and worker.step() is False
     headers = {"Authorization": "Bearer " + TOKENS["client_token"], "X-Requester": "w1"}
     done = http.get("/v1/price-jobs/" + job["job_id"], headers=headers).json()
-    assert done["state"] == "completed" and done["result"]["market_reference"]["average"] == "2350.00" and "evidence" not in done["result"]
+    assert done["state"] == "completed" and done["result"]["market_reference"]["average"] == "2275.00" and "evidence" not in done["result"]
     audit = http.get("/v1/audit/price-jobs/" + job["job_id"], headers={"Authorization": "Bearer " + TOKENS["audit_token"]}).json()
     assert {e["source"] for e in audit["result"]["evidence"]} == {"aleto"} and [e["event"] for e in audit["events"]] == ["queued", "running", "completed"]
     assert post(http, key="k2").json()["reused"] is True

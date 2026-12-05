@@ -83,11 +83,21 @@ class StudioData:
     @staticmethod
     def _studio(db, names, manufacturer, result, origin):
         table = "catalogue_records" if "catalogue_records" in names else "parts"
+        crawl = {"crawl_offers", "crawl_observations"} <= names
         for job in db.execute("SELECT id,manufacturer,catalogue FROM jobs").fetchall():
             if same_maker(job["manufacturer"], manufacturer):
                 for row in db.execute(f"SELECT page,payload FROM {table} WHERE job_id=?", (job["id"],)):
                     record = json.loads(row["payload"])
                     result.add(from_record(record, origin), record.get("category"), record.get("subcategory"), row["page"], slug(job["catalogue"]))
+                if crawl:
+                    # Studio 2.0 keeps one offer per content digest and every sighting of it (page, category, time).
+                    # The offer is the source article: a RU and a UA page of one card are one offer.
+                    for row in db.execute("""SELECT o.payload, b.page, b.category, b.subcategory, b.observed_at
+                                             FROM crawl_offers o JOIN crawl_observations b ON b.job_id=o.job_id AND b.digest=o.digest
+                                             WHERE o.job_id=?""", (job["id"],)):
+                        record = dict(json.loads(row["payload"]), observed_at=row["observed_at"])
+                        if record.get("source_article"):
+                            result.add(from_record(record, origin), row["category"], row["subcategory"], row["page"], slug(job["catalogue"]))
 
     @staticmethod
     def _first_parser(db, manufacturer, result, origin):
