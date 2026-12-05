@@ -1,0 +1,17 @@
+[Unit]
+Description=CarPot Data Studio: consistent copy of the Aleto database
+RequiresMountsFor=/srv
+
+[Service]
+Type=oneshot
+User=carpot-deploy
+Group=carpot-deploy
+Environment=PYTHONUTF8=1
+ExecStart=/opt/carpot/venv/bin/python /opt/carpot/app/current/data_studio/backup_db.py \
+  /srv/carpot/data/aleto/local_aleto.sqlite3 /srv/carpot-backup --keep 14
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/carpot-backup

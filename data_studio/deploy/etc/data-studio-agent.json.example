@@ -1,0 +1,14 @@
+{
+  "hub_url": "https://carpot-price-queue-warehouse-staging.up.railway.app",
+  "agent_id": "d13-srv",
+  "database": "/srv/carpot/data/aleto/local_aleto.sqlite3",
+  "studio_dir": "/opt/carpot/app/current/tools/local-aleto",
+  "engine_path": "/opt/carpot/app/current:/opt/carpot/app/current/warehouse/backend",
+  "point_search_dir": "/srv/carpot/cache/point-search",
+  "queue_state": "/opt/carpot/run/aleto-queue.json",
+  "backup_dir": "/srv/carpot-backup",
+  "disks": {"system": "/", "srv": "/srv"},
+  "poll_seconds": 10,
+  "maintenance": {"cache_dir": "/srv/carpot/cache", "cache_limit_gb": 20, "results_days": 90, "pages_days": 30,
+                  "exports_dir": "/srv/carpot/exports", "exports_days": 30, "watch": ["/srv"], "min_free_gb": 15, "min_free_percent": 10}
+}

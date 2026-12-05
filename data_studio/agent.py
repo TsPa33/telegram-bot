@@ -29,6 +29,7 @@ from pathlib import Path
 
 import httpx
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 log = logging.getLogger("data-studio-agent")
 VERSION = "1.0.0"
 CONTRACT = "carpot.data-studio.v1"
@@ -143,7 +144,7 @@ class Agent:
         self.http = httpx.Client(base_url=config["hub_url"].rstrip("/"), timeout=20, transport=transport, follow_redirects=False,
                                  headers={"Authorization": "Bearer " + token, "User-Agent": f"carpot-data-studio-agent/{VERSION}"})
         self.errors = deque(maxlen=50)
-        self.last_hour, self.history_sent, self.measured = None, False, None
+        self.last_hour, self.history_sent, self.measured, self.housekeeping = None, False, None, None
 
     def post(self, path, body):
         r = self.http.post(path, json=body)
@@ -163,7 +164,7 @@ class Agent:
         paths = {k: Path(v) for k, v in self.config.get("disks", {"data": str(self.db.parent)}).items()}
         return dict(contract=CONTRACT, version=VERSION, at=utcnow().isoformat(), queue=queue, runner=runner, units=units(),
                     system=system(paths, self.config.get("backup_dir")), database_bytes=self.db.stat().st_size if self.db.exists() else None,
-                    counters=self.measured, errors=list(self.errors), limits=dict(pages_per_hour=1200, pause_seconds=3))
+                    counters=self.measured, maintenance=self.housekeeping, errors=list(self.errors), limits=dict(pages_per_hour=1200, pause_seconds=3))
 
     def tick(self):
         now = utcnow()
@@ -176,10 +177,27 @@ class Agent:
             self.measured = dict(counters(self.db), errors=len(self.errors))
             self.post("/v1/studio/agent/metrics", dict(agent_id=self.config["agent_id"], source="measured", hours=[dict(hour=hour_of(now), **self.measured)]))
             self.last_hour = hour_of(now)
+            self.maintain()
         commands = self.post("/v1/studio/agent/heartbeat", dict(agent_id=self.config["agent_id"], state=self.state()))["commands"]
         for command in commands:
             self.execute(command)
         return len(commands)
+
+    def maintain(self):
+        """Retention and the disk guard once an hour. A running queue is stopped when a watched disk is low."""
+        import maintenance
+
+        try:
+            self.housekeeping = maintenance.run(self.config)
+        except (OSError, sqlite3.Error) as error:
+            self.errors.append(dict(at=utcnow().isoformat(), command="maintenance", error=str(error)[:200]))
+            return
+        if any(d["low"] for d in self.housekeeping["disks"]) and units().get(QUEUE_UNIT) == "active":
+            try:
+                self.systemctl("stop")
+                self.housekeeping["queue_stopped"] = "low_disk"
+            except PermissionError as error:
+                self.errors.append(dict(at=utcnow().isoformat(), command="maintenance", error=str(error)[:200]))
 
     def execute(self, command):
         kind, args = command["type"], command.get("args") or {}

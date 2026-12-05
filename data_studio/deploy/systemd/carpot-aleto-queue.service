@@ -1,0 +1,35 @@
+[Unit]
+Description=CarPot Data Studio: Aleto queue (Catalogue Studio parser, headless)
+Documentation=file:///opt/carpot/CHECKPOINT.md
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv
+
+[Service]
+Type=simple
+User=carpot-deploy
+Group=carpot-deploy
+WorkingDirectory=/opt/carpot
+Environment=PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+# Below 15 GB or 10 % free on /srv the queue does not start.
+ExecStartPre=/opt/carpot/venv/bin/python /opt/carpot/app/current/data_studio/maintenance.py check-disk --path /srv
+ExecStart=/opt/carpot/venv/bin/python /opt/carpot/app/current/data_studio/aleto_worker.py \
+  --studio /opt/carpot/app/current/tools/local-aleto \
+  --db /srv/carpot/data/aleto/local_aleto.sqlite3 \
+  --state /opt/carpot/run/aleto-queue.json run
+# SIGTERM pauses after the current request (one request at most, 3 s apart).
+KillSignal=SIGTERM
+TimeoutStopSec=120
+# 3 = the source refused access (401/403/429/CAPTCHA): stays stopped until an administrator resumes the queue.
+Restart=on-failure
+RestartSec=10min
+RestartPreventExitStatus=3
+Nice=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/carpot/data /srv/carpot/logs /opt/carpot/run
+MemoryMax=4G
+CPUQuota=200%
+# Not enabled: mass parsing starts only by the owner's decision (CRM Data Studio, «Запустити»).

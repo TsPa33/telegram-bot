@@ -1,0 +1,28 @@
+[Unit]
+Description=CarPot Data Studio: CRM agent (outbound HTTPS to the Data Studio hub)
+Documentation=file:///opt/carpot/CHECKPOINT.md
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv
+ConditionPathExists=/opt/carpot/etc/data-studio-agent.env
+ConditionPathExists=/srv/carpot/data/aleto/local_aleto.sqlite3
+
+[Service]
+Type=simple
+User=carpot-deploy
+Group=carpot-deploy
+WorkingDirectory=/opt/carpot/app/current
+Environment=PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/opt/carpot/etc/data-studio-agent.env
+ExecStart=/opt/carpot/venv/bin/python /opt/carpot/app/current/data_studio/agent.py --config /opt/carpot/etc/data-studio-agent.json
+Restart=always
+RestartSec=30
+# The agent starts and stops the queue only through the owner's rule in /etc/sudoers.d/carpot-data-studio,
+# so privileges may not be dropped for good here (sudo). /usr, /boot and /etc stay read-only.
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target
