@@ -41,10 +41,13 @@ class Fail(Lease):
     code: str = Field(pattern=r"^[a-z_]{1,40}$")
 
 
-def create_app(queue: JobQueue, *, client_token, audit_token, worker_token, signing_key):
-    secrets_ = (client_token, audit_token, worker_token, signing_key)
+def check_secrets(*secrets_):
     if any(len(s or "") < 32 for s in secrets_) or len(set(secrets_)) != 4:
         raise ValueError("four different secrets of at least 32 characters are required")
+
+
+def create_app(queue: JobQueue, *, client_token, audit_token, worker_token, signing_key):
+    check_secrets(client_token, audit_token, worker_token, signing_key)
     app = FastAPI(title="CarPot Price Engine queue", docs_url=None, redoc_url=None, openapi_url=None)
 
     def allow(token):
@@ -141,6 +144,8 @@ def from_environment():
     """uvicorn --factory price_engine.server:from_environment"""
     env = os.environ
     limits = Limits(**{f: int(env["PRICE_QUEUE_" + f.upper()]) for f in Limits.__dataclass_fields__ if "PRICE_QUEUE_" + f.upper() in env})
+    # Without its secrets the server stops before it touches the database.
+    check_secrets(*(env.get(k, "") for k in ("PRICE_CLIENT_TOKEN", "PRICE_AUDIT_TOKEN", "PRICE_WORKER_TOKEN", "PRICE_SIGNING_KEY")))
     return create_app(JobQueue(database(env), limits), client_token=env["PRICE_CLIENT_TOKEN"], audit_token=env["PRICE_AUDIT_TOKEN"],
                       worker_token=env["PRICE_WORKER_TOKEN"], signing_key=env["PRICE_SIGNING_KEY"])
 
