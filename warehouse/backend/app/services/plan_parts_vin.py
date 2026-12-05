@@ -1,4 +1,5 @@
 """VIN-only boundary: reuse durable PlanPartsResponse receipts, never stock data."""
+from copy import deepcopy
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ from sqlalchemy import select, func, text
 from app.models import PlanPartsResponse, now
 from app.services.plan_parts import BASE_URL, MAX_RESPONSE_BYTES
 from app.services.plan_parts_persistence import safe_body, policy
+from app.services import vehicle_source
 from app.services.catalogue_import import platform_admin
 
 UNAVAILABLE = "Сервіс визначення автомобілів за VIN тимчасово недоступний. Зверніться до служби підтримки або виберіть автомобіль із каталогу."
@@ -82,7 +84,8 @@ def allowance(db, workspace, at=None):
 
     at = at or now()
     current = entitlements.state(db, workspace, at=at)
-    if current["status"] in ("ACTIVE", "GRACE"):
+    if current["status"] in ("ACTIVE", "GRACE") and not current.get("administrative"):
+        # A non-financial staging grant has no purchased VIN entitlement.
         intervals = entitlements.projection(db, workspace).intervals
         started = max(datetime.fromisoformat(i["effective_from"]) for i in intervals
                       if i["kind"] == "base" and datetime.fromisoformat(i["effective_from"]) <= at)
@@ -105,6 +108,8 @@ def spent(db, workspace, since=None):
 def cached_identities(db, vin, workspace=None):
     """Read a saved identity only. This path never reserves or spends tokens."""
     workspace = workspace or db.info.get("workspace_account_id")
+    if package := vehicle_source.announce(db, vin):
+        return deepcopy(package["identities"])              # shared data of this exact VIN come before any older answer: no request, no quota
     saved = db.scalar(_receipts(vin, workspace).where(PlanPartsResponse.http_status == 200,
         PlanPartsResponse.body.is_not(None)).order_by(PlanPartsResponse.created_at.desc()).limit(1))
     if not saved:

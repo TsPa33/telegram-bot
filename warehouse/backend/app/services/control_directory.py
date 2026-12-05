@@ -38,6 +38,7 @@ def continuous_paid_end(intervals, at):
 def read_batch(source, cursor, limit, source_environment):
     from app.models import Account, Operation
     from app.models.entitlements import EntitlementWorkspace
+    from app.models.control_operations import test_workspace
     from app.services.entitlements import state, usage
     from app.staging import migration_heads
 
@@ -94,6 +95,9 @@ def read_batch(source, cursor, limit, source_environment):
         if ids
         else {}
     )
+    verified_test_ids = set(source.scalars(
+        select(test_workspace.c.workspace_id).where(test_workspace.c.workspace_id.in_(ids))
+    )) if ids else set()
     records = []
     for owner in owners:
         p = source.get(EntitlementWorkspace, owner.id)
@@ -122,6 +126,7 @@ def read_batch(source, cursor, limit, source_environment):
                 registered_at=owner.created_at,
                 snapshot=dict(
                     source_environment=source_environment,
+                    account_kind="test" if owner.id in verified_test_ids else None,
                     access=json_safe(access),
                     usage=usage(source, owner.id),
                     access_authority="warehouse-entitlement-projection"

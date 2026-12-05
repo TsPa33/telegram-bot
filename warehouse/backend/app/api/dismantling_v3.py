@@ -181,6 +181,26 @@ def item_references(id: str, item_id: str, db: DB, who: Auth):
     return result
 
 
+@router.get('/api/v1/vehicles/{id}/dismantling-v3/market')
+def market(id: str, db: DB, who: Auth, ids: str = Query(max_length=1000)):
+    """Market guidance of a few visible rows: {item id: amount and currency, or null}. Reads the stored price base only."""
+    from app.price_engine import warehouse as price_engine
+
+    require_permission(who, 'vehicles.view', 'catalog.view')
+    vehicle = owned(db, Vehicle, id, who.workspace_account_id)
+    wanted = [x for x in dict.fromkeys(ids.split(',')) if x][:25]
+    if not price_engine.enabled():
+        return {}
+    out = {}
+    for row in db.scalars(select(DismantlingItem).where(DismantlingItem.account_id == who.workspace_account_id, DismantlingItem.vehicle_id == vehicle.id,
+                                                        DismantlingItem.id.in_(wanted))):
+        found = price_engine.for_plan_row(db, vehicle, row)
+        if found['status'] == 'preparing':
+            break                                           # the rows left out are asked again by the page
+        out[row.id] = dict(amount=str(found['recommended']), currency=found['currency']) if found['recommended'] is not None else None
+    return out
+
+
 @router.post('/api/v1/vehicles/{id}/dismantling-v3/preview')
 def preview(id:str,data:PlanPreview,db:DB,who:Auth):return service.make_preview(db,owned(db,Vehicle,id,who.workspace_account_id),who,data)
 @router.post('/api/v1/vehicles/{id}/virtual-dismantling/coverage-preview')

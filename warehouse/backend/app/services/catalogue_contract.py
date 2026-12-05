@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from app.models import Account, AletoApplication, AletoModel, AletoOffer, AletoTaxonomy
 from app.models import CatalogueContractHead, CatalogueContractSnapshot, DismantlingItem, Vehicle
-from app.services import aleto_evidence, data_engine
+from app.services import aleto_evidence, data_engine, vehicle_source
 from app.services.catalogue_format import digest
 from app.services.inventory import record, snapshot
 from app.services.vin_resolution_policy import normalized
@@ -83,7 +83,7 @@ def validate(payload, profile):
             if (not isinstance(row["merged_source_ids"], list)
                 or any(type(value) is not int or value <= 0 for value in row["merged_source_ids"])
                 or not isinstance(row["sources"], list)
-                or set(row["sources"]) - {"oracle", "plan.parts", "aleto"}
+                or set(row["sources"]) - {"oracle", "plan.parts", "aleto", vehicle_source.SOURCE}
                 or not isinstance(row["source_category"], str)
                 or (row["quantity"] is not None and type(row["quantity"]) is not int)
             ):
@@ -92,7 +92,7 @@ def validate(payload, profile):
                 if not isinstance(position["label_uk"], str) or not position["label_uk"].strip():
                     raise ValueError
             for item in row["oem"]:
-                if item["status"] == "source_linked" and "oracle" not in [item["source"], *item.get("also_from", [])]:
+                if item["status"] == "source_linked" and not {"oracle", vehicle_source.SOURCE} & {item["source"], *item.get("also_from", [])}:
                     raise ValueError
     except (TypeError, KeyError, ValueError, AttributeError, OverflowError):
         raise HTTPException(422, "Некоректний контракт каталогу або контрольна сума") from None
@@ -274,6 +274,8 @@ def marker(vehicle, version, previous=(), sources=None):
     pin = {"scope": version.scope, "content_sha": version.content_sha, "basis": generator_basis(vehicle)}
     if version.payload["engine"].startswith(constructive.FAMILY):
         pin.update(generator=constructive.NAME, named=constructive.named(vehicle), previous=list(previous), sources=sources)
+    if saved := version.payload.get(vehicle_source.KEY):
+        pin[vehicle_source.KEY] = saved["sha256"]
     return pin
 
 
@@ -341,7 +343,7 @@ def plan_rows(version):
                   "placement": item["placement"], "position": position, "quantity": item["quantity"],
                   "source_ids": item["source_ids"], "merged_source_ids": item["merged_source_ids"],
                   "sources": item["sources"], "source_category": item["source_category"],
-                  "oem": item["oem"], "applicability_detail": item["applicability_detail"],
+                  "oem": vehicle_source.row_oem(item, position), "applicability_detail": item["applicability_detail"],
                   **({"constructive": compact(item["constructive"])} if "constructive" in item else {})}
         rows[key] = dict(name=item["name_uk"], category_key=digest(item["category"]), category_name=item["category"],
                          subcategory_key=digest(item["subcategory"]), subcategory_name=item["subcategory"],
@@ -410,6 +412,7 @@ def _carry_at_intake(vehicle, attributes):
         for field, value in before.items():
             setattr(vehicle, field, value)
         carry_characteristics(vehicle, [a for a in attributes if normalized_attribute(a) in ("engine_code", "engine_displacement_l")])
+    vehicle_source.fill_card(vehicle)
     state, new = dict(vehicle.dismantling_v3 or {}), generator_basis(vehicle)
     for name, field in (("oracle_vehicle_identity", "identity_fingerprint"), ("master_construction_intake", "vehicle_basis")):
         if (state.get(name) or {}).get(field) == old:
@@ -428,6 +431,7 @@ def publish_and_attach(db, vehicle, ready, identity):
 
     version = publish_ready(db, vehicle, ready, identity)
     if identity:
+        vehicle_source.attach(db, vehicle, identity)
         _carry_at_intake(vehicle, identity.get("source_attributes") or getattr(ready, "attributes", None) or [])
     attach(db, vehicle, version, sources=constructive.base_of(ready))
     if isinstance(ready, Candidate) and ready.attributes and identity and not identity.get("source_attributes"):
@@ -439,6 +443,10 @@ def publish_and_attach(db, vehicle, ready, identity):
 def receive_origin(part, origin, vehicle=None):
     part.catalogue_origin = origin
     if part.oem_number or vehicle is not None and contradicted(vehicle):
+        return
+    if exact := vehicle_source.exact_oem(origin):
+        part.oem_number = exact
+        part.oem_provenance = {"source": SOURCE, "status": "source_linked", "evidence": vehicle_source.SOURCE, "physical_number_confirmed_by_user": False}
         return
     candidates = [item for item in origin["oem"] if item["status"] == "source_linked"
                   and item["fitment"] == "modification"

@@ -206,7 +206,7 @@ def ensure_onboarding(db, who):
 
 
 
-def apply(db, proof):
+def apply(db, proof, *, expected_workspace=None):
     from . import entitlements as e
 
     try:
@@ -235,6 +235,7 @@ def apply(db, proof):
         or p["schema_version"] != 2
         or p["environment"] != environment()
         or p["product"] != "warehouse"
+        or expected_workspace is not None and p["workspace_id"] != expected_workspace
         or type(p["activates_real_services"]) is not bool
         or p["activates_real_services"] != (environment() == "production")
     ):
@@ -276,9 +277,11 @@ def apply(db, proof):
             or not isinstance(interval["sku"], str)
         ):
             raise HTTPException(422, "Некоректна версія тарифу")
+        if interval["kind"] == "administrative" and p["environment"] != "sandbox":
+            raise HTTPException(422, "Адміністративний тестовий тариф доступний лише у sandbox")
         expected = (
             ("warehouse." + interval["plan"])
-            if interval["kind"] in ("base", "trial")
+            if interval["kind"] in ("base", "trial", "administrative")
             else None
         )
         if (

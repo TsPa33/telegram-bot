@@ -19,13 +19,13 @@ key = Fernet.generate_key().decode()
 os.environ.update(
     CONTROL_CENTER_ENABLED="true",
     CONTROL_CENTER_SOURCE_ENVIRONMENT="local",
-    CONTROL_CENTER_ORIGIN="http://127.0.0.1:5269",
+    CONTROL_CENTER_ORIGIN=os.getenv("CONTROL_CENTER_BROWSER_ORIGIN", "http://127.0.0.1:5269"),
     CONTROL_CENTER_MFA_KEY=key,
     CONTROL_CENTER_DATABASE_URL=url.replace(
         "postgres:disposable-control-tests-only", "cc_app:cc-local-tests-only"
     ),
 )
-from app.control_center.models import Staff, SourceState, now
+from app.control_center.models import Staff, SourceState, Grant, now
 from app.control_center.projection import upsert
 from app.control_center.security import hasher
 from app.control_center.api import create_app
@@ -65,8 +65,14 @@ with Session(engine) as db:
                 last_totp_step=-1,
             )
         )
-    for index, name in enumerate(["Тестова компанія Альфа", "Тестова компанія Бета"]):
-        upsert(
+    review = os.getenv("CONTROL_CENTER_BROWSER_REVIEW02") == "1"
+    names = ["Тестова компанія Альфа", "Тестова компанія Бета"]
+    if review:
+        names += ["Фікстура компанії " + str(i).zfill(2) for i in range(3, 26)]
+        names.append("Сервіс Північ")
+    companies = []
+    for index, name in enumerate(names):
+        company = upsert(
             db,
             dict(
                 workspace_id="browser-workspace-" + str(index),
@@ -92,7 +98,7 @@ with Session(engine) as db:
                         period_end=(now() + timedelta(days=10)).isoformat(),
                         continuous_paid_until=(now() + timedelta(days=10)).isoformat(),
                     ),
-                    usage=dict(vehicles=3, employees=1),
+                    usage=dict(vehicles=34 if review and index == 0 else 3, employees=1),
                     access_incomplete=False,
                     binding=None,
                     business_activity_at=now().isoformat(),
@@ -101,6 +107,39 @@ with Session(engine) as db:
             ),
             "local",
         )
+        companies.append({"id": company.id, "name": name})
+        if review and index == 25:
+            company.snapshot = {**company.snapshot, "account_kind": "test"}
+        if review and index == 1:
+            company.snapshot = {**company.snapshot, "access_incomplete": True,
+                                "access": {"status": "UNKNOWN"}, "business_activity_at": None}
+    if review:
+        for username, role in [("browser-manager"+suffix, "Manager") for suffix in ("", "-webkit")] + [("browser-support"+suffix, "Support") for suffix in ("", "-webkit")] + [("browser-admin"+suffix, "Administrator") for suffix in ("", "-webkit")]:
+            member = Staff(username=username, role=role, password_hash=hashed,
+                           mfa_ciphertext=Fernet(key.encode()).encrypt(seed.encode()).decode(),
+                           active=True, finance=False, last_totp_step=-1)
+            db.add(member)
+            db.flush()
+            if role in {"Manager", "Support"}:
+                db.add(Grant(company_id=companies[0]["id"], staff_id=member.id))
+    if integration_path := os.getenv("CONTROL_CENTER_BROWSER_INTEGRATION_FILE"):
+        info = json.loads(Path(integration_path).read_text())
+        company = upsert(db, {
+            "workspace_id": info["workspace_id"],
+            "display_name": info["name"],
+            "owner_email": info["email"],
+            "registered_at": now(),
+            "snapshot": {
+                "account_kind": "test",
+                "people": [{
+                    "id": info["workspace_id"], "name": info["name"], "email": info["email"],
+                    "role": "DIRECTOR", "active": True,
+                }],
+                "binding": {"id": info["binding_id"], "account_id": info["billing_account_id"], "environment": "sandbox"},
+                "usage": {"vehicles": 0, "employees": 1},
+            },
+        }, "local")
+        companies.append({"id": company.id, "name": info["name"]})
     db.add(
         SourceState(
             key="warehouse:local",
@@ -117,15 +156,19 @@ fixture = Path(
         "CONTROL_CENTER_BROWSER_FIXTURE_FILE", "/tmp/control-browser-fixture.json"
     )
 )
-fixture.write_text(json.dumps(dict(password=password, seed=seed)))
+fixture.write_text(json.dumps(dict(password=password, seed=seed, companies=companies)))
 fixture.chmod(0o600)
 static_dir = os.getenv("CONTROL_CENTER_BROWSER_STATIC_DIR")
 if static_dir:
     from app.control_center.asgi import create_standalone
     parent = create_standalone(Path(static_dir).resolve())
-    port = 5269
+    port = int(os.getenv("CONTROL_CENTER_BROWSER_PORT", "5269"))
 else:
     parent = FastAPI()
     parent.mount("/api/control", create_app())
     port = 8029
-uvicorn.run(parent, host="127.0.0.1", port=port, log_level="warning", access_log=False)
+uvicorn.run(
+    parent, host="127.0.0.1", port=port, log_level="warning", access_log=False,
+    ssl_certfile=os.getenv("CONTROL_CENTER_BROWSER_TLS_CERT"),
+    ssl_keyfile=os.getenv("CONTROL_CENTER_BROWSER_TLS_KEY"),
+)

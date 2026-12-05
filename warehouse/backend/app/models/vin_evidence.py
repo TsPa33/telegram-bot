@@ -1,5 +1,8 @@
 """Audit-safe provider VIN evidence snapshots.
 
+Rows with source ``vehicle_source`` are packages of the shared catalogue (services/vehicle_source.py): the owner of CarPot
+opened them to every workspace. For the other providers:
+
 Staging first: shared provider evidence can be read only by platform admins.
 A later release must enforce provider licensing and workspace rights before
 allowing results to be reused by different customer workspaces.

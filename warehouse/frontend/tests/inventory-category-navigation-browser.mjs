@@ -111,7 +111,7 @@ try {
   await expect(total).toHaveText('1–1 із 1');
   await count(/^Двигун та його системи/, 1);
   await count(/^Деталі двигуна/, 1);
-  await count(/^Без класифікації/, 0);
+  await expect(label(/^Без класифікації/)).toHaveCount(0); // an empty category is not shown
   await page.getByRole('combobox', { name: 'Стан запчастини' }).selectOption('');
   await page.getByLabel('Тільки в наявності').uncheck();
   await expect(total).toHaveText('1–25 із 318');
@@ -148,9 +148,11 @@ try {
   await expect(activeCount).toHaveText('1');
   await screenshot('mobile-unclassified');
   await panelButton.click();
-  await nav.getByRole('button', { name: new RegExp('^' + emptyCategory) }).click();
+  await expect(nav.getByRole('button', { name: new RegExp('^' + emptyCategory) })).toHaveCount(0);
   await panelButton.click();
-  await expect(activeFilter).toContainText(emptyCategory);
+  // The selected category stays visible when the other filters leave nothing in it.
+  await page.getByRole('combobox', { name: 'Стан запчастини' }).selectOption('new');
+  await expect(activeFilter).toContainText('Без класифікації');
   await expect(activeCount).toHaveText('0');
   await expect(total).toHaveText('0 позицій');
   await expect(inventory.getByText('Нічого не знайдено')).toBeVisible();
@@ -158,10 +160,11 @@ try {
   await screenshot('mobile-empty-light');
   for (const theme of ['forest', 'onyx', 'gold']) {
     await page.getByLabel('Стиль нічного режиму').selectOption(theme);
-    await expect(activeFilter).toContainText(emptyCategory);
+    await expect(activeFilter).toContainText('Без класифікації');
     await expect(activeCount).toHaveText('0');
     await screenshot('mobile-empty-' + theme);
   }
+  await page.getByRole('combobox', { name: 'Стан запчастини' }).selectOption('');
   await activeFilter.getByRole('button', { name: 'Скинути фільтр категорій' }).click();
   await expect(activeFilter).toBeHidden();
   await expect(nav).toBeHidden();

@@ -150,36 +150,125 @@ def test_production_workspace_cannot_adopt_sandbox_binding(db):
     assert link.status == "conflict"
 
 
-def test_real_sync_requires_rotation_and_archives_only_demo(db, monkeypatch):
+def test_real_sync_without_rotation_archives_only_demo(db, monkeypatch):
     from app.control_center import projection, sync_worker
     from app.control_center.models import Audit, Staff
     from app.control_center.security import audit
     from sqlalchemy.orm import Session
     from app.control_center import source_client
     import pytest
-    monkeypatch.setenv("CONTROL_CENTER_SOURCE_ENVIRONMENT","staging")
-    monkeypatch.setenv("CONTROL_CENTER_PREVIEW","true")
-    monkeypatch.setenv("CONTROL_CENTER_WAREHOUSE_SOURCE_URL","https://source.example.test")
-    demo=upsert(db,record("demo","Demo"),"staging")
-    link=db.scalar(select(SourceLink).where(SourceLink.company_id==demo.id))
-    link.evidence="synthetic-preview"
-    db.add(SourceState(key="warehouse:staging",environment="staging",schema_version="001",coverage="sweep_complete",last_success=now()))
+
+    monkeypatch.setenv("CONTROL_CENTER_SOURCE_ENVIRONMENT", "staging")
+    monkeypatch.setenv("CONTROL_CENTER_PREVIEW", "true")
+    monkeypatch.setenv(
+        "CONTROL_CENTER_WAREHOUSE_SOURCE_URL", "https://source.example.test"
+    )
+    demo = upsert(db, record("demo", "Demo"), "staging")
+    link = db.scalar(select(SourceLink).where(SourceLink.company_id == demo.id))
+    link.evidence = "synthetic-preview"
+    db.add(
+        SourceState(
+            key="warehouse:staging",
+            environment="staging",
+            schema_version="001",
+            coverage="sweep_complete",
+            last_success=now(),
+        )
+    )
     db.commit()
-    real=record("real","Real")
-    real["snapshot"]["source_environment"]="staging"
-    monkeypatch.setattr(source_client,"fetch_batch",lambda *a:([real],None))
-    monkeypatch.setattr(sync_worker,"connection",lambda:db.bind)
-    assert sync_worker.refresh_once()==15
+    real = record("real", "Real")
+    real["snapshot"]["source_environment"] = "staging"
+    monkeypatch.setattr(source_client, "fetch_batch", lambda *a: ([real], None))
+    monkeypatch.setattr(sync_worker, "connection", lambda: db.bind)
+    assert sync_worker.refresh_once() == 300
     db.expire_all()
-    assert db.get(Company,demo.id).environment=="staging"
-    owner=Staff(username="owner-preview",role="Owner",password_hash="test",mfa_ciphertext="test",active=True)
+    assert db.get(Company, demo.id).environment == "preview"
+    assert (
+        db.scalar(
+            select(func.count())
+            .select_from(Company)
+            .where(Company.environment == "staging")
+        )
+        == 1
+    )
+    assert db.get(SourceState, "warehouse:staging").schema_version.startswith("1/")
+    assert (
+        db.scalar(
+            select(SourceLink).where(SourceLink.company_id == demo.id)
+        ).environment
+        == "preview"
+    )
+
+
+def test_rotation_audit_cannot_override_production_source_guard(db, monkeypatch):
+    from app.control_center import sync_worker
+    from app.control_center.models import Staff, Audit
+
+    monkeypatch.setenv("CONTROL_CENTER_SOURCE_ENVIRONMENT", "production")
+    monkeypatch.setenv("CONTROL_CENTER_PREVIEW", "true")
+    monkeypatch.setenv(
+        "CONTROL_CENTER_WAREHOUSE_SOURCE_URL", "https://source.example.test"
+    )
+    monkeypatch.setattr(sync_worker, "connection", lambda: db.bind)
+    owner = Staff(
+        username="denied-owner",
+        role="Owner",
+        active=True,
+        password_hash="test",
+        mfa_ciphertext="test",
+    )
     db.add(owner)
     db.flush()
-    audit(db,owner.id,"auth.rotate","staff",owner.id)
+    db.add(
+        Audit(
+            actor=owner.id,
+            permission="auth.rotate",
+            scope="staff",
+            target=owner.id,
+            request_id="denied",
+            safe_diff={},
+            result="denied",
+        )
+    )
     db.commit()
-    assert sync_worker.refresh_once()==300
-    db.expire_all()
-    assert db.get(Company,demo.id).environment=="preview"
-    assert db.scalar(select(func.count()).select_from(Company).where(Company.environment=="staging"))==1
-    assert db.get(SourceState,"warehouse:staging").schema_version.startswith("1/")
-    assert db.scalar(select(SourceLink).where(SourceLink.company_id==demo.id)).environment=="preview"
+
+    def unexpected(*args):
+        raise AssertionError("Denied MFA attempt must not unlock source sync")
+
+    monkeypatch.setattr(sync_worker, "sync_batch", unexpected)
+    assert sync_worker.refresh_once() == 300
+
+
+def test_operational_directory_filters_require_verified_test_marker(client, staff_factory, db):
+    at = now()
+    ordinary = record("ordinary", "Тестова автомайстерня")
+    ordinary["snapshot"].update(
+        people=[dict(role="DIRECTOR", name="Олена Годуван", active=True)],
+        access={"status": "ACTIVE", "continuous_paid_until": (at + timedelta(days=5)).isoformat()},
+        access_incomplete=False,
+    )
+    normal_company = upsert(db, ordinary, "local")
+    sample = record("sample", "Північний сервіс")
+    sample["snapshot"]["account_kind"] = "test"
+    sample_company = upsert(db, sample, "local")
+    demo = upsert(db, record("demo"), "local")
+    demo.labels = ["Демонстрація"]
+    attention = upsert(db, record("attention"), "local")
+    db.add(SourceState(key="warehouse:local", environment="local", schema_version="1", last_success=at))
+    db.commit()
+    authenticate(client, staff_factory())
+
+    def ids(**params):
+        response = client.get("/api/control/companies", params=params)
+        assert response.status_code == 200
+        return {item["id"] for item in response.json()["items"]}
+
+    assert ids(kind="client", q="годуван") == {normal_company.id}
+    assert ids(kind="test") == {sample_company.id}
+    assert ids(kind="demo") == {demo.id}
+    assert ids(kind="client", focus="expiring") == {normal_company.id}
+    assert ids(kind="client", focus="attention") == {attention.id}
+    overview = client.get("/api/control/overview").json()
+    assert {k: overview[k] for k in ("workspaces", "active_clients", "expiring_14d", "attention")} == dict(
+        workspaces=2, active_clients=1, expiring_14d=1, attention=1
+    )
