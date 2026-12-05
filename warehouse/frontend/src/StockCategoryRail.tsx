@@ -52,7 +52,10 @@ export default function StockCategoryRail({ categories, facets, category, subcat
     icon: <Package size={17} aria-hidden="true" />,
     count: facets?.find(facet => facet.category_id === null)?.count ?? (facets ? 0 : undefined) });
 
-  return <PartCategoryRail label="Категорії складу" groups={groupsWithCounts} category={category}
+  // An empty category stays in the directory and returns here as soon as it has a part.
+  const filled = groupsWithCounts.filter(group => group.count !== 0 || group.id === category)
+    .map(group => ({ ...group, children: group.children?.filter(child => child.count !== 0 || group.id === category && child.id === subcategory) }));
+  return <PartCategoryRail label="Категорії складу" groups={filled} category={category}
     subcategory={subcategory} onSelect={onSelect} resultCount={resultCount}
     allCount={facets?.reduce((sum, facet) => sum + facet.count, 0)} />;
 }

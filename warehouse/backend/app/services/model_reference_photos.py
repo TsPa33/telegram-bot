@@ -213,8 +213,8 @@ def library_metadata(rows):
         return {}
 
 def read_image(key):
-    from app.services.vehicle_source import image
-    return library_image(key) or image(key)
+    from app.services import part_reference, vehicle_source
+    return library_image(key) or vehicle_source.image(key) or part_reference.image(key)
 
 def library_image(key):
     path=library_path()

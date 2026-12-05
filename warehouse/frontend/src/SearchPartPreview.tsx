@@ -16,6 +16,7 @@ import {PriceReferenceRow} from './PriceReferenceWorkspace';
 import PartCharacteristicsEditor from './PartCharacteristicsEditor';
 import { readPartPhotos, type ReadPartPhotos } from './SearchPartPhoto';
 import {StockOemField,oemOptions} from './OemField';
+import {CataloguePrice,hasImages,ReferenceAttributes,ReferenceGallery,usePartReference} from './PartReference';
 
 type Props={
  part:Row|null;vehicle?:Row;category?:Row;subcategory?:Row;canSell:boolean;
@@ -35,6 +36,7 @@ export default function SearchPartPreview({part,vehicle,category,subcategory,can
  const [photoBusy,setPhotoBusy]=useState(false),[photoError,setPhotoError]=useState('');
  const [photos,setPhotos]=useState<Row[]>([]),[activePhoto,setActivePhoto]=useState(0),[photoLoading,setPhotoLoading]=useState(false);
  const photoGuard=useRef(false);
+ const reference=usePartReference(open?part:null);
  useEffect(()=>{setEditingOem(false);setPhotoError('');setActivePhoto(0);if(pricePanel.current)pricePanel.current.open=false;},[part?.id]);
  useEffect(()=>{if(!part?.id){setPhotos([]);return;}let active=true;setPhotoLoading(true);setPhotos([]);readPhotos(part.id,photoRevision).then(rows=>{if(active){setPhotos(rows);setActivePhoto(0);}}).catch(()=>{if(active)setPhotos([]);}).finally(()=>{if(active)setPhotoLoading(false);});return()=>{active=false;};},[part?.id,photoRevision,readPhotos]);
  useEffect(()=>{let active=true;api<Row>('/settings').then(r=>{if(active)setPhotoEnabled(r.photos_enabled===true);}).catch(()=>{if(active)setPhotoEnabled(false);});return()=>{active=false;};},[]);
@@ -65,10 +67,10 @@ export default function SearchPartPreview({part,vehicle,category,subcategory,can
     <h2>{part.name}</h2>
     {(part.original_name||part.original)&&(part.original_name||part.original)!==part.name&&<p>{part.original_name||part.original}</p>}
    </div>
-   <div className="stock-primary-action">{canSell&&part.available_quantity>0&&part.assortment_enabled!==false&&!part.archived&&<button type="button" className="primary" onClick={onSell}><ShoppingCart size={16}/> Оформити замовлення</button>}</div><div className="ui11-preview-image ui12-photo-stage">
+   <div className="stock-primary-action">{canSell&&part.available_quantity>0&&part.assortment_enabled!==false&&!part.archived&&<button type="button" className="primary" onClick={onSell}><ShoppingCart size={16}/> Оформити замовлення</button>}</div>{!photoLoading&&!photos.length&&reference&&hasImages(reference)?<ReferenceGallery reference={reference} name={part.name}/>:<div className="ui11-preview-image ui12-photo-stage">
     {photos[activePhoto]?.url?<img src={photos[activePhoto].url} alt={part.name+' — фото '+(activePhoto+1)} loading="lazy"/>:<div className="ui12-photo-placeholder"><Package size={38}/><span>{photoLoading?'Завантаження фото…':'Фото ще немає'}</span></div>}
     {photos.length>1&&<><button type="button" className="ui12-photo-arrow prev" aria-label="Попереднє фото" onClick={()=>setActivePhoto(i=>(i+photos.length-1)%photos.length)}><ChevronLeft size={18}/></button><button type="button" className="ui12-photo-arrow next" aria-label="Наступне фото" onClick={()=>setActivePhoto(i=>(i+1)%photos.length)}><ChevronRight size={18}/></button><span className="ui12-photo-counter">{activePhoto+1} / {photos.length}</span></>}
-   </div>
+   </div>}
    {photos.length>0&&<div className="ui12-photo-thumbs" aria-label="Фотографії запчастини">{photos.map((photo,i)=><button type="button" key={photo.id||i} className={i===activePhoto?'active':''} aria-label={'Фото '+(i+1)} aria-pressed={i===activePhoto} onClick={()=>setActivePhoto(i)}><img src={photo.url} alt="" loading="lazy"/></button>)}</div>}
    {part.id&&can('inventory.edit')&&!part.archived&&<div className="ui11-photo-actions">
     {photoEnabled===true?<label className="ui11-upload-photo"><ImagePlus size={15}/>{photoBusy?'Завантаження…':'Додати фото'}
@@ -85,8 +87,11 @@ export default function SearchPartPreview({part,vehicle,category,subcategory,can
     <div><dt>OEM</dt><dd data-field="oem" data-number-present={!!part.oem_number}><StockOemField part={part} editable={can('inventory.edit')&&!part.archived} onSaved={onSaved}/></dd></div>
     <div><dt>Артикул</dt><dd data-field="article" data-number-present={!!part.article_number}>{part.article_number||'Не встановлено'}{part.article_number&&part.article_brand&&<small>{part.article_brand}</small>}</dd></div>
     {storedPriceReferenceEnabled&&!part.catalogue_only&&<div><dt>Ринковий орієнтир</dt><dd>{!can("catalog.view")?"Недоступно за правами доступу":market.error?"Не вдалося завантажити ціни":<PriceSummary g={market.rows[part.id]} showRelated/>}</dd></div>}
+    {reference?.price&&<div><dt>Нова, за каталогом</dt><dd><CataloguePrice reference={reference}/></dd></div>}
     <div><dt>Моя ціна</dt><dd data-price-state={part.selling_price==null?"missing":"set"}>{part.selling_price!=null?money(part.selling_price,part.currency||'UAH'):'Не встановлено'}</dd></div>
    </dl>
+   {photos.length>0&&reference&&hasImages(reference)&&<details className="reference-more"><summary>Зображення з каталогу</summary><ReferenceGallery reference={reference} name={part.name}/></details>}
+   <ReferenceAttributes reference={reference}/>
    {editingOem&&<button type="button" onClick={onEdit}>Змінити артикул у картці</button>}
    {editingOem&&oemOptions(part).length===0&&can('inventory.edit')&&'color_name' in part&&<div className="ui11-oem-editor">
     <PartCharacteristicsEditor key={part.id} part={part} kind="oem" onSaved={row=>{setEditingOem(false);onSaved(row);}} onClose={()=>setEditingOem(false)}/>

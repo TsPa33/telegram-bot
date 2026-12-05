@@ -107,6 +107,9 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Cache-Control"] = "no-store"
+    if request.method == "GET" and response.status_code == 200 and request.url.path.startswith("/api/v1/vehicle-photos/reference/"):
+        # The key of a reference picture is the checksum of its content: the browser may keep it.
+        response.headers["Cache-Control"] = "private, max-age=2592000, immutable"
     return response
 
 
