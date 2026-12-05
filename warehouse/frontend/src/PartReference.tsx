@@ -100,7 +100,7 @@ export function CataloguePrice({reference}:{reference?:PartReference|null}){
  const price=reference?.price;
  if(!price)return <span className="part-price-empty">Немає в каталозі</span>;
  if(!price.confirmed||!price.amount||!price.currency)return <span className="part-price-empty">Уточнюється</span>;
- return <><strong>{money(price.amount,price.currency)}</strong><small>Довідкова ціна виробника</small></>;
+ return <><strong>{money(price.amount,price.currency)}</strong><small>Ціна нової оригінальної деталі в Китаї, каталог PartsBond</small></>;
 }
 
 export function PartPrices({reference,market,own}:{reference?:PartReference|null;market:React.ReactNode;own:React.ReactNode}){
