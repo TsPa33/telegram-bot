@@ -1,4 +1,4 @@
-"""Server queue of price jobs. One SQLite file; every transition is one BEGIN IMMEDIATE transaction.
+"""Server queue of price jobs. One SQLite file or one PostgreSQL schema; every transition is one serialised transaction.
 
 queued -> running -> completed | no_results | failed | cancelled. A lost lease returns the job to queued while
 attempts remain. worker_offline is what a reader sees for a queued job while no worker reports; the job stays in the
@@ -6,6 +6,9 @@ queue and continues by itself when a worker returns.
 
 Point jobs (a person waits for one part) are taken before bulk ones. One question asked by several requesters at the
 same time is searched once: a queued twin waits while the question runs and receives the same answer.
+
+PostgreSQL (``postgresql://…``) keeps the same tables in the schema ``price_queue`` and serialises transitions with a
+transaction-level advisory lock, which is what BEGIN IMMEDIATE does for SQLite.
 """
 import hashlib
 import json
@@ -32,6 +35,50 @@ CREATE INDEX IF NOT EXISTS jobs_question ON jobs(fingerprint, state);
 CREATE TABLE IF NOT EXISTS workers (id TEXT PRIMARY KEY, instance TEXT NOT NULL, last_seen REAL NOT NULL, info TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, job_id TEXT NOT NULL, at REAL NOT NULL, event TEXT NOT NULL);
 """
+
+
+PG_SCHEMA = SCHEMA.replace("id INTEGER PRIMARY KEY, job_id", "id BIGSERIAL PRIMARY KEY, job_id").replace(" REAL", " DOUBLE PRECISION")
+LOCK = 7_302_646_515  # advisory lock of the queue: one transition at a time, as in SQLite
+
+
+class Row(tuple):
+    """A result row read by position and by column name, like sqlite3.Row."""
+
+    def __new__(cls, names, values):
+        row = super().__new__(cls, values)
+        row.names = names
+        return row
+
+    def __getitem__(self, key):
+        return super().__getitem__(self.names[key] if isinstance(key, str) else key)
+
+    def keys(self):
+        return list(self.names)
+
+
+class Postgres:
+    """The few calls JobQueue makes on a sqlite3 connection, on PostgreSQL."""
+
+    def __init__(self, url):
+        import psycopg
+
+        def rows(cursor):
+            names = {d.name: i for i, d in enumerate(cursor.description or ())}
+            return lambda values: Row(names, values)
+
+        self.db = psycopg.connect(url, autocommit=True, row_factory=rows, options="-c search_path=price_queue", connect_timeout=10)
+
+    def execute(self, sql, params=()):
+        if sql in ("BEGIN IMMEDIATE",):
+            self.db.execute("BEGIN")
+            return self.db.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
+        sql = sql.replace("INSERT OR REPLACE INTO workers VALUES (?,?,?,?)",
+                          "INSERT INTO workers VALUES (?,?,?,?) ON CONFLICT (id) DO UPDATE SET instance=excluded.instance,last_seen=excluded.last_seen,info=excluded.info")
+        sql = sql.replace("max(expires_at,?)", "GREATEST(expires_at,?)").replace("?", "%s")
+        return self.db.execute(sql, params)
+
+    def close(self):
+        self.db.close()
 
 
 class QueueError(Exception):
@@ -62,7 +109,20 @@ def iso(moment):
 
 class JobQueue:
     def __init__(self, path, limits=Limits(), clock=time.time):
-        self.path, self.limits, self.clock = Path(path), limits, clock
+        self.limits, self.clock = limits, clock
+        url = str(path).replace("postgresql+psycopg://", "postgresql://", 1)  # the form the Warehouse settings use
+        self.url = url if url.startswith(("postgresql://", "postgres://")) else None
+        if self.url:
+            self.path = None
+            with closing(self._connect_pg(schema=False)) as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.db.execute("CREATE SCHEMA IF NOT EXISTS price_queue")
+                for statement in filter(str.strip, PG_SCHEMA.split(";")):
+                    db.db.execute(statement)
+                db.db.execute("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS priority INTEGER NOT NULL DEFAULT 0")
+                db.db.execute("COMMIT")
+            return
+        self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -70,7 +130,12 @@ class JobQueue:
             if "priority" not in {r["name"] for r in db.execute("PRAGMA table_info(jobs)")}:
                 db.execute("ALTER TABLE jobs ADD COLUMN priority INTEGER NOT NULL DEFAULT 0")  # databases of Price Engine 1.0
 
+    def _connect_pg(self, schema=True):
+        return Postgres(self.url)
+
     def _connect(self):
+        if self.url:
+            return self._connect_pg()
         db = sqlite3.connect(self.path, timeout=15, isolation_level=None)
         db.row_factory = sqlite3.Row
         return db

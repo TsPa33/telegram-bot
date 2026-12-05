@@ -1,6 +1,7 @@
 """Synthetic offers in the real Studio schema; no network, no user data."""
 import hashlib
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -288,9 +289,19 @@ class Clock:
         return self.now
 
 
-@pytest.fixture
-def queue(tmp_path):
-    return JobQueue(tmp_path / "queue.sqlite3", Limits(per_requester_hour=5), Clock())
+QUEUE_POSTGRES = os.getenv("PRICE_QUEUE_TEST_POSTGRES", "")  # a throw-away local database only; its schema price_queue is dropped
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def queue(tmp_path, request):
+    if request.param == "sqlite":
+        return JobQueue(tmp_path / "queue.sqlite3", Limits(per_requester_hour=5), Clock())
+    if not QUEUE_POSTGRES.endswith("_test"):
+        pytest.skip("PRICE_QUEUE_TEST_POSTGRES is not a *_test database")
+    import psycopg
+    with psycopg.connect(QUEUE_POSTGRES, autocommit=True) as db:
+        db.execute("DROP SCHEMA IF EXISTS price_queue CASCADE")
+    return JobQueue(QUEUE_POSTGRES, Limits(per_requester_hour=5), Clock())
 
 
 INSTANCE = "1" * 32

@@ -141,5 +141,15 @@ def from_environment():
     """uvicorn --factory price_engine.server:from_environment"""
     env = os.environ
     limits = Limits(**{f: int(env["PRICE_QUEUE_" + f.upper()]) for f in Limits.__dataclass_fields__ if "PRICE_QUEUE_" + f.upper() in env})
-    return create_app(JobQueue(env["PRICE_QUEUE_DATABASE"], limits), client_token=env["PRICE_CLIENT_TOKEN"], audit_token=env["PRICE_AUDIT_TOKEN"],
+    return create_app(JobQueue(database(env), limits), client_token=env["PRICE_CLIENT_TOKEN"], audit_token=env["PRICE_AUDIT_TOKEN"],
                       worker_token=env["PRICE_WORKER_TOKEN"], signing_key=env["PRICE_SIGNING_KEY"])
+
+
+def database(env):
+    """PRICE_QUEUE_DATABASE, or a PostgreSQL address put together from PRICE_QUEUE_PG_HOST/PORT/NAME/USER/PASSWORD
+    (each may be a reference to the variables of another service; the password is escaped here)."""
+    if env.get("PRICE_QUEUE_DATABASE"):
+        return env["PRICE_QUEUE_DATABASE"]
+    from urllib.parse import quote
+    return "postgresql://{}:{}@{}:{}/{}".format(quote(env["PRICE_QUEUE_PG_USER"], safe=""), quote(env["PRICE_QUEUE_PG_PASSWORD"], safe=""),
+                                               env["PRICE_QUEUE_PG_HOST"], env.get("PRICE_QUEUE_PG_PORT") or "5432", quote(env["PRICE_QUEUE_PG_NAME"], safe=""))
