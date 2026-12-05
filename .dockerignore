@@ -1,0 +1,10 @@
+*
+!Dockerfile
+!pyproject.toml
+!bridge_types/
+!bridge_types/**
+!bridge_server/
+!bridge_server/**
+!carpot_local/
+!carpot_local/**
+**/__pycache__

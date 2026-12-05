@@ -1,0 +1,10 @@
+{
+  "url": "https://carpot-agent-bridge.example.com",
+  "project": "carpot",
+  "agent_id": "carpot-win",
+  "roots": ["C:\\CarPot"],
+  "allowed_files": [],
+  "git_executable": "C:\\Program Files\\Git\\cmd\\git.exe",
+  "heartbeat_seconds": 20,
+  "queue_size": 10000
+}
