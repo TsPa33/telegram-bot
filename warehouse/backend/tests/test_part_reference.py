@@ -67,6 +67,7 @@ def test_every_workspace_sees_the_picture_and_the_price_of_the_exact_number(logg
         shared = own["part_reference"]
         assert shared["price"] == dict(amount="120.50", currency="EUR", kind="new", confirmed=True) and shared["attributes"][0]["value"] == "14V"
         assert client.get(shared["photos"][0]["url"]).content == FULL and client.get(shared["photos"][0]["thumb"]).content == THUMB
+        assert "immutable" in client.get(shared["photos"][0]["url"]).headers["cache-control"] and client.get("/api/v1/vehicle-photos/reference/" + "0" * 64).headers["cache-control"] == "no-store"
         oil = next(i for (name, _), i in rows.items() if name == "Масляний фільтр")["part_reference"]["price"]
         assert oil == dict(confirmed=False)      # the amount is kept in the database only: its currency is unknown
         assert sum("part_reference" in i for i in rows.values()) == 2

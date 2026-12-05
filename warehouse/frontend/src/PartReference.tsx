@@ -41,11 +41,14 @@ export function usePartReference(part?:Row|null){
 
 /** Own photo, then a photo of an analogue, then a piece of the factory diagram, then the icon of the category. */
 export function PartThumb({own,reference,icon}:{own?:string|null;reference?:PartReference|null;icon?:React.ReactNode}){
- const [failed,setFailed]=useState<string[]>([]);
- const src=[own,reference?.photos[0]?.thumb,reference?.schemes[0]?.thumb].find(url=>url&&!failed.includes(url));
- const kind=!src?'none':src===own?'own':src===reference?.photos[0]?.thumb?'reference':'scheme';
+ const [failed,setFailed]=useState<string[]>([]),[retried,setRetried]=useState<string[]>([]);
+ const base=[own,reference?.photos[0]?.thumb,reference?.schemes[0]?.thumb].find(url=>url&&!failed.includes(url));
+ // A busy server may refuse one picture of a long list: it is asked once more before the next picture is used.
+ const src=base&&retried.includes(base)?base+'?again=1':base;
+ const miss=()=>{if(!base)return;if(retried.includes(base))setFailed(old=>[...old,base]);else window.setTimeout(()=>setRetried(old=>[...old,base]),1500);};
+ const kind=!base?'none':base===own?'own':base===reference?.photos[0]?.thumb?'reference':'scheme';
  return <span className="part-thumb" data-kind={kind} title={{own:undefined,none:undefined,reference:'Фото аналога',scheme:'Фрагмент заводської схеми'}[kind]}>
-  {src?<img src={src} alt="" loading="lazy" decoding="async" onError={()=>setFailed(old=>[...old,src])}/>:icon??<Box size={18}/>}
+  {src?<img src={src} alt="" loading="lazy" decoding="async" onError={miss}/>:icon??<Box size={18}/>}
  </span>;
 }
 

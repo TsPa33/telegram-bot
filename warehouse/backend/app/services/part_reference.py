@@ -27,6 +27,8 @@ MAX_IMAGE = 600_000
 MAX_PICTURES = 4
 MAX_SCHEMES = 3
 URL = "/api/v1/vehicle-photos/reference/"
+KEPT = {}                                           # pictures already read: their key is their checksum, so they never change
+KEPT_LIMIT = 48_000_000
 
 
 def number(value):
@@ -128,12 +130,18 @@ def for_row(found, manufacturer, exact, variants):
 def image(key):
     if not enabled() or not re.fullmatch("[a-f0-9]{64}", key or ""):
         return None
+    if key in KEPT:
+        return KEPT[key]
     from app.db import engine
 
     with Session(engine()) as db:
         saved = db.scalar(select(Evidence.vehicle).where(Evidence.source == IMAGE, Evidence.contract_version == key[:20], Evidence.status == "validated").limit(1))
     raw = base64.b64decode(saved["webp"]) if saved and saved["sha256"] == key else None
-    return raw if raw and hashlib.sha256(raw).hexdigest() == key else None
+    if not raw or hashlib.sha256(raw).hexdigest() != key:
+        return None
+    if sum(map(len, KEPT.values())) + len(raw) <= KEPT_LIMIT:
+        KEPT[key] = raw
+    return raw
 
 
 def for_parts(db, account, ids):
