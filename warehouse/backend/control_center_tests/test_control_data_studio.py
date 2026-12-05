@@ -57,3 +57,13 @@ def test_unknown_commands_and_odd_agents_never_reach_the_hub(world, monkeypatch)
     assert not sent
     monkeypatch.setenv("CONTROL_CENTER_DATA_STUDIO_URL", "http://hub.test")
     assert client.get("/data-studio").status_code == 503
+
+
+def test_evidence_summary_and_warehouse_commands_go_through_the_hub(world):
+    client, sent, who = world
+    assert client.get("/data-studio/evidence").status_code == 200 and sent[-1].url.path == "/v1/studio/evidence/summary"
+    for kind, agent in (("queue.list", "d13-srv"), ("evidence.send", "d13-srv"), ("warehouse.sync", "warehouse")):
+        assert client.post(f"/data-studio/agents/{agent}/commands", json={"type": kind, "args": {}}).status_code == 201
+    assert client.post("/data-studio/agents/warehouse/commands", json={"type": "shell", "args": {}}).status_code == 422
+    who["staff"] = Staff("Support")
+    assert client.get("/data-studio/evidence").status_code == 403

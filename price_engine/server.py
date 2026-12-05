@@ -65,6 +65,48 @@ class AgentMetrics(Body):
     hours: list[dict] = Field(max_length=5000)
 
 
+class EvidenceOffer(Body):
+    article: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,40}$")
+    title: str = Field(max_length=400)
+    oem: str = Field(default="", max_length=80)
+    condition: str = Field(default="", max_length=60)
+    price_uah: float | None = None
+    observed_at: str = Field(default="", max_length=40)
+    paths: list[list[str]] = Field(default_factory=list, max_length=12)
+
+
+class EvidenceMeta(Body):
+    catalogue: str = Field(pattern=r"^[a-z0-9-]{1,120}$")
+    source: str = Field(pattern=r"^[a-z0-9_.-]{1,40}$")
+    manufacturer: str = Field(min_length=1, max_length=60)
+    model: str = Field(min_length=1, max_length=80)
+    generation: str = Field(default="", max_length=40)
+    year_from: int | None = Field(default=None, ge=1950, le=2100)
+    year_to: int | None = Field(default=None, ge=1950, le=2100)
+    status: str = Field(default="", max_length=20)
+    offers_total: int = Field(ge=0)
+
+
+class EvidencePart(Body):
+    agent_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
+    batch: str = Field(pattern=r"^[0-9a-f]{64}$")
+    part: int = Field(ge=1, le=1000)
+    parts: int = Field(ge=1, le=1000)
+    meta: EvidenceMeta
+    offers: list[EvidenceOffer] = Field(max_length=2000)
+
+
+class DemandRow(Body):
+    manufacturer: str = Field(min_length=1, max_length=60)
+    model: str = Field(min_length=1, max_length=80)
+    year: int | None = Field(default=None, ge=1950, le=2100)
+    vehicles: int = Field(default=1, ge=1, le=100000)
+
+
+class Demand(Body):
+    vehicles: list[DemandRow] = Field(max_length=5000)
+
+
 class Command(Body):
     type: str = Field(max_length=40)
     args: dict = Field(default_factory=dict)
@@ -164,14 +206,14 @@ def create_app(queue: JobQueue, *, client_token, audit_token, worker_token, sign
 
     tokens = {client_token, audit_token, worker_token, signing_key}
     if studio_agent_token and studio_admin_token and len({studio_agent_token, studio_admin_token} | tokens) == 6             and min(len(studio_agent_token), len(studio_admin_token)) >= 32:
-        add_studio(app, queue, allow(studio_agent_token), allow(studio_admin_token))
+        add_studio(app, queue, allow(studio_agent_token), allow(studio_admin_token), client)
 
     return app
 
 
-def add_studio(app, queue, agent, admin):
+def add_studio(app, queue, agent, admin, client):
     """carpot.data-studio.v1: the Debian agent reports and takes commands; the CRM reads and gives commands."""
-    from price_engine.studio_hub import StudioHub
+    from price_engine.studio_hub import WAREHOUSE, StudioHub
 
     hub = StudioHub(queue)
 
@@ -195,6 +237,51 @@ def add_studio(app, queue, agent, admin):
     def metrics(data: AgentMetrics):
         hours = [h for h in data.hours if isinstance(h.get("hour"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:00:00Z", h["hour"])]
         return {"stored": hub.metrics(data.agent_id, hours, data.source)}
+
+    @app.post("/v1/studio/agent/evidence", dependencies=[agent])
+    def evidence(data: EvidencePart):
+        if data.part > data.parts:
+            refuse("invalid_part")
+        offers = [o.model_dump() for o in data.offers]
+        return {"stored": hub.evidence(data.agent_id, data.batch, data.part, data.parts, data.meta.model_dump(), offers)}
+
+    @app.get("/v1/studio/agent/demand", dependencies=[agent])
+    def agent_demand():
+        return {"vehicles": hub.demand()}
+
+    # The Warehouse (client token): reads evidence after its cursor and states which vehicles workspaces dismantle.
+    @app.get("/v1/studio/evidence", dependencies=[client])
+    def evidence_after(after: int = 0, limit: int = 5):
+        return {"parts": hub.evidence_after(max(0, after), max(1, min(limit, 20)))}
+
+    @app.post("/v1/studio/demand", dependencies=[client])
+    def demand(data: Demand):
+        return {"stored": hub.set_demand([v.model_dump() for v in data.vehicles])}
+
+    class WarehouseState(Body):
+        state: dict = Field(default_factory=dict)
+
+    class WarehouseResult(Body):
+        state: str = Field(pattern=r"^(done|rejected|failed)$")
+        result: dict = Field(default_factory=dict)
+        error: str = Field(default="", max_length=300)
+
+    @app.post("/v1/studio/warehouse/state", dependencies=[client])
+    def warehouse_state(data: WarehouseState):
+        if len(json.dumps(data.state)) > 400_000:
+            refuse("state_too_large")
+        return {"commands": [c for c in hub.heartbeat(WAREHOUSE, data.state) if c["type"].startswith("warehouse.")]}
+
+    @app.post("/v1/studio/warehouse/commands/{command_id}/result", dependencies=[client], status_code=204)
+    def warehouse_answer(command_id: str, data: WarehouseResult):
+        if len(json.dumps(data.result)) > 256_000:
+            refuse("result_too_large")
+        if not hub.result(WAREHOUSE, command_id, data.state, data.result, data.error):
+            raise QueueError(404, "command_not_found")
+
+    @app.get("/v1/studio/evidence/summary", dependencies=[admin])
+    def evidence_summary():
+        return {"catalogues": hub.evidence_summary(), "demand": hub.demand()}
 
     @app.get("/v1/studio/agents", dependencies=[admin])
     def agents():

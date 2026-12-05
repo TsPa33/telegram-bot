@@ -87,8 +87,11 @@ def parse(offer, manufacturer, model):
     features = surfaced["features"]
     title = offer["title"]
     assembly = "bare" if BARE.search(title) else "complete" if "complete" in features.get("assembly", ()) else "unspecified"
+    types, head = {same(t) for t in evidence.shared_types(offer, base)}, type_of(evidence.head_source_id(surfaced["phrase"]))
+    if not types and not head and (market := evidence.market_type(offer, base)):
+        types = {market}       # the universal market title classifier, only where the shared rules found nothing
     return dict(
-        types={same(t) for t in evidence.shared_types(offer, base)}, head=type_of(evidence.head_source_id(surfaced["phrase"])),
+        types=types, head=head,
         phrase=surfaced["phrase"], features=features, side="unknown" if surfaced["conflicts"] else surfaced["side"],
         position="unknown" if surfaced["conflicts"] else surfaced["position"], mount=set(surfaced["mount"]), assembly=assembly,
         years=title_year_range(features.get("title_year_labels", ())), code=oem_code(offer["oem"]),

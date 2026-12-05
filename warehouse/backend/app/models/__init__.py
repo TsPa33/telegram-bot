@@ -411,3 +411,4 @@ from app.models.vin_evidence import VinEvidenceSnapshot  # noqa: E402,F401
 from app.models.catalogue_contract import CatalogueContractHead, CatalogueContractSnapshot  # noqa: E402,F401
 from app.models import control_operations  # noqa: E402,F401
 from app.models.price_lookup import SharedPriceReference, PriceLookupSpend  # noqa: E402,F401
+from app.models.market_evidence import MarketEvidenceBatch, MarketEvidenceCursor, MarketEvidenceOffer  # noqa: E402,F401

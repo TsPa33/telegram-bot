@@ -413,7 +413,7 @@ def selected_modification(vehicle, choice):
     return dict(source, source_attributes=attributes, catalogue_readiness=readiness), envelope
 
 
-def refine(db, who, vehicle, changes, expected, selected=None):
+def refine(db, who, vehicle, changes, expected, selected=None, envelope=None):
     """Rebuild the catalogue of one vehicle after its owner stated more. The caller holds the account and vehicle locks.
 
     Untouched rows follow the new snapshot, touched rows stay exactly as they are with their own origin, nothing is deleted.
@@ -429,7 +429,7 @@ def refine(db, who, vehicle, changes, expected, selected=None):
         raise HTTPException(409, "Автомобіль створено попереднім каталогом; його план не змінюється")
     if pin["content_sha"] != expected:
         raise HTTPException(409, "Каталог автомобіля вже оновлено. Відкрийте картку ще раз")
-    identity, envelope = state.get("oracle_vehicle_identity"), None
+    identity = state.get("oracle_vehicle_identity")     # envelope: a fresh source plan, so new market evidence is used
     before = snapshot(vehicle)
     if selected:
         if identity:

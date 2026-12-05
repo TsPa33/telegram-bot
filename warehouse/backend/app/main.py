@@ -29,9 +29,11 @@ async def lifespan(app):
     article_stop,article_thread=start_article_worker()
     from app.services.canonical_autopublish import start_worker as start_canonical_worker
     canonical_stop,canonical_thread=start_canonical_worker()
+    from app.services.market_evidence import start_worker as start_market_evidence_worker
+    market_stop,market_thread=start_market_evidence_worker()
     try:yield
     finally:
-        stop.set();oem_stop.set();photo_stop.set();article_stop.set();canonical_stop.set()
+        stop.set();oem_stop.set();photo_stop.set();article_stop.set();canonical_stop.set();market_stop.set()
         if photo_thread:
             import asyncio
             await asyncio.to_thread(photo_thread.join,2)
@@ -149,6 +151,8 @@ from app.api.pricing import router as pricing_router
 app.include_router(pricing_router)
 from app.api.price_lookup import router as price_lookup_router
 app.include_router(price_lookup_router)
+from app.api.market_evidence import router as market_evidence_router
+app.include_router(market_evidence_router)
 
 from app.api.sales_center import router as sales_center_router
 app.include_router(sales_center_router)

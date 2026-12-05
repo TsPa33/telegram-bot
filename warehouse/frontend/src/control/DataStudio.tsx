@@ -253,30 +253,206 @@ function Monitor({ entry, queueState, refresh, manage }: { entry: Row; queueStat
   );
 }
 
+const TIERS: Record<string, string> = {
+  P0: "точкові запити цін (Price Worker, поза чергою)", P1: "авто клієнтів: дані зібрано, обробка результатів",
+  P2: "авто клієнтів: каталог не зібрано або неповний", P3: "авто клієнтів: каталог застарів", P4: "загальна черга за абеткою",
+};
+const CONDITIONS: Record<string, string> = { used: "б/в", used_defect: "б/в з дефектом", new_original: "новий оригінал", new_analogue: "новий аналог", unknown: "стан не вказано" };
+const percent = (a?: number, b?: number) => (a !== undefined && b ? `${Math.round((a * 100) / b)}%` : "—");
+const tabs = [
+  ["overview", "Огляд"], ["queue", "Черга"], ["clients", "Авто клієнтів"], ["results", "Результати"], ["packages", "Пакети"],
+  ["charts", "Динаміка"], ["base", "Інформаційна база"], ["server", "Сервер"], ["history", "Історія"],
+] as const;
+
+function Tile({ name, value, sub }: { name: string; value: string; sub?: string }) {
+  return <div className="ds-tile"><dt>{name}</dt><dd>{value}</dd>{sub && <p className="ds-sub">{sub}</p>}</div>;
+}
+
+function Summary({ parser, warehouse, evidence }: { parser: Row; warehouse: Row | undefined; evidence: Row }) {
+  const s: Row = parser.state || {}, c: Row = s.counters || {}, q: Row = s.queue?.queue || {}, d: Row = s.demand || {}, e: Row = s.evidence || {};
+  const w: Row = warehouse?.state || {}, comps: Row[] = w.comparisons || [];
+  const offers = comps.reduce((a, r) => a + (r.offers || 0), 0), recognised = comps.reduce((a, r) => a + (r.recognised || 0), 0);
+  const newTypes = comps.reduce((a, r) => a + (r.new_types?.length || 0), 0), newOem = comps.reduce((a, r) => a + (r.new_oem_codes || 0), 0);
+  const priced = comps.reduce((a, r) => a + (r.with_price || 0), 0);
+  const done = (q.completed || 0) + (q.partial || 0) + (q.limited || 0), all = Object.values(q).reduce((a: number, v) => a + (Number(v) || 0), 0);
+  return (
+    <section className="cc-panel" aria-label="Зведення">
+      <div className="cc-panel-body">
+        <dl className="ds-tiles">
+          <Tile name="Парсер" value={parser.online ? "на зв'язку" : "немає зв'язку"} sub={`оновлено ${when(parser.last_seen)}`} />
+          <Tile name="Пропозиції в базі" value={number(c.offers)} sub={`OEM ${number(c.oem)} · з ціною ${number(c.prices)}`} />
+          <Tile name="Каталоги зібрано" value={`${number(done)} з ${number(all)}`} sub={`у черзі ${number(q.queued || 0)} · помилок ${number(q.failed || 0)}`} />
+          <Tile name="Черга P1/P2/P3" value={`${number(d.P1 ?? 0)} / ${number(d.P2 ?? 0)} / ${number(d.P3 ?? 0)}`} sub={`каталогів авто клієнтів: ${number(d.catalogues ?? 0)}`} />
+          <Tile name="Передано пакетів" value={number(e.sent_count ?? 0)} sub={`каталогів ${number(e.catalogues ?? 0)} · ${when(e.at)}`} />
+          <Tile name="Warehouse" value={warehouse ? (warehouse.online ? "синхронізовано" : "немає зв'язку") : "ще не звітував"} sub={`пропозицій ${number(w.offers ?? 0)} · ${when(w.synced_at)}`} />
+          <Tile name="Нормалізовано" value={percent(recognised, offers)} sub={`${number(recognised)} з ${number(offers)} пропозицій авто клієнтів`} />
+          <Tile name="Нові типи / OEM / ціни" value={`${number(newTypes)} / ${number(newOem)} / ${number(priced)}`} sub="кандидати, коди без підтвердження, пропозиції з ціною" />
+          <Tile name="Пакетів у хабі" value={number((evidence.catalogues || []).length)} sub={`авто клієнтів у попиті: ${number((evidence.demand || []).reduce((a: number, v: Row) => a + v.vehicles, 0))}`} />
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+function Queue({ agent, state, manage, refresh }: { agent: string; state: Row; manage: boolean; refresh: () => void }) {
+  const list = useCommand(agent, () => undefined), [filter, setFilter] = useState({ q: "", status: "" });
+  const rows: Row[] = list.result?.result?.rows || [];
+  useEffect(() => { void list.send("queue.list", { limit: 200 }, true); }, [agent]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <section className="cc-panel" aria-label="Черга каталогів">
+        <div className="cc-panel-head"><h2>Черга каталогів</h2><p>P0 — точкові запити цін, завжди першими. Далі авто клієнтів (P1–P3), потім загальна черга за абеткою (P4). Однаковий каталог обробляється один раз.</p></div>
+        <div className="cc-panel-body">
+          <form className="ds-row" onSubmit={(e) => { e.preventDefault(); void list.send("queue.list", { ...filter, limit: 600 }, true); }}>
+            <label>Марка або модель <input value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} placeholder="volvo xc60" /></label>
+            <label>Стан <select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}><option value="">усі</option>{["queued", "running", "paused", "partial", "completed", "limited", "failed"].map((k) => <option key={k} value={k}>{STATES[k]}</option>)}</select></label>
+            <button className="cc-button cc-primary" disabled={!!list.busy}>Показати</button>
+          </form>
+          {list.message && !rows.length && <p role="status">{list.message}</p>}
+          {!!rows.length && (
+            <div className="cc-table-panel ds-scroll"><table><thead><tr><th>№</th><th>Каталог</th><th>Пріоритет</th><th>Причина</th><th>Стан</th><th>Зібрано</th><th>Сторінок</th><th>Пропозицій</th><th>OEM</th><th>Ціни</th></tr></thead>
+              <tbody>{rows.map((r) => <tr key={r.id}><td>{r.id}</td><td>{r.manufacturer} {r.model} {r.generation}</td><td title={TIERS[r.tier]}>{r.tier}{r.vehicles ? ` · авто ${r.vehicles}` : ""}</td><td>{r.reason}</td>
+                <td>{STATES[r.status] || r.status}{r.error ? ` · ${r.error}` : ""}</td><td>{when(r.collected_at)}</td><td>{number(r.pages)}</td><td>{number(r.offers)}</td><td>{number(r.oem)}</td><td>{number(r.prices)}</td></tr>)}</tbody></table></div>
+          )}
+        </div>
+      </section>
+      <Control agent={agent} state={state} manage={manage} refresh={refresh} />
+    </>
+  );
+}
+
+function Clients({ evidence, warehouse, pick }: { evidence: Row; warehouse: Row | undefined; pick: (r: Row) => void }) {
+  const comps: Row[] = warehouse?.state?.comparisons || [], [q, setQ] = useState("");
+  const key = (r: Row) => `${r.manufacturer}|${r.model}|${r.year ?? ""}`;
+  const byKey = new Map(comps.map((r) => [key(r), r]));
+  const rows: Row[] = (evidence.demand || []).filter((r: Row) => `${r.manufacturer} ${r.model}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <section className="cc-panel" aria-label="Авто клієнтів">
+      <div className="cc-panel-head"><h2>Авто клієнтів</h2><p>Лише марка, модель, рік і кількість авто. Без VIN, клієнтів і складу. Покоління розрізняються за роками каталогу.</p></div>
+      <div className="cc-panel-body">
+        <label className="ds-row">Пошук за маркою або моделлю <input value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        {!rows.length ? <Empty title="Попиту ще немає">Warehouse передає перелік авто під час синхронізації.</Empty> : (
+          <div className="cc-table-panel ds-scroll"><table><thead><tr><th>Авто</th><th>Рік</th><th>Кількість</th><th>Каталог джерела</th><th>Пропозицій</th><th>Нормалізовано</th><th>Типів з пропозиціями</th><th>Нових типів</th><th>Нових OEM</th><th></th></tr></thead>
+            <tbody>{rows.map((r) => { const c = byKey.get(key(r)); return (
+              <tr key={key(r)}><td>{r.manufacturer} {r.model}</td><td>{r.year ?? "—"}</td><td>{number(r.vehicles)}</td>
+                <td>{c?.catalogues?.length ? c.catalogues.map((k: Row) => `${k.catalogue} (${k.years?.join("–")}, ${STATES[k.collection] || k.collection})`).join("; ") : "немає даних"}</td>
+                <td>{number(c?.offers)}</td><td>{percent(c?.recognised, c?.offers)}</td><td>{c ? `${number(c.types_with_offers)} з ${number(c.catalogue_types)}` : "—"}</td>
+                <td>{number(c?.new_types?.length)}</td><td>{number(c?.new_oem_codes)}</td>
+                <td>{c && <button type="button" className="cc-button" onClick={() => pick(c)}>Результати</button>}</td></tr>); })}</tbody></table></div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Results({ warehouse, chosen, pick }: { warehouse: Row | undefined; chosen: Row | null; pick: (r: Row) => void }) {
+  const comps: Row[] = warehouse?.state?.comparisons || [];
+  const current = chosen || comps[0];
+  if (!current) return <div className="cc-table-panel"><Empty title="Порівнянь ще немає">Вони з'являться, коли Warehouse застосує пакети для авто клієнтів.</Empty></div>;
+  return (
+    <section className="cc-panel" aria-label="Aleto і CarPot">
+      <div className="cc-panel-head"><h2>Aleto і CarPot: {current.manufacturer} {current.model} {current.year ?? ""}</h2>
+        <p>OEM з оголошень — ринкові докази, для модифікації не підтверджені. Ціни показано окремо за станом, без спільної медіани.</p></div>
+      <div className="cc-panel-body">
+        <label className="ds-row">Авто <select value={comps.indexOf(current)} onChange={(e) => pick(comps[Number(e.target.value)])}>{comps.map((r, i) => <option key={i} value={i}>{r.manufacturer} {r.model} {r.year ?? ""}</option>)}</select></label>
+        <dl className="ds-tiles">
+          <Tile name="Пропозицій" value={number(current.offers)} sub={`з OEM ${number(current.with_oem)} · з ціною ${number(current.with_price)}`} />
+          <Tile name="Нормалізовано" value={percent(current.recognised, current.offers)} sub={Object.entries(current.basis || {}).map(([k, v]) => `${k}: ${v}`).join(", ")} />
+          <Tile name="Каталог CarPot" value={current.catalogue_published ? `${number(current.catalogue_types)} типів` : "не опубліковано"} sub={`з пропозиціями: ${number(current.types_with_offers)}`} />
+          <Tile name="Нові OEM-коди" value={number(current.new_oem_codes)} sub="для типів каталогу, ще не підтверджені" />
+        </dl>
+        <h3>Нові позиції для плану розбору ({number(current.new_types?.length)})</h3>
+        {current.new_types?.length ? <ul className="ds-chips">{current.new_types.map((t: Row) => <li key={t.canonical_type_id} title={t.evidence === "market_candidate" ? "кандидат із ринкових оголошень" : "перевірений тип поза каталогом"}>{t.name_uk}{t.evidence === "market_candidate" ? " · кандидат" : ""}</li>)}</ul> : <p>Нових позицій немає.</p>}
+        <h3>Типи з пропозиціями</h3>
+        <div className="cc-table-panel ds-scroll"><table><thead><tr><th>Тип</th><th>У каталозі</th><th>Пропозицій</th><th>З OEM</th><th>Нових OEM</th><th>Ціни за станом, грн</th></tr></thead>
+          <tbody>{(current.types || []).map((t: Row) => <tr key={t.canonical_type_id}><td>{t.name_uk}</td><td>{t.in_catalogue ? "так" : "ні"}</td><td>{number(t.offers)}</td><td>{number(t.oem_offers)}</td><td>{number(t.new_oem)}</td>
+            <td>{Object.entries(t.prices || {}).map(([k, v]: [string, any]) => `${CONDITIONS[k] || k}: ${number(v.median)} (${number(v.low)}–${number(v.high)}, ${v.offers})`).join("; ") || "—"}</td></tr>)}</tbody></table></div>
+      </div>
+    </section>
+  );
+}
+
+function Packages({ parser, warehouse, evidence, manage, refresh }: { parser: string; warehouse: Row | undefined; evidence: Row; manage: boolean; refresh: () => void }) {
+  const prepare = useCommand(parser, refresh), apply = useCommand("warehouse", refresh);
+  const applied = new Map(((warehouse?.state?.catalogues || []) as Row[]).map((b) => [b.catalogue, b]));
+  const rows: Row[] = evidence.catalogues || [];
+  return (
+    <section className="cc-panel" aria-label="Пакети синхронізації">
+      <div className="cc-panel-head"><h2>Пакети синхронізації</h2><p>Після кожного парсингу агент сам готує пакет каталогу, а Warehouse сам його застосовує (кожні 5 хв). Кнопки запускають це негайно.</p></div>
+      <div className="cc-panel-body">
+        {manage && (
+          <div className="cc-actions ds-actions">
+            <button type="button" className="cc-button" disabled={!!prepare.busy} onClick={() => prepare.send("evidence.send", {}, true)}>Підготувати пакети</button>
+            <button type="button" className="cc-button cc-primary" disabled={!!apply.busy} onClick={() => apply.send("warehouse.sync", {}, true)}>Перевірити й застосувати</button>
+          </div>
+        )}
+        {prepare.message && <p role="status">Пакети: {prepare.message}{prepare.result?.result?.sent_count !== undefined ? ` · передано ${prepare.result.result.sent_count}, без змін ${prepare.result.result.unchanged}` : ""}</p>}
+        {apply.message && <p role="status">Warehouse: {apply.message}{apply.result?.result?.sync ? ` · частин ${apply.result.result.sync.evidence?.parts ?? 0}, пропозицій ${apply.result.result.sync.evidence?.offers ?? 0}` : ""}</p>}
+        {!rows.length ? <Empty title="Пакетів ще немає">Агент передає їх після вимірювання раз на годину або за кнопкою.</Empty> : (
+          <div className="cc-table-panel ds-scroll"><table><thead><tr><th>Каталог</th><th>Авто</th><th>Роки</th><th>Збір</th><th>Пропозицій</th><th>Частини в хабі</th><th>Warehouse</th><th>Передано</th></tr></thead>
+            <tbody>{rows.map((r) => { const w = applied.get(r.catalogue); const complete = r.received === r.parts; return (
+              <tr key={r.catalogue}><td>{r.catalogue}</td><td>{r.manufacturer} {r.model} {r.generation}</td><td>{r.year_from ?? "?"}–{r.year_to ?? "?"}</td><td>{STATES[r.status] || r.status || "—"}</td>
+                <td>{number(r.offers)}</td><td className={complete ? "" : "ds-warn"}>{r.received} з {r.parts}{complete ? " · перевірено" : " · неповний"}</td>
+                <td>{w ? `${w.state === "applied" ? "застосовано" : w.state === "receiving" ? `приймається ${w.received}/${w.parts}` : w.state} · ${when(w.applied_at)}` : "ще не прочитано"}</td><td>{when(r.created_at)}</td></tr>); })}</tbody></table></div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function History({ agents }: { agents: string[] }) {
+  const [rows, setRows] = useState<Row[]>([]), [error, setError] = useState("");
+  const load = useCallback(() => {
+    Promise.all(agents.map((a) => api(`/data-studio/agents/${a}/commands?limit=50`).then((r) => (r.commands || []).map((c: Row) => ({ ...c, agent: a })))))
+      .then((all) => { setRows(all.flat().sort((a, b) => String(b.issued_at).localeCompare(String(a.issued_at)))); setError(""); }).catch((e) => setError(e.message));
+  }, [agents.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [load]);
+  return (
+    <section className="cc-panel" aria-label="Історія">
+      <div className="cc-panel-head"><h2>Історія дій</h2><p>Команди агенту Debian і Warehouse: хто, коли, з яким результатом.</p></div>
+      <div className="cc-panel-body">
+        <Feedback error={error} retry={load} />
+        {rows.length ? <div className="cc-table-panel ds-scroll"><table><thead><tr><th>Час</th><th>Куди</th><th>Команда</th><th>Хто</th><th>Стан</th><th>Завершено</th></tr></thead>
+          <tbody>{rows.map((c) => <tr key={c.id}><td>{when(c.issued_at)}</td><td>{c.agent}</td><td>{c.type}</td><td>{c.issued_by}</td><td>{STATES[c.state] || c.state}{c.error ? ` · ${c.error}` : ""}</td><td>{when(c.finished_at)}</td></tr>)}</tbody></table></div> : <p>Дій ще не було.</p>}
+      </div>
+    </section>
+  );
+}
+
 export default function DataStudio({ staff, revision }: { staff: Staff; revision: number }) {
-  const [data, setData] = useState<Row | null>(null), [error, setError] = useState(""), [loading, setLoading] = useState(true);
+  const [data, setData] = useState<Row | null>(null), [evidence, setEvidence] = useState<Row>({}), [error, setError] = useState(""), [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<string>("overview"), [chosen, setChosen] = useState<Row | null>(null);
   const load = useCallback(() => {
     api("/data-studio").then((r) => { setData(r); setError(""); }).catch((e) => setError(e.message)).finally(() => setLoading(false));
+    api("/data-studio/evidence").then(setEvidence).catch(() => undefined);
   }, []);
   useEffect(() => { load(); const t = window.setInterval(load, 15_000); return () => window.clearInterval(t); }, [load, revision]);
   const manage = ["Owner", "Administrator"].includes(staff.role);
   const agents: Row[] = data?.agents || [];
-  const first = useMemo(() => agents[0], [agents]);
+  const first = useMemo(() => agents.find((a) => a.id !== "warehouse"), [agents]);
+  const warehouse = useMemo(() => agents.find((a) => a.id === "warehouse"), [agents]);
+  const pick = (r: Row) => { setChosen(r); setTab("results"); };
   return (
     <>
-      <PageHeader title="Data Studio" subtitle="Парсер, ціни та інформаційна база" action={<button type="button" className="cc-button" onClick={load}>Оновити</button>} />
+      <PageHeader title="Data Studio" subtitle="Парсер, нормалізація, каталоги й ціни" action={<button type="button" className="cc-button" onClick={load}>Оновити</button>} />
       <Feedback loading={loading && !data} error={error} retry={load} />
       {data && !first && <div className="cc-table-panel"><Empty title="Сервер парсингу ще не звертався">Агент Debian з'явиться тут після першого звернення до Data Studio.</Empty></div>}
       {first && (
         <div className="ds-layout">
-          <Dashboard agent={first.id} />
-          <Control agent={first.id} state={first.state} manage={manage} refresh={load} />
-          <Search agent={first.id} manage={manage} />
-          <Monitor entry={first} queueState={data?.price_queue || {}} refresh={load} manage={manage} />
-          <section className="cc-panel" aria-label="Порівняння з каталогом">
-            <div className="cc-panel-head"><h2>Порівняння та синхронізація</h2><p>Заповнення конструктивного каталогу й заповнення бази цін — два окремі процеси. Нормалізація назв не блокує ціну за точним OEM.</p></div>
-            <div className="cc-panel-body"><p>Пакети синхронізації з попереднім переглядом ще переносяться з Catalogue Studio. До того вони готуються й застосовуються в Catalogue Studio, як раніше.</p></div>
-          </section>
+          <Summary parser={first} warehouse={warehouse} evidence={evidence} />
+          <div role="tablist" aria-label="Розділи Data Studio" className="ds-tabs">
+            {tabs.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={"cc-button" + (tab === k ? " cc-primary" : "")} onClick={() => setTab(k)}>{name}</button>)}
+          </div>
+          {tab === "overview" && <Clients evidence={evidence} warehouse={warehouse} pick={pick} />}
+          {tab === "overview" && <Packages parser={first.id} warehouse={warehouse} evidence={evidence} manage={manage} refresh={load} />}
+          {tab === "queue" && <Queue agent={first.id} state={first.state} manage={manage} refresh={load} />}
+          {tab === "clients" && <Clients evidence={evidence} warehouse={warehouse} pick={pick} />}
+          {tab === "results" && <Results warehouse={warehouse} chosen={chosen} pick={setChosen} />}
+          {tab === "packages" && <Packages parser={first.id} warehouse={warehouse} evidence={evidence} manage={manage} refresh={load} />}
+          {tab === "charts" && <Dashboard agent={first.id} />}
+          {tab === "base" && <Search agent={first.id} manage={manage} />}
+          {tab === "server" && <Monitor entry={first} queueState={data?.price_queue || {}} refresh={load} manage={manage} />}
+          {tab === "history" && <History agents={[first.id, ...(warehouse ? ["warehouse"] : [])]} />}
         </div>
       )}
     </>

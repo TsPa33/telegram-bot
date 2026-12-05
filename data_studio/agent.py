@@ -145,6 +145,7 @@ class Agent:
                                  headers={"Authorization": "Bearer " + token, "User-Agent": f"carpot-data-studio-agent/{VERSION}"})
         self.errors = deque(maxlen=50)
         self.last_hour, self.history_sent, self.measured, self.housekeeping = None, False, None, None
+        self.evidence_report, self.demand_report = None, None
 
     def post(self, path, body):
         r = self.http.post(path, json=body)
@@ -164,7 +165,8 @@ class Agent:
         paths = {k: Path(v) for k, v in self.config.get("disks", {"data": str(self.db.parent)}).items()}
         return dict(contract=CONTRACT, version=VERSION, at=utcnow().isoformat(), queue=queue, runner=runner, units=units(),
                     system=system(paths, self.config.get("backup_dir")), database_bytes=self.db.stat().st_size if self.db.exists() else None,
-                    counters=self.measured, maintenance=self.housekeeping, errors=list(self.errors), limits=dict(pages_per_hour=1200, pause_seconds=3))
+                    counters=self.measured, maintenance=self.housekeeping, errors=list(self.errors),
+                    evidence=self.evidence_report, demand=self.demand_report, limits=dict(pages_per_hour=1200, pause_seconds=3))
 
     def tick(self):
         now = utcnow()
@@ -178,10 +180,34 @@ class Agent:
             self.post("/v1/studio/agent/metrics", dict(agent_id=self.config["agent_id"], source="measured", hours=[dict(hour=hour_of(now), **self.measured)]))
             self.last_hour = hour_of(now)
             self.maintain()
+            self.market_evidence()
         commands = self.post("/v1/studio/agent/heartbeat", dict(agent_id=self.config["agent_id"], state=self.state()))["commands"]
         for command in commands:
             self.execute(command)
         return len(commands)
+
+    def market_evidence(self):
+        """After every hourly measurement: order the queue by the vehicles workspaces dismantle (P1-P4) and send the
+        evidence of catalogues whose offers changed, those vehicles first. New parsing results are processed this way."""
+        import evidence
+
+        state_path = self.config.get("state_db") or str(self.db.parent / "data_studio_agent.sqlite3")
+        try:
+            r = self.http.get("/v1/studio/agent/demand")
+            r.raise_for_status()
+            self.demand_report = dict(evidence.apply_demand(self.db, r.json()["vehicles"], self.config.get("studio_dir"), state_path), at=utcnow().isoformat())
+        except (httpx.HTTPError, OSError, sqlite3.Error, KeyError, ImportError) as error:
+            self.errors.append(dict(at=utcnow().isoformat(), command="demand", error=type(error).__name__ + ": " + str(error)[:150]))
+        try:
+            first = (self.demand_report or {}).get("first", [])
+            report = evidence.send(self.post, self.config["agent_id"], self.db, self.config.get("supplement"), state_path, first=first)
+            self.evidence_report = dict(report, sent=report["sent"][-20:], sent_count=len(report["sent"]), at=utcnow().isoformat())
+        except (httpx.HTTPError, OSError, sqlite3.Error) as error:
+            self.errors.append(dict(at=utcnow().isoformat(), command="evidence", error=type(error).__name__ + ": " + str(error)[:150]))
+        return self.evidence_report
+
+    def do_evidence_send(self, args):
+        return self.market_evidence() or {}
 
     def maintain(self):
         """Retention and the disk guard once an hour. A running queue is stopped when a watched disk is low."""
@@ -275,6 +301,39 @@ class Agent:
                     for r in con.execute(f"SELECT * FROM aleto_directory WHERE url IN ({','.join('?' * len(urls))})", urls)] if urls else []
             added = batch_store.enqueue(con, rows, refresh=bool(args.get("refresh")))
         return dict(requested=len(urls), known=len(rows), added=added)
+
+    def do_queue_list(self, args):
+        """Queue rows in the runner order with their P-tier and reason; filter by manufacturer/model text and status. Read only."""
+        import evidence
+
+        text, status = str(args.get("q", "")).strip()[:40].casefold(), str(args.get("status", ""))[:20]
+        limit = max(1, min(int(args.get("limit", 200)), 600))
+        tiers = {}
+        state_path = self.config.get("state_db") or str(self.db.parent / "data_studio_agent.sqlite3")
+        if Path(state_path).is_file():
+            with closing(read_only(state_path)) as st:
+                try:
+                    tiers = {r["catalogue"]: (r["tier"], r["vehicles"]) for r in st.execute("SELECT * FROM demand_applied")}
+                except sqlite3.Error:
+                    tiers = {}
+        reasons = {"P1": "авто клієнтів: дані вже зібрано, обробка результатів", "P2": "авто клієнтів: каталог не зібрано або зібрано не повністю",
+                   "P3": "авто клієнтів: каталог застарів, оновлення"}
+        with closing(read_only(self.db)) as con:
+            order = (con.execute("SELECT value FROM batch_preferences WHERE key='sort'").fetchone() or ["alphabet"])[0]
+            sql = {"priority": "priority DESC,id", "alphabet": "lower(manufacturer),lower(model),lower(generation),id"}.get(order, "id")
+            rows = []
+            for r in con.execute(f"SELECT * FROM batch_queue ORDER BY {sql}"):
+                if text and text not in f"{r['manufacturer']} {r['model']}".casefold() or status and r["status"] != status:
+                    continue
+                key = evidence.catalogue_key(r["url"])
+                tier, vehicles = tiers.get(key, ("P4", 0))
+                rows.append(dict(id=r["id"], manufacturer=r["manufacturer"], model=r["model"], generation=r["generation"], catalogue=key,
+                                 status=r["status"], priority=r["priority"], tier=tier, vehicles=vehicles,
+                                 reason=reasons.get(tier, "загальна черга за абеткою"), collected_at=r["collected_at"],
+                                 pages=r["pages"], offers=r["offers"], oem=r["oem"], prices=r["prices"], error=(r["error"] or "")[:120]))
+                if len(rows) >= limit:
+                    break
+        return dict(order=order, rows=rows)
 
     def do_errors_clear(self, args):
         cleared = len(self.errors)

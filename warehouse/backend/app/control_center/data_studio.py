@@ -15,7 +15,7 @@ from . import security as sec
 
 AGENT = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 TYPES = ("queue.start", "queue.pause", "queue.resume", "queue.retry", "queue.enqueue", "queue.priority", "queue.order",
-         "point_search", "base.search", "errors.clear")
+         "point_search", "base.search", "errors.clear", "queue.list", "evidence.send", "warehouse.sync")
 
 
 class Command(BaseModel):
@@ -70,6 +70,11 @@ def add(app):
     @app.get("/data-studio/agents/{agent}/commands")
     def commands(agent: str, limit: int = Query(default=30, ge=1, le=200), id: str | None = Query(default=None, max_length=36), staff=Depends(viewer)):
         return hub("GET", f"/v1/studio/agents/{agent_id(agent)}/commands", params={"limit": limit, **({"id": id} if id else {})})
+
+    @app.get("/data-studio/evidence")
+    def evidence(staff=Depends(viewer)):
+        """Evidence batches per source catalogue and the vehicles workspaces dismantle (counts only), from the hub."""
+        return hub("GET", "/v1/studio/evidence/summary")
 
     @app.post("/data-studio/agents/{agent}/commands", status_code=201)
     def command(agent: str, data: Command, staff=Depends(viewer)):

@@ -68,3 +68,54 @@ def test_every_token_opens_only_its_own_door(http):
     client = {"Authorization": "Bearer " + "c" * 40}
     assert http.get("/v1/studio/agents", headers=client).status_code == 401
     assert http.get("/v1/status", headers=ADMIN).status_code == 401
+
+
+CLIENT = {"Authorization": "Bearer " + "c" * 40}
+META = dict(catalogue="volvo-xc60-2018-2023", source="aleto", manufacturer="VOLVO", model="XC60", generation="II", year_from=2018, year_to=2023,
+            status="partial", offers_total=3)
+
+
+def part(http, batch, number, parts, articles):
+    offers = [dict(article=a, title=f"Фара ліва Volvo XC60 18-23 {a}", oem="31655852", condition="Б/В", price_uah=1000.0, paths=[["Освітлення", "Фари"]])
+              for a in articles]
+    return http.post("/v1/studio/agent/evidence", json=dict(agent_id="d13-srv", batch=batch, part=number, parts=parts, meta=META, offers=offers), headers=AGENT)
+
+
+def test_evidence_reaches_the_warehouse_after_its_cursor_and_a_newer_batch_replaces_the_older(http):
+    first, second = "a" * 64, "b" * 64
+    assert part(http, first, 1, 2, ["1", "2"]).json() == {"stored": True}
+    assert part(http, first, 1, 2, ["1", "2"]).json() == {"stored": False}       # the same part again
+    assert part(http, first, 2, 2, ["3"]).status_code == 200
+    read = http.get("/v1/studio/evidence?after=0", headers=CLIENT).json()["parts"]
+    assert [(p["part"], len(p["offers"]), p["model"], p["generation"]) for p in read] == [(1, 2, "XC60", "II"), (2, 1, "XC60", "II")]
+    assert http.get(f"/v1/studio/evidence?after={read[-1]['seq']}", headers=CLIENT).json()["parts"] == []
+    assert part(http, second, 1, 1, ["1", "2", "3", "4"]).status_code == 200
+    left = http.get("/v1/studio/evidence?after=0", headers=CLIENT).json()["parts"]
+    assert [p["batch"] for p in left] == [second]
+    summary = http.get("/v1/studio/evidence/summary", headers=ADMIN).json()["catalogues"]
+    assert summary[0]["offers"] == 4 and summary[0]["received"] == summary[0]["parts"] == 1
+
+
+def test_evidence_and_demand_keep_their_roles_and_hold_no_personal_data(http):
+    assert part(http, "c" * 64, 1, 1, ["1"]).status_code == 200
+    assert http.get("/v1/studio/evidence", headers=AGENT).status_code == 401
+    assert http.post("/v1/studio/agent/evidence", json={}, headers=CLIENT).status_code == 401
+    bad = dict(agent_id="d13-srv", batch="d" * 64, part=1, parts=1, meta=META, offers=[dict(article="1", title="x", vin="WVW")])
+    assert http.post("/v1/studio/agent/evidence", json=bad, headers=AGENT).status_code == 422
+    rows = [dict(manufacturer="VOLVO", model="XC60", year=2022, vehicles=2), dict(manufacturer="AUDI", model="Q7", year=None)]
+    assert http.post("/v1/studio/demand", json=dict(vehicles=rows), headers=CLIENT).json() == {"stored": 2}
+    assert http.post("/v1/studio/demand", json=dict(vehicles=[dict(manufacturer="VOLVO", model="XC60", vin="X")]), headers=CLIENT).status_code == 422
+    got = http.get("/v1/studio/agent/demand", headers=AGENT).json()["vehicles"]
+    assert [(v["model"], v["vehicles"]) for v in got] == [("XC60", 2), ("Q7", 1)]
+
+
+def test_the_warehouse_reports_with_the_client_token_and_takes_only_its_commands(http):
+    assert http.post("/v1/studio/warehouse/state", json=dict(state=dict(cursor=3)), headers=CLIENT).json() == {"commands": []}
+    assert http.post("/v1/studio/warehouse/state", json=dict(state={}), headers=AGENT).status_code == 401
+    assert http.post("/v1/studio/agents/warehouse/commands", json=dict(type="warehouse.sync", issued_by="owner"), headers=ADMIN).status_code == 201
+    taken = http.post("/v1/studio/warehouse/state", json=dict(state=dict(cursor=3)), headers=CLIENT).json()["commands"]
+    assert [c["type"] for c in taken] == ["warehouse.sync"]
+    done = http.post(f"/v1/studio/warehouse/commands/{taken[0]['id']}/result", json=dict(state="done", result=dict(parts=7)), headers=CLIENT)
+    assert done.status_code == 204
+    agents = {a["id"]: a for a in http.get("/v1/studio/agents", headers=ADMIN).json()["agents"]}
+    assert agents["warehouse"]["state"] == {"cursor": 3}

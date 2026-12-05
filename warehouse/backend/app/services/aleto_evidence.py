@@ -12,15 +12,17 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from app.services.canonical_rules import TYPES, classify, surface
+from app.services import market_classifier
+from app.services.canonical_rules import CATALOGUE_TYPES, PRD_TYPES, TYPES, classify, surface
 
-VERSION = "carpot.aleto-evidence.v1"
+VERSION = "carpot.aleto-evidence.v2"
 ALIASES_FILE = Path(__file__).resolve().parents[1] / "data" / "aleto_head_aliases_v1.tsv"
 OUTSIDE_FILE = ALIASES_FILE.with_name("aleto_outside_types_v1.tsv")
 MIN_OFFERS = 2  # independent offers that prove one function on the vehicle generation
 # Flags that keep an OEM at "needs_review" unless better evidence for the same number exists.
 WEAK_FLAGS = ("title_names_other_model", "engine_code_unproven")
 
+ENGINE_CATEGORIES = {"Двигун та його системи", "Силовий агрегат"}  # functions that depend on the engine: the title must name it
 EXTRA_ROW = re.compile(r"\b3\s*-?\s*(?:й|го)?\s*ряд", re.I)  # a second unit serving the third seat row
 
 
@@ -52,6 +54,22 @@ def load_outside(path=OUTSIDE_FILE):
 
 ALIASES = load_aliases()
 OUTSIDE = load_outside()
+
+
+def _type_sections():
+    """Canonical type -> (CarPot section, subcategory) of its lowest curated Plan.parts id, the place a market
+    candidate takes in the dismantling catalogue. A type no curated id names gets no place and is not added."""
+    from app.services.plan_parts_catalogue import CURATED
+
+    out = {}
+    for sid in sorted(CURATED):
+        tid = PRD_TYPES.get(sid) or CATALOGUE_TYPES.get(sid)
+        if tid and tid not in out and CURATED[sid]["kind"] == "part":
+            out[tid] = (CURATED[sid]["section"], CURATED[sid]["subcategory"])
+    return out
+
+
+TYPE_SECTIONS = _type_sections()
 
 
 def head_source_id(phrase):
@@ -106,7 +124,30 @@ def shared_types(offer, base):
     return {r["type_id"] for c, s in offer["paths"] for r in [classify(dict(base, category=c, subcategory=s))] if r.get("type_id")}
 
 
-def select_additions(offers, types_by_source_id, profile, *, manufacturer, model):
+def market_type(offer, base):
+    """Type from the universal market title classifier (functional prefix or reviewed alias), checked in every
+    listing section of the offer: one answer or none. Used only where the shared rules found nothing."""
+    found = set()
+    for c, s in offer["paths"] or [("", "")]:
+        r = market_classifier.classify_offer(base["title"], manufacturer=base.get("manufacturer", ""), model=base.get("model", ""),
+                                             category=c, subcategory=s, oem=base.get("oem", ""))
+        if r["basis"] in ("functional_prefix", "reviewed_market_alias"):
+            found.add(r["type_id"])
+        else:
+            return None
+    return found.pop() if len(found) == 1 else None
+
+
+def offer_types(offer, base):
+    """(types, basis): the shared rules first, the market title classifier when they find nothing."""
+    shared = shared_types(offer, base)
+    if shared:
+        return shared, "shared_rules"
+    found = market_type(offer, base)
+    return ({found}, "market_title") if found else (set(), None)
+
+
+def select_additions(offers, types_by_source_id, profile, *, manufacturer, model, include_candidates=False):
     """Existing Master types outside the catalogue that independent offers prove for this vehicle's generation.
 
     An offer counts when its title names the model, its years cover the vehicle year, nothing contradicts the
@@ -115,30 +156,38 @@ def select_additions(offers, types_by_source_id, profile, *, manufacturer, model
     """
     known = set(types_by_source_id.values())
     year = (profile.get("year") or 0) % 100
-    counted, seen = defaultdict(set), defaultdict(int)
+    counted, seen, market_types = defaultdict(set), defaultdict(int), set()
     for offer in offers:
         oem = (offer.get("oem") or "").strip()
         base = dict(title=offer["title"], manufacturer=manufacturer, model=model, oem=oem, article=offer["article"])
-        shared, parsed = shared_types(offer, base), surface(base)
+        (shared, how), parsed = offer_types(offer, base), surface(base)
         if shared & known or types_by_source_id.get(head_source_id(parsed["phrase"])):
             continue  # the catalogue already has this function
+        if how == "market_title":
+            market_types |= shared
         for tid in shared:
             seen[tid] += 1
             f, years = parsed["features"], title_years(offer["title"])
-            if (tid in OUTSIDE and oem and year and years and years[0] <= year <= years[1]
+            needs_engine = OUTSIDE[tid]["needs_engine"] if tid in OUTSIDE else TYPES[tid]["category"] in ENGINE_CATEGORIES
+            if ((tid in OUTSIDE or how == "market_title") and oem and year and years and years[0] <= year <= years[1]
                     and "аналог" not in (offer.get("condition") or "").casefold()
                     and model.casefold() in f["title_models"] and powertrain_problem(f, profile) == (None, None)
-                    and (f.get("engine_labels") or not OUTSIDE[tid]["needs_engine"])):
+                    and (f.get("engine_labels") or not needs_engine)):
                 counted[tid].add(offer["article"])
     additions, report = [], []
     for tid in sorted(seen, key=lambda t: (TYPES[t]["name"], t)):
         rule = OUTSIDE.get(tid) or dict(action="hold", source_id=None, section="", subcategory="", note="not reviewed")
+        if tid not in OUTSIDE and tid in market_types and tid in TYPE_SECTIONS:
+            # Recognised only from market titles: a candidate for the dismantling catalogue, never a confirmed position.
+            rule = dict(action="candidate", source_id=None, section=TYPE_SECTIONS[tid][0], subcategory=TYPE_SECTIONS[tid][1],
+                        note="market title classifier")
         decision = rule["action"]
-        if decision == "add" and len(counted[tid]) < MIN_OFFERS:
+        if decision in ("add", "candidate") and len(counted[tid]) < MIN_OFFERS:
             decision = "insufficient_evidence"
-        if decision == "add":
+        if decision in ("add", "candidate") and (include_candidates or decision == "add"):
             additions.append(dict(canonical_type_id=tid, source_id=rule["source_id"], name_uk=TYPES[tid]["name"],
-                                  section=rule["section"], subcategory=rule["subcategory"]))
+                                  section=rule["section"], subcategory=rule["subcategory"],
+                                  evidence="reviewed_outside_type" if decision == "add" else "market_candidate"))
         report.append(dict(canonical_type_id=tid, name_uk=TYPES[tid]["name"], offers=seen[tid], proving_offers=len(counted[tid]),
                            decision=decision, source_id=rule["source_id"], note=rule["note"]))
     return additions, report
@@ -158,13 +207,13 @@ def collect(offers, types_by_source_id, profile, *, manufacturer, model, rows=()
     for offer in sorted(offers, key=lambda o: o["article"]):
         title, oem = offer["title"], (offer.get("oem") or "").strip()
         base = dict(title=title, manufacturer=manufacturer, model=model, oem=oem, article=offer["article"])
-        shared = shared_types(offer, base)
+        shared, found_by = offer_types(offer, base)
         parsed = surface(base)
         usable = shared & in_catalogue
         head = types_by_source_id.get(head_source_id(parsed["phrase"]))
         type_id, basis, reason, flags = None, None, None, []
         if len(usable) == 1 and (head is None or head in usable):
-            type_id, basis = next(iter(usable)), "shared_rules_exact_type"
+            type_id, basis = next(iter(usable)), "shared_rules_exact_type" if found_by == "shared_rules" else "market_title_classifier"
         elif usable:
             reason = "ambiguous_function"
         elif head:
