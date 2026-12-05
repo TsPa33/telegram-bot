@@ -182,7 +182,7 @@ rm -f /root/carpot-data-studio.sudoers.new
 visudo -c >/dev/null
 systemctl daemon-reload
 systemd-analyze verify /etc/systemd/system/carpot-*.service /etc/systemd/system/carpot-*.timer || true
-logrotate -d /etc/logrotate.d/carpot-data-studio >/dev/null 2>&1
+logrotate -d /etc/logrotate.d/carpot-data-studio >/dev/null 2>&1 || echo "logrotate: перевірте /etc/logrotate.d/carpot-data-studio (служби це не зупиняє)"
 systemctl enable carpot-data-studio-agent.service carpot-price-worker.service
 systemctl enable --now carpot-aleto-backup.timer
 systemctl list-unit-files 'carpot-*' --no-pager
