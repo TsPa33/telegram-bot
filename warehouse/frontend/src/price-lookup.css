@@ -1,0 +1,13 @@
+.price-lookup{display:grid;gap:.5rem;margin:.5rem 0}
+.price-lookup-button{justify-self:start;min-height:2.5rem;padding:.4rem 1rem;font-weight:600}
+.price-lookup dl{display:grid;gap:.5rem;margin:0;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}
+.price-lookup-block{border:1px solid rgba(127,127,127,.3);border-radius:.5rem;padding:.5rem .75rem}
+.price-lookup-block dt{font-size:.85rem;opacity:.75}
+.price-lookup-block dd{margin:0;display:grid;gap:.15rem}
+.price-lookup-block small{opacity:.8}
+.price-lookup-state{font-size:.85rem}
+.price-lookup-searching .price-lookup-state,.price-lookup-waiting .price-lookup-state{font-style:italic}
+.price-lookup-unavailable .price-lookup-state{color:#a15c00}
+.price-lookup-admin{font-family:ui-monospace,monospace}
+.price-lookup-refresh{justify-self:start}
+@media (max-width:600px){.price-lookup dl{grid-template-columns:1fr}.price-lookup-button{width:100%}}
