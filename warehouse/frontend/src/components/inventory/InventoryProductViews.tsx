@@ -4,6 +4,7 @@ import { money, type Row } from '../../api';
 import InventoryQuantity from '../../InventoryQuantity';
 import type { useMarketPrices } from '../../MarketPricing';
 import { storedPriceReferenceEnabled } from '../../marketReferenceEnabled';
+import PriceLookupButton from '../../PriceLookupButton';
 import { PriceReferenceRow } from '../../PriceReferenceWorkspace';
 import SearchPartPhoto, { type ReadPartPhotos } from '../../SearchPartPhoto';
 import { ProductCard, type InventoryView } from './ProductCard';
@@ -26,6 +27,7 @@ type Props = {
   market: ReturnType<typeof useMarketPrices>;
   canReadMarket: boolean;
   canEditPrice: boolean;
+  priceLookup?: boolean;
   canSelect: boolean;
   selected: string[];
   previewId: string;
@@ -57,7 +59,7 @@ export default function InventoryProductViews({
   preferenceKey, rows, vehicles, categories, market, canReadMarket, canEditPrice,
   canSelect, selected, previewId, photoRevisions, readPhotos, onSelect,
   onOpen, onPreview, onPrice, onSaved, actions,
-  modeLabel = 'Вигляд складу', compactResults, identityNote, pricePresentation,
+  priceLookup, modeLabel = 'Вигляд складу', compactResults, identityNote, pricePresentation,
 }: Props) {
   const [view, setView] = useState(() => readView(preferenceKey));
   const [sort, setSort] = useState('warehouse');
@@ -163,7 +165,10 @@ export default function InventoryProductViews({
                       <Pencil size={13} aria-hidden="true" />
                     </button>
                   ) : undefined}
-                  saleFooter={customPrice ? customPrice.footer : <PriceReferenceRow part={row} />}
+                  saleFooter={customPrice ? customPrice.footer : <>
+                    {priceLookup && <PriceLookupButton part={row} />}
+                    <PriceReferenceRow part={row} />
+                  </>}
                   quantityControls={<InventoryQuantity part={row} onSaved={onSaved} />}
                   actions={actions(row)}
                 />
