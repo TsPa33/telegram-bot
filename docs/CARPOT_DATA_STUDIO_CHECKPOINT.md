@@ -106,3 +106,11 @@ Restore:
 - Compare/sync packages are still prepared in Catalogue Studio; moving them into the CRM is not done.
 - Mass parsing waits for a separate owner permission. Queue now: AUDI Q7 paused at 669 pages / 7 949 offers (`queue.resume` continues it), 523 queued, 3 failed on network errors (`queue.retry`), no source block.
 - Paid PartsBond lookups for «Взнати ціни» stay off (limits 0) until the owner sets a budget.
+
+## Acceptance on staging (2026-12-05)
+
+- Debian: data on `/srv/carpot` (verified), agent and Price Worker active, first backup verified. CRM `carpot-control-preview` runs this branch (deployment `cffd8cb1`; rollback: redeploy `28107489`).
+- «Взнати ціни» end to end: three owner clicks reached the queue, the Debian worker and back in about 4 s each. All three parts had no OEM.
+  - Air vent deflector and Alfa Romeo 147 heater flap: no matching offers in the data.
+  - Wheel bolt cap: offers titled «Заглушка ковпачок колісного болта…» exist, but the title type dictionary does not recognise them, so a request without OEM cannot use them. With an OEM, exact matching applies. Extending the type aliases is catalogue (layer 3) work, not done here.
+- Fixed during acceptance: release supplement offers had a nameless catalogue and could join requests for other models. They now join their model's source catalogue (`742aadb8`). Coverage figures are unchanged.
