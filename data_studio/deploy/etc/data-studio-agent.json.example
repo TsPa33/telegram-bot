@@ -2,6 +2,7 @@
   "hub_url": "https://carpot-price-queue-warehouse-staging.up.railway.app",
   "agent_id": "d13-srv",
   "database": "/srv/carpot/data/aleto/local_aleto.sqlite3",
+  "extra_databases": ["/srv/carpot/data/aleto/release_supplement.sqlite3"],
   "studio_dir": "/opt/carpot/app/current/tools/local-aleto",
   "engine_path": "/opt/carpot/app/current:/opt/carpot/app/current/warehouse/backend",
   "point_search_dir": "/srv/carpot/cache/point-search",

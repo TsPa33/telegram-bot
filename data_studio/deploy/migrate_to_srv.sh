@@ -1,7 +1,7 @@
 #!/bin/bash
 # CarPot Data Studio: move working data from /opt/carpot to the data disk /srv/carpot. Runs as carpot-deploy, after
 # the admin block created /srv/carpot. Idempotent; stops if anything does not match.
-#  - Aleto database: SQLite online backup -> integrity_check, foreign_key_check, row counts and the same data checksum
+#  - Aleto databases (the parser's and the release supplement): SQLite online backup -> integrity_check, foreign_key_check, row counts and the same data checksum
 #    of every table as the original. The original stays as /opt/carpot/data.pre-srv-DATE (never deleted).
 #  - Price caches -> /srv/carpot/cache/{price-worker,point-search}; the archive of originals -> /srv/carpot/archive
 #    (copied, SHA-256 checked, originals kept until the owner removes them).
@@ -18,7 +18,9 @@ SRC=/opt/carpot/data
 if [ -L "$SRC" ]; then echo "already moved: $SRC -> $(readlink "$SRC")"; exit 0; fi
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p /srv/carpot/data/aleto /srv/carpot/cache/price-worker /srv/carpot/cache/point-search /srv/carpot/logs/migration
-$PY - "$SRC/aleto/local_aleto.sqlite3" /srv/carpot/data/aleto/local_aleto.sqlite3 > /srv/carpot/logs/migration/aleto-$STAMP.json <<'PYEOF'
+for DB in "$SRC"/aleto/*.sqlite3; do
+NAME=$(basename "$DB" .sqlite3)
+$PY - "$DB" "/srv/carpot/data/aleto/$NAME.sqlite3" > "/srv/carpot/logs/migration/$NAME-$STAMP.json" <<'PYEOF'
 import hashlib, json, os, sqlite3, sys
 src, dst = sys.argv[1:3]
 if os.path.exists(dst):
@@ -45,6 +47,7 @@ if check != dict(integrity="ok", foreign_keys=0) or before != after:
 os.rename(dst + ".part", dst)
 print(json.dumps(dict(source=src, target=dst, **check, tables={t: v[0] for t, v in after.items()}, same_data=True)))
 PYEOF
+done
 cp -a "$SRC/price-worker/." /srv/carpot/cache/price-worker/
 for kind in local external; do
   if [ -d "$SRC/point-search-$kind" ]; then mkdir -p /srv/carpot/cache/point-search/$kind; cp -a "$SRC/point-search-$kind/." /srv/carpot/cache/point-search/$kind/; fi
@@ -59,7 +62,7 @@ import json, pathlib
 p = pathlib.Path("/opt/carpot/etc/price-worker.json")
 c = json.loads(p.read_text())
 c["data_dir"] = "/srv/carpot/cache/price-worker"
-c["databases"] = ["/srv/carpot/data/aleto/local_aleto.sqlite3"]
+c["databases"] = sorted(str(x) for x in pathlib.Path("/srv/carpot/data/aleto").glob("*.sqlite3"))
 p.write_text(json.dumps(c, ensure_ascii=False, indent=1))
 PYEOF
-echo "MIGRATED $STAMP"; cat /srv/carpot/logs/migration/aleto-$STAMP.json
+echo "MIGRATED $STAMP"; cat /srv/carpot/logs/migration/*-$STAMP.json

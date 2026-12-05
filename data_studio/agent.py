@@ -317,6 +317,8 @@ class Agent:
             raise ValueError("oem_required")
         cmd = [sys.executable, str(Path(__file__).resolve().parent / "point_search.py"), "--database", str(self.db),
                "--data-dir", self.config["point_search_dir"]] + (["--external"] if args.get("external") else [])
+        for extra in self.config.get("extra_databases", []):
+            cmd += ["--database", str(extra)]
         for key in ("manufacturer", "model", "generation", "modification", "engine"):
             if args.get(key):
                 cmd += [f"--{key}", str(args[key])[:60]]
