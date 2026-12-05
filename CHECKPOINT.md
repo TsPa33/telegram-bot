@@ -26,3 +26,34 @@ Docker-образ запустився з UID 65532. На окремій тес�
 3. Під’єднати Windows агент і перевірити нову сесію за [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md). Звірити локальний SHA, опублікований коміт, CI та Railway deployment через відповідні конектори.
 
 Railway production і активна сесія Claude не брали участі в розробці та перевірках. Ізольоване розгортання й OAuth у цьому пакеті описано як кроки живого приймання.
+
+## Розгортання 2026-12-05
+
+| Що | Стан |
+| --- | --- |
+| Railway | проєкт CarPot Agent Bridge, середовище `agent-bridge`, сервіс `carpot-agent-bridge`. Deployment `a42ddc70-c801-4d68-9eba-5e5ee6cf68ec` SUCCESS із коміту `7ba2c75819e5ee46847f3920008bcbcc38b0524e`. Healthcheck `/readyz` пройшов. |
+| PostgreSQL 18 | міграції виконано під advisory lock до старту застосунку. `/readyz` перевіряє з'єднання з БД. |
+| API | `/healthz` 200, `/readyz` 200, `/.well-known/oauth-protected-resource/mcp` 200 (`resource` точно дорівнює `/mcp`, issuer Auth0, scope `bridge:read`). `POST /mcp` без токена дає 401 з `WWW-Authenticate` і URL метаданих. Недійсний токен дає 401, непідписаний запит агента теж 401. |
+| Auth0 | tenant `dev-s0r50f266n8esy55`. API «CarPot Agent Bridge API» з identifier `https://carpot-agent-bridge-agent-bridge.up.railway.app/mcp`, RS256, `bridge:read`, offline access. Застосунок «CarPot Agent Bridge ChatGPT», Client ID `qHNGqG5nNhDwhZNEr3QXl76zamqFhn5i`: публічний клієнт (`none`), Authorization Code + PKCE S256 + refresh token з ротацією, callback `https://chatgpt.com/connector_platform_oauth_redirect`. Resource Parameter Compatibility Profile у tenant уже був увімкнений, тож загальні налаштування не змінювалися, і Oracle MCP не зачеплено. |
+| Змінні | `BRIDGE_OAUTH_ISSUER`, `BRIDGE_READ_CLIENT_IDS`, `BRIDGE_MEMBERS_JSON` (два облікові записи власника, роль `reader` у `carpot`). `BRIDGE_AGENTS_JSON` (агент `carpot-win`, проєкт `carpot`, `files: []`) записав скрипт власника `C:\CarPot\agent-bridge-owner\Set-AgentBridgeKey.ps1`, ключ лише через stdin і DPAPI. |
+| Windows Local Agent | встановлено в `C:\CarPot\agent-bridge\.venv`. Стан і черга лежать у `%LOCALAPPDATA%\CarPot\AgentBridge`. `running: true`, `connected: true`, heartbeat кожні 20 с, втрат 0. Автозапуск (`-AutoStart`) не вмикався. |
+| Hooks | лише в ізольованому корені `C:\CarPot\agent-bridge-smoke` (окремий git-репозиторій), у `.claude\settings.local.json`. Глобальні налаштування Claude й робочі каталоги CarPot не змінено. |
+| Smoke test | Справжня сесія `claude -p` у smoke-корені створила файл і завершилася. Агент доставив події 4 пакетами (`POST /v1/agent/events` 200), черга спорожніла, втрат 0. Процес `claude.exe` сесії зафіксовано як свідка. Читання через MCP потребує OAuth користувача й перевіряється підключенням ChatGPT. |
+
+Виправлення Windows PowerShell 5.1 у цьому чекпоінті (`windows/Common.ps1`, `windows/Install-Agent.ps1`):
+- нативні програми запускаються через `Invoke-Native`. Рядок stderr (наприклад, повідомлення pip) більше не зупиняє скрипт при перенаправленому виводі, успіх визначає лише код виходу;
+- Windows PowerShell 5.1 видаляв вкладені подвійні лапки в `find_spec("carpot_local")`, тому перевірка наявного встановлення завжди падала. Тепер у виразі одинарні лапки;
+- pip запускається з `--disable-pip-version-check --quiet`.
+
+Відкат: redeploy попереднього успішного розгортання лише сервісу `carpot-agent-bridge`. Локально: `Stop-Agent.ps1`, потім `Uninstall-Agent.ps1` (прибирає hooks зі smoke-кореня).
+
+## Підключення робочих директорій CarPot (наступні сесії)
+
+Не застосовано: Claude перечитує hooks зі `settings.local.json` на льоту, тому зміна в `C:\CarPot` зачепила б активну сесію. Виконати після її штатного завершення.
+
+1. Додати корінь у `%LOCALAPPDATA%\CarPot\AgentBridge\config.json`: `"roots": ["C:\CarPot\agent-bridge-smoke", "C:\CarPot"]`. Сесії Claude стартують у `C:\CarPot`, але `C:\CarPot` не git-репозиторій, тому `commit` у звітах буде порожнім. Щоб звіти мали SHA, запускайте Claude в окремому клоні (наприклад `C:\CarPot\claude-workspace`) і додайте його як окремий корінь.
+2. `Set-Location C:\CarPot\agent-bridge; .\windows\Install-Agent.ps1 -ProjectRoot C:\CarPot; .\windows\Start-Agent.ps1`. Інсталятор зберігає копію наявного `C:\CarPot\.claude\settings.local.json` у `%LOCALAPPDATA%\CarPot\AgentBridge\backups` і лише додає обробники. Захисний хук `guard.py` у `.claude\settings.json` не змінюється.
+3. Нова сесія `claude` у `C:\CarPot`, потім `/hooks`: переконатися, що обробники CarPot є поруч із guard.
+4. За бажання автозапуск: `.\windows\Install-Agent.ps1 -AutoStart`.
+
+Перша версія лише читає: MCP не має командних інструментів, і автоматичне виконання завдань не вмикалося.

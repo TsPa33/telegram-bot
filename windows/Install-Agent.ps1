@@ -22,17 +22,17 @@ if ((Test-Path -LiteralPath $venv) -and -not (Test-Path -LiteralPath $marker)) {
 }
 if (-not (Test-Path -LiteralPath $python)) {
     New-Item -ItemType File -Path $marker -Force | Out-Null
-    & py -3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'
+    Invoke-Native { & py -3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' }
     if ($LASTEXITCODE -ne 0) { throw 'Install Python 3.11 or later with the py launcher.' }
-    & py -3 -m venv $venv
+    Invoke-Native { & py -3 -m venv $venv }
     if ($LASTEXITCODE -ne 0) { throw 'Virtual environment creation failed.' }
 }
 else {
-    & $python -I -c 'import importlib.util,sys; sys.exit(importlib.util.find_spec("carpot_local") is None)'
+    Invoke-Native { & $python -I -c 'import importlib.util,sys; sys.exit(importlib.util.find_spec(''carpot_local'') is None)' }
     if ($LASTEXITCODE -eq 0) { Invoke-Bridge -Python $python -BridgeArgs @('stop') }
 }
 
-& $python -m pip install $package
+Invoke-Native { & $python -m pip install --disable-pip-version-check --quiet $package }
 if ($LASTEXITCODE -ne 0) { throw 'Package installation failed.' }
 $tools = Join-Path $InstallRoot 'windows'
 New-Item -ItemType Directory -Path $tools -Force | Out-Null
