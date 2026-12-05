@@ -4,6 +4,7 @@ Three tokens with separate rights: client (submit, read, cancel own jobs), audit
 return its result). Jobs and results are also signed with a key the client does not have.
 """
 import hmac
+import json
 import os
 import re
 
@@ -46,7 +47,31 @@ def check_secrets(*secrets_):
         raise ValueError("four different secrets of at least 32 characters are required")
 
 
-def create_app(queue: JobQueue, *, client_token, audit_token, worker_token, signing_key):
+class AgentState(Body):
+    agent_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
+    state: dict = Field(default_factory=dict)
+
+
+class AgentResult(Body):
+    agent_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
+    state: str = Field(pattern=r"^(done|rejected|failed)$")
+    result: dict = Field(default_factory=dict)
+    error: str = Field(default="", max_length=300)
+
+
+class AgentMetrics(Body):
+    agent_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
+    source: str = Field(pattern=r"^(measured|history)$")
+    hours: list[dict] = Field(max_length=5000)
+
+
+class Command(Body):
+    type: str = Field(max_length=40)
+    args: dict = Field(default_factory=dict)
+    issued_by: str = Field(default="crm", pattern=r"^[A-Za-z0-9_.:@-]{1,80}$")
+
+
+def create_app(queue: JobQueue, *, client_token, audit_token, worker_token, signing_key, studio_agent_token=None, studio_admin_token=None):
     check_secrets(client_token, audit_token, worker_token, signing_key)
     app = FastAPI(title="CarPot Price Engine queue", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -137,7 +162,63 @@ def create_app(queue: JobQueue, *, client_token, audit_token, worker_token, sign
     def fail(job_id: str, data: Fail):
         queue.fail(job_id, data.lease, data.code)
 
+    tokens = {client_token, audit_token, worker_token, signing_key}
+    if studio_agent_token and studio_admin_token and len({studio_agent_token, studio_admin_token} | tokens) == 6             and min(len(studio_agent_token), len(studio_admin_token)) >= 32:
+        add_studio(app, queue, allow(studio_agent_token), allow(studio_admin_token))
+
     return app
+
+
+def add_studio(app, queue, agent, admin):
+    """carpot.data-studio.v1: the Debian agent reports and takes commands; the CRM reads and gives commands."""
+    from price_engine.studio_hub import StudioHub
+
+    hub = StudioHub(queue)
+
+    def refuse(error):
+        raise QueueError(422, str(error))
+
+    @app.post("/v1/studio/agent/heartbeat", dependencies=[agent])
+    def heartbeat(data: AgentState):
+        if len(json.dumps(data.state)) > 64_000:
+            refuse("state_too_large")
+        return {"commands": hub.heartbeat(data.agent_id, data.state)}
+
+    @app.post("/v1/studio/agent/commands/{command_id}/result", dependencies=[agent], status_code=204)
+    def answer(command_id: str, data: AgentResult):
+        if len(json.dumps(data.result)) > 256_000:
+            refuse("result_too_large")
+        if not hub.result(data.agent_id, command_id, data.state, data.result, data.error):
+            raise QueueError(404, "command_not_found")
+
+    @app.post("/v1/studio/agent/metrics", dependencies=[agent])
+    def metrics(data: AgentMetrics):
+        hours = [h for h in data.hours if isinstance(h.get("hour"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:00:00Z", h["hour"])]
+        return {"stored": hub.metrics(data.agent_id, hours, data.source)}
+
+    @app.get("/v1/studio/agents", dependencies=[admin])
+    def agents():
+        return {"agents": hub.agents(), "price_queue": queue.status(), "commands": COMMANDS_UK()}
+
+    @app.get("/v1/studio/agents/{agent_id}/metrics", dependencies=[admin])
+    def series(agent_id: str, since: str = ""):
+        return {"hours": hub.series(agent_id, since[:20])}
+
+    @app.get("/v1/studio/agents/{agent_id}/commands", dependencies=[admin])
+    def commands(agent_id: str, limit: int = 50, id: str | None = None):
+        return {"commands": hub.commands(agent_id, max(1, min(limit, 200)), id)}
+
+    @app.post("/v1/studio/agents/{agent_id}/commands", dependencies=[admin], status_code=201)
+    def command(agent_id: str, data: Command):
+        try:
+            return {"id": hub.command(agent_id, data.type, data.args, data.issued_by)}
+        except ValueError as error:
+            raise QueueError(409 if str(error) == "same_command_waiting" else 422, str(error))
+
+
+def COMMANDS_UK():
+    from price_engine.studio_hub import COMMANDS
+    return COMMANDS
 
 
 def from_environment():
@@ -147,7 +228,8 @@ def from_environment():
     # Without its secrets the server stops before it touches the database.
     check_secrets(*(env.get(k, "") for k in ("PRICE_CLIENT_TOKEN", "PRICE_AUDIT_TOKEN", "PRICE_WORKER_TOKEN", "PRICE_SIGNING_KEY")))
     return create_app(JobQueue(database(env), limits), client_token=env["PRICE_CLIENT_TOKEN"], audit_token=env["PRICE_AUDIT_TOKEN"],
-                      worker_token=env["PRICE_WORKER_TOKEN"], signing_key=env["PRICE_SIGNING_KEY"])
+                      worker_token=env["PRICE_WORKER_TOKEN"], signing_key=env["PRICE_SIGNING_KEY"],
+                      studio_agent_token=env.get("DATA_STUDIO_AGENT_TOKEN"), studio_admin_token=env.get("DATA_STUDIO_ADMIN_TOKEN"))
 
 
 def database(env):
