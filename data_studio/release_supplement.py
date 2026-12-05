@@ -30,11 +30,23 @@ def release_rows(paths):
             yield from csv.DictReader(io.StringIO(data.decode("utf-8-sig")))
 
 
+def catalogue(directory, key):
+    """Address of the source catalogue for (manufacturer, model, first year); a distinct one of its own when unknown."""
+    maker, model, year = key
+    found = directory.get((maker.upper(), model.upper(), str(year)))
+    if found:
+        return found
+    name = "-".join(part for part in (maker, model, year) if part).lower().replace(" ", "-")
+    return f"https://aleto.ua/car/release-{name}-/"
+
+
 def build(studio, out, paths):
     if Path(out).exists():
         raise SystemExit(f"{out} exists: not overwritten")
     with sqlite3.connect(f"file:{studio}?mode=ro", uri=True) as db:
         known = {str(a) for (a,) in db.execute("SELECT article FROM parts UNION SELECT article FROM crawl_offers")}
+        # The source catalogue of each model, so that release offers join it instead of forming a nameless one.
+        directory = {(m.upper(), n.upper(), str(y)): url for m, n, y, url in db.execute("SELECT manufacturer, model, first_year, url FROM aleto_directory")}
     rows = [r for r in release_rows(paths) if r["source_article"] not in known]
     target = sqlite3.connect(str(out) + ".part")
     target.executescript("""
@@ -49,7 +61,7 @@ def build(studio, out, paths):
         if key not in jobs:
             jobs[key] = target.execute("INSERT INTO jobs(manufacturer,model,year,generation,catalogue,status,created_at) VALUES (?,?,?,?,?,?,?)",
                                        (r["manufacturer"], r["model"], int(r["year_from"]) if r["year_from"] else None, "",
-                                        "release-1.0:" + "/".join(key), "release", r["observed_at"])).lastrowid
+                                        catalogue(directory, key), "release", r["observed_at"])).lastrowid
         page = f"release-1.0:{r['category']}/{r['subcategory']}"
         target.execute("INSERT OR IGNORE INTO parts VALUES (?,?,?,?)",
                        (jobs[key], page, r["source_article"], json.dumps({k: r[k] for k in FIELDS} | {"source_page": page}, ensure_ascii=False)))
