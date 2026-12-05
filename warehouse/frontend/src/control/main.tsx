@@ -4,6 +4,7 @@ import {
   Activity,
   Box,
   Boxes,
+  Database,
   ClipboardList,
   FileClock,
   KeyRound,
@@ -42,6 +43,7 @@ import Overview from "./Overview";
 import CompanyProfile from "./CompanyProfile";
 import WorkQueue from "./Tasks";
 import SecuritySettings from "./SecuritySettings";
+import DataStudio from "./DataStudio";
 import "../tokens.css";
 import "../themes.css";
 import "./style.css";
@@ -59,6 +61,7 @@ const navigation = [
     label: "Управління платформою",
     links: [
       { view: "catalogue", name: "Каталог та ціни", Icon: Boxes },
+      { view: "data-studio", name: "Data Studio", Icon: Database },
       { view: "vin", name: "VIN та API", Icon: Activity },
       { view: "status", name: "Стан системи", Icon: Activity },
       { view: "administrators", name: "Адміністратори", Icon: ShieldCheck },
@@ -414,6 +417,7 @@ function Workspace({
             </>
           )}
           {route.view === "status" && <ServiceStatus revision={revision} />}
+          {route.view === "data-studio" && (["Owner", "Administrator"].includes(staff.role) ? <DataStudio staff={staff} revision={revision} /> : <div className="cc-table-panel"><Empty title="Розділ недоступний">Data Studio доступна власнику та адміністраторам платформи.</Empty></div>)}
           {route.view === "administrators" && (
             <Administrators
               staff={staff}

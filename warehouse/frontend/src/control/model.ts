@@ -25,6 +25,7 @@ const pages = [
   "security",
   "billing",
   "catalogue",
+  "data-studio",
   "vin",
   "status",
   "administrators",
