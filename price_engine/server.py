@@ -95,7 +95,7 @@ def create_app(queue: JobQueue, *, client_token, audit_token, worker_token, sign
     # One position per call. There is no batch route by design.
     @app.post("/v1/price-jobs", dependencies=[client])
     def submit(data: contract.Submit, requester: str = reference("X-Requester"), key: str = reference("Idempotency-Key")):
-        view, created = queue.submit(requester, key, data.request, data.refresh)
+        view, created = queue.submit(requester, key, data.request, data.refresh, priority=data.priority)
         return JSONResponse(public(view), 201 if created else 200)
 
     @app.get("/v1/price-jobs/{job_id}", dependencies=[client])

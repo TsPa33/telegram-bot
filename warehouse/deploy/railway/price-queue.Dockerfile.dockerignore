@@ -1,0 +1,7 @@
+**
+!price_engine/
+!price_engine/__init__.py
+!price_engine/contract.py
+!price_engine/job_queue.py
+!price_engine/server.py
+!price_engine/requirements.txt

@@ -316,6 +316,20 @@ def test_one_action_is_one_job_and_ready_answers_are_reused(queue, make):
     assert queue.submit("w2", "k5", ask())[0]["state"] == "worker_offline"
 
 
+def test_point_jobs_go_first_and_one_question_of_two_clients_is_searched_once(queue, make):
+    result = contract.PriceResult.model_validate(make().run(ask()))
+    bulk = queue.submit("mass", "b1", ask(name="Стартер", year=2017), priority="bulk")[0]
+    first = queue.submit("w1", "k1", ask())[0]
+    second = queue.submit("w2", "k1", ask())[0]  # another workspace asks the same question at the same time
+    job = queue.claim("pc", INSTANCE, {})
+    assert job["job_id"] == first["job_id"]  # the point job before the older bulk one
+    assert queue.claim("pc2", INSTANCE, {})["job_id"] == bulk["job_id"]  # the twin waits, it is not searched twice
+    queue.complete(job["job_id"], job["lease"], result)
+    twin = queue.get("w2", second["job_id"])
+    assert twin["state"] == "completed" and twin["reused"] and twin["result"]["fingerprint"] == result.fingerprint
+    assert queue.status()["waiting"] == dict(point=0, bulk=0)
+
+
 def test_worker_offline_recovers_and_a_forgotten_job_is_closed(queue):
     job_id = queue.submit("w1", "k1", ask())[0]["job_id"]
     queue.claim("pc", INSTANCE, {})

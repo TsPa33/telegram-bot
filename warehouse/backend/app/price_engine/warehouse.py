@@ -313,8 +313,8 @@ def _answer_all(db, asked, out, deadline, now):
                 out[key] = answers[same]
 
 
-def for_parts(db, parts, account, *, wait=WAIT_SECONDS):
-    """Rows of the price-guidance API for stock parts of one workspace. Reads only; selling prices are never touched."""
+def part_questions(db, parts, account, *, currency=CURRENCY):
+    """{part id: request or None} for stock parts of one workspace, built from the part and its donor only."""
     from app.services.price_guidance import context
 
     contexts, requests = context(db, parts, account), {}
@@ -324,7 +324,13 @@ def for_parts(db, parts, account, *, wait=WAIT_SECONDS):
         values = dict(ctx["values"], drive_type=getattr(ctx["vehicle"], "drive_type", None))
         type_id = ctx["type_id"] if name else recognised_type(part.name, ctx["type_id"], values)
         requests[part.id] = question(values, type_id, name or part.name, codes=[part.oem_number, *codes], place=place or ctx["placement"],
-                                     condition=part.condition) if type_id else None
+                                     condition=part.condition, currency=currency) if type_id else None
+    return requests
+
+
+def for_parts(db, parts, account, *, wait=WAIT_SECONDS):
+    """Rows of the price-guidance API for stock parts of one workspace. Reads only; selling prices are never touched."""
+    requests = part_questions(db, parts, account)
     found = references(db, requests, wait=wait)
     level = {"recommended": "A", "limited": "B"}
     return {p.id: dict(part_id=p.id, level=level.get(found[p.id]["status"], "D"), label=found[p.id]["label"], cohorts=[], examples=[], example_count=0,

@@ -294,3 +294,4 @@ KNOWN_ROUTES = KNOWN_ROUTES.union({
 })
 # Shared catalogue pictures and stored market guidance of visible rows.
 KNOWN_ROUTES=KNOWN_ROUTES.union({('GET','/api/v1/parts-reference'),('GET','/api/v1/vehicles/{id}/dismantling-v3/market')})
+KNOWN_ROUTES=KNOWN_ROUTES.union({('POST','/api/v1/parts/{id}/price-lookup'),('GET','/api/v1/parts/{id}/price-lookup')})

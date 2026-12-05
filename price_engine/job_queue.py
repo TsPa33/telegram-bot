@@ -3,6 +3,9 @@
 queued -> running -> completed | no_results | failed | cancelled. A lost lease returns the job to queued while
 attempts remain. worker_offline is what a reader sees for a queued job while no worker reports; the job stays in the
 queue and continues by itself when a worker returns.
+
+Point jobs (a person waits for one part) are taken before bulk ones. One question asked by several requesters at the
+same time is searched once: a queued twin waits while the question runs and receives the same answer.
 """
 import hashlib
 import json
@@ -64,6 +67,8 @@ class JobQueue:
         with closing(self._connect()) as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+            if "priority" not in {r["name"] for r in db.execute("PRAGMA table_info(jobs)")}:
+                db.execute("ALTER TABLE jobs ADD COLUMN priority INTEGER NOT NULL DEFAULT 0")  # databases of Price Engine 1.0
 
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=15, isolation_level=None)
@@ -112,7 +117,7 @@ class JobQueue:
 
     # ---------------------------------------------------------------- client side
 
-    def submit(self, requester, idempotency_key, request: PriceRequest, refresh=False):
+    def submit(self, requester, idempotency_key, request: PriceRequest, refresh=False, *, priority="point"):
         """One user action = one logical job. Returns (view, created)."""
         now, limits, key = self.clock(), self.limits, fingerprint(request)
         with self._write() as db:
@@ -135,10 +140,11 @@ class JobQueue:
             job_id = str(uuid.uuid4())
             seq = db.execute("SELECT COALESCE(max(seq),0)+1 FROM jobs").fetchone()[0]
             db.execute("""INSERT INTO jobs(id,seq,requester,idempotency_key,fingerprint,request,refresh,state,created_at,updated_at,not_before,expires_at,
-                                           result,result_hash,reused_from) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                           result,result_hash,reused_from,priority) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                        (job_id, seq, requester, idempotency_key, key, json.dumps(request.model_dump(mode="json"), ensure_ascii=False), int(refresh),
                         ready["state"] if ready else "queued", now, now, now, now + limits.queue_seconds,
-                        ready["result"] if ready else None, ready["result_hash"] if ready else None, ready["id"] if ready else None))
+                        ready["result"] if ready else None, ready["result_hash"] if ready else None, ready["id"] if ready else None,
+                        0 if priority == "point" else 10))
             self._event(db, job_id, now, "reused" if ready else "queued")
             return self._view(db, db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone(), now), True
 
@@ -187,6 +193,9 @@ class JobQueue:
         now = self.clock()
         with closing(self._connect()) as db:
             return dict(worker_online=self._online(db, now), jobs=dict(db.execute("SELECT state,count(*) FROM jobs GROUP BY state").fetchall()),
+                        waiting=dict(point=db.execute("SELECT count(*) FROM jobs WHERE state='queued' AND priority=0").fetchone()[0],
+                                     bulk=db.execute("SELECT count(*) FROM jobs WHERE state='queued' AND priority>0").fetchone()[0]),
+                        last_hour=dict(db.execute("SELECT state,count(*) FROM jobs WHERE updated_at>=? GROUP BY state", (now - 3600,)).fetchall()),
                         workers=[dict(id=w["id"], last_seen=iso(w["last_seen"]), info=json.loads(w["info"])) for w in db.execute("SELECT * FROM workers ORDER BY id")])
 
     # ---------------------------------------------------------------- worker side
@@ -203,7 +212,10 @@ class JobQueue:
             if db.execute("SELECT count(*) FROM jobs WHERE state='running'").fetchone()[0] >= limits.max_running or db.execute(
                     "SELECT 1 FROM jobs WHERE state='running' AND worker_id=?", (worker_id,)).fetchone():
                 return None
-            job = db.execute("SELECT * FROM jobs WHERE state='queued' AND not_before<=? ORDER BY seq LIMIT 1", (now,)).fetchone()
+            # The same question already running elsewhere is not searched a second time; its twins get its answer.
+            job = db.execute("""SELECT * FROM jobs q WHERE state='queued' AND not_before<=?
+                                AND NOT EXISTS (SELECT 1 FROM jobs r WHERE r.state='running' AND r.fingerprint=q.fingerprint)
+                                ORDER BY priority, seq LIMIT 1""", (now,)).fetchone()
             if not job:
                 return None
             lease = secrets.token_hex(16)
@@ -239,6 +251,9 @@ class JobQueue:
             if data["fingerprint"] != job["fingerprint"]:
                 raise QueueError(422, "result_of_another_request")
             self._close(db, job_id, data["status"], now, result=json.dumps(data, ensure_ascii=False), result_hash=digest)
+            for twin in db.execute("SELECT id FROM jobs WHERE state='queued' AND fingerprint=? AND refresh=0", (job["fingerprint"],)).fetchall():
+                db.execute("UPDATE jobs SET reused_from=? WHERE id=?", (job_id, twin["id"]))
+                self._close(db, twin["id"], data["status"], now, result=json.dumps(data, ensure_ascii=False), result_hash=digest)
 
     def fail(self, job_id, lease, code):
         now = self.clock()

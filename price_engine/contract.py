@@ -63,6 +63,7 @@ class PriceRequest(Strict):
 class Submit(Strict):
     request: PriceRequest
     refresh: bool = False  # ask for a new search although a current result exists
+    priority: Literal["point", "bulk"] = "point"  # a person waiting for one part goes before mass updates
 
 
 class Outlier(Strict):
