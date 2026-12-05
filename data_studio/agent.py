@@ -200,7 +200,8 @@ class Agent:
             self.errors.append(dict(at=utcnow().isoformat(), command="demand", error=type(error).__name__ + ": " + str(error)[:150]))
         try:
             first = (self.demand_report or {}).get("first", [])
-            report = evidence.send(self.post, self.config["agent_id"], self.db, self.config.get("supplement"), state_path, first=first)
+            supplement = self.config.get("supplement") or next(iter(self.config.get("extra_databases") or []), None)
+            report = evidence.send(self.post, self.config["agent_id"], self.db, supplement, state_path, first=first)
             self.evidence_report = dict(report, sent=report["sent"][-20:], sent_count=len(report["sent"]), at=utcnow().isoformat())
         except (httpx.HTTPError, OSError, sqlite3.Error) as error:
             self.errors.append(dict(at=utcnow().isoformat(), command="evidence", error=type(error).__name__ + ": " + str(error)[:150]))

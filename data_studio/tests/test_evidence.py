@@ -97,3 +97,16 @@ def test_client_vehicles_order_the_queue_without_starting_it(tmp_path):
     assert order[:2] == ["https://aleto.ua/ua/car/volvo-xc60-2018-2023/", "https://aleto.ua/ua/car/audi-q7-15-/"]
     assert evidence.apply_demand(db, demand, state_path=st, clock=NOW)["catalogues"] == 3   # idempotent
     assert evidence.model_key("XC60 II (246)") == evidence.model_key("xc60") == "xc60"
+
+
+def test_the_agent_lists_the_queue_with_tiers_and_reasons(tmp_path):
+    import agent as studio_agent
+
+    db, st = tmp_path / "local_aleto.sqlite3", tmp_path / "state.sqlite3"
+    parser_db(db)
+    evidence.apply_demand(db, [dict(manufacturer="VOLVO", model="XC60", year=2022, vehicles=2)], state_path=st, clock=NOW)
+    agent = studio_agent.Agent(dict(hub_url="https://hub.test", agent_id="d13-srv", database=str(db), state_db=str(st)), "g" * 40)
+    listed = agent.do_queue_list({"q": "xc60"})
+    assert listed["order"] == "priority" and [r["tier"] for r in listed["rows"]] == ["P2", "P4"]
+    assert listed["rows"][0]["vehicles"] == 2 and "не зібрано" in listed["rows"][0]["reason"]
+    assert [r["catalogue"] for r in agent.do_queue_list({"status": "completed"})["rows"]] == ["audi-q7-15-", "volvo-xc60-2009-2017"]
