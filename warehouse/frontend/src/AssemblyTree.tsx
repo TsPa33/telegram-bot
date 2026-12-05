@@ -62,11 +62,12 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
  useEffect(()=>{setMarketPrices({});},[scope,revision]);
  useEffect(()=>{
   if(!data||!can('catalog.view')||!listRef.current)return;
-  const controller=new AbortController(),queue=new Set<string>();let pause=0,waits=0;
+  // Not aborted: WebKit reports an aborted request as an error. A late answer is ignored.
+  const controller={signal:{aborted:false}},queue=new Set<string>();let pause=0,waits=0;
   const send=()=>{
    const ids=[...queue].slice(0,25);ids.forEach(id=>queue.delete(id));pause=0;
    if(!ids.length)return;
-   api<Record<string,{amount:string;currency:string}|null>>(`/vehicles/${vehicle.id}/dismantling-v3/market?ids=${ids.join(',')}`,'GET',undefined,undefined,{signal:controller.signal})
+   api<Record<string,{amount:string;currency:string}|null>>(`/vehicles/${vehicle.id}/dismantling-v3/market?ids=${ids.join(',')}`)
     .then(found=>{if(!controller.signal.aborted){setMarketPrices(old=>({...old,...found}));const late=ids.filter(id=>!(id in found));if(late.length&&waits++<10)late.forEach(id=>queue.add(id));if(queue.size&&!pause)pause=window.setTimeout(send,late.length?3000:50);}}).catch(()=>{/* The plan works without guidance. */});
   };
   const seen=new IntersectionObserver(entries=>{
@@ -74,7 +75,7 @@ export default function AssemblyTree({vehicle,onReady,revision=0}:{vehicle:Row;o
    if(queue.size&&!pause)pause=window.setTimeout(send,120);
   },{rootMargin:'200px'});
   listRef.current.querySelectorAll('[data-row]').forEach(row=>seen.observe(row));
-  return()=>{controller.abort();seen.disconnect();window.clearTimeout(pause);};
+  return()=>{controller.signal.aborted=true;seen.disconnect();window.clearTimeout(pause);};
  },[data,enabled,limit,category,subcategory,q,status,mode,open,scope]);
  async function load(ticket=epoch.current) {
   const result=await api(`/vehicles/${vehicle.id}/assemblies`);
