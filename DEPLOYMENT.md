@@ -44,3 +44,27 @@ curl -si -X POST "$bridge_url/mcp" -H 'Content-Type: application/json' \
 Очікуються `200` від health, readiness та метаданих, а для запиту MCP без OAuth — `401` з `WWW-Authenticate` та URL метаданих. Перевірте, що `resource` точно дорівнює публічному URL з `/mcp`. Перевірку автентифікованого MCP та реальної сесії описано в [CHATGPT_SETUP.md](CHATGPT_SETUP.md) і [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md).
 
 Для відкату використайте попереднє успішне розгортання лише сервісу Bridge у середовищі `agent-bridge`. База потребує окремої резервної копії перед майбутніми змінами схеми.
+
+## Coordinator 2.0 після окремого погодження
+
+1. Перевірте гілку `feature/carpot-agent-coordinator` з окремою тестовою PostgreSQL 18. Перед розгортанням зробіть резервну копію БД Bridge. Міграція `002_coordinator.sql` додає поля й таблицю під чинним advisory lock та зберігає дані v0.1.
+2. Після погодження підготуйте в Auth0 новий API Identifier `https://<bridge-origin>/mcp/coordinator`. Створіть окремий ChatGPT OAuth-клієнт з Authorization Code, PKCE S256 і `bridge:coordinate`. Для рішень власника окремий management-клієнт отримує `bridge:admin` на нову аудиторію. Старий read connector зберігає попередні client ID, audience і scope.
+3. Додайте `BRIDGE_COORDINATOR_CLIENT_IDS`, `BRIDGE_MANAGEMENT_CLIENT_IDS` і ролі `coordinator` та `owner` у `BRIDGE_MEMBERS_JSON` лише для визначених суб’єктів. Задайте в `BRIDGE_COORDINATOR_WORKSPACES_JSON` затверджені псевдоніми робочих просторів. Приклад smoke-політики нижче.
+4. Використовуйте тільки сервіс Bridge. Перевірте `/readyz`, окремі метадані `/.well-known/oauth-protected-resource/mcp` і `/.well-known/oauth-protected-resource/mcp/coordinator`, `401` без токена, 11 інструментів старого MCP і 9 нового. Для чинного сервісу окремо погодьте зміни джерела розгортання та стан PR Environments.
+
+```json
+{
+  "carpot": {
+    "smoke": {
+      "agent_id": "carpot-win",
+      "branch": "feature/coordinator-smoke",
+      "files": ["fixture.json", "report.md"],
+      "operations": ["read_file", "run_test", "git_status", "git_diff", "git_log", "write_file", "production_deploy"],
+      "manual_targets": {"production_deploy": ["synthetic-release"]},
+      "max_budget_cents": 25
+    }
+  }
+}
+```
+
+Для `diagnostic` додайте імена probe до `probes` на сервері та зіставте їх із фіксованими HTTPS URL у конфігурації воркера. Для відкату зупиніть воркер, вимкніть його в конфігурації та відкличте доступ нового клієнта до Coordinator. Після цього поверніть попередній Bridge deployment. Додана схема сумісна зі старим застосунком і залишається в БД після відкату. [OpenAI OAuth](https://developers.openai.com/plugins/build/auth) · [Railway PR environments](https://docs.railway.com/environments#pr-environments)

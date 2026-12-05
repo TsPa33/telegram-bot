@@ -1,3 +1,29 @@
+# Checkpoint Coordinator 2.0
+
+| Артефакт | Значення |
+| --- | --- |
+| Репозиторій | `TsPa33/telegram-bot` |
+| Гілка Coordinator | `feature/carpot-agent-coordinator` |
+| Базова ревізія з виправленнями Windows | `4fa281ff11f96040e7cc180c37b548d03e9a7e33` |
+| Чинний сервер на час перевірки | `7ba2c75819e5ee46847f3920008bcbcc38b0524e` |
+| Ревізія цього пакета | `git rev-parse HEAD` у checkout Coordinator. Посилання на коміт надано у фінальному звіті. |
+
+## Підтверджені перевірки
+
+- **25 тестів пройшли** в Python 3.12 з окремою PostgreSQL 18. Перевірено 11 read-only інструментів, 9 coordinator інструментів, неприпустимі OAuth client/scope/audience/role, міжпроєктну ізоляцію, оновлення зі схеми v0.1, паралельний claim, повторну доставку, скасування, строк lease, пізній результат, точний одноразовий дозвіл і owner gate.
+- Тест воркера провів синтетичне завдання з MCP через HMAC bridge, фактично перевірив JSON, отримав дозвіл на файл і передав результат назад у MCP. Окремі тести підтвердили блокування дії при відмові мережі, зміні дозволених байтів та за наявності локального guard.
+- Справжній Claude CLI з Agent SDK 0.2.190 використав локальний синтетичний HTTP провайдер. Перевірено виклик дозволеного інструмента, структуроване завершення і відсутність Bash серед доступних інструментів. Платний API не використовувався.
+- Docker-образ запустився з UID 65532. Перевірено `/readyz` і обидва документи OAuth resource metadata. Статичний PowerShell 7.4 parser прийняв усі сім скриптів. Тестовий клієнт повідомив одну deprecation warning у залежності Starlette.
+- Railway та Auth0 лишилися без змін. Гілка опублікована для огляду коду. PR відкладено за вказівкою власника.
+
+## Незалежний аудит у ChatGPT
+
+1. Через GitHub підключення відкрийте `feature/carpot-agent-coordinator`, звірте її head із SHA фінального звіту і порівняйте з базовим SHA вище. Перевірте `002_coordinator.sql`, `bridge_server/coordinator.py`, `bridge_server/auth.py` і `carpot_local/coordinator_worker.py`. Аудит GitHub підтверджує вміст гілки. Тестовий звіт перевіряється повторним запуском за [README.md](README.md).
+2. Через Railway підключення звірте deployment чинного Bridge та гілку джерела. Через діючий CarPot Agent Bridge MCP запитайте `get_system_health(project="carpot")` або `list_sessions(project="carpot")` для звичайної перевірки моніторингу. Успішний запит у v0.1 підтверджує чинний моніторинг.
+3. Для приймання Coordinator потрібні окремо погоджене розгортання й OAuth, затверджені workspace/ключ/бюджет і нова сесія керованого воркера у Windows PowerShell 5.1. Використовуйте [DEPLOYMENT.md](DEPLOYMENT.md) та [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md). Межі можливостей і підтверджені механізми Claude наведено в [COORDINATOR.md](COORDINATOR.md).
+
+---
+
 # Checkpoint v0.1
 
 Пакет розроблено в ізольованій гілці `feature/carpot-agent-bridge` репозиторію `TsPa33/telegram-bot`. Гілка містить лише файли Bridge, бо GitHub інтеграція відхилила створення окремого репозиторію. Виконайте `git rev-parse HEAD` у цьому checkout, щоб зафіксувати точний SHA пакета.

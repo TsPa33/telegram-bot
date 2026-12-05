@@ -57,3 +57,32 @@ Set-Location C:\CarPot\agent-bridge
 ```
 
 Демонтаж видаляє зареєстровані hooks Bridge, scheduled task і локальне віртуальне середовище Bridge. Черга, резервні копії, конфігурація та захищений ключ залишаються в директорії користувача. [Механізм Claude Code Hooks](https://code.claude.com/docs/en/hooks)
+
+## Coordinator 2.0 у Windows PowerShell 5.1
+
+Після окремого погодження сервера, Auth0 і вартості API відкрийте checkout `feature/carpot-agent-coordinator` поруч із чинним інсталятором. Воркер має окремі venv, процес, журнал і завдання в Task Scheduler.
+
+```powershell
+.\windows\Start-Coordinator.ps1 -Install
+$coord = Join-Path $env:LOCALAPPDATA 'CarPot\AgentBridgeCoordinator'
+$root = Join-Path $coord 'workspaces\smoke'
+New-Item -ItemType Directory -Path $root -Force | Out-Null
+git -C $root init -b feature/coordinator-smoke
+Set-Content -LiteralPath (Join-Path $root 'fixture.json') -Value '{"bridge_version":2,"smoke":true}' -Encoding Ascii
+Set-Content -LiteralPath (Join-Path $root 'report.md') -Value 'Coordinator smoke placeholder' -Encoding Ascii
+git -C $root add -- fixture.json report.md
+git -C $root -c user.name=BridgeSmoke -c user.email=bridge-smoke@example.invalid commit -m 'Add isolated smoke files'
+notepad.exe (Join-Path $coord 'coordinator.json')
+.\windows\Start-Coordinator.ps1 -SetModelKey
+```
+
+Виберіть затверджений model ID, точний шлях Git та залиште тільки `smoke` у `coordinator.json`. Для окремого користувача створіть його Bridge `config.json` у `%LOCALAPPDATA%\CarPot\AgentBridge` і введіть його HMAC ключ через `-SetBridgeKey`. Для чинного користувача можна використати його наявний DPAPI ключ Bridge. Увімкніть `"enabled": true` після звірки локальної й серверної політик.
+
+### Живий smoke
+
+1. Додайте в ChatGPT новий `/mcp/coordinator` з окремим OAuth-клієнтом. Переконайтеся, що початковий `/mcp` досі має 11 read-only інструментів.
+2. Через `create_task` задайте `project=carpot`, `workspace=smoke`, заголовок, UUID `idempotency_key`, опис і очікуваний результат. Попросіть отримати `git_status`, виконати `run_test` для `fixture.json` і записати короткий `report.md`. Вкажіть погоджені обмеження `limits`. Запустіть `.\windows\Start-Coordinator.ps1 -Once`.
+3. Перевірте автоматичний Git status і тест. Через `get_pending_approvals` звірте шлях і відбиток редагування, тоді передайте рішення `respond_to_approval` з тим самим `fingerprint`. Повтор рішення для того самого operation ID має бути відхилений.
+4. Окремо спробуйте читання шляху поза списком і синтетичний `production_deploy` із `target=synthetic-release` та відбитком тестового плану. Координатор не може погодити critical intent. Власник може зафіксувати відмову через `POST /v1/owner/coordinator/carpot/tasks/<task-id>/approvals/<operation-id>` з токеном management-клієнта, scope `bridge:admin`, новою аудиторією і JSON `{"decision":"deny","fingerprint":"<відбиток>"}`. Рішення стосується лише синтетичного наміру.
+5. Через `get_task` і `get_task_result` перевірте файл, тест, SHA та блокери. Повторний `create_task` з тими самими даними має повернути той самий UUID. У тесті втрати зв’язку або `cancel_task` воркер має припинити нові операції й доставити підсумок після відновлення зв’язку.
+6. Для зупинки з іншого PowerShell використайте `.\windows\Start-Coordinator.ps1 -Stop`. Планувальник для цього окремого процесу налаштовується `-AutoStart`.

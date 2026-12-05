@@ -16,14 +16,16 @@ from starlette.datastructures import Headers
 from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse
 
+from bridge_types.coordinator import WORKER_PATHS
 from bridge_types.wire import sign
 from .config import ADMIN, COORDINATE, READ
 
 ROLES = {"reader": {READ}, "coordinator": {READ, COORDINATE}, "owner": {READ, COORDINATE, ADMIN}}
 SIGNATURE = re.compile(r"([a-z][a-z0-9-]{0,47}):([0-9a-f]{64})")
-AGENT_PATHS = {"/v1/agent/register", "/v1/agent/heartbeat", "/v1/agent/events"}
+
+AGENT_PATHS = {"/v1/agent/register", "/v1/agent/heartbeat", "/v1/agent/events"} | WORKER_PATHS
 PUBLIC_PATHS = {"/healthz", "/readyz", "/.well-known/oauth-protected-resource",
-                "/.well-known/oauth-protected-resource/mcp"}
+                "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource/mcp/coordinator"}
 
 
 @dataclass(frozen=True)
@@ -46,10 +48,10 @@ class OAuth:
         self.settings = settings
         self.keys = jwt.PyJWKClient(settings.issuer + ".well-known/jwks.json", timeout=4)
 
-    def verify(self, token):
+    def verify(self, token, resource):
         key = self.keys.get_signing_key_from_jwt(token).key
         return jwt.decode(
-            token, key, algorithms=["RS256"], audience=self.settings.resource, issuer=self.settings.issuer,
+            token, key, algorithms=["RS256"], audience=resource, issuer=self.settings.issuer,
             options={"require": ["exp", "iat", "iss", "sub", "aud"]},
         )
 
@@ -75,7 +77,7 @@ class Gateway:
             self.attempts.popitem(last=False)
         return count <= max(1200, self.settings.rate_limit * 4)
 
-    async def authenticate(self, headers, path, mcp, body):
+    async def authenticate(self, headers, path, body):
         auth = headers.get("authorization", "")
         scheme, _, value = auth.partition(" ")
         if path in AGENT_PATHS:
@@ -96,12 +98,19 @@ class Gateway:
             )):
                 return error(401, "invalid_agent_signature", {"WWW-Authenticate": "Bridge-HMAC"})
             return Principal("agent/" + agent_id, {}, frozenset(), agent_id, registered.project)
+        coordinator = path == "/mcp/coordinator"
+        owner_route = path.startswith("/v1/owner/coordinator/")
+        mcp = coordinator or path == "/mcp"
+        resource = self.settings.coordinator_resource if coordinator or owner_route else self.settings.resource
+        required = ADMIN if owner_route else COORDINATE if coordinator else READ
         metadata = self.settings.public_url + "/.well-known/oauth-protected-resource/mcp"
-        challenge = f'Bearer resource_metadata="{metadata}", scope="{READ}"'
+        if coordinator or owner_route:
+            metadata += "/coordinator"
+        challenge = f'Bearer resource_metadata="{metadata}", scope="{required}"'
         if scheme.lower() != "bearer" or not value or len(value) > 8192:
             return error(401, "bearer_required", {"WWW-Authenticate": challenge})
         try:
-            claims = await run_in_threadpool(self.oauth.verify, value)
+            claims = await run_in_threadpool(self.oauth.verify, value, resource)
         except jwt.PyJWKClientConnectionError:
             return error(503, "oauth_keys_unavailable")
         except (jwt.PyJWTError, ValueError):
@@ -112,12 +121,13 @@ class Gateway:
         raw_scope = claims.get("scope")
         scopes = set(raw_scope.split()) if isinstance(raw_scope, str) else set()
         if mcp:
-            eligible = isinstance(client, str) and client in self.settings.read_clients
-            scopes &= {READ}
+            clients = self.settings.coordinator_clients if coordinator else self.settings.read_clients
+            eligible = isinstance(client, str) and client in clients
+            scopes &= {required}
         else:
             eligible = isinstance(client, str) and client in self.settings.management_clients
         who = Principal("user/" + sha256(subject.encode()).hexdigest(), projects, frozenset(scopes))
-        if not (eligible and projects) or (mcp and READ not in scopes):
+        if not (eligible and projects) or ((mcp or owner_route) and required not in scopes):
             return error(403, "access_denied", {"WWW-Authenticate": challenge + ', error="insufficient_scope"'})
         return who
 
@@ -129,7 +139,7 @@ class Gateway:
             health and headers.get("host") == "healthcheck.railway.app"
         ):
             return error(421, "invalid_host")
-        mcp = path == "/mcp"
+        mcp = path in ("/mcp", "/mcp/coordinator")
         if mcp and headers.get("origin") not in (None, self.settings.public_url):
             return error(403, "invalid_origin")
         address = (scope.get("client") or ("local",))[0]
@@ -167,7 +177,7 @@ class Gateway:
         if not protected:
             await self.app(scope, replay, send)
             return None
-        who = await self.authenticate(headers, path, mcp, body)
+        who = await self.authenticate(headers, path, body)
         if isinstance(who, JSONResponse):
             return who
         if not await run_in_threadpool(self.db.rate, who.actor, self.settings.rate_limit):

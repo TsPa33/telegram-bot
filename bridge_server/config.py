@@ -1,8 +1,10 @@
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
+
+from bridge_types.coordinator import Policy
 
 SLUG = re.compile(r"[a-z][a-z0-9-]{0,47}")
 KEY = re.compile(r"[A-Za-z0-9_-]{43,128}")
@@ -42,6 +44,12 @@ class Settings:
     retention_days: int = 30
     offline_seconds: int = 120
     rate_limit: int = 300
+    coordinator_clients: frozenset[str] = frozenset()
+    workspaces: dict[str, dict[str, Policy]] = field(default_factory=dict)
+
+    @property
+    def coordinator_resource(self):
+        return self.public_url + "/mcp/coordinator"
 
     @property
     def resource(self):
@@ -73,6 +81,21 @@ class Settings:
         management_clients = frozenset(os.getenv("BRIDGE_MANAGEMENT_CLIENT_IDS", "").split())
         if not read_clients or read_clients & management_clients:
             raise ValueError("read and management OAuth clients must be distinct")
+        coordinator_clients = frozenset(os.getenv("BRIDGE_COORDINATOR_CLIENT_IDS", "").split())
+        if coordinator_clients & (read_clients | management_clients):
+            raise ValueError("coordinator OAuth client must be distinct")
+        workspaces = {}
+        for project, items in json.loads(os.getenv("BRIDGE_COORDINATOR_WORKSPACES_JSON", "{}")).items():
+            if not SLUG.fullmatch(project):
+                raise ValueError("invalid workspace project")
+            workspaces[project] = {}
+            for name, item in items.items():
+                if not SLUG.fullmatch(name):
+                    raise ValueError("invalid workspace alias")
+                policy = Policy.model_validate(item)
+                if policy.agent_id not in agents or agents[policy.agent_id].project != project:
+                    raise ValueError("workspace agent is not assigned to project")
+                workspaces[project][name] = policy
         retention = int(os.getenv("BRIDGE_RETENTION_DAYS", "30"))
         offline = int(os.getenv("BRIDGE_OFFLINE_SECONDS", "120"))
         rate = int(os.getenv("BRIDGE_RATE_LIMIT", "300"))
@@ -80,4 +103,4 @@ class Settings:
             raise ValueError("retention, offline threshold or rate limit out of range")
         return cls(os.environ["DATABASE_URL"], checked_url(os.environ["BRIDGE_PUBLIC_URL"]),
                    checked_url(os.environ["BRIDGE_OAUTH_ISSUER"], issuer=True), agents, members,
-                   read_clients, management_clients, retention, offline, rate)
+                   read_clients, management_clients, retention, offline, rate, coordinator_clients, workspaces)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "carpot-agent-bridge"
-version = "0.1.0"
+version = "2.0.0"
 requires-python = ">=3.11"
 dependencies = [
   "pydantic>=2.11,<3",
@@ -20,6 +20,7 @@ server = [
   "uvicorn>=0.34,<1",
 ]
 test = ["pytest>=8,<10", "httpx>=0.28,<1"]
+coordinator = ["claude-agent-sdk==0.2.190"]
 
 [project.scripts]
 carpot-local = "carpot_local.__main__:main"

@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
+from bridge_types.coordinator import Policy
+
 from bridge_server.auth import OAuth
 from bridge_server.config import Agent, Settings
 from bridge_server.main import create_app
@@ -33,11 +35,11 @@ class Harness:
                   "exp": int(time.time()) + 120, "iat": int(time.time()) - 1, **overrides}
         return jwt.encode(claims, self.private_key, algorithm="RS256", headers={"kid": "synthetic"})
 
-    def mcp(self, method, params=None, token=None):
+    def mcp(self, method, params=None, token=None, path="/mcp"):
         payload = {"jsonrpc": "2.0", "id": 1, "method": method}
         if params is not None:
             payload["params"] = params
-        return self.client.post("/mcp", json=payload,
+        return self.client.post(path, json=payload,
                                 headers={**HEADERS, "Authorization": "Bearer " + (token or self.token())})
 
     def tool(self, name, project="carpot", **arguments):
@@ -63,7 +65,12 @@ def bridge(monkeypatch):
                                       "other-win": Agent("other", OTHER_KEY, frozenset())},
                 {"reader": {"carpot": "reader"}, "another": {"other": "reader"},
                  "coord": {"carpot": "coordinator"}, "owner": {"carpot": "owner"}},
-                frozenset({"chatgpt"}), frozenset({"manage"}),
+                frozenset({"chatgpt"}), frozenset({"manage"}), coordinator_clients=frozenset({"coord-app"}),
+                workspaces={"carpot": {"smoke": Policy(
+                    agent_id="carpot-win", branch="feature/coordinator-smoke",
+                    operations={"read_file", "run_test", "write_file", "git_log", "production_deploy"},
+                    files={"fixture.json", "report.md"}, manual_targets={"production_deploy": {"synthetic-release"}},
+                )}},
             )
             private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
             key = jwt.PyJWK.from_json(jwt.algorithms.RSAAlgorithm.to_jwk(private.public_key()), algorithm="RS256")

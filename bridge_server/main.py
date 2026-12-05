@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import timedelta
 
 from fastapi import FastAPI, HTTPException
@@ -12,7 +12,9 @@ from starlette.responses import JSONResponse
 
 from bridge_types import EventBatch, Heartbeat, now
 from .auth import Gateway, OAuth, principal
-from .config import READ, Settings
+from .config import COORDINATE, READ, Settings
+from .coordinator import Coordinator
+from .coordinator_api import make_coordinator_mcp, worker_router
 from .db import Database
 from .queue_api import router_for
 from .read_tools import make_mcp
@@ -25,6 +27,17 @@ def create_app(settings=None, oauth=None):
     db = Database(settings.db)
     mcp = make_mcp(db, settings)
     mcp_app = mcp.streamable_http_app()
+    coordinator = Coordinator(db, settings)
+    coordination = make_coordinator_mcp(coordinator)
+    coordination_app = coordination.streamable_http_app()
+
+    async def reap_runs():
+        while True:
+            try:
+                await run_in_threadpool(coordinator.maintenance)
+            except (DatabaseError, PoolTimeout):
+                log.warning("Coordinator lease maintenance will retry")
+            await asyncio.sleep(10)
 
     async def retention():
         while True:
@@ -39,16 +52,20 @@ def create_app(settings=None, oauth=None):
         try:
             await run_in_threadpool(db.pool.open, True)
             await run_in_threadpool(db.migrate)
-            async with mcp.session_manager.run(), asyncio.TaskGroup() as group:
-                job = group.create_task(retention())
+            async with AsyncExitStack() as stack:
+                await stack.enter_async_context(mcp.session_manager.run())
+                await stack.enter_async_context(coordination.session_manager.run())
+                group = await stack.enter_async_context(asyncio.TaskGroup())
+                jobs = [group.create_task(retention()), group.create_task(reap_runs())]
                 try:
                     yield
                 finally:
-                    job.cancel()
+                    for job in jobs:
+                        job.cancel()
         finally:
             await run_in_threadpool(db.pool.close)
 
-    app = FastAPI(title="CarPot Agent Bridge", version="0.1.0", lifespan=lifespan,
+    app = FastAPI(title="CarPot Agent Bridge", version="2.0.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(Gateway, settings=settings, db=db, oauth=oauth or OAuth(settings))
 
@@ -105,6 +122,14 @@ def create_app(settings=None, oauth=None):
             raise HTTPException(409, "agent_not_registered")
         return {"inserted": count, "duplicates": len(body.events) - count}
 
+    @app.get("/.well-known/oauth-protected-resource/mcp/coordinator", include_in_schema=False)
+    def coordinator_metadata():
+        return {"resource": settings.coordinator_resource, "authorization_servers": [settings.issuer],
+                "bearer_methods_supported": ["header"], "scopes_supported": [COORDINATE]}
+
     app.include_router(router_for(db))
+    app.include_router(worker_router(coordinator))
+    # Route the exact coordinator endpoint through its own MCP transport.
+    app.router.routes.extend(coordination_app.routes)
     app.mount("/", mcp_app)
     return app

@@ -24,7 +24,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Transport:
-    def __init__(self, config, key):
+    def __init__(self, config, key, *, response_limit=8192, timeout=8):
+        self.response_limit, self.timeout = response_limit, timeout
         self.config, self.key = config, key
         self.opener = urllib.request.build_opener(NoRedirect())
 
@@ -39,8 +40,8 @@ class Transport:
                      "X-Bridge-Nonce": nonce, "X-Bridge-Timestamp": timestamp, "Content-Type": "application/json"},
         )
         try:
-            with self.opener.open(request, timeout=8) as response:
-                return json.loads(response.read(8192))
+            with self.opener.open(request, timeout=self.timeout) as response:
+                return json.loads(response.read(self.response_limit))
         except urllib.error.HTTPError as exc:
             with exc:
                 try:
@@ -74,9 +75,13 @@ def flush(state, transport, rows):
 
 
 def atomic_text(path, text):
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
+    atomic_bytes(path, text.encode("utf-8"))
+
+
+def atomic_bytes(path, content):
+    with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent, delete=False) as tmp:
         try:
-            tmp.write(text)
+            tmp.write(content)
             tmp.flush()
             os.fsync(tmp.fileno())
             tmp.close()

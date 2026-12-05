@@ -1,0 +1,14 @@
+{
+  "enabled": false,
+  "model": "claude-replace-with-an-approved-model-id",
+  "git_executable": "C:\\Program Files\\Git\\cmd\\git.exe",
+  "workspaces": {
+    "smoke": {
+      "branch": "feature/coordinator-smoke",
+      "files": ["fixture.json", "report.md"],
+      "operations": ["read_file", "git_status", "git_diff", "git_log", "run_test", "write_file", "production_deploy"],
+      "manual_targets": {"production_deploy": ["synthetic-release"]},
+      "probes": {}
+    }
+  }
+}
