@@ -101,3 +101,13 @@ def test_a_newer_batch_replaces_withdrawn_offers_and_the_comparison_keeps_condit
 def test_platform_routes_are_for_the_platform_administration_only(logged):
     assert logged.get("/api/v1/platform/market-evidence").status_code == 403
     assert logged.post("/api/v1/platform/market-evidence/sync").status_code == 403
+
+
+def test_market_evidence_route_policy_is_explicit():
+    from app.permissions import route_permissions
+
+    assert route_permissions('GET', '/api/v1/platform/market-evidence', {}) == []
+    assert route_permissions('POST', '/api/v1/platform/market-evidence/sync', {}) == []
+    assert set(route_permissions('GET', '/api/v1/vehicles/{id}/market-comparison', {})) == {'vehicles.view', 'catalog.view'}
+    assert set(route_permissions('POST', '/api/v1/vehicles/{id}/market-catalogue-refresh', {})) == {'vehicles.view', 'vehicles.edit', 'dismantling.manage', 'catalog.view'}
+    assert route_permissions('GET', '/api/v1/platform/market-evidence/unknown', {}) == ['__deny__']
