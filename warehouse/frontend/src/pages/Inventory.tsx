@@ -587,8 +587,8 @@ export function StockForm({ part, onDone }: { part: Row; onDone: () => void }) {
     </>
   );
 }
-export function PartDetail({part,onChanged,onSaved,onPhotoSaved,actions,initialEdit,editVersion}:{part:Row;onChanged:()=>void;onSaved?:(row:Row)=>void;onPhotoSaved?:()=>void;actions?:import('react').ReactNode;initialEdit?:'oem'|'color';editVersion?:number}){
- return <PartCard part={part} onSaved={onSaved} actions={actions} initialEdit={initialEdit} editVersion={editVersion} tools={<PartLegacyTools part={part} onChanged={onChanged} onPhotoSaved={onPhotoSaved}/>}/>;
+export function PartDetail({part,onChanged,onSaved,onPhotoSaved,actions,initialEdit,editVersion,showPrices}:{part:Row;onChanged:()=>void;onSaved?:(row:Row)=>void;onPhotoSaved?:()=>void;actions?:import('react').ReactNode;initialEdit?:'oem'|'color';editVersion?:number;showPrices?:boolean}){
+ return <PartCard part={part} showPrices={showPrices} onSaved={onSaved} actions={actions} initialEdit={initialEdit} editVersion={editVersion} tools={<PartLegacyTools part={part} onChanged={onChanged} onPhotoSaved={onPhotoSaved}/>}/>;
 }
 function PartLegacyTools({ part, onChanged, onPhotoSaved }: { part: Row; onChanged: () => void; onPhotoSaved?: () => void }) {
   const can=useCan();
