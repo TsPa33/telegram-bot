@@ -7,6 +7,7 @@ import {
 } from "react";
 import { api, date, type Row, type Staff } from "./api";
 import { Badge, Empty, Feedback, Panel, useDialog } from "./shared";
+import {ClientVehicleIntake,ClientCatalogueChange} from "./ClientVehicleIntake";
 
 type Payload = { args: Row; reason?: string };
 type Run = (action: string, payload: Payload) => Promise<Row>;
@@ -366,6 +367,8 @@ export function WarehouseInventory({
     preview?: Row;
     ids?: string[];
   } | null>(null);
+  const [intake,setIntake]=useState(false);
+  const [change,setChange]=useState<{vehicle:Row;kind:"modification"|"refresh"}|null>(null);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -460,7 +463,7 @@ export function WarehouseInventory({
             <button
               type="button"
               className="cc-primary"
-              onClick={() => setEditor({ action: kind + ".create", row: {} })}
+              onClick={() => vehicles ? setIntake(true) : setEditor({ action: kind + ".create", row: {} })}
             >
               {labels[kind + ".create"]}
             </button>
@@ -631,6 +634,7 @@ export function WarehouseInventory({
                                   </button>
                                 </>
                               )}
+                              {vehicles && canWrite && <><button onClick={()=>setChange({vehicle:row,kind:"modification"})}>Змінити модифікацію</button><button onClick={()=>setChange({vehicle:row,kind:"refresh"})}>Оновити каталог</button></>}
                               {vehicles && canWrite && (
                                 <button
                                   disabled={pending}
@@ -688,6 +692,8 @@ export function WarehouseInventory({
           </div>
         )}
       </div>
+      {intake&&<ClientVehicleIntake id={id} onClose={()=>setIntake(false)} onCreated={()=>{setIntake(false);setNotice("Автомобіль доступний у гаражі.");refresh();}}/>}
+      {change&&<ClientCatalogueChange id={id} vehicle={change.vehicle} kind={change.kind} onClose={()=>setChange(null)} onSaved={()=>{setChange(null);refresh();setNotice("Каталог оновлено.");}}/>}
       {editor && (
         <CommandDialog
           title={labels[editor.action]}

@@ -1,5 +1,6 @@
 import {useContext, useEffect, useRef, useState} from 'react';
-import {api, type Row} from './api';
+import {api as warehouseApi, type Row} from './api';
+import {useIntakeApi} from './IntakeTransport';
 import SearchSelect from './SearchSelect';
 import {ConstructionFields, type ConstructionFacts, DonorSummary, IntakeDisclosure, IntakeFeedback, PlanReady, displacement, measurement, modificationName} from './DonorIntakePresentation';
 
@@ -28,6 +29,7 @@ const readLists = new Map<string, {until: number; items: Entry[]}>();
 const LIST_MS = 30 * 60 * 1000;
 
 function useDirectory(path: string) {
+  const api=useIntakeApi();
   const [view, setView] = useState({path: '', items: [] as Entry[], next: null as number | null,
     loading: false, error: false});
   const request = useRef<AbortController | null>(null);
@@ -36,7 +38,7 @@ function useDirectory(path: string) {
     const controller = new AbortController();
     request.current = controller;
     setView(old => ({path, items: after ? old.items : [], next: after ? old.next : null, loading: true, error: false}));
-    const saved = readLists.get(path);
+    const saved = api === warehouseApi ? readLists.get(path) : undefined;
     if (!after && saved && saved.until > Date.now()) {
       setView({path, items: saved.items, next: null, loading: false, error: false});
       return;
@@ -60,7 +62,7 @@ function useDirectory(path: string) {
         for (const entry of page.items) entries.set(entry.id, entry);
         cursor = page.next_after;
       }
-      if (!after) readLists.set(path, {until: Date.now() + LIST_MS,
+      if (!after && api === warehouseApi) readLists.set(path, {until: Date.now() + LIST_MS,
         items: [...entries.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)});
       finish(false);
     } catch {
@@ -134,6 +136,7 @@ const graphMessage: Record<string, string> = {
 export function KnownVehiclePicker({vehicle, disabled, onChange}: {
   vehicle: Row; disabled: boolean; onChange: (value: OracleVehicle | null) => void;
 }) {
+  const api=useIntakeApi();
   const [known, setKnown] = useState<KnownVehicle | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -158,6 +161,7 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
   onYearChange?: (year: string) => void;
   construction?: boolean; onModelChange?: (value: OracleModel | null) => void;
 }) {
+  const api=useIntakeApi();
   const [kind, setKind] = useState<Kind>(known?.kind || 'passenger');
   const [maker, setMaker] = useState<Entry | null>(known?.manufacturer_id ? {id: known.manufacturer_id, name: known.manufacturer} : null);
   const [model, setModel] = useState<Entry | null>(known?.model_id && known.model ? {id: known.model_id, name: known.model} : null);
@@ -291,6 +295,7 @@ export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChang
   onCreated: (row: Row) => void; onBack: () => void;
   saving: boolean; onSavingChange: (saving: boolean) => void;
 }) {
+  const api=useIntakeApi();
   const who = useContext(TeamIdentity), can = useCan();
   const useMaster = who?.construction_intake === true && can('dismantling.manage');
   const [construction, setConstruction] = useState<ConstructionFacts>({});

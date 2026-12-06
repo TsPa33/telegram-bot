@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Row, type Staff } from "./api";
 import { Empty, Feedback, PageHeader } from "./shared";
 import "./data-studio.css";
+import {ClientVehiclesPanel} from "./ClientVehiclesPanel";
 
 /** Data Studio: the Debian parser, the price queue and the information base, for the platform administration only.
  * Charts are small multiples, one measure per panel on its own axis: the counters differ by three orders of magnitude. */
@@ -446,7 +447,7 @@ export default function DataStudio({ staff, revision }: { staff: Staff; revision
           {tab === "overview" && <Clients evidence={evidence} warehouse={warehouse} pick={pick} />}
           {tab === "overview" && <Packages parser={first.id} warehouse={warehouse} evidence={evidence} manage={manage} refresh={load} />}
           {tab === "queue" && <Queue agent={first.id} state={first.state} manage={manage} refresh={load} />}
-          {tab === "clients" && <Clients evidence={evidence} warehouse={warehouse} pick={pick} />}
+          {tab === "clients" && <><ClientVehiclesPanel agent={first.id}/><Clients evidence={evidence} warehouse={warehouse} pick={pick} /></>}
           {tab === "results" && <Results warehouse={warehouse} chosen={chosen} pick={setChosen} />}
           {tab === "packages" && <Packages parser={first.id} warehouse={warehouse} evidence={evidence} manage={manage} refresh={load} />}
           {tab === "charts" && <Dashboard agent={first.id} />}

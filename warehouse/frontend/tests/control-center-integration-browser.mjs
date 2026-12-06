@@ -64,10 +64,17 @@ async function createVehicle(model) {
     .getByRole("button", { name: "Додати автомобіль", exact: true })
     .click();
   const modal = page.getByRole("dialog");
+  await expect(modal.getByRole("button", { name: "За VIN", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(modal.getByLabel("VIN", { exact: true })).toBeVisible();
+  await expect(modal.getByRole("button", { name: "Із каталогу", exact: true })).toBeVisible();
+  await modal.getByRole("button", { name: "Вручну", exact: true }).click();
   await modal.getByLabel("Марка", { exact: true }).fill("Toyota");
   await modal.getByLabel("Модель", { exact: true }).fill(model);
-  await modal.getByLabel("Рік", { exact: true }).fill("2020");
-  await confirm();
+  await modal.getByLabel("Модельний рік", { exact: true }).selectOption("2020");
+  const base = modal.getByRole("checkbox", { name: "Додати з базовим каталогом CarPot" });
+  if (await base.isVisible()) await base.check();
+  await modal.getByRole("button", { name: "Додати автомобіль", exact: true }).click();
+  await expect(modal).toHaveCount(0);
   await expect(page.getByRole("row").filter({ hasText: model })).toBeVisible();
 }
 
