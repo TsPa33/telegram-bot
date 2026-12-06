@@ -114,3 +114,14 @@ Restore:
   - Air vent deflector and Alfa Romeo 147 heater flap: no matching offers in the data.
   - Wheel bolt cap: offers titled «Заглушка ковпачок колісного болта…» exist, but the title type dictionary does not recognise them, so a request without OEM cannot use them. With an OEM, exact matching applies. Extending the type aliases is catalogue (layer 3) work, not done here.
 - Fixed during acceptance: release supplement offers had a nameless catalogue and could join requests for other models. They now join their model's source catalogue (`742aadb8`). Coverage figures are unchanged.
+
+## Stage 2: Catalogue Intelligence & CRM (2026-12-05/06)
+
+Full report: `docs/audit/STAGE2_CATALOGUE_INTELLIGENCE_REPORT.md`.
+
+- Market evidence flows Debian agent → hub (`studio_evidence`) → Warehouse (`market_evidence_*`, migration `d20261206001`, worker every 5 min) → catalogue preparation / `market-catalogue-refresh`. Staging holds 48 catalogues / 105 437 offers.
+- Universal title classifier (`market_classifier.py`, `market_title_aliases_v1.tsv`): recognised offers 4.6 % → 50.5 % across 4 makes.
+- Market candidates join the dismantling plan only as `market_status="candidate"`, unverified; offer OEM is never confirmed for a modification.
+- Queue tiers P0–P4 are shown in the CRM; the queue is not started (mass parsing still needs the owner).
+- Debian release `src-b326f42d` (rollback `src-742aadb8`). Staging DB backup: `/backup/pre-stage2-market-evidence-20261205.dump` on `warehouse-backup-a39ecfb6`.
+- Open: the engine identity of donor 49 (T8 selected manually vs B5 MHEV by VIN and intake) needs the owner's physical check; a "change modification" action and a picker warning belong to Codex.

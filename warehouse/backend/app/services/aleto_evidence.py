@@ -24,6 +24,13 @@ WEAK_FLAGS = ("title_names_other_model", "engine_code_unproven")
 
 ENGINE_CATEGORIES = {"Двигун та його системи", "Силовий агрегат"}  # functions that depend on the engine: the title must name it
 EXTRA_ROW = re.compile(r"\b3\s*-?\s*(?:й|го)?\s*ряд", re.I)  # a second unit serving the third seat row
+GENERATION = re.compile(r"\s+(?:i{1,3}|iv|v|vi{0,3})$")
+
+
+def model_line(model):
+    """The model as titles write it: 'XC60 II (246)' -> 'xc60', 'A6 (C7)' -> 'a6'. Years tell generations apart."""
+    value = " ".join(re.sub(r"\([^)]*\)", " ", (model or "").casefold()).split())
+    return GENERATION.sub("", value)
 
 
 def load_aliases(path=ALIASES_FILE):
@@ -154,6 +161,7 @@ def select_additions(offers, types_by_source_id, profile, *, manufacturer, model
     powertrain, the part is original with an OEM and, for engine-dependent functions, the engine is named.
     Returns (catalogue additions, one report row per outside type).
     """
+    model = model_line(model)
     known = set(types_by_source_id.values())
     year = (profile.get("year") or 0) % 100
     counted, seen, market_types = defaultdict(set), defaultdict(int), set()
@@ -199,6 +207,7 @@ def collect(offers, types_by_source_id, profile, *, manufacturer, model, rows=()
     rows: primary catalogue rows, so an offer for another place than the type names is rejected with a reason.
     Returns (evidence rows for the Data Engine, decisions: one row per offer).
     """
+    model = model_line(model)
     in_catalogue = {*types_by_source_id.values(), *(r["canonical_type_id"] for r in rows)}
     evidence, decisions = [], []
     rows_of_type = defaultdict(list)

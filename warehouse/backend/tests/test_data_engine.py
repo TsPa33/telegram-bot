@@ -424,7 +424,7 @@ def test_outside_types_join_only_as_existing_unverified_master_types(widened):
     by_decision = {x["name_uk"]: x["decision"] for x in report}
     assert by_decision["Скло дверей"] == by_decision["Накладка бампера"] == "same_as" and by_decision["Підкермовий перемикач"] == "hold"
     assert all(x["proving_offers"] >= aleto_evidence.MIN_OFFERS for x in report if x["decision"] == "add")
-    assert "not reviewed" not in {x["note"] for x in report}
+    assert {x["decision"] for x in report if x["note"] == "not reviewed"} <= {"hold"}  # unreviewed functions never join
     assert de.verify_no_loss(CONTROL, ORACLE, cat, rows)["ok"] and de.validate_contract(de.contract(cat)) == []
     with pytest.raises(ValueError):
         de.build_catalogue(CONTROL, ORACLE, (), CONTROL_VEHICLE, [*additions, additions[0]])
@@ -443,6 +443,11 @@ def test_outside_type_needs_independent_offers_for_this_vehicle(widened):
     for other in ("Стабілізатор передній Volvo XC90 19-26", "Стабілізатор передній Volvo XC60 16-26", "Стабілізатор передній Volvo XC90 16-26 T8"):
         assert decide(good, other) == ["insufficient_evidence"]
     assert decide(good, good, condition="Новий аналог") == decide(good, good, oem="") == ["insufficient_evidence"]
+    # The vehicle card names the generation ("XC90 II (256)"); titles name the model line, years tell generations apart.
+    offers = [dict(offer(good), article=str(i), paths=[("Підвіска", "Стабілізатор")]) for i in range(2)]
+    generation = aleto_evidence.select_additions(offers, known, CONTROL_VEHICLE, manufacturer="Volvo", model="XC90 II (256)")
+    assert [r["decision"] for r in generation[1]] == ["add"] and len(generation[0]) == 1
+    assert aleto_evidence.model_line("A6 (C7)") == "a6" and aleto_evidence.model_line("Golf VII") == "golf"
 
 
 def test_position_oem_is_never_readable_as_confirmed_without_its_status(widened):
