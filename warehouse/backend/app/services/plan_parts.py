@@ -266,7 +266,7 @@ class PlanPartsClient:
     def recover_categories(self, account_id: str, ktype: int):
         """Return cached category metadata only, never contact plan.parts."""
         return self._lookup(account_id, "categories", {"ktype": ktype},
-                            CatalogPartType, "pt_id", request_gate, cache_only=True)
+                            CatalogPartType, "pt_id", request_gate, cache_only=True, read_only=True)
 
     def vehicle_matches(self, account_id: str, brand: str, model: str, year: int, gate: RequestGate = request_gate):
         if not brand.strip() or not model.strip() or not 1886 <= year <= 2100:
@@ -294,11 +294,12 @@ class PlanPartsClient:
         name_field="",
         path=None,
         cache_only=False,
+        read_only=False,
     ):
         if self.store:
             if account_id != self.store.who.workspace_account_id:
                 raise PlanPartsError(403, "Робочий простір запиту не збігається")
-            if cache_only:
+            if cache_only and read_only:
                 # A catalogue preview is a read, not a paid request lifecycle.
                 # A missing or invalid cache must not roll back the caller's
                 # vehicle transaction or rewrite an existing provider receipt.
