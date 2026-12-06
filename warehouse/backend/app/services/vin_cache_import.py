@@ -196,15 +196,16 @@ def import_batch(db, workspace, prepared, *, apply=False):
     """Caller controls transaction. Dry run reads only; apply uses the paid VIN lock."""
     from app.services import vehicle_source
     require(isinstance(workspace, str) and len(workspace) == 36, "invalid workspace")
+    if apply:
+        # Acquire VIN locks in a stable order before the account row lock.
+        for vin, _, _ in sorted(prepared, key=lambda item: item[0]):
+            key = int(hashlib.sha256(("vin:" + vin).encode()).hexdigest()[:15], 16)
+            db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
     query = select(Account).where(Account.id == workspace, Account.workspace_account_id.is_(None),
                                   Account.is_active.is_(True))
     require(db.scalar(query.with_for_update() if apply else query) is not None,
             "active owner workspace not found")
     counts = dict(new=0, unchanged=0, existing_factory=0, conflicts=0, read_back=0)
-    if apply:
-        for vin, _, _ in prepared:
-            key = int(hashlib.sha256(("vin:" + vin).encode()).hexdigest()[:15], 16)
-            db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
     for vin, sha, evidence in prepared:
         if vehicle_source.find(db, vin):
             counts["existing_factory"] += 1
@@ -242,14 +243,28 @@ def main():
     from app.db import engine
     parser = argparse.ArgumentParser(description="Offline workspace VIN import; dry-run by default")
     parser.add_argument("archive")
-    parser.add_argument("--workspace", required=True)
+    parser.add_argument("--workspace")
+    parser.add_argument("--validate-only", action="store_true", help="Validate the archive without connecting to a database")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--plan-parts-approved", action="store_true")
     args = parser.parse_args()
+    if args.validate_only and args.apply:
+        parser.error("Validate-only cannot apply")
+    if not args.validate_only:
+        if not args.workspace:
+            parser.error("Workspace ID is required for database operations")
+        if os.getenv("WAREHOUSE_ENV") != "staging" or os.getenv("RAILWAY_ENVIRONMENT_NAME") != "warehouse-staging":
+            parser.error("Database operations are restricted to warehouse-staging")
     if args.apply and os.getenv("CARPOT_VIN_IMPORT_STAGING_ACK") != "backup-verified":
         parser.error("Apply requires verified staging backup and CARPOT_VIN_IMPORT_STAGING_ACK=backup-verified")
     try:
         prepared = prepare_archive(args.archive, plan_parts_approved=args.plan_parts_approved)
+        if args.validate_only:
+            from collections import Counter
+            print(json.dumps({"mode": "validate-only", "valid": len(prepared),
+                              "models": dict(Counter(row["report"]["vehicle"]["model"] for _, _, row in prepared)),
+                              "plan_status": dict(Counter((row.get("plan") or {}).get("status", "absent") for _, _, row in prepared))}))
+            return
         with Session(engine()) as db, db.begin():
             counts = import_batch(db, args.workspace, prepared, apply=args.apply)
         print(json.dumps({"mode": "apply" if args.apply else "dry-run", **counts}))

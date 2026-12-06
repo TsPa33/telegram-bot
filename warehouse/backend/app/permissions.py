@@ -46,6 +46,10 @@ def route_permissions(method,path,body):
             return ['catalog_parser_view','catalog_parser_admin']
         return ['catalog_parser_view','catalog_parser_manage']
     if path.startswith('/admin/import-jobs'):return [] # Each route requires the existing platform-owner Admin dependency.
+    if path in ('/platform/market-evidence','/platform/market-evidence/sync'):
+        return []  # Both exact routes enforce platform_admin in their handlers.
+    if path=='/vehicles/{id}/market-comparison':return ['vehicles.view','catalog.view']
+    if path=='/vehicles/{id}/market-catalogue-refresh':return ['vehicles.view','vehicles.edit','dismantling.manage','catalog.view']
     if path=='/catalogue/capabilities' or path.startswith('/catalogue/admin/'):
         return []  # Admin endpoints independently require the platform allowlist.
     if path=='/catalogue' or path.startswith('/catalogue/'):

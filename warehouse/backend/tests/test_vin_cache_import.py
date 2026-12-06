@@ -181,3 +181,14 @@ def test_existing_factory_takes_priority(logged, tmp_path, monkeypatch):
 
 def test_auth_required(client):
     assert client.post("/api/v1/vehicles/vin/decode", params={"vin": VIN}).status_code == 401
+
+
+def test_market_evidence_policy_not_public(logged, monkeypatch):
+    from app.services import catalogue_import
+    from app.permissions import route_permissions
+    monkeypatch.setattr(catalogue_import, "platform_admin", lambda user: False)
+    assert logged.get("/api/v1/platform/market-evidence").status_code == 403
+    assert logged.post("/api/v1/platform/market-evidence/sync").status_code == 403
+    assert route_permissions("GET", "/api/v1/platform/unregistered", {}) == ["__deny__"]
+    assert set(route_permissions("POST", "/api/v1/vehicles/{id}/market-catalogue-refresh", {})) == {
+        "vehicles.view", "vehicles.edit", "dismantling.manage", "catalog.view"}

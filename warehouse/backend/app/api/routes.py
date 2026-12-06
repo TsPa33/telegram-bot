@@ -793,6 +793,8 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
     # The offline import is account-scoped and precedes any paid lookup.
     # Exact, already saved factory evidence retains priority.
     from app.services import vin_cache_import, vehicle_source
+    # Serialize the cache check with the offline importer and the paid lookup.
+    plan_parts_vin._lock(db, "vin:" + value)
     try:
         imported = vin_cache_import.lookup(db, who.workspace_account_id, value)
     except vin_cache_import.ImportError:
