@@ -755,7 +755,7 @@ def vin_catalogue_candidates(
 
 
 @router.get("/vehicles/vin/decode", tags=["Vehicles"])
-def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(min_length=17, max_length=17)):
+def vehicle_vin_decode_legacy(who: Auth, response: Response, db: DB, vin: str = Query(min_length=17, max_length=17)):
     """Compatibility route: free public lookup only, never spends provider tokens."""
     import re
     value = vin.strip().upper()
@@ -763,7 +763,16 @@ def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(mi
         raise HTTPException(422, 'VIN має складатися з 17 символів без I, O, Q')
     from app.services.vin_lookup import lookup
     from app.services.vin_resolution import issue_context
-    decoded = lookup(value, public_only=True)
+    from app.services import vin_cache_import, vehicle_source
+    from app.permissions import require_permission
+    require_permission(who, "vehicles.view", "catalog.view")
+    try:
+        imported = vin_cache_import.lookup(db, who.workspace_account_id, value)
+    except vin_cache_import.ImportError:
+        raise HTTPException(503, "Збережені характеристики VIN потребують перевірки підтримкою") from None
+    factory = vehicle_source.announce(db, value)
+    decoded = (vehicle_source.vin_report(factory) if factory else
+               imported["report"] if imported is not None else lookup(value, public_only=True))
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
 
@@ -781,6 +790,23 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
     from app.permissions import require_permission
     from app.services import plan_parts_vin
     require_permission(who, "vehicles.create", "catalog.view")
+    # The offline import is account-scoped and precedes any paid lookup.
+    # Exact, already saved factory evidence retains priority.
+    from app.services import vin_cache_import, vehicle_source
+    # Serialize the cache check with the offline importer and the paid lookup.
+    plan_parts_vin._lock(db, "vin:" + value)
+    try:
+        imported = vin_cache_import.lookup(db, who.workspace_account_id, value)
+    except vin_cache_import.ImportError:
+        raise HTTPException(503, "Збережені характеристики VIN потребують перевірки підтримкою") from None
+    if imported is not None:
+        factory = vehicle_source.announce(db, value)
+        decoded = vehicle_source.vin_report(factory) if factory else imported["report"]
+        decoded["plan_parts_identities"] = factory["identities"] if factory else (
+            (imported.get("plan") or {}).get("identities") or [])
+        decoded["cached"] = True
+        response.headers["Cache-Control"] = "no-store"
+        return {**decoded, "resolution_context": issue_context(decoded, who)}
     if os.getenv("PLAN_PARTS_ENABLED", "").lower() == "true":
         rows, cached = plan_parts_vin.lookup(db, who, value)
     else:
