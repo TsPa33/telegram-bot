@@ -45,6 +45,10 @@ def route_permissions(method,path,body):
         if path.endswith('/command') and body.get('action') in ('schedule','unschedule'):
             return ['catalog_parser_view','catalog_parser_admin']
         return ['catalog_parser_view','catalog_parser_manage']
+    if path in ('/platform/market-evidence','/platform/market-evidence/sync'):
+        return []  # Each handler independently enforces the platform-admin allowlist.
+    if path.endswith('/market-comparison'):return ['vehicles.view','catalog.view']
+    if path.endswith('/market-catalogue-refresh'):return ['vehicles.view','vehicles.edit','dismantling.manage','catalog.view']
     if path.startswith('/admin/import-jobs'):return [] # Each route requires the existing platform-owner Admin dependency.
     if path=='/catalogue/capabilities' or path.startswith('/catalogue/admin/'):
         return []  # Admin endpoints independently require the platform allowlist.
@@ -71,6 +75,7 @@ def route_permissions(method,path,body):
     if path=='/parts' and method=='POST':return ['inventory.create']
     if path.endswith(('/market-refresh','/market-reference')):return ['inventory.view','catalog.view','market.check']
     if path.endswith('/price-guidance') or path=='/pricing/guidance':return ['inventory.view','catalog.view']
+    if path.endswith('/price-lookup'):return ['inventory.view','catalog.view']
     if path.startswith('/pricing/'):return ['inventory.view','catalog.view','parts.change_price']
     if path.endswith('/parts-valuation'):return ['vehicles.view','inventory.view','catalog.view','analytics.view','analytics.financial']
     if path.startswith('/parts/'):

@@ -1112,4 +1112,7 @@ def create_app():
             )
         ]
 
+    from .data_studio import add as add_data_studio
+
+    add_data_studio(app)
     return app

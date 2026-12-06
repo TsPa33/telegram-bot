@@ -1,0 +1,11 @@
+/srv/carpot/logs/*.log /srv/carpot/logs/*/*.log {
+    su carpot-deploy carpot-deploy
+    weekly
+    rotate 12
+    maxsize 100M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

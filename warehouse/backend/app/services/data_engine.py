@@ -43,6 +43,7 @@ SOURCE_LABEL = {("oracle", "plan.parts"): "Підтверджено Oracle і Pl
 # open is the equipment of one VIN, and that is a separate question for every type, whatever its source.
 KTYPE_LABEL = "Прив’язано до K-Type у Plan.parts"
 MARKET_LABEL = "Лише ринок цього покоління, потребує підтвердження"
+CANDIDATE_LABEL = "Кандидат із ринкових оголошень: позиція для плану розбору, сумісність з модифікацією не підтверджена"
 KTYPE_MARKET_LABEL = "Прив’язано до K-Type у Plan.parts, деталь цього покоління є на ринку"
 
 # A vehicle attribute that a source type clearly presupposes. Unknown vehicle attribute -> unconfirmed,
@@ -372,11 +373,15 @@ def triage(entry, profile=None):
 
 
 def market_row(item):
-    """An existing Master type proven only by market offers. Nothing links it to the modification, so it stays unverified."""
-    return dict(source_id=item["source_id"], sources=["aleto"], name_en="", name_uk=item["name_uk"], section=item["section"],
+    """An existing Master type proven only by market offers. Nothing links it to the modification, so it stays unverified.
+
+    A market candidate (recognised by the universal title classifier, not by the reviewed list) carries
+    market_status="candidate", so layer 4 can keep it apart from confirmed positions."""
+    extra = dict(market_status="candidate") if item.get("evidence") == "market_candidate" else {}
+    return extra | dict(source_id=item["source_id"], sources=["aleto"], name_en="", name_uk=item["name_uk"], section=item["section"],
                 subcategory=item["subcategory"], kind="part", source_category="", source_oem_raw=[],
                 canonical_type_id=item["canonical_type_id"], identity="market_addition", side="unknown", position="unknown", mount=[],
-                placement_status="not_specified", applicability=MARKET_LABEL, unverified=True, attribute_conflicts=[], oem=[], oem_raw_count=0)
+                placement_status="not_specified", applicability=CANDIDATE_LABEL if extra else MARKET_LABEL, unverified=True, attribute_conflicts=[], oem=[], oem_raw_count=0)
 
 
 def build_catalogue(plan_parts_rows, oracle_rows, aleto_rows=(), profile=None, additions=()):
@@ -528,7 +533,7 @@ def contract(catalogue):
                   placement=dict(side=r["side"], position=r["position"], mount=r["mount"], status=r["placement_status"]),
                   positions=r["positions"], quantity=r["quantity"], position_missing=r["position_missing"],
                   applicability=r["applicability"], unverified=r["unverified"], applicability_detail=r["applicability_detail"],
-                  oem=r["oem"])
+                  oem=r["oem"]) | ({"market_status": r["market_status"]} if r.get("market_status") else {})
              for r in catalogue["included"] if "duplicate_of" not in r]
     aliases = [dict(source_id=r["source_id"], duplicate_of=r["duplicate_of"], canonical_type_id=r["canonical_type_id"])
                for r in catalogue["included"] if "duplicate_of" in r]

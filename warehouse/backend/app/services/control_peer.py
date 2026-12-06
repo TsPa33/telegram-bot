@@ -10,14 +10,18 @@ PATH = "/internal/control/warehouse-operations"
 READ_ACTIONS = frozenset({
     "vehicles.list", "parts.list", "account.read", "team.list", "history.list",
     "vehicles.preview", "parts.preview", "vin.read", "catalogue.read",
+    "intake.identity", "intake.call", "vehicles.coverage", "vehicles.change-preview",
 })
+# Reads that belong to adding or changing a vehicle: only for staff who may add vehicles.
+INTAKE_READS = frozenset({"intake.identity", "intake.call", "vehicles.change-preview"})
+VEHICLE_CHANGES = frozenset({"vehicles.modification", "vehicles.catalogue-refresh"})
 ROLES = {
     "Owner": None,
     "Administrator": None,
     "Manager": READ_ACTIONS | {
         "vehicles.create", "vehicles.update", "vehicles.archive", "vehicles.remove",
         "parts.create", "parts.update", "parts.price", "parts.quantity",
-        "parts.archive", "account.update",
+        "parts.archive", "account.update", *VEHICLE_CHANGES,
     },
     "Support": READ_ACTIONS - {"history.list"},
 }
@@ -25,6 +29,8 @@ ROLES = {
 
 def permitted(role, action):
     allowed = ROLES.get(role, ())
+    if action in INTAKE_READS:
+        return allowed is None or "vehicles.create" in allowed
     if action == "catalogue.read":
         return role in {"Owner", "Administrator"}
     if action == "vehicles.purge":
