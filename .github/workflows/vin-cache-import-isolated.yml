@@ -34,7 +34,6 @@ jobs:
     env:
       WAREHOUSE_TEST_DATABASE_URL: postgresql+psycopg://warehouse:synthetic-ci-only@127.0.0.1:5432/warehouse_vin_import_test
       WAREHOUSE_DATABASE_URL: postgresql+psycopg://warehouse:synthetic-ci-only@127.0.0.1:5432/warehouse_vin_import_test
-      WAREHOUSE_ENV: staging
       WAREHOUSE_REGISTRATION_ENABLED: 'true'
     steps:
       - uses: actions/checkout@v4
