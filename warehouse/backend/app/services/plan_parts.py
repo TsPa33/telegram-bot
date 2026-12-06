@@ -298,6 +298,25 @@ class PlanPartsClient:
         if self.store:
             if account_id != self.store.who.workspace_account_id:
                 raise PlanPartsError(403, "Робочий простір запиту не збігається")
+            if cache_only:
+                # A catalogue preview is a read, not a paid request lifecycle.
+                # A missing or invalid cache must not roll back the caller's
+                # vehicle transaction or rewrite an existing provider receipt.
+                try:
+                    with self.store.db.begin_nested():
+                        saved = self.store.recover(resource, params, True)
+                        if saved is None:
+                            raise PlanPartsError(409, "Збереженої відповіді немає; новий платний запит не виконувався")
+                        result = self._uncached_lookup(
+                            account_id, resource, params, schema, identifier, gate,
+                            name_field, path, raw_bytes=saved, persist=False,
+                        )
+                        self.last_metadata = self.store.last_metadata
+                        return result
+                except PersistenceError as exc:
+                    raise PlanPartsError(exc.status, str(exc)) from None
+                except SQLAlchemyError:
+                    raise PlanPartsError(503, "Збережена відповідь тимчасово недоступна") from None
             try:
                 saved = self.store.recover(resource, params, cache_only)
                 if saved is not None:
@@ -390,7 +409,7 @@ class PlanPartsClient:
                     _result_cache.popitem(last=False)
             return result
 
-    def _uncached_lookup(self, account_id, resource, params, schema, identifier, gate, name_field="", path=None, raw_bytes=None, raw_cache_key=None):
+    def _uncached_lookup(self, account_id, resource, params, schema, identifier, gate, name_field="", path=None, raw_bytes=None, raw_cache_key=None, persist=True):
         if raw_bytes is None and os.getenv("PLAN_PARTS_ENABLED", "false").lower() != "true":
             raise PlanPartsError(503, "Інтеграцію Plan.Parts не ввімкнено")
         key = os.getenv("PLAN_PARTS_API_KEY", "").strip()
@@ -438,7 +457,7 @@ class PlanPartsClient:
                 rows = [schema.model_validate(item) for item in data]
             if len({getattr(row, identifier) for row in rows}) != len(rows):
                 raise ValueError("Duplicate identifier")
-            if self.store:self.store.parsed(rows,raw_bytes)
+            if self.store and persist:self.store.parsed(rows,raw_bytes)
             return rows
         except httpx.TimeoutException:
             raise PlanPartsError(504, "Перевищено час очікування Plan.Parts") from None
