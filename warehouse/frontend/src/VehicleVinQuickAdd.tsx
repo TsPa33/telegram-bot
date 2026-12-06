@@ -177,7 +177,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     {loading&&<IntakeFeedback kind="loading">Декодуємо VIN та завантажуємо характеристики</IntakeFeedback>}
     {manual&&<div className="vin-fields vin-manual-fields">
       {manualFields.slice(0,3).map(field=><label key={field}>{fieldLabels[field]}
-        {field==='year'?<select disabled={saving} value={draft.year||''} onChange={e=>setDraft(before=>({...before,year:e.target.value}))}>
+        {field==='year'?<select aria-label={fieldLabels[field]} disabled={saving} value={draft.year||''} onChange={e=>setDraft(before=>({...before,year:e.target.value}))}>
           <ModelYearOptions current={String(draft.year||'')}/>
         </select>:
         <input disabled={saving} value={draft[field]||''} maxLength={field==='year'?4:100}
