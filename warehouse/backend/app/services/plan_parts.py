@@ -296,9 +296,6 @@ class PlanPartsClient:
         cache_only=False,
         read_only=False,
     ):
-        if cache_only and self.store is None:
-            # Archive reads must never fall through to the network transport.
-            raise PlanPartsError(409, "Архівний запит потребує сховища збережених відповідей")
         if self.store:
             if account_id != self.store.who.workspace_account_id:
                 raise PlanPartsError(403, "Робочий простір запиту не збігається")
@@ -378,11 +375,14 @@ class PlanPartsClient:
         # provider resource, query and configured schema. A single lock prevents
         # concurrent identical paid requests from double-charging the same user.
         # Transports are isolated to avoid cross-contamination of test fixtures.
-        if os.getenv("PLAN_PARTS_ENABLED", "false").lower() != "true":
-            raise PlanPartsError(503, "Інтеграцію Plan.Parts не ввімкнено")
-        key = os.getenv("PLAN_PARTS_API_KEY", "").strip()
-        if not key or any(ord(c) < 33 or ord(c) > 126 for c in key):
-            raise PlanPartsError(503, "API-ключ Plan.Parts не налаштовано")
+        # Cache-only recovery is permitted even when paid access is disabled.
+        # The miss branch below must always fail before contacting the supplier.
+        if not cache_only:
+            if os.getenv("PLAN_PARTS_ENABLED", "false").lower() != "true":
+                raise PlanPartsError(503, "Інтеграцію Plan.Parts не ввімкнено")
+            key = os.getenv("PLAN_PARTS_API_KEY", "").strip()
+            if not key or any(ord(c) < 33 or ord(c) > 126 for c in key):
+                raise PlanPartsError(503, "API-ключ Plan.Parts не налаштовано")
         cache_key = (account_id, resource, tuple(sorted(params.items())),
                      schema.__name__, name_field, path, id(self._transport) if self._transport else None)
         with _cache_lock:
