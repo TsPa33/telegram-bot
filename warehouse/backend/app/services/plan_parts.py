@@ -296,6 +296,9 @@ class PlanPartsClient:
         cache_only=False,
         read_only=False,
     ):
+        if cache_only and self.store is None:
+            # Archive reads must never fall through to the network transport.
+            raise PlanPartsError(409, "Архівний запит потребує сховища збережених відповідей")
         if self.store:
             if account_id != self.store.who.workspace_account_id:
                 raise PlanPartsError(403, "Робочий простір запиту не збігається")
