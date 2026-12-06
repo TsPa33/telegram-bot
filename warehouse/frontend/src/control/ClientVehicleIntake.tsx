@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState,useRef} from "react";
-import {api,type Row} from "./api";
-import {type api as WarehouseApi} from "../api";
+import {api,ControlApiError,type Row} from "./api";
+import {ApiError,type api as WarehouseApi} from "../api";
 import {IntakeTransport} from "../IntakeTransport";
 import {TeamIdentity} from "../permissions";
 import VehicleVinQuickAdd from "../VehicleVinQuickAdd";
@@ -13,6 +13,7 @@ export function clientWarehouse(id:string,action:string,args:Row={},reason?:stri
 function useClientTransport(id:string){
   return useMemo(():typeof WarehouseApi => async <T=Row,>(path:string,method="GET",body?:unknown,_expected?:number,options?:{signal?:AbortSignal;headers?:Record<string,string>}):Promise<T>=>{
     if(options?.signal?.aborted)throw new Error("Запит скасовано");
+    try {
     let result;
     if(path==="/vehicles"&&method==="POST"){
       const args=body as Row;
@@ -24,6 +25,7 @@ function useClientTransport(id:string){
     result=await clientWarehouse(id,"intake.call",{method,path:pathname,query,headers:options?.headers||{}});
     if(options?.signal?.aborted)throw new Error("Запит скасовано");
     return result as T;
+    }catch(e){if(e instanceof ControlApiError)throw new ApiError(e.message,e.status,e.detail);throw e;}
   },[id]);
 }
 function useIntakeIdentity(id:string){
