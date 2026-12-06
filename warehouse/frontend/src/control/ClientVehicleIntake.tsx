@@ -7,7 +7,7 @@ import VehicleVinQuickAdd from "../VehicleVinQuickAdd";
 import {CatalogueVehicleIntake,KnownVehiclePicker,type OracleVehicle} from "../OracleVehiclePicker";
 import {Feedback,useDialog} from "./shared";
 
-export function clientWarehouse(id:string,action:string,args:Row={},reason?:string,requestId=crypto.randomUUID()){
+export function clientWarehouse(id:string,action:string,args:Row={},reason?:string,requestId:string=crypto.randomUUID()){
   return api("/companies/"+encodeURIComponent(id)+"/warehouse/"+action,"POST",{args,request_id:requestId,...(reason?{reason}:{})});
 }
 function useClientTransport(id:string){
