@@ -39,12 +39,12 @@ Measured with `63cfe622`; `b326f42d` adds 47 further universal beginnings (XC60 
 | | Before (audit) | After |
 |---|---:|---:|
 | Offers reaching the vehicle catalogue | 0 (account tables empty, exact model `XC60 II (246)` ≠ `XC60`) | 5 124 (all; shared table, model line + years) |
-| Offers with a recognised function | 871 | 2 771 (`63cfe622`) / 2 929 by title (`b326f42d`) |
+| Offers with a recognised function | 871 | 2 933 on staging (`b326f42d` rules) |
 | Distinct functions recognised | 100 | 191 |
-| Catalogue types (214) with market offers | 0 used | 63 |
-| New OEM codes for those types (market evidence, unconfirmed) | 0 | 348 on 63 types |
-| Positions proposed for the dismantling plan | 0 | 51: 20 reviewed outside types + 31 market candidates |
-| Remaining not recognised | 4 253 | 2 353 |
+| Catalogue types (214) with market offers | 0 used | 67 |
+| New OEM codes for those types (market evidence, unconfirmed) | 0 | 371 |
+| Positions proposed for the dismantling plan | 0 | 54 on staging (`57acd969`): 20 reviewed outside types + 34 market candidates (51 on Debian with `63cfe622`) |
+| Remaining not recognised | 4 253 | 2 191 |
 
 Market candidates include functions the donor catalogue lacks entirely: Капот, Амортизатор, Важіль підвіски, Пружина підвіски, Пневмоподушка, Радіатор охолодження, Турбокомпресор, Протитуманна фара, Решітка радіатора, Датчик паркування, Привід колеса… (full list: `GET /api/v1/vehicles/{id}/market-comparison`). The donor catalogue is sparse because its modification is `partial` (see §4).
 
@@ -78,6 +78,6 @@ Read-only (`docs/audit/scripts/xc60_engine_identity_audit.py`, staging, no VIN p
 - `carpot-price-queue`, `carpot-control-preview`: deployed from `b326f42d` on push.
 - `telegram-bot` (Warehouse API, migration on start): source pinned to `b326f42d` in warehouse-staging only.
 - Debian: release `src-b326f42d` (+ `tools/local-aleto`), `current` switched; agent and Price Worker restarted. Rollback: `ln -sfn releases/src-742aadb8 /opt/carpot/app/current` and restart.
-- Verified on staging (read-only): migration `d20261205001 -> d20261206001` applied; the first Warehouse sync applied **48 batches / 105 437 offers** (1:1 with Debian); cursor saved. Donor 49 comparison: 5 124 offers, 5 102 with OEM, 2 933 recognised, 67 of 214 catalogue types with offers, 371 new OEM codes (unconfirmed), prices split by condition (e.g. Важіль підвіски: б/в median 3 058, б/в з дефектом 2 662, новий оригінал 8 329, новий аналог 3 686 UAH).
+- Verified on staging (read-only): migration `d20261205001 -> d20261206001` applied; the first Warehouse sync applied **48 batches / 105 437 offers** (1:1 with Debian); cursor saved. After the fix below, donor 49 comparison: 54 proposed positions (34 market candidates + 20 reviewed). Donor 49 comparison: 5 124 offers, 5 102 with OEM, 2 933 recognised, 67 of 214 catalogue types with offers, 371 new OEM codes (unconfirmed), prices split by condition (e.g. Важіль підвіски: б/в median 3 058, б/в з дефектом 2 662, новий оригінал 8 329, новий аналог 3 686 UAH).
 - Found on staging and fixed: the comparison proposed **0** new positions, because the title check compared the card model `XC60 II (246)` with the title model `xc60`. `select_additions` and `collect` now reduce the model to its line (`model_line`: `XC60 II (246)` → `xc60`, `A6 (C7)` → `a6`, `Golf VII` → `golf`); generations stay apart by years. Test added. A stale data-engine test assertion (every outside function reviewed) was narrowed to "an unreviewed function is only held, never added", since the classifier now recognises more functions.
 - Not done by design: mass parsing, paid PartsBond, production, stock/reserves/sales, Agent Bridge.
