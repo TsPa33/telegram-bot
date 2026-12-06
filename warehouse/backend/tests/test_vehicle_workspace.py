@@ -69,6 +69,33 @@ def client(db, who, v, handler, key=None, confirm=True, force=False):
     )
 
 
+def test_archive_recovery_without_store_never_contacts_provider():
+    c = PlanPartsClient(httpx.MockTransport(lambda req: pytest.fail("Archive reads must not use network")))
+    with pytest.raises(PlanPartsError) as exc:
+        c.recover_categories("archive-test", 123)
+    assert exc.value.status == 409
+    with pytest.raises(PlanPartsError) as exc:
+        c.recover_articles("archive-test", 123, 456)
+    assert exc.value.status == 409
+
+
+def test_catalogue_cache_miss_preserves_outer_transaction(logged, monkeypatch):
+    monkeypatch.setenv("PLAN_PARTS_ENABLED", "false")
+    with engine().begin() as connection:
+        with Session(bind=connection, join_transaction_mode="rollback_only") as db:
+            who = identity(db, logged)
+            c = PlanPartsClient(
+                httpx.MockTransport(lambda req: pytest.fail("Archive reads must not use network")),
+                store=ResponseStore(db, who),
+            )
+            with pytest.raises(PlanPartsError) as exc:
+                c.recover_categories(who.workspace_account_id, 123)
+            assert exc.value.status == 409
+            assert connection.in_transaction()
+            assert db.scalar(select(1)) == 1
+            assert db.scalar(select(func.count()).select_from(PlanPartsResponse)) == 0
+
+
 def test_raw_snapshot_extra_fields_partial_metadata_and_restart(
     logged, vehicle, monkeypatch
 ):
