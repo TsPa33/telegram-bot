@@ -1,5 +1,5 @@
 """Owner-only CRM VIN enrichment. No catalogue purchase, no donor writes.
-The two versioned evidence rows deliberately separate a spend reservation from a successful report.
+Versioned evidence rows separate each spend reservation from a successful report.
 A committed reservation survives a timeout, worker crash, or failed outer CRM transaction.
 """
 import json
@@ -8,12 +8,12 @@ import re
 from datetime import datetime, timezone
 from copy import deepcopy
 from fastapi import HTTPException
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from app.db import engine
 from app.models.vin_evidence import VinEvidenceSnapshot as Evidence
 from app.partsbond import PartsBondError
-from app.partsbond.transport import Client, validate, Refused, credentials
+from app.partsbond.transport import Client, validate, Refused, credentials, CODES
 from app.partsbond.vehicle import normalize
 from app.services.vin_fields import IMPORTANT, PRIMARY_KEYS
 from app.services.vin_normalize import ukrainian, validate_consistency
@@ -22,9 +22,12 @@ from app.services.plan_parts_vin import _lock
 PROVIDER = "partsbond"
 REPORT = "crm-vin-v1"
 ATTEMPT = "crm-attempt-v1"
+ATTEMPT_PREFIX = "crm-attempt-v2-"
+CONFIG = "crm-settings-v1"
+CONFIG_VIN = "00000000000000000"
 COST = 80
 LABEL = "PartsBond"
-ACTIONS = {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode", "vinbase.reprocess"}
+ACTIONS = {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode", "vinbase.reprocess", "vinbase.release", "vinbase.retry", "vinbase.configure"}
 READS = {"vinbase.list", "vinbase.read"}
 SECRET_KEYS = {"token", "open_id", "secret", "secret_key", "api_key", "apikey", "authorization", "password", "access_token", "refresh_token"}
 
@@ -94,6 +97,38 @@ def prepare(vin, body):
 
 def row(db, vin, version=REPORT):
     return db.scalar(select(Evidence).where(Evidence.provider == PROVIDER, Evidence.vin == vin, Evidence.contract_version == version))
+
+def attempt_filter():
+    return or_(Evidence.contract_version == ATTEMPT, Evidence.contract_version.startswith(ATTEMPT_PREFIX, autoescape=True))
+
+
+def attempts(db, vin):
+    return list(db.scalars(select(Evidence).where(Evidence.provider == PROVIDER, Evidence.vin == vin, attempt_filter()).order_by(Evidence.contract_version.desc())))
+
+
+def latest_attempt(db, vin):
+    items = attempts(db, vin)
+    return items[0] if items else None
+
+
+def successful_raw(item):
+    raw = item.vehicle.get("raw_response") if item else None
+    return isinstance(raw, dict) and str(raw.get("code")) == "1"
+
+
+def can_release(item):
+    return bool(item and item.status in {"refused", "uncertain"} and not successful_raw(item))
+
+
+def describe_attempt(item):
+    v = item.vehicle
+    code = v.get("provider_code")
+    return {"attempt_id": item.id, "provider_code": code, "provider_message": CODES.get(code, "Невідомий код провайдера") if code is not None else None,
+            "reserved_credits": 0 if item.status == "released" else v.get("reserved_credits", COST),
+            "original_reserved_credits": v.get("reserved_credits", COST), "can_release": can_release(item),
+            "released_at": v.get("released_at"), "released_by": v.get("released_by"), "release_reason": v.get("release_reason"),
+            "prior_status": v.get("prior_status"), "actor_id": v.get("actor_id")}
+
 
 def report(db, vin):
     item = row(db, vin)
@@ -170,15 +205,54 @@ def live_env():
             "PARTSBOND_SECRET_KEY":os.getenv("WAREHOUSE_VIN_PARTSBOND_SECRET_KEY", "")}
 
 def settings(db):
-    total = db.scalar(select(func.count()).select_from(Evidence).where(Evidence.provider==PROVIDER, Evidence.contract_version==ATTEMPT)) or 0
+    query = select(func.count()).select_from(Evidence).where(Evidence.provider==PROVIDER, attempt_filter())
+    total = db.scalar(query) or 0
+    released = db.scalar(query.where(Evidence.status=="released")) or 0
     midnight = datetime.now(timezone.utc).replace(hour=0,minute=0,second=0,microsecond=0)
-    daily = db.scalar(select(func.count()).select_from(Evidence).where(Evidence.provider==PROVIDER, Evidence.contract_version==ATTEMPT, Evidence.observed_at>=midnight)) or 0
+    daily = db.scalar(query.where(Evidence.observed_at>=midnight)) or 0
+    config = row(db, CONFIG_VIN, CONFIG)
     budget, day_limit = limit("WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS"), limit("WAREHOUSE_VIN_PARTSBOND_DAILY_LIMIT")
+    if config:
+        budget, day_limit = config.vehicle["budget_credits"], config.vehicle["daily_limit"]
     try: credentials(live_env()); configured=True
     except PartsBondError: configured=False
     enabled = live_env()["PARTSBOND_LIVE"].lower()=="true" and configured
-    return dict(cost_credits=COST, budget_credits=budget, reserved_credits=total*COST, daily_limit=day_limit, daily_attempts=daily,
-                live_enabled=enabled and budget >= (total+1)*COST and daily < day_limit, credentials_configured=configured, provider_balance=None)
+    reserved = (total-released)*COST
+    return dict(cost_credits=COST, budget_credits=budget, reserved_credits=reserved, daily_limit=day_limit, daily_attempts=daily,
+                released_attempts=released, released_credits=released*COST, total_attempts=total,
+                live_enabled=enabled and budget >= reserved+COST and daily < day_limit, credentials_configured=configured,
+                api_enabled=enabled, provider_balance=None, budget_source="crm" if config else "environment", budget_last_change=(config.vehicle.get("audit") or [None])[-1] if config else None)
+
+
+def configure(db, args, actor, reason):
+    if set(args) != {"budget_credits", "daily_limit"} or not reason or len(reason.strip())<3:
+        raise HTTPException(422,"Вкажіть бюджет, денний ліміт та причину")
+    budget, daily = args["budget_credits"], args["daily_limit"]
+    if type(budget) is not int or type(daily) is not int or not 0<=budget<=1000000 or not 0<=daily<=10000:
+        raise HTTPException(422,"Некоректні ліміти")
+    _lock(db,"vinbase-budget-v1")
+    old = settings(db)
+    config = row(db, CONFIG_VIN, CONFIG)
+    audit = {"actor_id":actor,"reason":reason.strip(),"at":datetime.now(timezone.utc).isoformat(),"before":{"budget_credits":old["budget_credits"],"daily_limit":old["daily_limit"]},"after":{"budget_credits":budget,"daily_limit":daily}}
+    data = {"budget_credits":budget,"daily_limit":daily,"audit":[*(config.vehicle.get("audit",[]) if config else []),audit]}
+    if config: config.vehicle=data
+    else: db.add(Evidence(provider=PROVIDER,vin=CONFIG_VIN,contract_version=CONFIG,source="crm_budget_config",status="configured",vehicle=data,missing=[],logo_field_available=False))
+    db.flush()
+    return settings(db)
+
+
+def release(db, vin, attempt_id, actor, reason):
+    if not isinstance(attempt_id,str) or not reason or len(reason.strip())<3:
+        raise HTTPException(422,"Потрібна причина звірки балансу")
+    _lock(db,"vinbase-budget-v1"); _lock(db,"vinbase:"+vin)
+    item = next((a for a in attempts(db,vin) if a.id==attempt_id),None)
+    if not item: raise HTTPException(404,"Спробу не знайдено")
+    if item.status=="released": return {**view(item),**describe_attempt(item)}
+    if not can_release(item): raise HTTPException(409,"Не можна повернути резерв активної, успішної спроби або відповіді з кодом 1. Обробіть збережені дані.")
+    item.vehicle={**item.vehicle,"prior_status":item.status,"released_at":datetime.now(timezone.utc).isoformat(),"released_by":actor,"release_reason":reason.strip()}
+    item.status="released"
+    db.flush()
+    return {**view(item),**describe_attempt(item)}
 
 def save(db, vin, body, actor, source):
     prepared = prepare(vin, body)
@@ -190,7 +264,7 @@ def save(db, vin, body, actor, source):
     db.add(item); db.flush()
     return view(item, details=True)
 
-def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client):
+def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client, retry_attempt_id=None):
     from app.config import is_staging
     if not is_staging():
         raise HTTPException(403, "Платний VIN доступний лише на staging")
@@ -203,12 +277,20 @@ def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client)
         from app.services import vehicle_source
         package=vehicle_source.find(db,vin)
         if package: return dict(vin=vin,status="saved",source="factory",vehicle=package["report"],characteristics=len(package["report"]),observed_at=package["received"])
-        if row(db,vin,ATTEMPT):
-            raise HTTPException(409,"Попередня спроба вже зарезервована. Автоматичного повтору немає; імпортуйте отриману відповідь після звірки.")
+        previous=attempts(db,vin)
+        if any(a.vehicle.get("request_id")==request_id for a in previous):
+            raise HTTPException(409,"Цю спробу вже виконано")
+        if previous:
+            if previous[0].status!="released" or retry_attempt_id!=previous[0].id:
+                raise HTTPException(409,"Попередня спроба заблокована. Потрібна звірка списання та явне підтвердження повтору.")
+        elif retry_attempt_id is not None:
+            raise HTTPException(409,"Попередньої спроби немає")
+        if len(previous)>=99999: raise HTTPException(409,"Вичерпано ліміт історії VIN")
+        version = ATTEMPT if not previous else ATTEMPT_PREFIX+f"{len(previous):05d}"
         if not settings(db)["live_enabled"]:
             raise HTTPException(409,"Платний API вимкнено, відсутні ключі або вичерпано бюджет")
-        db.add(Evidence(provider=PROVIDER,vin=vin,contract_version=ATTEMPT,source="crm_paid_reservation",status="pending",
-                        vehicle={"actor_id":actor,"request_id":request_id,"reserved_credits":COST},missing=[],logo_field_available=False))
+        db.add(Evidence(provider=PROVIDER,vin=vin,contract_version=version,source="crm_paid_reservation",status="pending",
+                        vehicle={"actor_id":actor,"request_id":request_id,"reserved_credits":COST,"retry_of":retry_attempt_id},missing=[],logo_field_available=False))
     status="uncertain"; error_code=None; body=None; diagnostic="transport_error"
     try:
         client=client_factory(live_env())
@@ -229,7 +311,7 @@ def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client)
         if body is not None:
             with factory() as db, db.begin():
                 _lock(db,"vinbase:"+vin)
-                attempt=row(db,vin,ATTEMPT)
+                attempt=row(db,vin,version)
                 attempt.vehicle={**attempt.vehicle,"raw_response":body,"diagnostic":"response_received"}
                 attempt.status="response_received"
         body=validate(raw)
@@ -243,12 +325,14 @@ def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client)
         pass
     with factory() as db, db.begin():
         _lock(db,"vinbase:"+vin)
-        attempt=row(db,vin,ATTEMPT)
+        attempt=row(db,vin,version)
+        if attempt.status=="success" and report(db,vin):
+            return view(report(db,vin),details=True)
         attempt.status=status
         attempt.vehicle={**attempt.vehicle,"provider_code":error_code,"diagnostic":diagnostic,"finished_at":datetime.now(timezone.utc).isoformat()}
         if status=="success": return save(db,vin,body,actor,"crm_partsbond_api")
     if error_code is not None:
-        raise HTTPException(409,f"PartsBond відмовив (код {error_code}). Повторного платного запиту не буде.")
+        raise HTTPException(409,f"PartsBond: {CODES.get(error_code, 'невідомий код')} (код {error_code}). Звірте списання перед повтором.")
     if diagnostic=="normalization_failed":
         raise HTTPException(409,"Відповідь отримано. Нормалізація не вдалася; перевірте історію та повторіть обробку без оплати.")
     raise HTTPException(409,"Успішне розшифрування не підтверджено. Перевірте історію та баланс провайдера. Повторного запиту не буде.")
@@ -258,8 +342,8 @@ def reprocess(db, vin, actor):
     _lock(db,"vinbase:"+vin)
     old=report(db,vin)
     if old: return view(old,details=True)
-    attempt=row(db,vin,ATTEMPT)
-    if not attempt or not isinstance(attempt.vehicle.get("raw_response"),dict):
+    attempt=latest_attempt(db,vin)
+    if not successful_raw(attempt) or attempt.status not in {"uncertain", "response_received"}:
         raise HTTPException(404,"Оригінальна відповідь не збережена. Імпортуйте JSON провайдера.")
     result=save(db,vin,attempt.vehicle["raw_response"],actor,"crm_partsbond_reprocess")
     attempt.status="success"
@@ -270,15 +354,17 @@ def operation(db, command):
     if command.role != "Owner" or command.workspace_id is not None:
         raise HTTPException(403,"Доступ лише власнику платформи")
     action,args=command.action,command.args
+    if action=="vinbase.configure":
+        return configure(db,args,str(command.actor_id),getattr(command,"reason",None))
     if action=="vinbase.list":
         if set(args)-{"q","offset"}: raise HTTPException(422,"Некоректні параметри")
         q=args.get("q",""); offset=args.get("offset",0)
         if not isinstance(q,str) or len(q)>17 or not re.fullmatch(r"[A-Za-z0-9]*",q) or type(offset) is not int or not 0<=offset<=100000:
             raise HTTPException(422,"Некоректний пошук")
-        query=select(Evidence).where(Evidence.provider==PROVIDER,Evidence.contract_version.in_([REPORT,ATTEMPT]))
+        query=select(Evidence).where(Evidence.provider==PROVIDER,or_(Evidence.contract_version==REPORT,attempt_filter()))
         if q: query=query.where(Evidence.vin.startswith(q.upper()))
         entries=list(db.scalars(query.order_by(Evidence.observed_at.desc(),Evidence.id).offset(offset).limit(51)))
-        return {"settings":settings(db),"items":[{**view(r),"reserved_credits":r.vehicle.get("reserved_credits"),"provider_code":r.vehicle.get("provider_code"),"actor_id":r.vehicle.get("actor_id")} for r in entries[:50]],"next_offset":offset+50 if len(entries)>50 else None}
+        return {"settings":settings(db),"items":[{**view(r),**(describe_attempt(r) if r.contract_version!=REPORT else {"actor_id":r.vehicle.get("actor_id")})} for r in entries[:50]],"next_offset":offset+50 if len(entries)>50 else None}
     vin=vin_value(args.get("vin"))
     if action=="vinbase.read" and set(args)=={"vin"}:
         item=report(db,vin)
@@ -286,8 +372,12 @@ def operation(db, command):
         from app.services import vehicle_source
         pkg=vehicle_source.find(db,vin)
         if pkg: return dict(vin=vin,status="saved",source="factory",vehicle=pkg["report"],characteristics=len(pkg["report"]),observed_at=pkg["received"])
-        attempt=row(db,vin,ATTEMPT)
-        return {"vin":vin,"status":attempt.status if attempt else "not_saved", "has_raw":bool(attempt and isinstance(attempt.vehicle.get("raw_response"),dict)), "diagnostic":attempt.vehicle.get("diagnostic") if attempt else None}
+        attempt=latest_attempt(db,vin)
+        return {**view(attempt),**describe_attempt(attempt),"can_reprocess":successful_raw(attempt) and attempt.status in {"uncertain", "response_received"},"can_retry":attempt.status=="released"} if attempt else {"vin":vin,"status":"not_saved"}
+    if action=="vinbase.release" and set(args)=={"vin","attempt_id","confirmed_no_charge"} and args["confirmed_no_charge"] is True:
+        return release(db,vin,args["attempt_id"],str(command.actor_id),getattr(command,"reason",None))
+    if action=="vinbase.retry" and set(args)=={"vin","attempt_id","confirmed"} and args["confirmed"] is True and isinstance(args["attempt_id"],str):
+        return paid(vin,str(command.actor_id),str(command.request_id),retry_attempt_id=args["attempt_id"])
     if action=="vinbase.import" and set(args)=={"vin","body"}:
         return save(db,vin,args["body"],str(command.actor_id),"crm_json_import")
     if action=="vinbase.reprocess" and set(args)=={"vin"}:

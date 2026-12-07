@@ -55,6 +55,6 @@ def call(workspace, staff, action, command):
                     raise ValueError("Invalid service response")
                 return value
     except (httpx.HTTPError, ValueError, AttributeError):
-        if action == "vinbase.decode":
+        if action in {"vinbase.decode", "vinbase.retry"}:
             raise HTTPException(503, "Результат не підтверджено. Не повторюйте платний запит; перевірте VIN та журнал.") from None
         raise HTTPException(503, "Не вдалося підтвердити результат у Warehouse. Повторіть цей самий запит.") from None

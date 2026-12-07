@@ -227,3 +227,84 @@ def test_paid_response_survives_failed_normalization_and_reprocess(db, monkeypat
     with db() as s:
         assert vm.report(s,VIN) and vm.settings(s)["reserved_credits"]==80
     assert len(calls)==1
+
+
+def test_release_legacy_refusal_then_explicit_retry(db):
+    calls=[]
+    with pytest.raises(HTTPException,match='сервіс зайнятий'):
+        vm.paid(VIN,'owner','old',session_factory=db,client_factory=mock_client(calls,{'code':5,'data':{}}))
+    with db() as s,s.begin():
+        old=vm.latest_attempt(s,VIN);aid=old.id
+        assert old.status=='refused' and old.vehicle['raw_response']['code']==5
+        r=vm.operation(s,SimpleNamespace(role='Owner',workspace_id=None,action='vinbase.release',args={'vin':VIN,'attempt_id':aid,'confirmed_no_charge':True},actor_id='owner',reason='Звірено баланс, списання 0'))
+        assert r['status']=='released' and r['provider_code']==5 and r['prior_status']=='refused'
+        assert vm.settings(s)['reserved_credits']==0 and vm.settings(s)['daily_attempts']==1
+        vm.release(s,VIN,aid,'owner','Повтор звірки не змінює аудит')
+        assert vm.settings(s)['released_credits']==80
+    with pytest.raises(HTTPException):vm.paid(VIN,'owner','not-explicit',session_factory=db,client_factory=mock_client(calls,answer()))
+    with pytest.raises(HTTPException):vm.paid(VIN,'owner','old',session_factory=db,client_factory=mock_client(calls,answer()),retry_attempt_id=aid)
+    assert vm.paid(VIN,'owner','retry',session_factory=db,client_factory=mock_client(calls,answer()),retry_attempt_id=aid)['status']=='saved'
+    with db() as s:
+        a=vm.attempts(s,VIN);assert len(a)==2 and a[0].status=='success' and a[1].status=='released'
+        assert a[0].vehicle['retry_of']==aid and a[1].vehicle['release_reason']=='Звірено баланс, списання 0'
+        assert vm.settings(s)['reserved_credits']==80 and vm.settings(s)['daily_attempts']==2
+        h=vm.operation(s,SimpleNamespace(role='Owner',workspace_id=None,action='vinbase.list',args={'q':VIN},actor_id='owner'))
+        assert len(h['items'])==3 and all('raw_response' not in item for item in h['items'])
+    assert len(calls)==2
+
+
+def test_release_rejects_pending_success_or_successful_raw(db):
+    with db() as s,s.begin():
+        item=Evidence(provider=vm.PROVIDER,vin=VIN,contract_version=vm.ATTEMPT,source='crm_paid_reservation',status='pending',vehicle={'reserved_credits':80},missing=[],logo_field_available=False)
+        s.add(item);s.flush()
+        for status,raw in [('pending',None),('response_received',{'code':5}),('success',None),('uncertain',answer()),('uncertain',{'code':'1','data':[]})]:
+            item.status=status;item.vehicle={'reserved_credits':80,'raw_response':raw};s.flush()
+            with pytest.raises(HTTPException):vm.release(s,VIN,item.id,'owner','No charge claimed')
+        assert vm.settings(s)['reserved_credits']==80
+
+
+def test_configuration_durable_and_kill_switch(db,monkeypatch):
+    with db() as s,s.begin():
+        r=vm.configure(s,{'budget_credits':80,'daily_limit':4},'owner','Test authorized limit')
+        assert r['budget_source']=='crm' and r['budget_credits']==80 and r['daily_limit']==4
+        for args in [{'budget_credits':True,'daily_limit':3},{'budget_credits':-1,'daily_limit':3},{'budget_credits':80,'daily_limit':10001}]:
+            with pytest.raises(HTTPException):vm.configure(s,args,'owner','invalid input')
+    with db() as s:
+        assert vm.settings(s)['budget_credits']==80
+        config=vm.row(s,vm.CONFIG_VIN,vm.CONFIG);assert config.vehicle['audit'][0]['before']['budget_credits']==160
+        monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_LIVE','false');assert not vm.settings(s)['live_enabled']
+        assert vm.operation(s,SimpleNamespace(role='Owner',workspace_id=None,action='vinbase.list',args={},actor_id='owner'))['items']==[]
+
+
+def test_release_after_import_does_not_permit_paid_call(db):
+    calls=[]
+    with pytest.raises(HTTPException):vm.paid(VIN,'owner','bad',session_factory=db,client_factory=mock_client(calls,{'code':401}))
+    with db() as s,s.begin():
+        vm.save(s,VIN,answer(),'owner','crm_json_import')
+        aid=vm.latest_attempt(s,VIN).id
+        vm.release(s,VIN,aid,'owner','Verified zero charge')
+    assert vm.paid(VIN,'owner','retry',session_factory=db,client_factory=mock_client(calls,answer()),retry_attempt_id=aid)['status']=='saved'
+    assert len(calls)==1
+
+
+def test_release_keeps_daily_limit_and_requires_confirmation(db):
+    calls=[]
+    with pytest.raises(HTTPException):vm.paid(VIN,'owner','first',session_factory=db,client_factory=mock_client(calls,{'code':5}))
+    with db() as s,s.begin():
+        a=vm.latest_attempt(s,VIN)
+        for confirmed in [False,1,None]:
+            with pytest.raises(HTTPException):vm.operation(s,SimpleNamespace(role='Owner',workspace_id=None,action='vinbase.release',args={'vin':VIN,'attempt_id':a.id,'confirmed_no_charge':confirmed},actor_id='owner',reason='No charge'))
+        vm.release(s,VIN,a.id,'owner','No charge confirmed')
+        vm.configure(s,{'budget_credits':80,'daily_limit':1},'owner','Keep one actual attempt per day')
+        assert vm.settings(s)['daily_attempts']==1 and not vm.settings(s)['live_enabled']
+    assert len(calls)==1
+
+
+def test_reprocess_committed_raw_after_interrupted_worker(db):
+    with db() as s,s.begin():
+        a=Evidence(provider=vm.PROVIDER,vin=VIN,contract_version=vm.ATTEMPT,source='crm_paid_reservation',status='response_received',vehicle={'reserved_credits':80,'raw_response':vm.scrub(answer())},missing=[],logo_field_available=False)
+        s.add(a);s.flush()
+        with pytest.raises(HTTPException):vm.release(s,VIN,a.id,'owner','Do not release an existing response')
+        assert vm.reprocess(s,VIN,'owner')['status']=='saved'
+        assert a.status=='success'
+    with db() as s:assert vm.report(s,VIN) and vm.settings(s)['reserved_credits']==80
