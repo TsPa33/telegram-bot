@@ -302,8 +302,9 @@ function PreviewEffects({ preview }: { preview: Row }) {
           {preview.operation === "remove" && (
             <p>
               Буде звільнено резерви ({item.reserved_quantity}), списано залишок
-              ({item.stock_quantity}) та архівовано авто й деталі. Завершені
-              продажі ({item.completed_sales}) і журнал зберігаються.
+              ({item.stock_quantity}). Автомобіль зникне з гаража та архіву;
+              деталі буде архівовано. Завершені продажі ({item.completed_sales})
+              і журнал зберігаються.
             </p>
           )}
           {preview.operation === "purge" && (
