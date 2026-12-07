@@ -88,7 +88,7 @@ export default function Vehicles({notify}:{notify:Notify}) {
   // The workshop currently holds tens of donors. Fetch all account-scoped pages so every
   // filter works on the entire dataset (not merely one displayed page).
   const {data,error,loading,reload}=useLoad(()=>all('/vehicles'),[]);
-  const vehicles:Row[]=data||[];
+  const vehicles:Row[]=(data||[]).filter(v=>!v.archived);
   const matchingBrand=vehicles.filter(v=>!brandFilter||filterKey(v.manufacturer)===brandFilter);
   const matchingModel=matchingBrand.filter(v=>!modelFilter||filterKey(v.model)===modelFilter);
   const brands=filterOptions(vehicles.map(v=>v.manufacturer));
