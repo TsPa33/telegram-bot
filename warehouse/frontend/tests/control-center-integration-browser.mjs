@@ -224,7 +224,7 @@ try {
     page.getByRole("row").filter({ hasText: "Ізольована Corolla" }),
   ).toHaveCount(0);
   assert(
-    (await warehouseData("/api/v1/vehicles?archived=true")).items.some(
+    !(await warehouseData("/api/v1/vehicles?archived=true")).items.some(
       (item) => item.id === vehicle.id,
     ),
   );
