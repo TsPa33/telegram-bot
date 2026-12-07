@@ -1,0 +1,191 @@
+"""Offline synthetic unit/SQLite tests. PostgreSQL locking needs its own integration test."""
+from types import SimpleNamespace
+from uuid import uuid4
+import json
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from app.services import vin_management as vm, control_peer, plan_parts_vin, vehicle_source
+from app.models.vin_evidence import VinEvidenceSnapshot as Evidence
+from app.partsbond.transport import Client
+import httpx
+
+VIN='ZZZDEM0PK2G100001'
+OTHER='ZZZDEM0PK2G100002'
+
+def answer(vin=VIN):
+    return {'code':1,'data':{'vin':vin,'brandCode':'demo','mcid':'opaque','year':'2019','maindata':{'engine':'DEMO1','Transmission':'AT-1','Engine part number':'000123','Production Week':'201821'},'new_maindata':{},'subdata':{'A1':'HEADLIGHTS, LED','B2':'SEATS, Heated'}},'standard':{'brand':'Demo','series':'D40','displacement':'2.0T','fuel_type':'gasoline','drive_mode':'All wheel drive','transmission_description':'Automatic'},'token':'synthetic-secret'}
+
+@pytest.fixture
+def db(tmp_path,monkeypatch):
+    engine=create_engine('sqlite:///'+str(tmp_path/'vin.sqlite'))
+    Evidence.__table__.create(engine)
+    monkeypatch.setattr(vm,'_lock',lambda *_:None) # SQLite does not provide PostgreSQL advisory locks.
+    monkeypatch.setattr(vehicle_source,'find',lambda *_:None)
+    monkeypatch.setattr(vehicle_source,'announce',lambda *_:None)
+    monkeypatch.setattr(plan_parts_vin,'cached_identities',lambda *_:None)
+    monkeypatch.setenv('WAREHOUSE_ENV','staging')
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_LIVE','true')
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_OPEN_ID','synthetic')
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_API_TOKEN','a'*32)
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS','160')
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_DAILY_LIMIT','2')
+    yield lambda: Session(engine,expire_on_commit=False)
+    engine.dispose()
+
+
+def test_normalize_without_oracle():
+    r=vm.prepare(VIN,answer()); assert r['vehicle']['engine_code']=='DEMO1';assert r['vehicle']['engine_displacement_l']=='2.0';assert 'oracle_id' not in r['vehicle'];assert r['raw']['token']=='[REDACTED]';assert len(r['details'])>=2
+
+def test_invalid_vin_and_code():
+    for payload in [answer(OTHER),{'code':5,'data':{}},{'code':1,'data':[]}]:
+        with pytest.raises(HTTPException) as exc: vm.prepare(VIN,payload)
+        assert exc.value.status_code==422
+
+@pytest.mark.parametrize('role',['Administrator','Manager','Support','DIRECTOR','Worker','Owner-fake'])
+def test_role(role):
+    assert all(not control_peer.permitted(role,a) for a in vm.ACTIONS)
+    with pytest.raises(HTTPException) as exc:vm.operation(None,SimpleNamespace(role=role,workspace_id=None))
+    assert exc.value.status_code==403
+
+def test_owner_only_global():
+    assert all(control_peer.permitted('Owner',a) for a in vm.ACTIONS)
+    with pytest.raises(HTTPException):vm.operation(None,SimpleNamespace(role='Owner',workspace_id='customer'))
+
+def test_import_cache_and_restart(db):
+    with db() as s,s.begin():
+        first=vm.save(s,VIN,answer(),'owner','crm_json_import');assert first['status']=='saved'
+        assert vm.save(s,VIN,answer(),'owner','crm_json_import')==first
+    with db() as s:
+        item=vm.report(s,VIN);assert item and item.vehicle['raw']['data']['vin']==VIN
+        assert vm.settings(s)['reserved_credits']==0
+        r=vm.local_decode(s,SimpleNamespace(workspace_account_id='other'),VIN)
+        assert r['cached'] and r['vehicle']['manufacturer']=='Demo' and r['plan_parts_identities']==[]
+        assert 'raw' not in r and 'details' not in r
+        assert not vm.local_decode(s,SimpleNamespace(workspace_account_id='other'),OTHER)['cached']
+
+def mock_client(calls,body):
+    def factory(env):
+        def send(req):
+            calls.append(req); assert req.url.path=='/api/cars/vin';assert req.method=='GET'
+            return httpx.Response(200,json=body)
+        return Client(env,transport=httpx.MockTransport(send))
+    return factory
+
+def test_paid_once_and_durable_budget(db):
+    calls=[];client=mock_client(calls,answer())
+    assert vm.paid(VIN,'owner',str(uuid4()),session_factory=db,client_factory=client)['status']=='saved'
+    assert vm.paid(VIN,'owner',str(uuid4()),session_factory=db,client_factory=client)['status']=='saved'
+    assert len(calls)==1
+    with db() as s:assert vm.settings(s)['reserved_credits']==80;assert vm.row(s,VIN,vm.ATTEMPT).status=='success'
+
+def test_refused_not_success_no_retry(db):
+    calls=[];client=mock_client(calls,{'code':5,'data':{}})
+    for _ in range(2):
+        with pytest.raises(HTTPException):vm.paid(VIN,'owner',str(uuid4()),session_factory=db,client_factory=client)
+    with db() as s:assert vm.report(s,VIN) is None;assert vm.row(s,VIN,vm.ATTEMPT).status=='refused';assert vm.settings(s)['reserved_credits']==80
+    assert len(calls)==1
+
+def test_budget_and_kill_switch(db,monkeypatch):
+    calls=[];client=mock_client(calls,answer())
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS','79')
+    with pytest.raises(HTTPException):vm.paid(VIN,'owner','r1',session_factory=db,client_factory=client)
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS','160');monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_LIVE','false')
+    with pytest.raises(HTTPException):vm.paid(VIN,'owner','r2',session_factory=db,client_factory=client)
+    assert not calls
+
+def test_pending_reservation_blocks_retry(db):
+    with db() as s,s.begin():
+        s.add(Evidence(provider=vm.PROVIDER,vin=VIN,contract_version=vm.ATTEMPT,source='crm_paid_reservation',status='pending',vehicle={'reserved_credits':80},missing=[],logo_field_available=False))
+    calls=[]
+    with pytest.raises(HTTPException):vm.paid(VIN,'owner','r',session_factory=db,client_factory=mock_client(calls,answer()))
+    assert calls==[]
+
+def test_nonstaging_no_paid(db,monkeypatch):
+    monkeypatch.setenv('WAREHOUSE_ENV','production');calls=[]
+    with pytest.raises(HTTPException):vm.paid(VIN,'owner','r',session_factory=db,client_factory=mock_client(calls,answer()))
+    assert calls==[]
+
+
+def test_customer_decode_routes_never_call_provider(db, monkeypatch):
+    from app.api import routes
+    from fastapi import Response
+    from app.services import vin_lookup
+    def forbidden(*a,**kw): raise AssertionError('External decoder called')
+    monkeypatch.setenv('PLAN_PARTS_ENABLED','true')
+    monkeypatch.setattr(plan_parts_vin,'lookup',forbidden)
+    monkeypatch.setattr(vin_lookup,'lookup',forbidden)
+    who=SimpleNamespace(workspace_account_id='customer',actor_id='customer',session=SimpleNamespace(token_hash='synthetic'),permissions={'vehicles.create','catalog.view','vehicles.view'})
+    with db() as s,s.begin(): vm.save(s,VIN,answer(),'owner','crm_json_import')
+    with db() as s:
+        for endpoint in [routes.vehicle_vin_decode,routes.vehicle_vin_decode_legacy]:
+            assert endpoint(who,Response(),s,VIN)['vehicle']['manufacturer']=='Demo'
+            assert endpoint(who,Response(),s,OTHER)['vehicle']=={}
+
+
+def test_crm_owner_gate_and_large_import(monkeypatch):
+    from app.control_center import api as crm, security as sec, warehouse_peer
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from types import SimpleNamespace
+    monkeypatch.setenv('CONTROL_CENTER_ENABLED','true')
+    monkeypatch.setenv('CONTROL_CENTER_SOURCE_ENVIRONMENT','local')
+    monkeypatch.setenv('CONTROL_CENTER_ORIGIN','http://testserver')
+    app=FastAPI(); sub=crm.create_app();app.mount('/api/control',sub)
+    calls=[]
+    def peer(workspace,staff,action,command):
+        calls.append((workspace,staff.role,action));return {'status':'saved'}
+    monkeypatch.setattr(warehouse_peer,'call',peer)
+    current={'role':'Administrator'}
+    sub.dependency_overrides[sec.identity]=lambda:SimpleNamespace(role=current['role'],id=str(uuid4()))
+    payload={'request_id':str(uuid4()),'args':{'vin':VIN,'body':{'padding':'x'*20000}},'reason':'offline synthetic import'}
+    c=TestClient(app);h={'Origin':'http://testserver'}
+    assert c.post('/api/control/vin-management/import',headers=h,json=payload).status_code==403
+    assert not calls
+    current['role']='Owner'
+    assert c.post('/api/control/vin-management/import',headers=h,json=payload).status_code==200
+    assert calls==[(None,'Owner','vinbase.import')]
+    assert c.post('/api/control/vin-management/read',headers=h,json=payload).status_code==413
+
+
+def test_actual_postgres_concurrency(monkeypatch):
+    """Run only in explicitly isolated local PostgreSQL (CI supplies it)."""
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from sqlalchemy.engine import make_url
+    from sqlalchemy import text
+    url=os.getenv('VIN_MANAGEMENT_PG_TEST_URL','')
+    if not url: pytest.skip('Local disposable PostgreSQL not available')
+    cfg=make_url(url)
+    assert cfg.host in {'127.0.0.1','localhost'} and cfg.database.endswith('_test') and cfg.drivername=='postgresql+psycopg'
+    base=create_engine(url);schema='vin_test_'+uuid4().hex
+    with base.begin() as c:c.execute(text('CREATE SCHEMA '+schema))
+    e=base.execution_options(schema_translate_map={None:schema})
+    Evidence.__table__.create(e)
+    factory=lambda:Session(e,expire_on_commit=False)
+    monkeypatch.setattr(vehicle_source,'find',lambda *_:None)
+    monkeypatch.setenv('WAREHOUSE_ENV','staging');monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_LIVE','true')
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_OPEN_ID','synthetic');monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_API_TOKEN','a'*32)
+    monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS','80');monkeypatch.setenv('WAREHOUSE_VIN_PARTSBOND_DAILY_LIMIT','5')
+    entered,release=Event(),Event();calls=[]
+    def transport(req):
+        calls.append(req);entered.set();assert release.wait(8)
+        return httpx.Response(200,json=answer())
+    def client(env):return Client(env,transport=httpx.MockTransport(transport))
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first=pool.submit(vm.paid,VIN,'owner','first',session_factory=factory,client_factory=client)
+            try:
+                assert entered.wait(8)
+                for vin in [VIN,OTHER]:
+                    with pytest.raises(HTTPException) as err:vm.paid(vin,'owner','second',session_factory=factory,client_factory=client)
+                    assert err.value.status_code==409
+            finally:release.set()
+            assert first.result(timeout=10)['status']=='saved'
+        assert len(calls)==1
+        with factory() as s:assert vm.settings(s)['reserved_credits']==80
+    finally:
+        with base.begin() as c:c.execute(text('DROP SCHEMA '+schema+' CASCADE'))
+        base.dispose()

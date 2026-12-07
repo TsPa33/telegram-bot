@@ -130,6 +130,9 @@ def lookup(db, who, vin, transport=None):
     rows = cached_identities(db, vin, who.workspace_account_id)
     if rows is not None:
         return rows, True
+    from app.services.vin_management import local_only
+    if local_only():
+        raise HTTPException(403, "Нові платні VIN-запити Plan.Parts вимкнено")
     query = _receipts(vin, who.workspace_account_id)
     if db.scalar(query.where(PlanPartsResponse.status.in_(["pending", "uncertain"])).limit(1)):
         raise HTTPException(503, IN_PROGRESS)

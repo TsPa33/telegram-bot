@@ -441,6 +441,8 @@ def dispatch(raw, proof, key, background):
         raise HTTPException(401, "Недійсний службовий запит") from None
     try:
         command = Command.model_validate_json(raw)
+        if len(raw) > 65536 and command.action != "vinbase.import":
+            raise HTTPException(413, "Завеликий запит")
         if not peer.permitted(command.role, command.action):
             raise HTTPException(403, "Недостатньо прав для цієї дії")
         mutating = command.action not in peer.READ_ACTIONS
@@ -461,6 +463,11 @@ def dispatch(raw, proof, key, background):
             if not remembered:
                 raise HTTPException(409, "Запит уже використано")
             db.execute(delete(nonce).where(nonce.c.expires_at < now()))
+            if command.action.startswith("vinbase."):
+                from app.services.vin_management import operation
+                result = jsonable_encoder(operation(db, command))
+                db.flush()
+                return result
             if command.action == "catalogue.read" and command.workspace_id is None:
                 return jsonable_encoder(catalogue_status(db))
             if command.workspace_id is None or command.action == "catalogue.read":
@@ -505,7 +512,7 @@ async def operations(request: Request, background: BackgroundTasks):
         raise HTTPException(401, "Недійсний службовий запит")
     body = bytearray()
     async for chunk in request.stream():
-        if len(body) + len(chunk) > 65536:
+        if len(body) + len(chunk) > 1_048_576:
             raise HTTPException(413)
         body.extend(chunk)
     return await run_in_threadpool(dispatch, bytes(body), proof, key, background)
