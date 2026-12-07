@@ -189,3 +189,41 @@ def test_actual_postgres_concurrency(monkeypatch):
     finally:
         with base.begin() as c:c.execute(text('DROP SCHEMA '+schema+' CASCADE'))
         base.dispose()
+
+
+def volvo_shape(vin=VIN):
+    # Reduced synthetic fixture reproducing the observed empty standard/new_maindata format.
+    return {"code":1,"brandCode_cn":"VOLVO","standard":{},"data":{"vin":vin,"brandCode":"volvos","mcid":"opaque","name":"EX40 / XC40","year":"2019","maindata":{"Vehicle model":"EX40 / XC40","engine":"B4204T18","Transmission":"TG-81SC AWD"},"new_maindata":{},"subdata":{"CF27":"ENGINE, VEP4 MP 2.0L 252/350","CG01":"FUEL, Petrol","DB04":"GEARBOX, AWF22AWD, Automatic 8-speed AWD","DF02":"GEARBOX,TYPE, Automatic gearbox"}}}
+
+
+def test_empty_standard_real_shape(db):
+    data=vm.prepare(VIN,volvo_shape())["vehicle"]
+    assert data["manufacturer"]=="VOLVO" and data["model"]=="EX40 / XC40"
+    assert data["engine_displacement_l"]=="2.0" and data["fuel_type"]=="Бензин"
+    assert data["drive_type"]=="Повний привід (AWD)" and data["transmission"]=="8-ступенева автоматична"
+    calls=[]
+    assert vm.paid(VIN,"owner","r",session_factory=db,client_factory=mock_client(calls,volvo_shape()))["status"]=="saved"
+    with db() as s:
+        assert vm.row(s,VIN,vm.ATTEMPT).vehicle["raw_response"]["standard"]=={}
+    assert len(calls)==1
+
+
+def test_paid_response_survives_failed_normalization_and_reprocess(db, monkeypatch):
+    original=vm.prepare
+    def broken(*args): raise HTTPException(422,"synthetic normalization error")
+    monkeypatch.setattr(vm,"prepare",broken)
+    calls=[]
+    with pytest.raises(HTTPException):
+        vm.paid(VIN,"owner","r",session_factory=db,client_factory=mock_client(calls,answer()))
+    with db() as s:
+        attempt=vm.row(s,VIN,vm.ATTEMPT)
+        assert attempt.status=="uncertain" and attempt.vehicle["diagnostic"]=="normalization_failed"
+        assert attempt.vehicle["raw_response"]["token"]=="[REDACTED]"
+        assert vm.report(s,VIN) is None
+    monkeypatch.setattr(vm,"prepare",original)
+    with db() as s,s.begin():
+        result=vm.operation(s,SimpleNamespace(role="Owner",workspace_id=None,action="vinbase.reprocess",args={"vin":VIN},actor_id="owner"))
+        assert result["status"]=="saved"
+    with db() as s:
+        assert vm.report(s,VIN) and vm.settings(s)["reserved_credits"]==80
+    assert len(calls)==1

@@ -49,21 +49,53 @@ def normalize(body, *, options=()):
             if value:
                 facts.append(dict(key=key, label=label, value=value, raw=raw, source=source))
 
-    fact("manufacturer", "Марка", standard.get("brand"), source="standard")
-    fact("model", "Модель", standard.get("series") or extra.get("Vehicle model"), source="standard")
+    # Real Volvo responses can have empty standard AND new_maindata.
+    # Only explicit provider labels (or the reviewed Volvo brand code), not VIN guesses.
+    title = body.get("title") if isinstance(body.get("title"), list) else []
+    brand = standard.get("brand") or body.get("brandCode_cn") or (title[0] if title and isinstance(title[0], str) else None)
+    if not brand and data.get("brandCode") == "volvos": brand = "VOLVO"
+    fact("manufacturer", "Марка", brand, source="standard" if standard.get("brand") else "provider_identity")
+    fact("model", "Модель", standard.get("series") or extra.get("Vehicle model") or main.get("Vehicle model") or data.get("name"), source="standard" if standard.get("series") else "data")
     fact("generation_code", "Тип кузова виробника", main.get("type"), source="maindata")
     fact("model_year", "Модельний рік", data.get("year") or standard.get("produced_year"), source="data")
     fact("engine_code", "Код двигуна", main.get("engine") or standard.get("engine_model"), source="maindata")
-    displacement = clean(standard.get("displacement") or extra.get("Engine displacement"))
+    # Subdata contains explicit factory option families; use only an unambiguous value.
+    def option(family):
+        values = {clean(text.partition(",")[2]) for text in sub.values() if isinstance(text, str) and text.partition(",")[0].strip().casefold() == family.casefold()}
+        values.discard("")
+        return next(iter(values)) if len(values) == 1 else ""
+    engine_size = re.search(r"(?<![\d.])(\d{1,2}(?:[.,]\d{1,3})?)\s*L\b", option("ENGINE"), re.I)
+    displacement = clean(standard.get("displacement") or extra.get("Engine displacement") or (engine_size[1] if engine_size else ""))
     size = re.match(r"(\d(?:[.,]\d)?)\s*(T)?", displacement)
     fact("displacement", "Об’єм двигуна", displacement, f"{size[1]} л" + (", турбо" if size[2] else "") if size else "", "standard")
-    fuel = clean(standard.get("fuel_type") or extra.get("Fuel method"))
+    fuel = clean(standard.get("fuel_type") or extra.get("Fuel method") or option("FUEL"))
     fact("fuel", "Паливо", fuel, FUEL.get(fuel.casefold(), ""), "standard")
-    box = clean(standard.get("transmission_description") or extra.get("Transmission type"))
+    box = clean(standard.get("transmission_description") or extra.get("Transmission type") or option("GEARBOX"))
+    if not box:
+        # Volvo uses both GEARBOX and GEARBOX,TYPE. Select the explicit
+        # speed/type pair only if all matching option values agree.
+        pairs = set()
+        for text in sub.values():
+            if not isinstance(text, str) or text.partition(",")[0].strip().casefold() != "gearbox": continue
+            match = re.search(r"\b(\d+)[- ]speed\s+(automatic|manual)\b", text, re.I)
+            reverse = re.search(r"\b(automatic|manual)\s+(\d+)[- ]speed\b", text, re.I)
+            if match: pairs.add((match[1],match[2].lower()))
+            if reverse: pairs.add((reverse[2],reverse[1].lower()))
+        if len(pairs)==1:
+            count, kind = next(iter(pairs)); box = f"{count}-speed {kind}"
+    speeds = re.search(r"\b(\d+)[- ]speed\s+(automatic|manual)\b", box, re.I)
+    if speeds: box = f"{speeds[1]}-speed {speeds[2].lower()}"
+    else:
+        reverse = re.search(r"\b(automatic|manual)\s+(\d+)[- ]speed\b", box, re.I)
+        if reverse: box = f"{reverse[2]}-speed {reverse[1].lower()}"
     fact("transmission", "КПП", box, gearbox(box), "standard")
     fact("transmission_code", "Код КПП", main.get("Transmission"), source="maindata")
     drive = clean(standard.get("drive_mode"))
-    fact("drive", "Привід", drive, DRIVE.get(drive.casefold(), ""), "standard")
+    if not drive:
+        explicit = re.search(r"\b(AWD|4WD|FWD|RWD)\b", clean(main.get("Transmission")), re.I)
+        if explicit: drive = explicit[1].upper()
+    fact("drive", "Привід", drive, DRIVE.get(drive.casefold(), drive if drive in {"4WD", "FWD", "RWD"} else ""), "standard")
+    fact("engine_denomination", "Позначення двигуна", option("ENGINE DENOMINATION"), source="subdata")
     fact("trim", "Комплектація", main.get("Sales version"), source="maindata")
     side = clean(main.get("turn"))
     fact("steering_side", "Розташування керма", side, STEERING.get(side.casefold(), ""), "maindata")

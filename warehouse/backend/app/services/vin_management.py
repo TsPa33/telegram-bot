@@ -24,7 +24,7 @@ REPORT = "crm-vin-v1"
 ATTEMPT = "crm-attempt-v1"
 COST = 80
 LABEL = "PartsBond"
-ACTIONS = {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode"}
+ACTIONS = {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode", "vinbase.reprocess"}
 READS = {"vinbase.list", "vinbase.read"}
 SECRET_KEYS = {"token", "open_id", "secret", "secret_key", "api_key", "apikey", "authorization", "password", "access_token", "refresh_token"}
 
@@ -107,6 +107,7 @@ def view(item, *, details=False):
     if not item: return None
     value = item.vehicle
     result = dict(vin=item.vin, status=item.status, source=item.source, observed_at=observed(item),
+                  has_raw=isinstance(value.get("raw_response"), dict), diagnostic=value.get("diagnostic"),
                   vehicle=value.get("vehicle", {}), characteristics=len(value.get("details", [])))
     if details: result["details"] = value.get("details", [])
     return result
@@ -208,27 +209,62 @@ def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client)
             raise HTTPException(409,"Платний API вимкнено, відсутні ключі або вичерпано бюджет")
         db.add(Evidence(provider=PROVIDER,vin=vin,contract_version=ATTEMPT,source="crm_paid_reservation",status="pending",
                         vehicle={"actor_id":actor,"request_id":request_id,"reserved_credits":COST},missing=[],logo_field_available=False))
-    status="uncertain"; error_code=None; body=None
+    status="uncertain"; error_code=None; body=None; diagnostic="transport_error"
     try:
         client=client_factory(live_env())
         try:
             import httpx
             client.http.timeout=httpx.Timeout(15,connect=3)
-            body=validate(client.get("vin",{"vin":vin}))
-            prepare(vin,body)
-            status="success"
+            raw=client.get("vin",{"vin":vin})
+            try:
+                payload=json.loads(raw)
+                if isinstance(payload,dict):
+                    candidate=scrub(payload)
+                    json.dumps(candidate,allow_nan=False)
+                    body=candidate
+            except (ValueError, UnicodeError, RecursionError):
+                diagnostic="invalid_json"
         finally: client.http.close()
+        # Commit the sanitized response BEFORE checking provider status or normalizing.
+        if body is not None:
+            with factory() as db, db.begin():
+                _lock(db,"vinbase:"+vin)
+                attempt=row(db,vin,ATTEMPT)
+                attempt.vehicle={**attempt.vehicle,"raw_response":body,"diagnostic":"response_received"}
+                attempt.status="response_received"
+        body=validate(raw)
+        diagnostic="normalization_failed"
+        prepare(vin,body)
+        status="success"; diagnostic=None
     except Refused as exc:
         error_code=exc.code; status="refused" if exc.code is not None else "uncertain"
-    except (PartsBondError, HTTPException, ValueError, TypeError, OSError):
+        diagnostic="provider_refused" if exc.code is not None else "invalid_provider_response"
+    except (PartsBondError, HTTPException, ValueError, TypeError, OSError, RecursionError):
         pass
     with factory() as db, db.begin():
         _lock(db,"vinbase:"+vin)
         attempt=row(db,vin,ATTEMPT)
         attempt.status=status
-        attempt.vehicle={**attempt.vehicle,"provider_code":error_code,"finished_at":datetime.now(timezone.utc).isoformat()}
+        attempt.vehicle={**attempt.vehicle,"provider_code":error_code,"diagnostic":diagnostic,"finished_at":datetime.now(timezone.utc).isoformat()}
         if status=="success": return save(db,vin,body,actor,"crm_partsbond_api")
-    raise HTTPException(409,"Успішне розшифрування не підтверджено. Повторного запиту не буде; перевірте історію та баланс провайдера.")
+    if error_code is not None:
+        raise HTTPException(409,f"PartsBond відмовив (код {error_code}). Повторного платного запиту не буде.")
+    if diagnostic=="normalization_failed":
+        raise HTTPException(409,"Відповідь отримано. Нормалізація не вдалася; перевірте історію та повторіть обробку без оплати.")
+    raise HTTPException(409,"Успішне розшифрування не підтверджено. Перевірте історію та баланс провайдера. Повторного запиту не буде.")
+
+
+def reprocess(db, vin, actor):
+    _lock(db,"vinbase:"+vin)
+    old=report(db,vin)
+    if old: return view(old,details=True)
+    attempt=row(db,vin,ATTEMPT)
+    if not attempt or not isinstance(attempt.vehicle.get("raw_response"),dict):
+        raise HTTPException(404,"Оригінальна відповідь не збережена. Імпортуйте JSON провайдера.")
+    result=save(db,vin,attempt.vehicle["raw_response"],actor,"crm_partsbond_reprocess")
+    attempt.status="success"
+    attempt.vehicle={**attempt.vehicle,"diagnostic":None,"reprocessed_at":datetime.now(timezone.utc).isoformat()}
+    return result
 
 def operation(db, command):
     if command.role != "Owner" or command.workspace_id is not None:
@@ -251,9 +287,11 @@ def operation(db, command):
         pkg=vehicle_source.find(db,vin)
         if pkg: return dict(vin=vin,status="saved",source="factory",vehicle=pkg["report"],characteristics=len(pkg["report"]),observed_at=pkg["received"])
         attempt=row(db,vin,ATTEMPT)
-        return {"vin":vin,"status":attempt.status if attempt else "not_saved"}
+        return {"vin":vin,"status":attempt.status if attempt else "not_saved", "has_raw":bool(attempt and isinstance(attempt.vehicle.get("raw_response"),dict)), "diagnostic":attempt.vehicle.get("diagnostic") if attempt else None}
     if action=="vinbase.import" and set(args)=={"vin","body"}:
         return save(db,vin,args["body"],str(command.actor_id),"crm_json_import")
+    if action=="vinbase.reprocess" and set(args)=={"vin"}:
+        return reprocess(db,vin,str(command.actor_id))
     if action=="vinbase.decode" and set(args)=={"vin","confirmed"} and args["confirmed"] is True:
         return paid(vin,str(command.actor_id),str(command.request_id))
     raise HTTPException(422,"Некоректна VIN-операція")

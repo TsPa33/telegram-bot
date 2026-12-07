@@ -30,7 +30,7 @@ ROLES = {
 
 def permitted(role, action):
     if action.startswith("vinbase."):
-        return role == "Owner" and action in {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode"}
+        return role == "Owner" and action in {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode", "vinbase.reprocess"}
     allowed = ROLES.get(role, ())
     if action in INTAKE_READS:
         return allowed is None or "vehicles.create" in allowed
