@@ -190,6 +190,9 @@ def listing(
     stmt = select(model).where(
         model.account_id == account_id, model.archived == archived, *filters
     )
+    # Removed donors retain their financial history, but are not recoverable archive cards.
+    if model is Vehicle:
+        stmt = stmt.where(Vehicle.dismantling_v3['removed'].as_string().is_(None))
     if q:
         fields = (
             [model.manufacturer, model.model, model.donor_id, model.vin,
@@ -1270,6 +1273,8 @@ def bulk(data: BulkInput, db: DB, who: Auth):
 
 
 def archive_row(db, row, account_id, archived, reason):
+    if isinstance(row, Vehicle) and not archived and 'removed' in (row.dismantling_v3 or {}):
+        raise HTTPException(409, 'Видалений автомобіль не можна відновити з архіву')
     if isinstance(row, Part) and archived and row.reserved_quantity:
         raise HTTPException(409, "Спершу зніміть резерв")
     before = snapshot(row)
