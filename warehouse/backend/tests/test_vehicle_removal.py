@@ -38,6 +38,9 @@ def test_removal_settles_reserves_and_stock_and_keeps_finished_sales(logged, veh
     assert (done.json()["written_off_quantity"], done.json()["released_quantity"], done.json()["vin"]) == (5, 1, VIN)
     assert removal(logged, donor).json() == done.json()  # a repeated click changes nothing
     assert donor["id"] not in [v["id"] for v in logged.get("/api/v1/vehicles").json()["items"]]
+    assert donor['id'] not in [v['id'] for v in logged.get('/api/v1/vehicles?archived=true').json()['items']]
+    assert donor['id'] not in [v['id'] for v in logged.get('/api/v1/archive?entity=vehicles').json()['items']]
+    assert logged.post(f"/api/v1/archive/vehicles/{donor['id']}?restore=true").status_code == 409
     assert logged.get("/api/v1/sales").json() == sales
     assert logged.get(f"/api/v1/orders/{sold['id']}").json()["lines"][0]["sale_operation_id"]
     assert logged.get(f"/api/v1/orders/{only['id']}").json()["status"] == "cancelled"
