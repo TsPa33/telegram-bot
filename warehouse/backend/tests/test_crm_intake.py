@@ -64,6 +64,13 @@ def test_identity_is_for_staff_who_may_add_vehicles(peer):
 
 
 def test_vin_comes_from_saved_data_and_its_context_belongs_to_one_workspace(peer, monkeypatch):
+    from app.services import vin_lookup
+
+    def forbidden_external_lookup(*args, **kwargs):
+        raise AssertionError("External VIN lookup is forbidden in local-only mode")
+
+    monkeypatch.setattr(vin_lookup, "lookup", forbidden_external_lookup)
+
     call, owner, other, _ = peer
     monkeypatch.setattr(plan_parts_vin, "cached_identities", lambda db, vin, workspace=None: IDENTITY if workspace == owner["id"] else None)
     decoded = ok(intake(call, "POST", "/vehicles/vin/decode", "vin=" + VIN))
@@ -75,7 +82,12 @@ def test_vin_comes_from_saved_data_and_its_context_belongs_to_one_workspace(peer
     # The same signed context is refused in another client's workspace.
     assert intake(call, "GET", "/vehicles/vin/resolution", "", headers, workspace=other["id"]).status_code == 409
     public = ok(intake(call, "POST", "/vehicles/vin/decode", "vin=" + VIN, workspace=other["id"]))
-    assert public["cached"] is False and public["cache_source"] == "public_only" and "платний запит" in public["message"]
+    assert public["cached"] is False
+    assert public["cache_source"] == "not_saved"
+    assert public["paid_lookup"] == "not_used"
+    assert public["vehicle"] == {}
+    assert public["plan_parts_identities"] == []
+    assert public["message"]
 
 
 def test_vin_intake_creates_the_vehicle_in_the_chosen_workspace_with_the_modification_catalogue(peer, monkeypatch):
