@@ -1,4 +1,5 @@
 export type Row = Record<string, any>;
+export class ControlApiError extends Error { constructor(message:string, public status:number, public detail:unknown){super(message);} }
 export type Staff = {
   id: string;
   username: string;
@@ -59,12 +60,8 @@ export async function api(path: string, method = "GET", body?: unknown) {
     return null;
   }
   if (!response.ok)
-    throw new Error(
-      response.status === 401
-        ? "Сесію завершено. Увійдіть повторно."
-        : typeof value?.detail === "string"
-          ? value.detail
-          : "Запит не виконано",
+    throw new ControlApiError(
+      response.status === 401 ? "Сесію завершено. Увійдіть повторно." : typeof value?.detail === "string" ? value.detail : typeof value?.detail?.message === "string" ? value.detail.message : "Запит не виконано", response.status, value?.detail,
     );
   if (path === "/auth/login") {
     expectedStaff = value.staff.id;

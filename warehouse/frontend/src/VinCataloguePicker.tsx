@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {api} from './api';
+import {useIntakeApi} from './IntakeTransport';
 import {IntakeDisclosure, IntakeFeedback, ModelYearOptions, modificationName} from './DonorIntakePresentation';
 
 export type Clarifications={answers:Record<string,string|null>;reviewed:boolean;model_correction?:string};
@@ -49,6 +49,7 @@ export default function VinCataloguePicker({
   onSelect:(value:VinChoice|null)=>void;
   onPending:(value:boolean)=>void;
 }){
+  const api=useIntakeApi();
   const [models,setModels]=useState<SourceModel[]>([]);
   const [scope,setScope]=useState<SourceModel|null>(null);
   const [cursor,setCursor]=useState(0);

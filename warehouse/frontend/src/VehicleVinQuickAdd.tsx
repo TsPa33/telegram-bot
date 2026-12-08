@@ -1,5 +1,6 @@
 import {useCallback,useContext,useEffect,useRef,useState} from 'react';
-import {api,ApiError,type Row} from './api';
+import {ApiError,type Row} from './api';
+import {useIntakeApi} from './IntakeTransport';
 import {Permit,TeamIdentity,useCan} from './permissions';
 import VinCataloguePicker,{fieldLabels,type Clarifications,type VinChoice,type VinSourceIdentity} from './VinCataloguePicker';
 import VinDiagnostics from './VinDiagnostics';
@@ -20,6 +21,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
   mode:'vin'|'manual';onBack:()=>void;onCreated:(row:Row)=>void;onOpenExisting:(row:Row)=>void;
   saving:boolean;onSavingChange:(saving:boolean)=>void;
 }){
+  const api=useIntakeApi();
   const identity=useContext(TeamIdentity);
   const can=useCan();
   const [vin,setVin]=useState('');
@@ -175,7 +177,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     {loading&&<IntakeFeedback kind="loading">Декодуємо VIN та завантажуємо характеристики</IntakeFeedback>}
     {manual&&<div className="vin-fields vin-manual-fields">
       {manualFields.slice(0,3).map(field=><label key={field}>{fieldLabels[field]}
-        {field==='year'?<select disabled={saving} value={draft.year||''} onChange={e=>setDraft(before=>({...before,year:e.target.value}))}>
+        {field==='year'?<select aria-label={fieldLabels[field]} disabled={saving} value={draft.year||''} onChange={e=>setDraft(before=>({...before,year:e.target.value}))}>
           <ModelYearOptions current={String(draft.year||'')}/>
         </select>:
         <input disabled={saving} value={draft[field]||''} maxLength={field==='year'?4:100}
