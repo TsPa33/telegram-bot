@@ -1,7 +1,8 @@
 /* UX-003: appearance = family (data-night-style) x mode (data-theme). Every token comes from one combination.
    Onyx Day is the previous neutral Day palette (tokens.css) and Onyx Night is unchanged.
    Midnight Gold and Forest Slate get their own Day palettes here; their Night palettes live in themes.css.
-   HEX values are design proposals awaiting owner approval (handoff 2026-12-08), not final brand colors. */
+   HEX values approved by the owner on 2026-12-08 (Midnight Gold Night accent: champagne #e5d4af).
+   Onyx Day control border #859f97 intentionally kept as approved (2.84:1 on white). */
 
 /* ---- Sidebar helper tokens (all families) ---- */
 /* --color-brand-text: legacy 'brand green' text from theme-surfaces.css. Onyx keeps the previous success-green; the other families use their own ink so status green stays reserved for stock/success. */

@@ -44,7 +44,7 @@ test('WCAG 2.2 AA: text 4.5:1 and controls 3:1 for all six combinations',()=>{co
    ['color-link','color-surface'],['color-price','color-surface'],['color-success','color-success-surface'],['color-sidebar-text','color-sidebar'],['color-sidebar-text','color-sidebar-active']];
   if(name!=='onyx-light')text.push(['color-accent','color-surface'],['color-accent','color-accent-surface']);
   for(const [a,b] of text)if(t[a]&&t[b]&&ratio(t[a],t[b])<4.5)fails.push(`${name} ${a}/${b} ${ratio(t[a],t[b]).toFixed(2)}`);
-  // Known pre-existing: approved Onyx Day control border #859f97 is 2.84:1 (reported to the owner, not changed without approval).
+  // Owner decision 2026-12-08: Onyx Day control border #859f97 (2.84:1) stays as approved.
   for(const [a,b] of [['color-control-border','color-surface']])if(name!=='onyx-light'&&t[a]&&t[b]&&ratio(t[a],t[b])<3)fails.push(`${name} ${a}/${b} ${ratio(t[a],t[b]).toFixed(2)}`);
  }assert.deepEqual(fails,[]);});
 
