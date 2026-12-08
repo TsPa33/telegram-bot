@@ -31,8 +31,9 @@
   }
   .ui4-search-page .mobile-search-result .mobile-result-identity > .ui3-photo:has(> img) { padding: 4px; background: var(--color-photo-tile, #fff); }
   .ui4-search-page .mobile-search-result .mobile-result-identity > .ui3-photo svg { width: 26px; height: 26px; }
-  .ui4-search-page .mobile-search-result .mobile-result-name { font-size: 16px; line-height: 1.25; min-height: 0; }
+  /* Name stays dominant (approved v23: >=18 px and larger than the price). */
+  .ui4-search-page .mobile-search-result .mobile-result-name { line-height: 1.22; min-height: 0; }
   .ui4-search-page .mobile-search-result .mobile-result-identity small:nth-of-type(2) { color: var(--color-identifier, var(--color-number)); font-weight: 650; font-variant-numeric: tabular-nums; }
   .ui4-search-page .mobile-search-result .mobile-result-bottom { border-top: 1px solid var(--color-border); padding-top: 8px; }
-  .ui4-search-page .mobile-search-result .mobile-result-bottom strong { font-size: 17px; color: var(--color-sale-price, var(--color-price)); }
+  .ui4-search-page .mobile-search-result .mobile-result-bottom strong { color: var(--color-sale-price, var(--color-price)); }
 }
