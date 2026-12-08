@@ -25,7 +25,7 @@ from app.recognition import attributes as attrs
 from app.recognition import equivalents, guards, lexicon as lex, oem as oemlib
 from app.recognition.normalize import fold, phrase_key, tokens
 
-ENGINE_VERSION = "carpot.recognition.engine.2.0.0"
+ENGINE_VERSION = "carpot.recognition.engine.2.0.1"
 STATUSES = ("VERIFIED", "HIGH_CONFIDENCE", "CANDIDATE", "AMBIGUOUS", "CONFLICT", "UNRESOLVED", "REJECTED")
 AUTOMATIC = ("VERIFIED", "HIGH_CONFIDENCE")
 # Thresholds fixed on the dev split (docs/recognition/CP01_BENCHMARK_REPORT.md); they are rule counts, not probabilities.
@@ -136,6 +136,7 @@ class RecognitionEngine:
         collective = self._collective(entries, offer, exclude_self)
         catalogue = self._catalogue(entries, offer)
         type_res = self._decide_type(live, cands, collective, catalogue, rejected, toks)
+        type_res = self._kit_check(type_res, a)
         oem_res = self._oem_status(entries, collective, catalogue, type_res)
         attr_res = self._attribute_status(a, collective, catalogue)
         compat = self._compatibility(offer, a, catalogue)
@@ -224,6 +225,14 @@ class RecognitionEngine:
         if fuzzy:
             return self._with_catalogue(result("CANDIDATE", fuzzy[0], reason="similar wording only; never automatic", basis=fuzzy[0]["rule"]), confirmed)
         return self._with_catalogue(result("UNRESOLVED", reason="no rule names a function"), confirmed)
+
+    @staticmethod
+    def _kit_check(res, a):
+        """A kit type is not an automatic answer for a single item: the title must say kit / N pcs (part vs kit)."""
+        name = res.get("name") or ""
+        if res["status"] in AUTOMATIC and name.startswith("Комплект") and not a["kit"]:
+            res = dict(res, status="CANDIDATE", reason=res["reason"] + "; kit type but the title states no kit or quantity (single item?)")
+        return res
 
     def _rule(self, cand):
         rid = cand["rule"].split(":", 1)[1]

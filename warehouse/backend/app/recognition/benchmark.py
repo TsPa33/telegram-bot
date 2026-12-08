@@ -107,8 +107,23 @@ def score(items, results):
     return m, rows
 
 
+def load_holdout():
+    return load_gold(DATA / "cp01_holdout_inputs_v1.json", DATA / "cp01_holdout_labels_v1.tsv")
+
+
+def collective_index(path=None):
+    """The collective OEM index of the full corpus (title-only first pass), if it was built; else None."""
+    import os
+    from app.recognition.collective import CollectiveIndex
+    path = path or os.getenv("CP01_COLLECTIVE_INDEX", "")
+    return CollectiveIndex.load(path) if path and Path(path).is_file() else None
+
+
 def run(split="all", which=("old", "new"), engine=None):
-    items = [i for i in load_gold() if split == "all" or i["split"] == split]
+    if split.startswith("holdout"):
+        items = [i for i in load_holdout() if split == "holdout" or i["split"] == split]
+    else:
+        items = [i for i in load_gold() if split == "all" or i["split"] == split]
     out = {}
     for name in which:
         started = time.perf_counter()
@@ -117,7 +132,7 @@ def run(split="all", which=("old", "new"), engine=None):
         else:
             if engine is None:
                 from app.recognition.engine import RecognitionEngine
-                engine = RecognitionEngine.for_benchmark()
+                engine = RecognitionEngine.for_benchmark(collective=collective_index())
             results = [new_result(i, engine) for i in items]
         metrics, rows = score(items, results)
         metrics["seconds"] = round(time.perf_counter() - started, 2)
@@ -127,7 +142,7 @@ def run(split="all", which=("old", "new"), engine=None):
 
 def main(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument("--split", default="all", choices=("all", "dev", "test"))
+    p.add_argument("--split", default="all", choices=("all", "dev", "test", "holdout", "holdout_A", "holdout_B"))
     p.add_argument("--which", default="old,new")
     p.add_argument("--errors", action="store_true")
     p.add_argument("--json", default="")
