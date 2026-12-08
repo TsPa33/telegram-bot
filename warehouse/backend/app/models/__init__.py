@@ -412,3 +412,4 @@ from app.models.catalogue_contract import CatalogueContractHead, CatalogueContra
 from app.models import control_operations  # noqa: E402,F401
 from app.models.price_lookup import SharedPriceReference, PriceLookupSpend  # noqa: E402,F401
 from app.models.market_evidence import MarketEvidenceBatch, MarketEvidenceCursor, MarketEvidenceOffer  # noqa: E402,F401
+from app.models.recognition import RecognitionJob, RecognitionResult, RecognitionAuditEvent  # noqa: E402,F401

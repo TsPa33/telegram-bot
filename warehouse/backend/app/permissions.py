@@ -47,6 +47,8 @@ def route_permissions(method,path,body):
         return ['catalog_parser_view','catalog_parser_manage']
     if path in ('/platform/market-evidence','/platform/market-evidence/sync'):
         return []  # Each handler independently enforces the platform-admin allowlist.
+    if path.startswith('/platform/recognition'):
+        return []  # Part Recognition Engine: platform level only; every handler checks app.recognition.access.
     if path.endswith('/market-comparison'):return ['vehicles.view','catalog.view']
     if path.endswith('/market-catalogue-refresh'):return ['vehicles.view','vehicles.edit','dismantling.manage','catalog.view']
     if path.startswith('/admin/import-jobs'):return [] # Each route requires the existing platform-owner Admin dependency.
