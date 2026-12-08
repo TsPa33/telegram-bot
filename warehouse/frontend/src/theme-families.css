@@ -1,0 +1,79 @@
+/* UX-003: appearance = family (data-night-style) x mode (data-theme). Every token comes from one combination.
+   Onyx Day is the previous neutral Day palette (tokens.css) and Onyx Night is unchanged.
+   Midnight Gold and Forest Slate get their own Day palettes here; their Night palettes live in themes.css.
+   HEX values are design proposals awaiting owner approval (handoff 2026-12-08), not final brand colors. */
+
+/* ---- Sidebar helper tokens (all families) ---- */
+/* --color-brand-text: legacy 'brand green' text from theme-surfaces.css. Onyx keeps the previous success-green; the other families use their own ink so status green stays reserved for stock/success. */
+:root{--color-brand-text:var(--color-success);--color-sidebar-hover:#1c3733;--color-sidebar-accent:#c1e3d4;--color-identifier:var(--color-number);--color-sale-price:var(--color-price);--color-market-reference:var(--color-secondary)}
+:root[data-night-style=gold]{--color-sidebar-hover:#17243a;--color-sidebar-accent:#e5d4af;--color-brand-text:#d3dce8}
+:root[data-night-style=forest]{--color-sidebar-hover:#183630;--color-sidebar-accent:#65c5a4;--color-brand-text:var(--color-accent)}
+:root[data-theme=dark][data-night-style=onyx]{--color-sidebar-hover:#13282a}
+
+/* ---- Midnight Gold · Day: cool light surfaces, navy ink accent; no gold text on light (it turns brown). ---- */
+:root[data-theme=light][data-night-style=gold]{
+  --color-background:#f3f5f8;--color-surface:#ffffff;--color-table:#ffffff;--color-subtle:#ebeff4;
+  --color-text:#142033;--color-secondary:#526075;--color-text-muted:#56637a;--color-border:#d9e0ea;--color-control-border:#7b889c;
+  --color-accent:#1f3b61;--color-accent-strong:#1f3b61;--color-accent-pressed:#162c4a;--color-on-accent:#ffffff;
+  --color-accent-surface:#e6ecf4;--color-accent-soft:#e9eef5;--color-accent-hover-surface:#f0f4f9;
+  --color-sidebar:#0f1a2b;--color-sidebar-text:#dce3ec;--color-sidebar-secondary:#a5b2c4;--color-sidebar-border:#2a3a52;--color-sidebar-active:#1f2d44;
+  --color-control-surface:#f5f7fa;--color-muted-border:#e5eaf1;--color-group:#edf1f6;--color-group-count:#dfe6f0;
+  --color-link:#24598a;--color-price:#1b355a;--color-number:#2c4f75;--color-info:#24598a;--color-info-surface:#e8eff7;
+  --color-placeholder:#7d8999;--color-placeholder-strong:#6b7889;--color-overlay:#0f1a2b59;--color-shadow:#0f1a2b14;
+  --focus-ring:0 0 0 3px #1f3b6133;--shadow-overlay:0 14px 42px #0f1a2b1f;--part-row-selected:#e8eff7;--part-row-active:#dfe6f0}
+
+/* ---- Forest Slate · Day: cool green-grey surfaces, contrasting emerald accent. ---- */
+:root[data-theme=light][data-night-style=forest]{
+  --color-background:#eef5f2;--color-surface:#ffffff;--color-table:#ffffff;--color-subtle:#e3eee9;
+  --color-text:#13251f;--color-secondary:#4e6560;--color-text-muted:#516964;--color-border:#d0e0d8;--color-control-border:#7e9a90;
+  --color-accent:#176b53;--color-accent-strong:#176b53;--color-accent-pressed:#0f523f;--color-on-accent:#ffffff;
+  --color-accent-surface:#dcede6;--color-accent-soft:#e2f1ea;--color-accent-hover-surface:#edf6f2;
+  --color-sidebar:#142b26;--color-sidebar-text:#dceae4;--color-sidebar-secondary:#a3bdb4;--color-sidebar-border:#2c4741;--color-sidebar-active:#1f3f37;
+  --color-control-surface:#f3f8f6;--color-muted-border:#dfeae5;--color-group:#e6f0ec;--color-group-count:#d3e6dd;
+  --color-link:#1d5e73;--color-price:#13251f;--color-number:#285c6e;--color-info:#1d5e73;--color-info-surface:#e3f0f3;
+  --color-placeholder:#7a9089;--color-placeholder-strong:#677d76;--color-overlay:#142b2659;--color-shadow:#142b2614;
+  --focus-ring:0 0 0 3px #176b5333;--shadow-overlay:0 14px 42px #142b261f;--part-row-selected:#e3f0f3;--part-row-active:#d3e6dd}
+
+/* ---- Day chrome for the two families: replaces hard-coded emerald gradients of the Onyx Day skin. ---- */
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar{background:var(--color-sidebar);border-right-color:var(--color-sidebar-border)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .brand-icon{background:var(--color-sidebar-active);border-color:var(--color-sidebar-border);color:var(--color-sidebar-accent)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar :is(.workspace-letter,.avatar){background:var(--color-sidebar-active);color:var(--color-sidebar-text)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .workspace{border-color:var(--color-sidebar-border)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar-scroll .nav-label{color:var(--color-sidebar-secondary)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .app .main{background:var(--color-background)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .app .topbar{box-shadow:0 1px 0 var(--color-shadow)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .app .topbar .avatar{background:var(--color-accent-strong);color:var(--color-on-accent)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) :is(.primary,.app .primary){background:var(--color-accent-strong)!important;border-color:var(--color-accent-strong)!important;color:var(--color-on-accent)!important;box-shadow:0 4px 12px var(--color-shadow)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) :is(.primary,.app .primary):hover:not(:disabled){background:var(--color-accent-pressed)!important;border-color:var(--color-accent-pressed)!important}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) :is(.primary,.app .primary):disabled{background:var(--color-subtle)!important;border-color:var(--color-border)!important;color:var(--color-secondary)!important;box-shadow:none}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) :where(.app button,.app a,.app input,.app select,.app textarea):focus-visible{outline-color:var(--color-accent)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) input[type=checkbox]{accent-color:var(--color-accent)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .sidebar .sidebar-foot .safe-dot{background:var(--color-sidebar-accent)}
+
+/* ---- Navigation & selection (both modes, gold + forest): neutral raised surface + thin accent line, never an opaque accent fill. ---- */
+:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .sidebar-scroll nav a:hover:not(.active),:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .sidebar-scroll >a:hover:not(.active){background:var(--color-sidebar-hover);color:var(--color-sidebar-text)}
+:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .sidebar-scroll nav a.active,:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .sidebar-scroll >a.active{background:var(--color-sidebar-active);border-color:var(--color-sidebar-border);color:var(--color-sidebar-text);box-shadow:inset 3px 0 0 var(--color-sidebar-accent)}
+:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .sidebar-scroll nav a.active::after{background:var(--color-sidebar-accent)}
+:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .sidebar-scroll nav a.active svg,:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .sidebar-scroll >a.active svg{color:var(--color-sidebar-accent)}
+:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar :is(.settings-nav:hover,.settings-nav.active){background:var(--color-sidebar-active);color:var(--color-sidebar-text)}
+:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .stock-category-rail button[aria-pressed=true]{background:var(--color-accent-surface);color:var(--color-text);border-color:var(--color-border);box-shadow:inset 3px 0 0 var(--color-accent)}
+:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .stock-category-rail button[aria-pressed=true]>svg{color:var(--color-accent)}
+:root[data-theme]:is([data-night-style=gold],[data-night-style=forest]) .inventory-category-control[open] summary{background:var(--color-subtle)}
+:root[data-theme=dark]:is([data-night-style=gold],[data-night-style=forest]) .app .primary{background:var(--color-accent-strong)!important;border-color:var(--color-accent)!important;color:var(--color-on-accent)!important;box-shadow:none}
+:root[data-theme=dark]:is([data-night-style=gold],[data-night-style=forest]) .app .primary:hover:not(:disabled){background:var(--color-accent-pressed)!important}
+:root[data-theme=dark]:is([data-night-style=gold],[data-night-style=forest]) .app .primary:disabled{background:var(--color-subtle)!important;border-color:var(--color-border)!important;color:var(--color-secondary)!important}
+:root[data-theme=dark]:is([data-night-style=gold],[data-night-style=forest]) .app .avatar,:root[data-theme=dark]:is([data-night-style=gold],[data-night-style=forest]) .app .workspace-letter{background:var(--color-sidebar-active);color:var(--color-sidebar-text)}
+:root[data-theme=dark]:is([data-night-style=gold],[data-night-style=forest]) .app .sidebar .brand-icon{background:var(--color-sidebar-active);border-color:var(--color-sidebar-border);color:var(--color-sidebar-accent)}
+
+/* Settings: mode row + family grid (shared picker, both modes). */
+.theme-options-hint{margin:-4px 0 10px;color:var(--color-secondary);font-size:13px}
+.theme-option-row{display:inline-flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.theme-option-row button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--color-border);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-text)}
+.theme-option-row button small{color:var(--color-secondary)}
+.theme-option-row button[aria-pressed=true]{border-color:var(--color-accent);box-shadow:inset 0 0 0 1px var(--color-accent);background:var(--color-accent-surface)}
+.theme-option-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.theme-option-grid button[aria-pressed=true]{border:2px solid var(--color-accent)}
+@media(max-width:700px){.theme-option-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Night (gold + forest): --color-accent-strong is a fill there. Legacy rules that used it as text read the family accent instead. */
+:root[data-theme=dark]:is([data-night-style=gold],[data-night-style=forest]) :is(a:hover,nav.inventory-modes>button[aria-pressed=true],nav.stock-section-tabs>button[aria-pressed=true],.order-summary header>span,.tabs button.active,.tabs button[aria-selected=true],.vehicle-card-footer>.vehicle-parts-action,.r114-view-toggle button[aria-pressed=true],.r1142-spec strong,.ux1-stat-icon,.ux1-reset,.ux1-price-examples summary,.ux1-filter-toggle[aria-expanded=true]){color:var(--color-accent)}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+const pickFamily=async(page,family)=>{await page.locator('[data-theme-picker-trigger]').first().click();await page.getByRole('option',{name:new RegExp({onyx:'Onyx',gold:'Midnight Gold',forest:'Forest Slate'}[family])}).click();};
 
 const url = process.env.WAREHOUSE_INVENTORY_PREVIEW_URL ?? 'http://127.0.0.1:5173/tests/inventory-product-cards/';
 const out = resolve(process.env.WAREHOUSE_INVENTORY_SCREENSHOTS ?? 'test-results/inventory-product-cards');
@@ -95,11 +96,11 @@ async function checkAppearance() {
   const page = await browser.newPage();
   const verify = watch(page);
   await page.goto(url);
-  const theme = page.getByRole('combobox', { name: 'Оформлення' });
   const backgrounds = new Set();
 
   for (const { id, value } of themes) {
-    await theme.selectOption(value);
+    await page.getByRole('button', { name: value === 'light' ? 'День' : 'Ніч', exact: true }).click();
+    if (value !== 'light') await pickFamily(page, value);
     await expect(page.locator('html')).toHaveAttribute('data-theme', value === 'light' ? 'light' : 'dark');
     if (value !== 'light') await expect(page.locator('html')).toHaveAttribute('data-night-style', value);
     backgrounds.add(await page.locator('html').evaluate(node => getComputedStyle(node).backgroundColor));
@@ -129,7 +130,8 @@ async function checkAppearance() {
   assert.equal(backgrounds.size, themes.length);
   for (const [width, value] of [[1366, 'light'], [390, 'onyx']]) {
     await page.setViewportSize({ width, height: 900 });
-    await theme.selectOption(value);
+    await page.getByRole('button', { name: value === 'light' ? 'День' : 'Ніч', exact: true }).click();
+    if (value !== 'light') await pickFamily(page, value);
     if (width === 390) {
       await page.getByRole('combobox', { name: 'Запчастина', exact: true }).selectOption('door');
     } else {
@@ -286,7 +288,7 @@ async function checkStandalone(path) {
   await page.setContent(await readFile(path, 'utf8'));
   await expect(page.locator('.wpc-compact')).toHaveCount(8);
   await page.locator('.wpc img').first().evaluate(img => img.decode());
-  await page.getByRole('combobox', { name: 'Оформлення' }).selectOption('onyx');
+  await pickFamily(page, 'onyx');
   await page.getByRole('button', { name: 'Детальний вигляд', exact: true }).click();
   await expect(page.locator('.wpc-detailed')).toContainText('Генератор');
   await page.getByRole('button', { name: /Додати 1 шт./ }).click();

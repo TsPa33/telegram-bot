@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+const pickFamily=async(page,family)=>{await page.locator('[data-theme-picker-trigger]').first().click();await page.getByRole('option',{name:new RegExp({onyx:'Onyx',gold:'Midnight Gold',forest:'Forest Slate'}[family])}).click();};
 
 const origin = new URL(process.env.WAREHOUSE_STOCK_ORIGIN ?? 'http://127.0.0.1:5236');
 assert(process.env.WAREHOUSE_E2E === '1' && origin.protocol === 'http:' && origin.hostname === '127.0.0.1');
@@ -159,7 +160,7 @@ try {
   await page.getByRole('button', { name: 'День', exact: true }).click();
   await screenshot('mobile-empty-light');
   for (const theme of ['forest', 'onyx', 'gold']) {
-    await page.getByLabel('Стиль нічного режиму').selectOption(theme);
+    await pickFamily(page, theme);
     await expect(activeFilter).toContainText('Без класифікації');
     await expect(activeCount).toHaveText('0');
     await screenshot('mobile-empty-' + theme);

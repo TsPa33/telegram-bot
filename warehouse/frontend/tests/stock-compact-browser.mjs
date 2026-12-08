@@ -2,6 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+const pickFamily=async(page,family)=>{await page.locator('[data-theme-picker-trigger]').first().click();await page.getByRole('option',{name:new RegExp({onyx:'Onyx',gold:'Midnight Gold',forest:'Forest Slate'}[family])}).click();};
 
 const origin = new URL(process.env.WAREHOUSE_STOCK_ORIGIN ?? 'http://127.0.0.1:5223');
 if (process.env.WAREHOUSE_E2E !== '1' || origin.protocol !== 'http:' || origin.hostname !== '127.0.0.1') {
@@ -374,7 +375,7 @@ try {
       await page.getByRole('button', { name: 'День', exact: true }).click();
     } else {
       await page.getByRole('button', { name: 'Ніч', exact: true }).click();
-      await page.getByRole('combobox', { name: 'Стиль нічного режиму' }).selectOption(theme);
+      await pickFamily(page, theme);
       await expect(page.locator('html')).toHaveAttribute('data-night-style', theme);
     }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme === 'light' ? 'light' : 'dark');

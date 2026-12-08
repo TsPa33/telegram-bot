@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, expect } from '@playwright/test';
+const pickFamily=async(page,family)=>{await page.locator('[data-theme-picker-trigger]').first().click();await page.getByRole('option',{name:new RegExp({onyx:'Onyx',gold:'Midnight Gold',forest:'Forest Slate'}[family])}).click();};
 
 assert.equal(process.env.WAREHOUSE_E2E, '1');
 function localOrigin(value) {
@@ -149,8 +150,7 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole('group', { name: 'Активний фільтр категорій' })).toBeVisible();
     for (const style of ['forest', 'onyx', 'gold']) {
-      const picker = page.getByLabel(inventory ? 'Стиль нічного режиму' : 'Оформлення', { exact: true });
-      await picker.selectOption(style);
+      await pickFamily(page, style);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     }
     await screenshot(`after-${name}-390`);

@@ -219,6 +219,7 @@
     gap: 8px 12px;
   }
   .inventory-product-views .wpc-compact .wpc-identity { align-self: center; }
+  .inventory-product-views .wpc-compact { --wpc-photo: 104px; }
   .inventory-card-browser[data-view=standard] .inventory-stock-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1050px) {
@@ -243,7 +244,7 @@
     gap: 9px 12px;
     padding: 10px 11px;
   }
-  .inventory-product-views .wpc-compact .wpc-photo { width: 50px; }
+  .inventory-product-views .wpc-compact { --wpc-photo: 88px; }
   .inventory-product-views .wpc-compact .wpc-identity { padding-right: 46px; }
   .inventory-product-views .wpc-compact .wpc-actions { position: absolute; top: 10px; right: 10px; }
   .inventory-product-views .wpc-detailed {
@@ -267,4 +268,9 @@
 @media (max-width: 365px) {
   .inventory-card-modes button { font-size: 11px; }
   .inventory-card-modes svg { display: none; }
+}
+
+/* UX-002: wide containers show the photo at full desktop size (104-128 px range). */
+@container inventory-products (min-width: 1001px) {
+  .inventory-product-views .wpc-compact { --wpc-photo: 116px; }
 }
