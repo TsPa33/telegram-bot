@@ -758,7 +758,7 @@ def vin_catalogue_candidates(
 
 
 @router.get("/vehicles/vin/decode", tags=["Vehicles"])
-def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(min_length=17, max_length=17)):
+def vehicle_vin_decode_legacy(who: Auth, response: Response, db: DB, vin: str = Query(min_length=17, max_length=17)):
     """Compatibility route: free public lookup only, never spends provider tokens."""
     import re
     value = vin.strip().upper()
@@ -766,7 +766,8 @@ def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(mi
         raise HTTPException(422, 'VIN має складатися з 17 символів без I, O, Q')
     from app.services.vin_lookup import lookup
     from app.services.vin_resolution import issue_context
-    decoded = lookup(value, public_only=True)
+    from app.services.vin_management import local_only, local_decode
+    decoded = local_decode(db, who, value) if local_only() else lookup(value, public_only=True)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
 
@@ -784,6 +785,11 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
     from app.permissions import require_permission
     from app.services import plan_parts_vin
     require_permission(who, "vehicles.create", "catalog.view")
+    from app.services.vin_management import local_only, local_decode
+    if local_only():
+        decoded = local_decode(db, who, value)
+        response.headers["Cache-Control"] = "no-store"
+        return {**decoded, "resolution_context": issue_context(decoded, who)}
     if os.getenv("PLAN_PARTS_ENABLED", "").lower() == "true":
         rows, cached = plan_parts_vin.lookup(db, who, value)
     else:

@@ -1,0 +1,53 @@
+/* UX-001 compact appearance control. Loaded by Theme.tsx, so Warehouse and CRM share it; fallbacks cover apps without Warehouse tokens. */
+.appearance-switch{display:inline-flex;align-items:center;flex:none;gap:4px;padding:3px;border:1px solid var(--color-border,#dce6e2);border-radius:12px;background:var(--color-surface,#fff);color:var(--color-text,#162825);font-family:inherit}
+.appearance-mode{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--color-subtle,#eef3f1)}
+.appearance-switch .appearance-mode button{display:inline-grid;place-items:center;width:36px;min-width:36px;height:34px;min-height:34px;margin:0;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--color-secondary,#62716d);box-shadow:none;cursor:pointer}
+.appearance-switch .appearance-mode button:hover:not([aria-pressed=true]){color:var(--color-text,#162825);background:transparent}
+.appearance-switch .appearance-mode button[aria-pressed=true]{background:var(--color-surface,#fff);color:var(--color-accent,#075544);border-color:var(--color-control-border,#859f97);box-shadow:0 1px 2px var(--color-shadow,#162d2515)}
+.appearance-divider{width:1px;align-self:stretch;margin:6px 2px;background:var(--color-border,#dce6e2)}
+.appearance-family{position:relative;display:inline-flex}
+.appearance-switch .appearance-family-trigger{display:inline-flex;align-items:center;gap:7px;height:36px;min-height:36px;margin:0;padding:0 8px 0 9px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--color-text,#162825);font:inherit;font-size:13px;font-weight:650;line-height:1;white-space:nowrap;box-shadow:none;cursor:pointer}
+.appearance-switch .appearance-family-trigger:hover,.appearance-switch .appearance-family-trigger[aria-expanded=true]{background:var(--color-subtle,#eef3f1);border-color:transparent}
+.appearance-family-trigger>svg:first-child{flex:none;color:var(--color-accent,#075544)}
+.appearance-family-trigger>.appearance-swatch{display:none}
+.appearance-chevron{flex:none;color:var(--color-secondary,#62716d);transition:transform .15s ease}
+.appearance-family-trigger[aria-expanded=true]>.appearance-chevron{transform:rotate(180deg)}
+.appearance-switch :is(button,[role=listbox]):focus-visible{outline:2px solid var(--color-accent,#075544);outline-offset:2px}
+.appearance-family-list{position:fixed;z-index:1200;box-sizing:border-box;min-width:244px;max-width:calc(100vw - 16px);margin:0;padding:5px;list-style:none;border:1px solid var(--color-border,#dce6e2);border-radius:12px;background:var(--color-surface,#fff);color:var(--color-text,#162825);box-shadow:var(--shadow-overlay,0 14px 42px #162d251a)}
+.appearance-family-list:focus{outline:none}
+.appearance-family-list:focus-visible{outline:2px solid var(--color-accent,#075544);outline-offset:2px}
+.appearance-family-list li{display:grid;grid-template-columns:auto minmax(0,1fr) 16px;align-items:center;gap:10px;margin:0;padding:8px 9px;border-radius:8px;cursor:pointer}
+.appearance-family-list li[data-active]{background:var(--color-subtle,#eef3f1)}
+.appearance-family-list li[aria-selected=true]{box-shadow:inset 3px 0 0 var(--color-accent,#075544)}
+.appearance-family-list li>svg{color:var(--color-accent,#075544)}
+.appearance-family-list strong{display:block;font-size:13px;font-weight:700}
+.appearance-family-list small{display:block;margin-top:2px;color:var(--color-secondary,#62716d);font-size:11.5px;line-height:1.3}
+.appearance-swatch{display:inline-flex;flex:none;overflow:hidden;border:1px solid var(--color-border,#dce6e2);border-radius:6px}
+.appearance-swatch i{display:block;width:9px;height:22px}
+.appearance-family-list .appearance-swatch i{width:11px;height:28px}
+/* Swatches follow the current mode so the list previews what will be applied. */
+:root .appearance-swatch[data-family=onyx] i:nth-child(1){background:#f5f8f7}:root .appearance-swatch[data-family=onyx] i:nth-child(2){background:#111d1f}:root .appearance-swatch[data-family=onyx] i:nth-child(3){background:#075544}
+:root .appearance-swatch[data-family=gold] i:nth-child(1){background:#f3f5f8}:root .appearance-swatch[data-family=gold] i:nth-child(2){background:#0f1a2b}:root .appearance-swatch[data-family=gold] i:nth-child(3){background:#1f3b61}
+:root .appearance-swatch[data-family=forest] i:nth-child(1){background:#eef5f2}:root .appearance-swatch[data-family=forest] i:nth-child(2){background:#142b26}:root .appearance-swatch[data-family=forest] i:nth-child(3){background:#176b53}
+:root[data-theme=dark] .appearance-swatch[data-family=onyx] i:nth-child(1){background:#101b1c}:root[data-theme=dark] .appearance-swatch[data-family=onyx] i:nth-child(2){background:#050b0c}:root[data-theme=dark] .appearance-swatch[data-family=onyx] i:nth-child(3){background:#6ff0b5}
+:root[data-theme=dark] .appearance-swatch[data-family=gold] i:nth-child(1){background:#121d2e}:root[data-theme=dark] .appearance-swatch[data-family=gold] i:nth-child(2){background:#0a1220}:root[data-theme=dark] .appearance-swatch[data-family=gold] i:nth-child(3){background:#e5d4af}
+:root[data-theme=dark] .appearance-swatch[data-family=forest] i:nth-child(1){background:#192e29}:root[data-theme=dark] .appearance-swatch[data-family=forest] i:nth-child(2){background:#112522}:root[data-theme=dark] .appearance-swatch[data-family=forest] i:nth-child(3){background:#65c5a4}
+/* Narrow screens: the name moves into the list; a palette swatch keeps the current style visible. */
+@media(max-width:600px){
+ .appearance-switch{gap:2px;padding:2px;border-radius:10px}
+ .appearance-switch .appearance-mode button{width:34px;min-width:34px;height:34px;min-height:34px}
+ .appearance-divider{margin:6px 1px}
+ .appearance-switch .appearance-family-trigger{gap:4px;padding:0 5px;height:34px;min-height:34px}
+ .appearance-family-name{display:none}
+ .appearance-family-trigger>.appearance-swatch{display:inline-flex}
+ .appearance-family-trigger>.appearance-swatch i{width:6px;height:16px}
+}
+@media(max-width:380px){
+ .appearance-family-trigger>svg:first-child{display:none}
+ .appearance-switch .appearance-mode button{width:31px;min-width:31px}
+}
+@media(max-width:360px){
+ .appearance-switch .appearance-family-trigger>.appearance-chevron,.appearance-divider{display:none}
+ .appearance-switch .appearance-mode button{width:30px;min-width:30px}
+}
+@media(prefers-reduced-motion:reduce){.appearance-chevron{transition:none}}

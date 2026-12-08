@@ -270,9 +270,11 @@ def create_app():
             return JSONResponse({"detail": "Недійсне джерело запиту"}, status_code=403)
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             raw = bytearray()
+            path = request.url.path
+            cap = 1_048_576 if path in {"/vin-management/import", "/api/control/vin-management/import"} else 16000
             async for chunk in request.stream():
                 raw.extend(chunk)
-                if len(raw) > 16000:
+                if len(raw) > cap:
                     return JSONResponse({"detail": "Запит завеликий"}, status_code=413)
             request._body = bytes(raw)
         response = await call_next(request)
@@ -840,6 +842,15 @@ def create_app():
             raise HTTPException(403, "Каталог доступний адміністрації платформи")
         return call(None, staff, "catalogue.read", WarehouseOperation(request_id=uuid4()))
 
+    @app.post("/vin-management/{action}")
+    def vin_management(action: str, data: WarehouseOperation, staff=Depends(sec.identity)):
+        from .warehouse_peer import call
+        if staff.role != "Owner":
+            raise HTTPException(403, "Доступ лише власнику платформи")
+        if action not in {"list", "read", "import", "decode", "reprocess", "release", "retry", "configure"}:
+            raise HTTPException(404)
+        return call(None, staff, "vinbase." + action, data)
+
     @app.post("/companies/{company_id}/warehouse/{action}")
     def warehouse_operation(
         company_id: str, action: str, data: WarehouseOperation,
@@ -848,7 +859,7 @@ def create_app():
         from .warehouse_peer import call
         from app.services.control_peer import READ_ACTIONS
 
-        if len(action) > 40:
+        if len(action) > 40 or action.startswith("vinbase."):
             raise HTTPException(404)
         company = sec.company(db, staff, company_id, write=action not in READ_ACTIONS)
         warehouse_link = db.scalar(select(SourceLink).where(

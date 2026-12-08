@@ -55,6 +55,14 @@ def decode(db, scope, vin):
     value = (vin or "").strip().upper()
     if not VIN.fullmatch(value):
         raise HTTPException(422, "VIN має складатися з 17 символів без I, O, Q")
+    from app.services.vin_management import local_only, local_decode
+    if local_only():
+        decoded = local_decode(db, scope, value)
+        decoded["paid_lookup"] = "not_used"
+        existing = db.scalar(select(Vehicle.id).where(Vehicle.account_id == scope.workspace_account_id,
+                                                      func.upper(func.trim(Vehicle.vin)) == value))
+        if existing: decoded["existing_vehicle_id"] = existing
+        return {**decoded, "resolution_context": issue_context(decoded, scope)}
     plan_parts_vin._lock(db, "vin:" + value)               # the same order as the importer and the paid lookup
     imported, module = None, _import_module()
     if module is not None:

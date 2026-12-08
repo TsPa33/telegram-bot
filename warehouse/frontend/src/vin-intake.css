@@ -1,13 +1,15 @@
 dialog.vin-intake-dialog {
-  --vin-ink: #f2f4f8;
-  --vin-muted: #aeb9ca;
-  --vin-surface: #151c28;
-  --vin-raised: #1b2534;
-  --vin-control: #101722;
-  --vin-line: #354255;
-  --vin-gold: #e9c47e;
-  --vin-on-gold: #21190d;
-  --color-control-border: var(--vin-line);
+  /* UX-003.4: the dialog inherits the active family + mode; no private palette. */
+  --vin-ink: var(--color-text);
+  --vin-muted: var(--color-secondary);
+  --vin-surface: var(--color-surface);
+  --vin-raised: var(--color-subtle);
+  --vin-control: var(--color-control-surface);
+  --vin-line: var(--color-border);
+  --vin-gold: var(--color-accent);
+  --vin-fill: var(--color-accent-strong);
+  --vin-on-gold: var(--color-on-accent);
+  --vin-hover: var(--color-accent-hover-surface);
   --vin-edge: clamp(16px, 3.5vw, 30px);
   box-sizing: border-box;
   width: min(780px, calc(100% - 28px));
@@ -18,13 +20,12 @@ dialog.vin-intake-dialog {
   overflow: hidden;
   border: 1px solid var(--vin-line);
   border-radius: 19px;
-  background: radial-gradient(ellipse at top left, #263449 0%, transparent 59%), var(--vin-surface);
+  background: var(--vin-surface);
   color: var(--vin-ink);
-  color-scheme: dark;
-  box-shadow: 0 28px 100px #080a10b0;
+  box-shadow: 0 28px 90px var(--color-shadow);
 }
 dialog.vin-intake-dialog[open] { display: flex; flex-direction: column; }
-:root dialog.vin-intake-dialog::backdrop { background: #080d19ad; backdrop-filter: blur(4px); }
+:root dialog.vin-intake-dialog::backdrop { background: var(--color-overlay); backdrop-filter: blur(3px); }
 .vin-intake-dialog .modal-head {
   flex: none;
   gap: 12px;
@@ -50,9 +51,9 @@ dialog.vin-intake-dialog[open] { display: flex; flex-direction: column; }
   flex: none;
   width: 43px;
   height: 43px;
-  border: 1px solid #8a704455;
+  border: 1px solid var(--vin-line);
   border-radius: 12px;
-  background: #e9c47e10;
+  background: var(--vin-raised);
   color: var(--vin-gold, var(--color-accent));
 }
 .vin-intake-dialog .modal-head .icon-button {
@@ -77,8 +78,8 @@ dialog.vin-intake-dialog button {
   font-size: 13px;
   line-height: 1.2;
 }
-dialog.vin-intake-dialog button:hover:not(:disabled) { border-color: #76849b; background: #253248; }
-dialog.vin-intake-dialog button:disabled { opacity: .53; cursor: default; }
+dialog.vin-intake-dialog button:hover:not(:disabled) { border-color: var(--color-control-border); background: var(--vin-hover); }
+dialog.vin-intake-dialog button:disabled { opacity: 1; color: var(--vin-muted); background: var(--vin-raised); border-style: dashed; cursor: not-allowed; }
 .vin-mode button {
   display: flex;
   align-items: center;
@@ -93,18 +94,18 @@ dialog.vin-intake-dialog button:disabled { opacity: .53; cursor: default; }
 .vin-mode svg { flex-shrink: 0; }
 dialog.vin-intake-dialog .vin-mode button[aria-pressed=true],
 dialog.vin-intake-dialog button.vin-submit {
-  background: var(--vin-gold);
+  background: var(--vin-fill);
   border-color: var(--vin-gold);
   color: var(--vin-on-gold);
   font-weight: 740;
 }
 dialog.vin-intake-dialog .vin-mode button[aria-pressed=true]:hover:not(:disabled),
-dialog.vin-intake-dialog button.vin-submit:hover:not(:disabled) { background: #f5d69c; color: var(--vin-on-gold); }
+dialog.vin-intake-dialog button.vin-submit:hover:not(:disabled) { background: var(--color-accent-pressed); color: var(--vin-on-gold); }
 dialog.vin-intake-dialog button.vin-submit:disabled {
-  background: #293242;
+  background: var(--vin-raised);
   border-color: var(--vin-line);
-  color: #bec8d8;
-  opacity: .8;
+  color: var(--vin-muted);
+  opacity: 1;
 }
 dialog.vin-intake-dialog :is(button, select, input, summary):focus-visible {
   outline: 2px solid var(--vin-gold);
@@ -126,7 +127,7 @@ dialog.vin-intake-dialog :is(button, select, input, summary):focus-visible {
   padding: 4px var(--vin-edge) 17px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: #546278 transparent;
+  scrollbar-color: var(--color-control-border) transparent;
 }
 .vin-intake p { margin: 0; font-size: .82rem; line-height: 1.45; overflow-wrap: anywhere; }
 .vin-intake .vin-actions { display: flex; gap: 9px; align-items: end; flex-wrap: wrap; }
@@ -237,23 +238,23 @@ dialog.vin-intake-dialog :is(button, select, input, summary):focus-visible {
   background: var(--vin-ready-bg, var(--color-success-surface));
   color: var(--vin-ready-text, var(--color-success));
 }
-.vin-intake-dialog { --vin-ready-bg: #143b32; --vin-ready-border: #387a62; --vin-ready-text: #d0f5e2; }
+.vin-intake-dialog { --vin-ready-bg: var(--color-success-surface); --vin-ready-border: var(--color-success); --vin-ready-text: var(--color-success); }
 .vin-ready-icon {
   display: grid;
   place-items: center;
   width: 35px;
   height: 35px;
   border-radius: 50%;
-  background: #7adead30;
+  background: var(--color-surface);
 }
 .vin-ready-copy strong { display: block; font-size: 1.02rem; line-height: 1.18; font-weight: 760; }
 .vin-ready-copy p { margin-top: 4px; font-size: .77rem; }
 .vin-ready-counts { display: flex; flex-wrap: wrap; gap: 6px; }
 .vin-ready-counts span {
   padding: 5px 8px;
-  border: 1px solid #73c59a60;
+  border: 1px solid var(--vin-line);
   border-radius: 999px;
-  background: #7adead15;
+  background: var(--color-surface);
   font-size: .75rem;
   white-space: nowrap;
 }
@@ -309,7 +310,7 @@ dialog.vin-intake-dialog :is(button, select, input, summary):focus-visible {
   background: var(--vin-error-bg, var(--color-danger-surface));
   color: var(--vin-error-text, var(--color-danger));
 }
-.vin-intake-dialog { --vin-error-border: #80535b; --vin-error-bg: #3b262f; --vin-error-text: #ffd8dc; }
+.vin-intake-dialog { --vin-error-border: var(--color-danger); --vin-error-bg: var(--color-danger-surface); --vin-error-text: var(--color-danger); }
 .vin-intake .vin-feedback button { margin-top: 7px; }
 .vin-feedback-loading > svg { animation: vin-spin 1s linear infinite; }
 @keyframes vin-spin { to { transform: rotate(360deg); } }
@@ -352,3 +353,6 @@ dialog.vin-intake-dialog :is(button, select, input, summary):focus-visible {
   .vin-intake .vin-fields { grid-template-columns: 1fr; }
   .vin-mode svg { display: none; }
 }
+
+.vin-intake .vin-disabled-reason { margin: 0; color: var(--vin-muted); font-size: .78rem; line-height: 1.4; }
+.vin-intake .vin-footer .vin-disabled-reason { flex: 1 1 220px; text-align: start; }

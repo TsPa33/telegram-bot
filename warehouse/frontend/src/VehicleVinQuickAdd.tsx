@@ -1,4 +1,4 @@
-import {useCallback,useContext,useEffect,useRef,useState} from 'react';
+import {useCallback,useContext,useEffect,useId,useRef,useState} from 'react';
 import {api,ApiError,type Row} from './api';
 import {Permit,TeamIdentity,useCan} from './permissions';
 import VinCataloguePicker,{fieldLabels,type Clarifications,type VinChoice,type VinSourceIdentity} from './VinCataloguePicker';
@@ -22,6 +22,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
 }){
   const identity=useContext(TeamIdentity);
   const can=useCan();
+  const reasonId=useId();
   const [vin,setVin]=useState('');
   const [result,setResult]=useState<VinDecode|null>(null);
   const [draft,setDraft]=useState<Row>({});
@@ -96,6 +97,11 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
   const ready=(manual||result)&&(!vin||valid)&&!!String(manualSelection?.manufacturer||choice?.candidate.manufacturer||characteristics.manufacturer||'').trim()
     &&!!String(manualSelection?.model||characteristics.model||choice?.candidate.model||'').trim()&&!checkingChoice&&
     (manual?(manualSelection?.graph.status!=='unavailable'&&(canUseMaster||!!manualSelection||acceptBase)):(sourceRequired&&choice?!can('dismantling.manage')||hasGraph:!sourceUnavailable&&(canUseMaster||hasGraph||acceptBase)));
+  // Explains the existing `ready` rule only; it never changes when adding is allowed.
+  const hasMake=!!String(manualSelection?.manufacturer||choice?.candidate.manufacturer||characteristics.manufacturer||'').trim(),
+    hasModel=!!String(manualSelection?.model||characteristics.model||choice?.candidate.model||'').trim();
+  const blockedReason=saving||ready?'':vin&&!valid?'VIN має містити 17 символів без I, O, Q.':!manual&&!result?(vin?'Натисніть «Визначити автомобіль», щоб перевірити VIN.':'Введіть VIN із 17 символів і визначте автомобіль.')
+    :checkingChoice?'Перевіряємо вибір каталогу…':!hasMake||!hasModel?'Вкажіть марку та модель автомобіля.':'Підтвердьте характеристики та спосіб формування каталогу вище.';
 
   async function create(){
     if(!ready||writing.current)return;
@@ -265,8 +271,9 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     </div>
     <div className="vin-footer">
       <div className="vin-actions">
+        {blockedReason&&<p className="vin-disabled-reason" id={reasonId} role="status">{blockedReason}</p>}
         <button type="button" disabled={saving} onClick={onBack}>Скасувати</button>
-        <Permit permission="vehicles.create"><button className="vin-submit" type="button" disabled={saving||!ready}
+        <Permit permission="vehicles.create"><button className="vin-submit" type="button" disabled={saving||!ready} aria-describedby={blockedReason?reasonId:undefined}
           onClick={()=>void create()}>{saving?'Зберігаємо…':'Додати автомобіль'}</button></Permit>
       </div>
     </div>

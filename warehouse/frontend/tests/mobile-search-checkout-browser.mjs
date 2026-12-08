@@ -1,6 +1,7 @@
 import {chromium,expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+const pickFamily=async(page,family)=>{await page.locator('[data-theme-picker-trigger]').first().click();await page.getByRole('option',{name:new RegExp({onyx:'Onyx',gold:'Midnight Gold',forest:'Forest Slate'}[family])}).click();};
 if(process.env.WAREHOUSE_E2E!=='1')throw Error('Explicit isolated E2E required');
 const origin=process.env.MOBILE_SEARCH_ORIGIN||'http://127.0.0.1:5260',out='/tmp/mobile-search-checkout';
 fs.mkdirSync(out,{recursive:true});
@@ -23,8 +24,8 @@ try{
  const categories=page.locator('.search-category-panel .inventory-category-control');
  await expect(categories).not.toHaveAttribute('open','');
  const box=await search.boundingBox();assert(box.y<280,'Search must be above the fold');
- await expect(page.getByRole('combobox',{name:'Оформлення',exact:true})).toBeVisible();
- await page.getByRole('combobox',{name:'Оформлення',exact:true}).selectOption('gold');
+ await expect(page.locator('[data-theme-picker-trigger]').first()).toBeVisible();
+ await pickFamily(page,'gold');
  await expect(page.locator('html')).toHaveAttribute('data-night-style','gold');
  await page.screenshot({path:out+'/search-first-390.png'});
  await page.getByRole('button',{name:'Фільтри',exact:true}).click();

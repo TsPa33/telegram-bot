@@ -13,6 +13,8 @@ import "./themes.css";
 import "./corporate-ux-v2.css";
 import "./integrated-ux-polish.css";
 import "./mobile-search-checkout.css";
+import "./theme-families.css";
+import "./layout-density.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>

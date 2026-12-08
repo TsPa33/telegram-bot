@@ -1,0 +1,39 @@
+/* UX-002.3 layout density: the band between sidebar and content becomes a system gutter, freeing width for results. */
+@media (min-width: 1101px) {
+  .app main { padding: 22px clamp(16px, 1.25vw, 24px) 40px; }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  .app main { padding: 20px 16px 36px; }
+}
+.inventory-workbench { gap: 12px; }
+
+/* UX-003 Day (Midnight Gold / Forest Slate): the parts-search skin used fixed emerald values; map them to the family tokens.
+   Onyx Day keeps its approved values from search-r11.css. */
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page{--search-muted:var(--color-secondary)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-modes{background:var(--color-subtle)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-modes button[aria-pressed=true]{background:var(--color-surface);border-color:var(--color-border);color:var(--color-accent);box-shadow:0 2px 6px var(--color-shadow)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-controls{border-color:var(--color-border);box-shadow:0 6px 20px var(--color-shadow)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-search .seller-autocomplete input{background:var(--color-control-surface);border-color:var(--color-control-border)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-search .seller-autocomplete input:focus{outline-color:var(--color-accent);border-color:var(--color-accent)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-filters label{color:var(--color-secondary)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-filters select{border-color:var(--color-border);background:var(--color-surface)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-filters select:focus{border-color:var(--color-accent)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-filters .ui4-reset{color:var(--color-accent)}
+:root[data-theme=light]:is([data-night-style=gold],[data-night-style=forest]) .ui4-search-page .ui4-count{color:var(--color-secondary)}
+
+/* UX-002.4 mobile search list: photo/scheme leads the card at 80-104 px; name, OEM, stock, price and actions keep their order. */
+@media (max-width: 600px) {
+  .ui4-search-page .mobile-search-result { gap: 8px; padding: 11px; }
+  .ui4-search-page .mobile-search-result .mobile-result-identity { grid-template-columns: clamp(80px, 24vw, 104px) minmax(0, 1fr); gap: 12px; }
+  .ui4-search-page .mobile-search-result .mobile-result-identity > .ui3-photo {
+    order: 0; width: clamp(80px, 24vw, 104px); height: clamp(80px, 24vw, 104px); min-width: 0; max-width: none;
+    box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-subtle); color: var(--color-placeholder-strong);
+  }
+  .ui4-search-page .mobile-search-result .mobile-result-identity > .ui3-photo:has(> img) { padding: 4px; background: var(--color-photo-tile, #fff); }
+  .ui4-search-page .mobile-search-result .mobile-result-identity > .ui3-photo svg { width: 26px; height: 26px; }
+  /* Name stays dominant (approved v23: >=18 px and larger than the price). */
+  .ui4-search-page .mobile-search-result .mobile-result-name { line-height: 1.22; min-height: 0; }
+  .ui4-search-page .mobile-search-result .mobile-result-identity small:nth-of-type(2) { color: var(--color-identifier, var(--color-number)); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ui4-search-page .mobile-search-result .mobile-result-bottom { border-top: 1px solid var(--color-border); padding-top: 8px; }
+  .ui4-search-page .mobile-search-result .mobile-result-bottom strong { color: var(--color-sale-price, var(--color-price)); }
+}

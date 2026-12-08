@@ -11,6 +11,7 @@ READ_ACTIONS = frozenset({
     "vehicles.list", "parts.list", "account.read", "team.list", "history.list",
     "vehicles.preview", "parts.preview", "vin.read", "catalogue.read",
     "intake.identity", "intake.call", "vehicles.coverage", "vehicles.change-preview",
+    "vinbase.list", "vinbase.read",
 })
 # Reads that belong to adding or changing a vehicle: only for staff who may add vehicles.
 INTAKE_READS = frozenset({"intake.identity", "intake.call", "vehicles.change-preview"})
@@ -28,6 +29,8 @@ ROLES = {
 
 
 def permitted(role, action):
+    if action.startswith("vinbase."):
+        return role == "Owner" and action in {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode", "vinbase.reprocess", "vinbase.release", "vinbase.retry", "vinbase.configure"}
     allowed = ROLES.get(role, ())
     if action in INTAKE_READS:
         return allowed is None or "vehicles.create" in allowed

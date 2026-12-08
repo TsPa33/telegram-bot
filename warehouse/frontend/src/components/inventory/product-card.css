@@ -1,4 +1,6 @@
 .wpc {
+  /* UX-002.1: larger visible photo/scheme; size adapts per view and width. */
+  --wpc-photo: 104px;
   position: relative;
   display: grid;
   min-width: 0;
@@ -57,7 +59,7 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 66px;
+  width: var(--wpc-photo);
   aspect-ratio: 1;
   overflow: hidden;
   border: 1px solid var(--color-border);
@@ -65,12 +67,14 @@
   background: var(--color-subtle);
   color: var(--color-placeholder-strong);
 }
-.wpc-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wpc-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* Catalogue schemes are drawn on white: keep them whole and legible in every theme. */
+.wpc-photo:has(> img) { padding: 4px; box-sizing: border-box; background: var(--color-photo-tile, #fff); border-color: var(--color-border); }
 .wpc-photo span { display: grid; place-items: center; }
-.wpc-photo svg { width: 22px; height: 22px; stroke-width: 1.45; }
+.wpc-photo svg { width: 26px; height: 26px; stroke-width: 1.4; }
 .wpc-identification { display: grid; gap: 3px; }
 .wpc-name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 760;
   line-height: 1.23;
   letter-spacing: -.012em;
@@ -85,7 +89,7 @@
   cursor: pointer;
 }
 .wpc-name button:hover, .wpc-car a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.wpc .wpc-car { color: var(--color-text); }
+.wpc .wpc-car { color: var(--color-text); font-size: 13px; }
 .wpc-car a { color: var(--color-link); text-decoration: none; }
 .wpc-category { line-height: 1.25; }
 
@@ -97,7 +101,7 @@
   column-gap: 5px;
 }
 .wpc-number-label { color: var(--color-secondary); font-size: 11px; }
-.wpc-number[data-kind=oem] .wpc-number-label { font-weight: 740; color: var(--color-link); }
+.wpc-number[data-kind=oem] .wpc-number-label { font-weight: 740; color: var(--color-secondary); letter-spacing: .04em; }
 .wpc-copy {
   display: flex;
   align-items: center;
@@ -106,9 +110,9 @@
   min-height: 21px;
   width: fit-content;
   max-width: 100%;
-  color: var(--color-number);
+  color: var(--color-identifier, var(--color-number));
 }
-.wpc-copy b { min-width: 0; font-size: 12px; font-weight: 690; user-select: text; }
+.wpc-copy b { min-width: 0; font-size: 14px; font-weight: 720; letter-spacing: .01em; user-select: text; }
 .wpc-copy svg { flex: none; color: var(--color-secondary); }
 .wpc-copy:hover svg { color: var(--color-accent); }
 .wpc-number-meta, .wpc-number .wpc-error {
@@ -124,10 +128,10 @@
 .wpc-actions { grid-area: actions; justify-self: end; }
 .wpc-market, .wpc-sale, .wpc-stock { display: grid; align-content: center; justify-items: start; gap: 4px; }
 .wpc-label { display: block; font-size: 11px; font-weight: 650; }
-.wpc-market strong { font-size: 14px; }
+.wpc-market strong { font-size: 15px; color: var(--color-market-reference, var(--color-secondary)); }
 .wpc-market-range, .wpc-market-meta { line-height: 1.25; }
 .wpc-market-meta, .wpc-stock-metrics { display: flex; flex-wrap: wrap; gap: 2px 7px; }
-.wpc-sale > strong { color: var(--color-price); font-size: 17px; }
+.wpc-sale > strong { color: var(--color-sale-price, var(--color-price)); font-size: 18px; font-weight: 780; }
 .wpc-stock-status {
   display: inline-flex;
   align-items: center;
@@ -160,9 +164,9 @@
 .wpc-compact {
   grid-template-areas: 'identity numbers market sale stock actions';
   align-items: center;
-  gap: 12px;
+  gap: 12px 16px;
   min-height: 108px;
-  padding: 10px 14px;
+  padding: 12px 14px;
 }
 .wpc-compact:hover:not([data-selected]) {
   background: color-mix(in srgb, var(--part-row-hover) 22%, var(--color-table));
@@ -175,7 +179,10 @@
   padding: 14px;
   border-radius: var(--radius-panel);
 }
-.wpc-standard .wpc-identity { min-height: 70px; padding-right: 33px; }
+.wpc-standard { --wpc-photo: 96px; }
+.wpc-standard .wpc-identity { min-height: 70px; padding-right: 48px; }
+/* The actions trigger stays compact in cards so it never covers the title. */
+.wpc-standard .wpc-actions button[data-part-actions] { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; }
 .wpc-standard .wpc-actions { position: absolute; top: 12px; right: 12px; }
 .wpc-standard :is(.wpc-numbers, .wpc-market) {
   align-content: start;
@@ -245,7 +252,7 @@
   .wpc-standard { padding: 11px; gap: 10px 12px; }
   .wpc-standard .wpc-identity { padding-right: 46px; }
   .wpc-identity { gap: 8px; }
-  .wpc-compact .wpc-photo { width: 50px; }
+  .wpc-compact, .wpc-standard { --wpc-photo: 88px; }
   .wpc-select { width: 34px; min-height: 42px; }
   .wpc-detailed {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -260,7 +267,7 @@
   .wpc-copy { min-height: 29px; }
 }
 @media (max-width: 360px) {
-  .wpc-standard .wpc-photo { width: 47px; }
+  .wpc-compact, .wpc-standard { --wpc-photo: 80px; }
   .wpc-detailed .wpc-photo { width: 55px; }
   .wpc-detailed .wpc-name { font-size: 17px; }
   .wpc-copy { gap: 3px; }
