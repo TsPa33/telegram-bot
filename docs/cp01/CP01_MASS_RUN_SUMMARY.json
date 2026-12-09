@@ -1,0 +1,2474 @@
+{
+ "statuses": {
+  "CANDIDATE": 993,
+  "AMBIGUOUS": 230,
+  "REJECTED": 865,
+  "UNRESOLVED": 29593,
+  "HIGH_CONFIDENCE": 65750,
+  "CONFLICT": 187,
+  "VERIFIED": 3145
+ },
+ "perf": {
+  "rows": 100763,
+  "load_seconds": 24.8,
+  "pass1_seconds": 378.5,
+  "pass2_seconds": 460.3,
+  "rows_per_second_pass2": 218.9,
+  "resources": {
+   "rss_mb": 228.8,
+   "cpu_seconds": 843.2
+  },
+  "collective_keys": 20897,
+  "workers": 1
+ },
+ "analytics": {
+  "metrics": [
+   {
+    "metric": "offers",
+    "definition": "offer rows processed (one row per source catalogue and article)",
+    "numerator": 100763,
+    "denominator": 100763,
+    "value": 1.0,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "type_automatic_share",
+    "definition": "offers whose type status is VERIFIED or HIGH_CONFIDENCE / all offers",
+    "numerator": 68895,
+    "denominator": 100763,
+    "value": 0.6837,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "type_status_verified",
+    "definition": "offers with type status VERIFIED / all offers",
+    "numerator": 3145,
+    "denominator": 100763,
+    "value": 0.0312,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "type_status_high_confidence",
+    "definition": "offers with type status HIGH_CONFIDENCE / all offers",
+    "numerator": 65750,
+    "denominator": 100763,
+    "value": 0.6525,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "type_status_candidate",
+    "definition": "offers with type status CANDIDATE / all offers",
+    "numerator": 993,
+    "denominator": 100763,
+    "value": 0.0099,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "type_status_ambiguous",
+    "definition": "offers with type status AMBIGUOUS / all offers",
+    "numerator": 230,
+    "denominator": 100763,
+    "value": 0.0023,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "type_status_conflict",
+    "definition": "offers with type status CONFLICT / all offers",
+    "numerator": 187,
+    "denominator": 100763,
+    "value": 0.0019,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "type_status_unresolved",
+    "definition": "offers with type status UNRESOLVED / all offers",
+    "numerator": 29593,
+    "denominator": 100763,
+    "value": 0.2937,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "type_status_rejected",
+    "definition": "offers with type status REJECTED / all offers",
+    "numerator": 865,
+    "denominator": 100763,
+    "value": 0.0086,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "oem_status_candidate",
+    "definition": "offers with oem_status CANDIDATE / all offers",
+    "numerator": 30583,
+    "denominator": 100763,
+    "value": 0.3035,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "oem_status_conflict",
+    "definition": "offers with oem_status CONFLICT / all offers",
+    "numerator": 12882,
+    "denominator": 100763,
+    "value": 0.1278,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "oem_status_high_confidence",
+    "definition": "offers with oem_status HIGH_CONFIDENCE / all offers",
+    "numerator": 42207,
+    "denominator": 100763,
+    "value": 0.4189,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "oem_status_rejected",
+    "definition": "offers with oem_status REJECTED / all offers",
+    "numerator": 22,
+    "denominator": 100763,
+    "value": 0.0002,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "oem_status_unresolved",
+    "definition": "offers with oem_status UNRESOLVED / all offers",
+    "numerator": 439,
+    "denominator": 100763,
+    "value": 0.0044,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "oem_status_verified",
+    "definition": "offers with oem_status VERIFIED / all offers",
+    "numerator": 14630,
+    "denominator": 100763,
+    "value": 0.1452,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "attribute_status_conflict",
+    "definition": "offers with attribute_status CONFLICT / all offers",
+    "numerator": 1638,
+    "denominator": 100763,
+    "value": 0.0163,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "attribute_status_high_confidence",
+    "definition": "offers with attribute_status HIGH_CONFIDENCE / all offers",
+    "numerator": 51667,
+    "denominator": 100763,
+    "value": 0.5128,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "attribute_status_unresolved",
+    "definition": "offers with attribute_status UNRESOLVED / all offers",
+    "numerator": 47458,
+    "denominator": 100763,
+    "value": 0.471,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "compatibility_status_candidate",
+    "definition": "offers with compatibility_status CANDIDATE / all offers",
+    "numerator": 91369,
+    "denominator": 100763,
+    "value": 0.9068,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "compatibility_status_conflict",
+    "definition": "offers with compatibility_status CONFLICT / all offers",
+    "numerator": 4228,
+    "denominator": 100763,
+    "value": 0.042,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "compatibility_status_verified",
+    "definition": "offers with compatibility_status VERIFIED / all offers",
+    "numerator": 5166,
+    "denominator": 100763,
+    "value": 0.0513,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "master_status_ambiguous",
+    "definition": "offers with master_status AMBIGUOUS / all offers",
+    "numerator": 230,
+    "denominator": 100763,
+    "value": 0.0023,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "master_status_candidate",
+    "definition": "offers with master_status CANDIDATE / all offers",
+    "numerator": 993,
+    "denominator": 100763,
+    "value": 0.0099,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "master_status_conflict",
+    "definition": "offers with master_status CONFLICT / all offers",
+    "numerator": 187,
+    "denominator": 100763,
+    "value": 0.0019,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "master_status_high_confidence",
+    "definition": "offers with master_status HIGH_CONFIDENCE / all offers",
+    "numerator": 65750,
+    "denominator": 100763,
+    "value": 0.6525,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "master_status_unresolved",
+    "definition": "offers with master_status UNRESOLVED / all offers",
+    "numerator": 30458,
+    "denominator": 100763,
+    "value": 0.3023,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "master_status_verified",
+    "definition": "offers with master_status VERIFIED / all offers",
+    "numerator": 3145,
+    "denominator": 100763,
+    "value": 0.0312,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "unique_oem_keys",
+    "definition": "distinct manufacturer-scoped OEM keys (count; denominator = offers with an OEM)",
+    "numerator": 20904,
+    "denominator": 100324,
+    "value": 0.2084,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "unique_articles",
+    "definition": "distinct (catalogue, article) source rows",
+    "numerator": 100763,
+    "denominator": 100763,
+    "value": 1.0,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "distinct_types_automatic",
+    "definition": "distinct canonical types among automatic decisions (count)",
+    "numerator": 318,
+    "denominator": 318,
+    "value": 1.0,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "price_coverage",
+    "definition": "offers with a price / all offers",
+    "numerator": 100763,
+    "denominator": 100763,
+    "value": 1.0,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "oem_coverage",
+    "definition": "offers with at least one OEM / all offers",
+    "numerator": 100324,
+    "denominator": 100763,
+    "value": 0.9956,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   },
+   {
+    "metric": "compatibility_modification_level",
+    "definition": "offers whose compatibility is proven for a modification / all offers",
+    "numerator": 5166,
+    "denominator": 100763,
+    "value": 0.0513,
+    "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+    "version_key": "0a889a31acc41622",
+    "scope": {}
+   }
+  ],
+  "coverage": [
+   {
+    "manufacturer": "ACURA",
+    "model": "ADX",
+    "offers": 161,
+    "automatic": 118,
+    "conflict": 2,
+    "unresolved": 29,
+    "rejected": 12
+   },
+   {
+    "manufacturer": "ACURA",
+    "model": "ILX",
+    "offers": 1002,
+    "automatic": 625,
+    "conflict": 1,
+    "unresolved": 364,
+    "rejected": 12
+   },
+   {
+    "manufacturer": "ACURA",
+    "model": "INTEGRA",
+    "offers": 649,
+    "automatic": 414,
+    "conflict": 3,
+    "unresolved": 220,
+    "rejected": 12
+   },
+   {
+    "manufacturer": "ACURA",
+    "model": "MDX",
+    "offers": 1296,
+    "automatic": 801,
+    "conflict": 7,
+    "unresolved": 464,
+    "rejected": 24
+   },
+   {
+    "manufacturer": "ACURA",
+    "model": "RDX",
+    "offers": 802,
+    "automatic": 505,
+    "conflict": 2,
+    "unresolved": 271,
+    "rejected": 24
+   },
+   {
+    "manufacturer": "ACURA",
+    "model": "RLX",
+    "offers": 247,
+    "automatic": 128,
+    "conflict": 1,
+    "unresolved": 106,
+    "rejected": 12
+   },
+   {
+    "manufacturer": "ACURA",
+    "model": "TLX",
+    "offers": 1111,
+    "automatic": 727,
+    "conflict": 5,
+    "unresolved": 355,
+    "rejected": 24
+   },
+   {
+    "manufacturer": "ACURA",
+    "model": "ZDX",
+    "offers": 37,
+    "automatic": 17,
+    "conflict": 0,
+    "unresolved": 8,
+    "rejected": 12
+   },
+   {
+    "manufacturer": "ACURA",
+    "model": "Запасне колесо (16)",
+    "offers": 304,
+    "automatic": 206,
+    "conflict": 1,
+    "unresolved": 85,
+    "rejected": 12
+   },
+   {
+    "manufacturer": "ALFA ROMEO",
+    "model": "ROMEO",
+    "offers": 1003,
+    "automatic": 654,
+    "conflict": 0,
+    "unresolved": 349,
+    "rejected": 0
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "A3",
+    "offers": 6436,
+    "automatic": 4468,
+    "conflict": 17,
+    "unresolved": 1901,
+    "rejected": 50
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "A4",
+    "offers": 12972,
+    "automatic": 8795,
+    "conflict": 51,
+    "unresolved": 4076,
+    "rejected": 50
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "A5",
+    "offers": 7979,
+    "automatic": 5371,
+    "conflict": 32,
+    "unresolved": 2501,
+    "rejected": 75
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "A6",
+    "offers": 12369,
+    "automatic": 8359,
+    "conflict": 51,
+    "unresolved": 3834,
+    "rejected": 125
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "A7",
+    "offers": 5920,
+    "automatic": 4155,
+    "conflict": 28,
+    "unresolved": 1687,
+    "rejected": 50
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "A8",
+    "offers": 3521,
+    "automatic": 2507,
+    "conflict": 20,
+    "unresolved": 944,
+    "rejected": 50
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "Q3",
+    "offers": 6021,
+    "automatic": 4093,
+    "conflict": 18,
+    "unresolved": 1860,
+    "rejected": 50
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "Q5",
+    "offers": 9739,
+    "automatic": 6730,
+    "conflict": 55,
+    "unresolved": 2929,
+    "rejected": 25
+   },
+   {
+    "manufacturer": "AUDI",
+    "model": "Q7",
+    "offers": 9862,
+    "automatic": 6726,
+    "conflict": 44,
+    "unresolved": 3042,
+    "rejected": 50
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "C40",
+    "offers": 802,
+    "automatic": 455,
+    "conflict": 7,
+    "unresolved": 326,
+    "rejected": 14
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "EX30",
+    "offers": 31,
+    "automatic": 11,
+    "conflict": 0,
+    "unresolved": 6,
+    "rejected": 14
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "EX40",
+    "offers": 252,
+    "automatic": 171,
+    "conflict": 3,
+    "unresolved": 64,
+    "rejected": 14
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "EX90",
+    "offers": 88,
+    "automatic": 40,
+    "conflict": 1,
+    "unresolved": 33,
+    "rejected": 14
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "S60",
+    "offers": 2118,
+    "automatic": 1580,
+    "conflict": 2,
+    "unresolved": 508,
+    "rejected": 28
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "S90",
+    "offers": 1997,
+    "automatic": 1424,
+    "conflict": 5,
+    "unresolved": 554,
+    "rejected": 14
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "V60",
+    "offers": 2361,
+    "automatic": 1751,
+    "conflict": 4,
+    "unresolved": 578,
+    "rejected": 28
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "V90",
+    "offers": 2363,
+    "automatic": 1632,
+    "conflict": 7,
+    "unresolved": 710,
+    "rejected": 14
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "XC40",
+    "offers": 1609,
+    "automatic": 1022,
+    "conflict": 12,
+    "unresolved": 561,
+    "rejected": 14
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "XC60",
+    "offers": 3635,
+    "automatic": 2534,
+    "conflict": 19,
+    "unresolved": 1054,
+    "rejected": 28
+   },
+   {
+    "manufacturer": "VOLVO",
+    "model": "XC90",
+    "offers": 4076,
+    "automatic": 2876,
+    "conflict": 19,
+    "unresolved": 1167,
+    "rejected": 14
+   }
+  ],
+  "proposed_types": [
+   [
+    "Кронштейн",
+    1828
+   ],
+   [
+    "Антена",
+    1031
+   ],
+   [
+    "Заглушка",
+    606
+   ],
+   [
+    "Емблема (напис моделі)",
+    582
+   ],
+   [
+    "Динамік салону (не дверний)",
+    527
+   ],
+   [
+    "Датчик удару",
+    511
+   ],
+   [
+    "Прикурювач / розетка 12 В",
+    497
+   ],
+   [
+    "Накладка панелі приладів",
+    489
+   ],
+   [
+    "Накладка дверей",
+    399
+   ],
+   [
+    "Ковпачок колісного болта",
+    390
+   ],
+   [
+    "Ущільнювач",
+    370
+   ],
+   [
+    "Болт кріплення підрамника",
+    363
+   ],
+   [
+    "Підголівник",
+    359
+   ],
+   [
+    "Тримач сонцезахисного козирка",
+    344
+   ],
+   [
+    "Молдинг дверей",
+    311
+   ],
+   [
+    "Кнопка багажника",
+    295
+   ],
+   [
+    "Відбійник капота",
+    295
+   ],
+   [
+    "Датчик нахилу",
+    259
+   ],
+   [
+    "Ущільнювач крила",
+    249
+   ],
+   [
+    "Решітка вентиляції кузова",
+    246
+   ],
+   [
+    "Відбійник кришки багажника",
+    241
+   ],
+   [
+    "Кронштейн підрамника",
+    231
+   ],
+   [
+    "Балонний ключ (інструмент)",
+    218
+   ],
+   [
+    "Дефлектор повітропроводу стійки",
+    218
+   ],
+   [
+    "Масловідділювач",
+    214
+   ],
+   [
+    "Скоба замка дверей",
+    207
+   ],
+   [
+    "Передня чверть кузова (вирізка)",
+    204
+   ],
+   [
+    "Молдинг",
+    203
+   ],
+   [
+    "Повітропровід (не впускний)",
+    197
+   ],
+   [
+    "Блок керування сидінням",
+    193
+   ],
+   [
+    "Заглушка ручки дверей",
+    183
+   ],
+   [
+    "Кнопки керування на кермі",
+    182
+   ],
+   [
+    "Ручка відкривання капота",
+    182
+   ],
+   [
+    "Кронштейн ручки дверей",
+    179
+   ],
+   [
+    "Полозок сидіння",
+    175
+   ],
+   [
+    "Спинка заднього сидіння",
+    173
+   ],
+   [
+    "Обшивка кришки багажника",
+    145
+   ],
+   [
+    "Корпус блока запобіжників",
+    121
+   ],
+   [
+    "Поперековий підпір сидіння",
+    117
+   ],
+   [
+    "Вилка амортизатора",
+    113
+   ],
+   [
+    "Інструмент",
+    112
+   ],
+   [
+    "Передня кришка ГБЦ",
+    112
+   ],
+   [
+    "Кронштейн блока ABS",
+    111
+   ],
+   [
+    "Накладка блока кнопок склопідіймача",
+    107
+   ],
+   [
+    "Стійка кузова (вирізка)",
+    96
+   ],
+   [
+    "USB-хаб",
+    95
+   ],
+   [
+    "Кронштейн компресора кондиціонера",
+    90
+   ],
+   [
+    "Маслоприймач",
+    83
+   ],
+   [
+    "Датчик освітленості",
+    82
+   ],
+   [
+    "Модуль-панель дверей (носій склопідіймача)",
+    82
+   ]
+  ],
+  "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
+  "version_key": "0a889a31acc41622"
+ },
+ "catalogues": {
+  "acura-adx-2025-2026": {
+   "offers": 161,
+   "priced": 161,
+   "old_typed": 98,
+   "old_distinct_types": 25,
+   "new_automatic": 118,
+   "new_distinct_types": 32,
+   "types_only_new": 12,
+   "oem_keys": 69,
+   "oem_keys_with_automatic_type": 18,
+   "conflicts": 2,
+   "unresolved": 29,
+   "top_proposals": [
+    [
+     "Полозок сидіння",
+     4
+    ],
+    [
+     "Кронштейн",
+     2
+    ],
+    [
+     "Датчик удару",
+     1
+    ],
+    [
+     "Болт кріплення підрамника",
+     1
+    ],
+    [
+     "Кронштейн блока ABS",
+     1
+    ]
+   ]
+  },
+  "acura-ilx-13-": {
+   "offers": 1002,
+   "priced": 1002,
+   "old_typed": 531,
+   "old_distinct_types": 140,
+   "new_automatic": 625,
+   "new_distinct_types": 177,
+   "types_only_new": 47,
+   "oem_keys": 585,
+   "oem_keys_with_automatic_type": 42,
+   "conflicts": 1,
+   "unresolved": 364,
+   "top_proposals": [
+    [
+     "Датчик удару",
+     23
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     14
+    ],
+    [
+     "Антена",
+     12
+    ],
+    [
+     "Кронштейн",
+     11
+    ],
+    [
+     "Теплозахисний екран випускного колектора",
+     7
+    ]
+   ]
+  },
+  "acura-integra-2023-2025": {
+   "offers": 649,
+   "priced": 649,
+   "old_typed": 339,
+   "old_distinct_types": 98,
+   "new_automatic": 414,
+   "new_distinct_types": 122,
+   "types_only_new": 37,
+   "oem_keys": 321,
+   "oem_keys_with_automatic_type": 43,
+   "conflicts": 3,
+   "unresolved": 220,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     20
+    ],
+    [
+     "Антена",
+     11
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     11
+    ],
+    [
+     "Заглушка ручки дверей",
+     9
+    ],
+    [
+     "Болт кріплення підрамника",
+     8
+    ]
+   ]
+  },
+  "acura-mdx-07-13": {
+   "offers": 304,
+   "priced": 304,
+   "old_typed": 186,
+   "old_distinct_types": 78,
+   "new_automatic": 206,
+   "new_distinct_types": 87,
+   "types_only_new": 19,
+   "oem_keys": 218,
+   "oem_keys_with_automatic_type": 6,
+   "conflicts": 1,
+   "unresolved": 85,
+   "top_proposals": [
+    [
+     "Датчик удару",
+     7
+    ],
+    [
+     "Скоба замка дверей",
+     4
+    ],
+    [
+     "Кронштейн",
+     4
+    ],
+    [
+     "Молдинг дверей",
+     3
+    ],
+    [
+     "Повітропровід (не впускний)",
+     2
+    ]
+   ]
+  },
+  "acura-mdx-14-20": {
+   "offers": 1016,
+   "priced": 1016,
+   "old_typed": 558,
+   "old_distinct_types": 137,
+   "new_automatic": 622,
+   "new_distinct_types": 161,
+   "types_only_new": 40,
+   "oem_keys": 640,
+   "oem_keys_with_automatic_type": 33,
+   "conflicts": 4,
+   "unresolved": 378,
+   "top_proposals": [
+    [
+     "Антена",
+     17
+    ],
+    [
+     "Датчик удару",
+     15
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     14
+    ],
+    [
+     "Кронштейн підрамника",
+     11
+    ],
+    [
+     "Кронштейн",
+     9
+    ]
+   ]
+  },
+  "acura-mdx-2021-2023": {
+   "offers": 280,
+   "priced": 280,
+   "old_typed": 151,
+   "old_distinct_types": 47,
+   "new_automatic": 179,
+   "new_distinct_types": 55,
+   "types_only_new": 12,
+   "oem_keys": 152,
+   "oem_keys_with_automatic_type": 13,
+   "conflicts": 3,
+   "unresolved": 86,
+   "top_proposals": [
+    [
+     "Прикурювач / розетка 12 В",
+     12
+    ],
+    [
+     "Антена",
+     11
+    ],
+    [
+     "Датчик освітленості",
+     6
+    ],
+    [
+     "Кронштейн",
+     5
+    ],
+    [
+     "Скоба замка дверей",
+     4
+    ]
+   ]
+  },
+  "acura-rdx-2013-2018": {
+   "offers": 423,
+   "priced": 423,
+   "old_typed": 218,
+   "old_distinct_types": 77,
+   "new_automatic": 260,
+   "new_distinct_types": 86,
+   "types_only_new": 20,
+   "oem_keys": 230,
+   "oem_keys_with_automatic_type": 16,
+   "conflicts": 0,
+   "unresolved": 151,
+   "top_proposals": [
+    [
+     "Датчик удару",
+     20
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     14
+    ],
+    [
+     "Антена",
+     11
+    ],
+    [
+     "Кронштейн",
+     8
+    ],
+    [
+     "Болт кріплення підрамника",
+     6
+    ]
+   ]
+  },
+  "acura-rdx-2019-2023": {
+   "offers": 379,
+   "priced": 379,
+   "old_typed": 214,
+   "old_distinct_types": 70,
+   "new_automatic": 245,
+   "new_distinct_types": 82,
+   "types_only_new": 20,
+   "oem_keys": 199,
+   "oem_keys_with_automatic_type": 17,
+   "conflicts": 2,
+   "unresolved": 120,
+   "top_proposals": [
+    [
+     "Прикурювач / розетка 12 В",
+     12
+    ],
+    [
+     "Антена",
+     10
+    ],
+    [
+     "Болт кріплення підрамника",
+     8
+    ],
+    [
+     "Датчик освітленості",
+     6
+    ],
+    [
+     "Повітропровід (не впускний)",
+     5
+    ]
+   ]
+  },
+  "acura-rlx-2013-2020": {
+   "offers": 247,
+   "priced": 247,
+   "old_typed": 100,
+   "old_distinct_types": 37,
+   "new_automatic": 128,
+   "new_distinct_types": 49,
+   "types_only_new": 16,
+   "oem_keys": 132,
+   "oem_keys_with_automatic_type": 11,
+   "conflicts": 1,
+   "unresolved": 106,
+   "top_proposals": [
+    [
+     "Антена",
+     12
+    ],
+    [
+     "Кронштейн підрамника",
+     10
+    ],
+    [
+     "Датчик удару",
+     7
+    ],
+    [
+     "Датчик освітленості",
+     4
+    ],
+    [
+     "USB-хаб",
+     3
+    ]
+   ]
+  },
+  "acura-tlx-15-": {
+   "offers": 782,
+   "priced": 782,
+   "old_typed": 445,
+   "old_distinct_types": 130,
+   "new_automatic": 504,
+   "new_distinct_types": 154,
+   "types_only_new": 35,
+   "oem_keys": 467,
+   "oem_keys_with_automatic_type": 34,
+   "conflicts": 3,
+   "unresolved": 263,
+   "top_proposals": [
+    [
+     "Датчик удару",
+     23
+    ],
+    [
+     "Кронштейн підрамника",
+     13
+    ],
+    [
+     "Антена",
+     12
+    ],
+    [
+     "Кронштейн",
+     11
+    ],
+    [
+     "Тримач сонцезахисного козирка",
+     7
+    ]
+   ]
+  },
+  "acura-tlx-2020-2023": {
+   "offers": 329,
+   "priced": 329,
+   "old_typed": 192,
+   "old_distinct_types": 65,
+   "new_automatic": 223,
+   "new_distinct_types": 75,
+   "types_only_new": 15,
+   "oem_keys": 175,
+   "oem_keys_with_automatic_type": 17,
+   "conflicts": 2,
+   "unresolved": 92,
+   "top_proposals": [
+    [
+     "Прикурювач / розетка 12 В",
+     11
+    ],
+    [
+     "Антена",
+     10
+    ],
+    [
+     "Датчик освітленості",
+     6
+    ],
+    [
+     "Скоба замка дверей",
+     6
+    ],
+    [
+     "Кронштейн",
+     5
+    ]
+   ]
+  },
+  "acura-zdx-2024-2026": {
+   "offers": 37,
+   "priced": 37,
+   "old_typed": 17,
+   "old_distinct_types": 7,
+   "new_automatic": 17,
+   "new_distinct_types": 7,
+   "types_only_new": 1,
+   "oem_keys": 34,
+   "oem_keys_with_automatic_type": 0,
+   "conflicts": 0,
+   "unresolved": 8,
+   "top_proposals": []
+  },
+  "alfa-romeo-giulia-16-": {
+   "offers": 1003,
+   "priced": 1003,
+   "old_typed": 585,
+   "old_distinct_types": 158,
+   "new_automatic": 654,
+   "new_distinct_types": 186,
+   "types_only_new": 40,
+   "oem_keys": 713,
+   "oem_keys_with_automatic_type": 20,
+   "conflicts": 0,
+   "unresolved": 349,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     15
+    ],
+    [
+     "Молдинг дверей",
+     13
+    ],
+    [
+     "Антена",
+     12
+    ],
+    [
+     "Накладка дверей",
+     10
+    ],
+    [
+     "Ущільнювач крила",
+     9
+    ]
+   ]
+  },
+  "audi-a3-2022-2023": {
+   "offers": 2311,
+   "priced": 2311,
+   "old_typed": 1343,
+   "old_distinct_types": 182,
+   "new_automatic": 1614,
+   "new_distinct_types": 223,
+   "types_only_new": 52,
+   "oem_keys": 955,
+   "oem_keys_with_automatic_type": 199,
+   "conflicts": 5,
+   "unresolved": 667,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     56
+    ],
+    [
+     "Антена",
+     21
+    ],
+    [
+     "Ковпачок колісного болта",
+     17
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     15
+    ],
+    [
+     "Болт кріплення підрамника",
+     15
+    ]
+   ]
+  },
+  "audi-a3-8v-15-20": {
+   "offers": 4125,
+   "priced": 4125,
+   "old_typed": 2380,
+   "old_distinct_types": 203,
+   "new_automatic": 2854,
+   "new_distinct_types": 250,
+   "types_only_new": 63,
+   "oem_keys": 1636,
+   "oem_keys_with_automatic_type": 315,
+   "conflicts": 12,
+   "unresolved": 1234,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     79
+    ],
+    [
+     "Антена",
+     55
+    ],
+    [
+     "Ковпачок колісного болта",
+     31
+    ],
+    [
+     "Заглушка",
+     28
+    ],
+    [
+     "Емблема (напис моделі)",
+     25
+    ]
+   ]
+  },
+  "audi-a4-allroad-2017-2023": {
+   "offers": 3929,
+   "priced": 3929,
+   "old_typed": 2175,
+   "old_distinct_types": 180,
+   "new_automatic": 2652,
+   "new_distinct_types": 222,
+   "types_only_new": 56,
+   "oem_keys": 1402,
+   "oem_keys_with_automatic_type": 401,
+   "conflicts": 11,
+   "unresolved": 1241,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     66
+    ],
+    [
+     "Накладка панелі приладів",
+     44
+    ],
+    [
+     "Антена",
+     41
+    ],
+    [
+     "Динамік салону (не дверний)",
+     33
+    ],
+    [
+     "Підголівник",
+     33
+    ]
+   ]
+  },
+  "audi-a4-b9-16-": {
+   "offers": 9043,
+   "priced": 9043,
+   "old_typed": 5208,
+   "old_distinct_types": 216,
+   "new_automatic": 6143,
+   "new_distinct_types": 260,
+   "types_only_new": 61,
+   "oem_keys": 2456,
+   "oem_keys_with_automatic_type": 611,
+   "conflicts": 40,
+   "unresolved": 2835,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     130
+    ],
+    [
+     "Антена",
+     84
+    ],
+    [
+     "Емблема (напис моделі)",
+     75
+    ],
+    [
+     "Ущільнювач крила",
+     56
+    ],
+    [
+     "Накладка панелі приладів",
+     56
+    ]
+   ]
+  },
+  "audi-a5-2008-2016": {
+   "offers": 2953,
+   "priced": 2953,
+   "old_typed": 1694,
+   "old_distinct_types": 173,
+   "new_automatic": 2076,
+   "new_distinct_types": 214,
+   "types_only_new": 59,
+   "oem_keys": 1040,
+   "oem_keys_with_automatic_type": 258,
+   "conflicts": 11,
+   "unresolved": 841,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     51
+    ],
+    [
+     "Заглушка",
+     33
+    ],
+    [
+     "Емблема (напис моделі)",
+     22
+    ],
+    [
+     "Динамік салону (не дверний)",
+     19
+    ],
+    [
+     "Ущільнювач",
+     16
+    ]
+   ]
+  },
+  "audi-a5-2025-2026": {
+   "offers": 37,
+   "priced": 37,
+   "old_typed": 6,
+   "old_distinct_types": 4,
+   "new_automatic": 6,
+   "new_distinct_types": 4,
+   "types_only_new": 0,
+   "oem_keys": 37,
+   "oem_keys_with_automatic_type": 0,
+   "conflicts": 0,
+   "unresolved": 6,
+   "top_proposals": [
+    [
+     "Скоба замка дверей",
+     1
+    ]
+   ]
+  },
+  "audi-a5-f5-17-": {
+   "offers": 4989,
+   "priced": 4989,
+   "old_typed": 2727,
+   "old_distinct_types": 205,
+   "new_automatic": 3289,
+   "new_distinct_types": 252,
+   "types_only_new": 63,
+   "oem_keys": 1982,
+   "oem_keys_with_automatic_type": 507,
+   "conflicts": 21,
+   "unresolved": 1654,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     107
+    ],
+    [
+     "Антена",
+     50
+    ],
+    [
+     "Накладка панелі приладів",
+     47
+    ],
+    [
+     "Заглушка",
+     42
+    ],
+    [
+     "Підголівник",
+     35
+    ]
+   ]
+  },
+  "audi-a6-2004-2011": {
+   "offers": 757,
+   "priced": 757,
+   "old_typed": 427,
+   "old_distinct_types": 87,
+   "new_automatic": 501,
+   "new_distinct_types": 106,
+   "types_only_new": 32,
+   "oem_keys": 308,
+   "oem_keys_with_automatic_type": 36,
+   "conflicts": 1,
+   "unresolved": 230,
+   "top_proposals": [
+    [
+     "Заглушка",
+     12
+    ],
+    [
+     "Ковпачок колісного болта",
+     11
+    ],
+    [
+     "Відбійник капота",
+     9
+    ],
+    [
+     "Балонний ключ (інструмент)",
+     8
+    ],
+    [
+     "Антена",
+     7
+    ]
+   ]
+  },
+  "audi-a6-2019-2024": {
+   "offers": 4320,
+   "priced": 4320,
+   "old_typed": 2460,
+   "old_distinct_types": 208,
+   "new_automatic": 2944,
+   "new_distinct_types": 258,
+   "types_only_new": 65,
+   "oem_keys": 1793,
+   "oem_keys_with_automatic_type": 407,
+   "conflicts": 21,
+   "unresolved": 1330,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     90
+    ],
+    [
+     "Антена",
+     37
+    ],
+    [
+     "Динамік салону (не дверний)",
+     36
+    ],
+    [
+     "Заглушка",
+     34
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     29
+    ]
+   ]
+  },
+  "audi-a6-allroad-2019-2023": {
+   "offers": 2826,
+   "priced": 2826,
+   "old_typed": 1536,
+   "old_distinct_types": 180,
+   "new_automatic": 1860,
+   "new_distinct_types": 222,
+   "types_only_new": 56,
+   "oem_keys": 1135,
+   "oem_keys_with_automatic_type": 230,
+   "conflicts": 15,
+   "unresolved": 926,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     66
+    ],
+    [
+     "Антена",
+     38
+    ],
+    [
+     "Динамік салону (не дверний)",
+     31
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     29
+    ],
+    [
+     "Накладка панелі приладів",
+     23
+    ]
+   ]
+  },
+  "audi-a6-c7-12-18": {
+   "offers": 4360,
+   "priced": 4360,
+   "old_typed": 2553,
+   "old_distinct_types": 206,
+   "new_automatic": 3006,
+   "new_distinct_types": 253,
+   "types_only_new": 65,
+   "oem_keys": 1809,
+   "oem_keys_with_automatic_type": 345,
+   "conflicts": 13,
+   "unresolved": 1316,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     96
+    ],
+    [
+     "Заглушка",
+     69
+    ],
+    [
+     "Підголівник",
+     24
+    ],
+    [
+     "Емблема (напис моделі)",
+     24
+    ],
+    [
+     "Накладка дверей",
+     22
+    ]
+   ]
+  },
+  "audi-a6-e-tron-2025-2026": {
+   "offers": 106,
+   "priced": 106,
+   "old_typed": 39,
+   "old_distinct_types": 15,
+   "new_automatic": 48,
+   "new_distinct_types": 19,
+   "types_only_new": 7,
+   "oem_keys": 70,
+   "oem_keys_with_automatic_type": 8,
+   "conflicts": 1,
+   "unresolved": 32,
+   "top_proposals": [
+    [
+     "Полозок сидіння",
+     7
+    ],
+    [
+     "Кронштейн",
+     4
+    ],
+    [
+     "Динамік салону (не дверний)",
+     2
+    ],
+    [
+     "Повітропровід (не впускний)",
+     1
+    ],
+    [
+     "Датчик удару",
+     1
+    ]
+   ]
+  },
+  "audi-a7-2012-2018": {
+   "offers": 2516,
+   "priced": 2516,
+   "old_typed": 1505,
+   "old_distinct_types": 169,
+   "new_automatic": 1811,
+   "new_distinct_types": 205,
+   "types_only_new": 52,
+   "oem_keys": 1010,
+   "oem_keys_with_automatic_type": 202,
+   "conflicts": 9,
+   "unresolved": 671,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     39
+    ],
+    [
+     "Заглушка",
+     21
+    ],
+    [
+     "Заглушка ручки дверей",
+     14
+    ],
+    [
+     "Ковпачок колісного болта",
+     14
+    ],
+    [
+     "Антена",
+     11
+    ]
+   ]
+  },
+  "audi-a7-2019-2024": {
+   "offers": 3404,
+   "priced": 3404,
+   "old_typed": 1912,
+   "old_distinct_types": 175,
+   "new_automatic": 2344,
+   "new_distinct_types": 221,
+   "types_only_new": 59,
+   "oem_keys": 1288,
+   "oem_keys_with_automatic_type": 329,
+   "conflicts": 19,
+   "unresolved": 1016,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     75
+    ],
+    [
+     "Антена",
+     38
+    ],
+    [
+     "Динамік салону (не дверний)",
+     36
+    ],
+    [
+     "Заглушка",
+     29
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     29
+    ]
+   ]
+  },
+  "audi-a8-2010-2018": {
+   "offers": 1694,
+   "priced": 1694,
+   "old_typed": 1021,
+   "old_distinct_types": 138,
+   "new_automatic": 1261,
+   "new_distinct_types": 169,
+   "types_only_new": 43,
+   "oem_keys": 665,
+   "oem_keys_with_automatic_type": 149,
+   "conflicts": 8,
+   "unresolved": 400,
+   "top_proposals": [
+    [
+     "Заглушка ручки дверей",
+     14
+    ],
+    [
+     "Ковпачок колісного болта",
+     14
+    ],
+    [
+     "Кронштейн",
+     12
+    ],
+    [
+     "Емблема (напис моделі)",
+     11
+    ],
+    [
+     "Заглушка",
+     10
+    ]
+   ]
+  },
+  "audi-a8-2019-2025": {
+   "offers": 1827,
+   "priced": 1827,
+   "old_typed": 1017,
+   "old_distinct_types": 131,
+   "new_automatic": 1246,
+   "new_distinct_types": 157,
+   "types_only_new": 37,
+   "oem_keys": 621,
+   "oem_keys_with_automatic_type": 177,
+   "conflicts": 12,
+   "unresolved": 544,
+   "top_proposals": [
+    [
+     "Антена",
+     43
+    ],
+    [
+     "Динамік салону (не дверний)",
+     35
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     29
+    ],
+    [
+     "Кронштейн",
+     20
+    ],
+    [
+     "Датчик удару",
+     19
+    ]
+   ]
+  },
+  "audi-q3-15-18": {
+   "offers": 2890,
+   "priced": 2890,
+   "old_typed": 1729,
+   "old_distinct_types": 193,
+   "new_automatic": 2034,
+   "new_distinct_types": 238,
+   "types_only_new": 63,
+   "oem_keys": 1008,
+   "oem_keys_with_automatic_type": 212,
+   "conflicts": 10,
+   "unresolved": 821,
+   "top_proposals": [
+    [
+     "Антена",
+     42
+    ],
+    [
+     "Кронштейн",
+     38
+    ],
+    [
+     "Болт кріплення підрамника",
+     23
+    ],
+    [
+     "Емблема (напис моделі)",
+     21
+    ],
+    [
+     "Заглушка",
+     19
+    ]
+   ]
+  },
+  "audi-q3-2019-2023": {
+   "offers": 3131,
+   "priced": 3131,
+   "old_typed": 1666,
+   "old_distinct_types": 197,
+   "new_automatic": 2059,
+   "new_distinct_types": 234,
+   "types_only_new": 58,
+   "oem_keys": 1241,
+   "oem_keys_with_automatic_type": 255,
+   "conflicts": 8,
+   "unresolved": 1039,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     70
+    ],
+    [
+     "Антена",
+     63
+    ],
+    [
+     "Накладка дверей",
+     25
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     24
+    ],
+    [
+     "Датчик удару",
+     22
+    ]
+   ]
+  },
+  "audi-q5-18-": {
+   "offers": 9739,
+   "priced": 9739,
+   "old_typed": 5845,
+   "old_distinct_types": 217,
+   "new_automatic": 6730,
+   "new_distinct_types": 265,
+   "types_only_new": 68,
+   "oem_keys": 2632,
+   "oem_keys_with_automatic_type": 571,
+   "conflicts": 55,
+   "unresolved": 2929,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     176
+    ],
+    [
+     "Антена",
+     92
+    ],
+    [
+     "Накладка дверей",
+     81
+    ],
+    [
+     "Передня чверть кузова (вирізка)",
+     60
+    ],
+    [
+     "Молдинг дверей",
+     55
+    ]
+   ]
+  },
+  "audi-q7-10-15": {
+   "offers": 1914,
+   "priced": 1914,
+   "old_typed": 1126,
+   "old_distinct_types": 177,
+   "new_automatic": 1334,
+   "new_distinct_types": 210,
+   "types_only_new": 49,
+   "oem_keys": 948,
+   "oem_keys_with_automatic_type": 107,
+   "conflicts": 8,
+   "unresolved": 547,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     42
+    ],
+    [
+     "Ущільнювач",
+     19
+    ],
+    [
+     "Кнопки керування на кермі",
+     12
+    ],
+    [
+     "Обшивка кришки багажника",
+     12
+    ],
+    [
+     "Датчик нахилу",
+     11
+    ]
+   ]
+  },
+  "audi-q7-16-": {
+   "offers": 7948,
+   "priced": 7948,
+   "old_typed": 4577,
+   "old_distinct_types": 218,
+   "new_automatic": 5392,
+   "new_distinct_types": 280,
+   "types_only_new": 72,
+   "oem_keys": 2652,
+   "oem_keys_with_automatic_type": 588,
+   "conflicts": 36,
+   "unresolved": 2495,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     164
+    ],
+    [
+     "Антена",
+     59
+    ],
+    [
+     "Накладка дверей",
+     50
+    ],
+    [
+     "Динамік салону (не дверний)",
+     45
+    ],
+    [
+     "Датчик удару",
+     44
+    ]
+   ]
+  },
+  "volvo-c40-2022-2025": {
+   "offers": 802,
+   "priced": 802,
+   "old_typed": 388,
+   "old_distinct_types": 90,
+   "new_automatic": 455,
+   "new_distinct_types": 113,
+   "types_only_new": 32,
+   "oem_keys": 456,
+   "oem_keys_with_automatic_type": 51,
+   "conflicts": 7,
+   "unresolved": 326,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     38
+    ],
+    [
+     "Антена",
+     14
+    ],
+    [
+     "Кнопка багажника",
+     13
+    ],
+    [
+     "Тримач сонцезахисного козирка",
+     10
+    ],
+    [
+     "USB-хаб",
+     7
+    ]
+   ]
+  },
+  "volvo-ex30-2025-2026": {
+   "offers": 31,
+   "priced": 31,
+   "old_typed": 5,
+   "old_distinct_types": 1,
+   "new_automatic": 11,
+   "new_distinct_types": 3,
+   "types_only_new": 2,
+   "oem_keys": 24,
+   "oem_keys_with_automatic_type": 2,
+   "conflicts": 0,
+   "unresolved": 6,
+   "top_proposals": [
+    [
+     "Болт кріплення підрамника",
+     2
+    ]
+   ]
+  },
+  "volvo-ex40-2024-2026": {
+   "offers": 252,
+   "priced": 252,
+   "old_typed": 139,
+   "old_distinct_types": 51,
+   "new_automatic": 171,
+   "new_distinct_types": 65,
+   "types_only_new": 22,
+   "oem_keys": 168,
+   "oem_keys_with_automatic_type": 20,
+   "conflicts": 3,
+   "unresolved": 64,
+   "top_proposals": [
+    [
+     "Блок керування сидінням",
+     7
+    ],
+    [
+     "Кнопка багажника",
+     7
+    ],
+    [
+     "Антена",
+     6
+    ],
+    [
+     "Заглушка",
+     6
+    ],
+    [
+     "Кронштейн",
+     3
+    ]
+   ]
+  },
+  "volvo-ex90-2024-2026": {
+   "offers": 88,
+   "priced": 88,
+   "old_typed": 28,
+   "old_distinct_types": 7,
+   "new_automatic": 40,
+   "new_distinct_types": 12,
+   "types_only_new": 6,
+   "oem_keys": 47,
+   "oem_keys_with_automatic_type": 11,
+   "conflicts": 1,
+   "unresolved": 33,
+   "top_proposals": [
+    [
+     "Відбійник капота",
+     7
+    ],
+    [
+     "Накладка замка багажника",
+     4
+    ],
+    [
+     "Водостік решітки склоочисника",
+     4
+    ],
+    [
+     "Балонний ключ (інструмент)",
+     2
+    ],
+    [
+     "Прикурювач / розетка 12 В",
+     2
+    ]
+   ]
+  },
+  "volvo-s60-2011-2018": {
+   "offers": 543,
+   "priced": 543,
+   "old_typed": 385,
+   "old_distinct_types": 87,
+   "new_automatic": 444,
+   "new_distinct_types": 108,
+   "types_only_new": 30,
+   "oem_keys": 274,
+   "oem_keys_with_automatic_type": 66,
+   "conflicts": 0,
+   "unresolved": 85,
+   "top_proposals": [
+    [
+     "Емблема (напис моделі)",
+     9
+    ],
+    [
+     "Кронштейн",
+     9
+    ],
+    [
+     "Вакуумний ресивер",
+     6
+    ],
+    [
+     "Кронштейн компресора кондиціонера",
+     5
+    ],
+    [
+     "Теплозахисний екран випускного колектора",
+     4
+    ]
+   ]
+  },
+  "volvo-s60-2019-2023": {
+   "offers": 1575,
+   "priced": 1575,
+   "old_typed": 909,
+   "old_distinct_types": 131,
+   "new_automatic": 1136,
+   "new_distinct_types": 172,
+   "types_only_new": 51,
+   "oem_keys": 746,
+   "oem_keys_with_automatic_type": 245,
+   "conflicts": 2,
+   "unresolved": 423,
+   "top_proposals": [
+    [
+     "Антена",
+     24
+    ],
+    [
+     "Кронштейн",
+     23
+    ],
+    [
+     "Кронштейн підрамника",
+     22
+    ],
+    [
+     "Емблема (напис моделі)",
+     20
+    ],
+    [
+     "Тримач сонцезахисного козирка",
+     15
+    ]
+   ]
+  },
+  "volvo-s90-2017-2023": {
+   "offers": 1997,
+   "priced": 1997,
+   "old_typed": 1165,
+   "old_distinct_types": 162,
+   "new_automatic": 1424,
+   "new_distinct_types": 207,
+   "types_only_new": 56,
+   "oem_keys": 967,
+   "oem_keys_with_automatic_type": 320,
+   "conflicts": 5,
+   "unresolved": 554,
+   "top_proposals": [
+    [
+     "Кронштейн підрамника",
+     27
+    ],
+    [
+     "Кронштейн",
+     24
+    ],
+    [
+     "Антена",
+     22
+    ],
+    [
+     "Емблема (напис моделі)",
+     17
+    ],
+    [
+     "Тримач сонцезахисного козирка",
+     15
+    ]
+   ]
+  },
+  "volvo-v60-2015-2020": {
+   "offers": 544,
+   "priced": 544,
+   "old_typed": 374,
+   "old_distinct_types": 88,
+   "new_automatic": 436,
+   "new_distinct_types": 108,
+   "types_only_new": 28,
+   "oem_keys": 272,
+   "oem_keys_with_automatic_type": 67,
+   "conflicts": 0,
+   "unresolved": 94,
+   "top_proposals": [
+    [
+     "Тримач сонцезахисного козирка",
+     10
+    ],
+    [
+     "Кронштейн",
+     9
+    ],
+    [
+     "Емблема (напис моделі)",
+     8
+    ],
+    [
+     "Відбійник кришки багажника",
+     6
+    ],
+    [
+     "Вакуумний ресивер",
+     6
+    ]
+   ]
+  },
+  "volvo-v60-2019-2023": {
+   "offers": 1817,
+   "priced": 1817,
+   "old_typed": 1108,
+   "old_distinct_types": 145,
+   "new_automatic": 1315,
+   "new_distinct_types": 188,
+   "types_only_new": 54,
+   "oem_keys": 841,
+   "oem_keys_with_automatic_type": 274,
+   "conflicts": 4,
+   "unresolved": 484,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     24
+    ],
+    [
+     "Антена",
+     24
+    ],
+    [
+     "Кронштейн підрамника",
+     22
+    ],
+    [
+     "Емблема (напис моделі)",
+     21
+    ],
+    [
+     "Кнопка багажника",
+     17
+    ]
+   ]
+  },
+  "volvo-v90-2017-2022": {
+   "offers": 2363,
+   "priced": 2363,
+   "old_typed": 1379,
+   "old_distinct_types": 190,
+   "new_automatic": 1632,
+   "new_distinct_types": 232,
+   "types_only_new": 57,
+   "oem_keys": 1150,
+   "oem_keys_with_automatic_type": 358,
+   "conflicts": 7,
+   "unresolved": 710,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     31
+    ],
+    [
+     "Кронштейн підрамника",
+     27
+    ],
+    [
+     "Антена",
+     24
+    ],
+    [
+     "Датчик нахилу",
+     17
+    ],
+    [
+     "Емблема (напис моделі)",
+     17
+    ]
+   ]
+  },
+  "volvo-xc40-2019-2023": {
+   "offers": 1609,
+   "priced": 1609,
+   "old_typed": 885,
+   "old_distinct_types": 175,
+   "new_automatic": 1022,
+   "new_distinct_types": 221,
+   "types_only_new": 59,
+   "oem_keys": 973,
+   "oem_keys_with_automatic_type": 123,
+   "conflicts": 12,
+   "unresolved": 561,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     55
+    ],
+    [
+     "Антена",
+     25
+    ],
+    [
+     "Емблема (напис моделі)",
+     19
+    ],
+    [
+     "Кнопка багажника",
+     16
+    ],
+    [
+     "Тримач сонцезахисного козирка",
+     15
+    ]
+   ]
+  },
+  "volvo-xc60-2009-2017": {
+   "offers": 540,
+   "priced": 540,
+   "old_typed": 373,
+   "old_distinct_types": 90,
+   "new_automatic": 438,
+   "new_distinct_types": 115,
+   "types_only_new": 36,
+   "oem_keys": 289,
+   "oem_keys_with_automatic_type": 67,
+   "conflicts": 0,
+   "unresolved": 88,
+   "top_proposals": [
+    [
+     "Емблема (напис моделі)",
+     10
+    ],
+    [
+     "Вакуумний ресивер",
+     6
+    ],
+    [
+     "Кронштейн компресора кондиціонера",
+     4
+    ],
+    [
+     "Скоба замка дверей",
+     4
+    ],
+    [
+     "Датчик нахилу",
+     3
+    ]
+   ]
+  },
+  "volvo-xc60-2018-2023": {
+   "offers": 3095,
+   "priced": 3095,
+   "old_typed": 1798,
+   "old_distinct_types": 204,
+   "new_automatic": 2096,
+   "new_distinct_types": 248,
+   "types_only_new": 61,
+   "oem_keys": 1607,
+   "oem_keys_with_automatic_type": 399,
+   "conflicts": 19,
+   "unresolved": 966,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     59
+    ],
+    [
+     "Емблема (напис моделі)",
+     29
+    ],
+    [
+     "Кронштейн підрамника",
+     27
+    ],
+    [
+     "Антена",
+     27
+    ],
+    [
+     "Накладка панелі приладів",
+     25
+    ]
+   ]
+  },
+  "volvo-xc90-16-": {
+   "offers": 4076,
+   "priced": 4076,
+   "old_typed": 2474,
+   "old_distinct_types": 210,
+   "new_automatic": 2876,
+   "new_distinct_types": 261,
+   "types_only_new": 63,
+   "oem_keys": 1800,
+   "oem_keys_with_automatic_type": 764,
+   "conflicts": 19,
+   "unresolved": 1167,
+   "top_proposals": [
+    [
+     "Кронштейн",
+     72
+    ],
+    [
+     "Накладка панелі приладів",
+     55
+    ],
+    [
+     "Емблема (напис моделі)",
+     28
+    ],
+    [
+     "Накладка дверей",
+     27
+    ],
+    [
+     "Передня чверть кузова (вирізка)",
+     26
+    ]
+   ]
+  }
+ },
+ "versions": {
+  "engine": "carpot.recognition.engine.2.0.2",
+  "lexicon": "carpot.recognition.lexicon.v1",
+  "lexicon_sha256": "a030146bbce0e35d26d72ea6bada148e05637ed0c224df42153d2271fc26d9a1",
+  "shared_rules": "acdedef4a5751519bff6090b7cc511f2adda360df8423e0a06acb0697de545a6",
+  "market_classifier": "carpot.market-classifier.v1",
+  "attributes": "carpot.recognition.attributes.v1",
+  "oem": "carpot.recognition.oem.v1",
+  "guards": "carpot.recognition.guards.v1",
+  "equivalents_sha256": "50ff769836d24fc72a0ea32f7158a2daf99b9ac3e460e2a154f862c2b1e83d3b"
+ }
+}
