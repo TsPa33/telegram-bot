@@ -224,3 +224,19 @@ def test_a_name_is_confirmed_only_by_the_same_number_from_an_independent_source(
              dict(type_id="T1", status="candidate", oem=["333"]), dict(type_id=None, status="new_type", oem=["111"])]
     out = vehicle_source.confirmed_by_others(payload, parts)
     assert [p["status"] for p in out] == ["confirmed", "candidate", "candidate", "new_type"]
+
+
+def test_a_list_is_prefetched_without_vehicles_and_estimated(db):
+    provider = Provider()
+    with db() as session:
+        before = epc.estimate_list(session, [sample.VIN])
+    assert before["vins"][0]["vin_saved"] is False and before["credits"] == 80 + epc.TYPICAL_REQUESTS - 1 and not before["vins"][0]["exact"]
+    epc.run(sample.VIN, None, "owner-actor", paid=True, max_credits=200, session_factory=db, client_factory=provider)
+    assert job(db)["status"] == "fetched" and len(provider.calls) == 10
+    with db() as session:
+        after = epc.estimate_list(session, [sample.VIN])["vins"][0]
+        assert vehicle_source.find(session, sample.VIN) is None                   # nothing is formed until a person adds the car
+        assert session.scalar(select(Evidence).where(Evidence.source == epc.JOB)).vehicle["loaded"] == 4
+    assert after == dict(after, vin_saved=True, nodes="4/4", package=False, credits=0, exact=True)
+    with db() as session:
+        assert epc.view(session, OTHER, sample.VIN)["saved"]["complete"]          # the next client forms it without a request

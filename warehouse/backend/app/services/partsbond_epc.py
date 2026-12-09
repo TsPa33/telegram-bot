@@ -555,6 +555,9 @@ def run(vin, identity, actor, *, paid, max_credits=0, allow_partial=False, sessi
 
     try:
         result = walk(session_factory, vin, buyer, progress, saved_only=allow_partial)
+        if identity is None:                        # prefetch of a list of VINs: the answers are saved, no vehicle and no package
+            _write_job(session_factory, vin, status="fetched", stage="ready", reason=None, message=None, spent=buyer.spent if buyer else 0, **result)
+            return
         _write_job(session_factory, vin, status="building", stage="oem", **result)
         with session_factory() as db, db.begin():
             summary = build_package(db, vin, identity, allow_partial=allow_partial)
@@ -753,12 +756,47 @@ def global_stats(db):
     return {k: sorted(v) if isinstance(v, set) else v for k, v in out.items()}
 
 
-if __name__ == "__main__":                          # python -m app.services.partsbond_epc import ROOT VIN [SETTINGS.json [EVIDENCE.json]]
+def estimate_list(db, vins):
+    """Read only: what each VIN of a list already has in the shared catalogue and what the rest would cost by tariff."""
+    from app.services import vehicle_source, vin_management as vm
+
+    out, total = [], 0
+    for vin in vins:
+        vin = vin_value(vin)
+        found = survey(Store(db, vin), vin)
+        cost = estimate(found)
+        attempt = vm.latest_attempt(db, vin)
+        blocked = not found["vin_saved"] and attempt is not None and attempt.status != "released"
+        out.append(dict(vin=vin, vin_saved=found["vin_saved"], nodes=f"{found['leaves_loaded']}/{found['leaves_total']}" if found["leaves_total"] else None,
+                        package=bool(vehicle_source.find(db, vin)), blocked_attempt=attempt.status if blocked else None, credits=cost["credits"],
+                        exact=cost["exact"]))
+        total += cost["credits"]
+    return dict(vins=out, credits=total, note="за тарифом: VIN 80, кожен запит каталогу 1; невідоме дерево оцінено як типове")
+
+
+if __name__ == "__main__":
+    # python -m app.services.partsbond_epc import ROOT VIN [SETTINGS.json [EVIDENCE.json]]
+    # python -m app.services.partsbond_epc survey - VIN                                   (read only)
+    # python -m app.services.partsbond_epc estimate FILE_WITH_VINS                       (read only)
+    # python -m app.services.partsbond_epc fetch VIN MAX_CREDITS ACTOR_ID                 (paid: only with an agreed budget)
     import sys
 
     from app.db import engine as make_engine
 
-    command, root, vin = sys.argv[1:4]
+    command = sys.argv[1]
+    if command == "estimate":
+        with Session(make_engine()) as session:
+            first = lambda line: line.split(",")[0].strip().strip('"')
+            vins = [first(line) for line in open(sys.argv[2], encoding="utf-8-sig") if VIN_RE.fullmatch(first(line))]
+            print(json.dumps(estimate_list(session, vins), ensure_ascii=False, indent=1))
+        sys.exit(0)
+    if command == "fetch":
+        vin, max_credits, actor = vin_value(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+        run(vin, None, actor, paid=True, max_credits=max_credits)
+        with Session(make_engine()) as session:
+            print(json.dumps(job_row(session, vin).vehicle, ensure_ascii=False, indent=1))
+        sys.exit(0)
+    root, vin = sys.argv[2:4]
     with Session(make_engine()) as session, session.begin():
         if command == "import":
             print(import_archive(session, root, vin))
