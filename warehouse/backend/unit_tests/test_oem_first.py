@@ -112,3 +112,11 @@ def test_source_versions_are_part_of_the_version_key():
     a = RecognitionEngine(Sources(registry=OemRegistry([])))
     b = RecognitionEngine(Sources(registry=OemRegistry([entry("VOLVO:1", Evidence(source="aleto_card", ref="1", type_name="Стартер"))])))
     assert a.version_key != b.version_key and a.versions["sources"]["registry"] != b.versions["sources"]["registry"]
+
+
+def test_collective_fingerprint_handles_listings_without_a_decision():
+    from app.recognition.collective import CollectiveIndex
+    idx = CollectiveIndex()
+    idx.add("VOLVO:1", source="aleto", article="1", phrase="a", type_name=None, side="unknown")
+    idx.add("VOLVO:1", source="aleto", article="2", phrase="b", type_name="Стартер", side="left")
+    assert len(idx.fingerprint()) == 16

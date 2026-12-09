@@ -55,7 +55,7 @@ class CollectiveIndex:
         import hashlib
         h = hashlib.sha256(VERSION.encode())
         for k in sorted(self.by_key):
-            h.update(json.dumps([k, sorted(map(list, self.by_key[k]))], ensure_ascii=False, default=str).encode())
+            h.update(json.dumps([k, sorted(json.dumps(list(r), ensure_ascii=False, default=str) for r in self.by_key[k])], ensure_ascii=False).encode())
         return h.hexdigest()[:16]
 
     # persistence ------------------------------------------------------------
