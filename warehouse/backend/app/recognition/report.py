@@ -20,7 +20,7 @@ from app.recognition.engine import RecognitionEngine, Sources
 def reference_rows(collective=None):
     eng = RecognitionEngine.for_benchmark(collective=collective)
     out = []
-    for name, items in (("gold", bm.load_gold()), ("holdout1", bm.load_holdout()), ("holdout2", bm.load_holdout2())):
+    for name, items in (("gold", bm.load_gold()), ("holdout1", bm.load_holdout()), ("holdout2", bm.load_holdout2()), ("holdout3", bm.load_holdout3())):
         for i in items:
             old = bm.old_result(i)
             r = eng.recognise_offer(i)

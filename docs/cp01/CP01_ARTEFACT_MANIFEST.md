@@ -1,0 +1,47 @@
+# CP-01 — Маніфест контрольних артефактів
+
+SHA-256 на момент формування пакета (engine 2.0.3). Перевірка: `sha256sum <файл>`. Хеші файлів у git — для робочої копії з LF-кінцями рядків (як у репозиторії).
+
+## У репозиторії
+```
+bcf6083f335f89e4c0612c2746407df4bc45734c47ec90361cc1d94d8b105bae  docs/cp01/CP01_ARCHITECTURE.md
+8a2cdd81db40ec6b9540fdab6df7df2f99348a8b4abf44b34d14672caf57fd6d  docs/cp01/CP01_BENCHMARK_REPORT.md
+34aff3e69f1419772067cfb5e685ec4207e68e991916f0882d94b7f80e227af4  docs/cp01/CP01_CATALOGUE_COVERAGE_REPORT.md
+3139da044873bcea6e8212854fc66ba833771fea6960eec5f3fd19b16432e37b  docs/cp01/CP01_CHECKPOINT.md
+a84283fe72cdc7a4999356255faaa9c2cb745cd0175b5d04ffb5dd6fc7087ef0  docs/cp01/CP01_CONFLICTS_REPORT.csv
+4e854cd0ade5262c9d0c51e13238b0b00bf0dcbf7cbbadca115c8483f677b79c  docs/cp01/CP01_CRM_MANAGEMENT_ARCHITECTURE.md
+b7f1a294f039a717790a2c0ad561959df99a59c8b82ad93c9f21e28efd42a87c  docs/cp01/CP01_CURRENT_STATE_AUDIT.md
+afa89cb61e714251d45af82afd5df1573acde2e6f2eaab726dc87bbc286269a0  docs/cp01/CP01_DATA_AUDIT_SCHEMA.md
+7d642c927e86dc6e61cd194092f7784d004a87b100f633ba70541176f306d3cc  docs/cp01/CP01_DATA_SOURCES_AUDIT.md
+9a74ad8b6ab0f2b66eecb6c9b12693e46073c4589fb8278f5c1239ae4a478916  docs/cp01/CP01_ERROR_ANALYSIS.md
+13b67714a33cce45c73e1446f609f92e1c668db8d0acf7421075b271a1a4eebd  docs/cp01/CP01_MASS_RUN_SUMMARY.json
+03ed2be9a79b03d666e48c0e25881cfbe5cb89b79d86bb3432516dd3769ee8b4  docs/cp01/CP01_MIGRATION_INTEGRATION_PLAN.md
+07673ca4829088471cd3db17c65e0e92cc5270fb0b914de56b8fe1e7f194a05c  docs/cp01/CP01_RECOGNITION_ALGORITHM.md
+d16b9a6a12f9d9952e9d7654c3f6bce23ffdb13d91033470132a1552714b91e1  docs/cp01/CP01_RECOGNITION_RESULTS.xlsx
+cc7faaed9fba6ed75c3d11f69dfd5f60c5c36a1474f995cb3cba4246e46592d8  docs/cp01/CP01_REFERENCE_RESULTS.csv
+0bceb24e6b29e90fac3acc36dece2bea3fc0b798e7b7581c699ccb4a3e50978b  docs/cp01/CP01_TEST_REPORT.md
+1ff0036aff2c59df8df36a7197741f54e6eba0a7669326ac03012e2af074913c  warehouse/backend/app/data/recognition/cp01_gold_inputs_v1.json
+025dff30b920ad7b5c71f514ec939f0487646ac4b5e09c82d905aeed28b187f9  warehouse/backend/app/data/recognition/cp01_gold_labels_v1.tsv
+db0e04acf6d3f21b5a0ade9437004e88e04b589a6cd19d11f06d16870cdd5265  warehouse/backend/app/data/recognition/cp01_holdout2_inputs_v1.json
+bee106ca8e6b43609b0efe0446e5bbc3c9b17942a6cd60ba83e56d5668fd5e29  warehouse/backend/app/data/recognition/cp01_holdout2_labels_v1.tsv
+b515d271a7531ef30233c90c6b10b66dfeefed39c8c72ea5d0e8cb08537b14c4  warehouse/backend/app/data/recognition/cp01_holdout3_inputs_v1.json
+cf2e1626cb20e9c3ceb6d784c8b0a9e0772dae0c0294833072ae6988b58e9a38  warehouse/backend/app/data/recognition/cp01_holdout3_labels_v1.tsv
+f1993bd514f023ede75418ac27e5856cea8f7db2d805a215890b8ae486d3f52e  warehouse/backend/app/data/recognition/cp01_holdout_inputs_v1.json
+78e4c63e103bd371ee3a0ed361fa6ba715677a4c890f1c3654362850432234ff  warehouse/backend/app/data/recognition/cp01_holdout_labels_v1.tsv
+44c52ab1738e11f8adf8d3a57cde380916750bbab83413bbbfedad1b3786b982  warehouse/backend/app/data/recognition/lexicon_v1.txt
+50ff769836d24fc72a0ea32f7158a2daf99b9ac3e460e2a154f862c2b1e83d3b  warehouse/backend/app/data/recognition/type_equivalents_v1.tsv
+```
+
+## Поза репозиторієм (через розмір): `D:/CarPot_Transfer/CarPot_Final/CarPot/exports/cp01-recognition-v203/`
+```
+771cd974a87d994ccf8e7cefdc878c53acc7f5b4a9537704778237ef01afc7c8  CP01_RECOGNITION_RESULTS.csv
+591caa7a84c967ec6601f3c3cc2d61cc63e09ccee4f75b879b9de7c81b7a8d54  results.jsonl
+a84283fe72cdc7a4999356255faaa9c2cb745cd0175b5d04ffb5dd6fc7087ef0  CP01_CONFLICTS_REPORT.csv
+13b67714a33cce45c73e1446f609f92e1c668db8d0acf7421075b271a1a4eebd  summary.json
+```
+Рядків: CP01_RECOGNITION_RESULTS.csv 100 763; results.jsonl 100 763 (0 пошкоджених); CP01_CONFLICTS_REPORT.csv 14 726. Попередній прогін 2.0.2 — `exports/cp01-recognition-v202/`.
+
+## Вхідні дані (read-only)
+- `CarPot/data-studio/snapshot/local_aleto.sqlite3` — 5b35e98147bf391fd6094422b89063889bfacd23706de306f8798d78bdacbe6e
+- `CarPot/PartsBond/Volvo_XC90_PartsBond_FULL.zip` — 017338462067e63a1760341362317c9580df80ae63084741bc472910f9972e27
+- `CarPot/release-result/oracle-final/oracle-graph-*.json` (7 модифікацій)

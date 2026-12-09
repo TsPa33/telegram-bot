@@ -1,22 +1,22 @@
 {
  "statuses": {
-  "CANDIDATE": 993,
-  "AMBIGUOUS": 230,
+  "CANDIDATE": 951,
+  "AMBIGUOUS": 183,
   "REJECTED": 865,
-  "UNRESOLVED": 29593,
-  "HIGH_CONFIDENCE": 65750,
-  "CONFLICT": 187,
+  "UNRESOLVED": 30015,
+  "HIGH_CONFIDENCE": 65297,
+  "CONFLICT": 307,
   "VERIFIED": 3145
  },
  "perf": {
   "rows": 100763,
-  "load_seconds": 24.8,
-  "pass1_seconds": 378.5,
-  "pass2_seconds": 460.3,
-  "rows_per_second_pass2": 218.9,
+  "load_seconds": 12.3,
+  "pass1_seconds": 370.2,
+  "pass2_seconds": 428.2,
+  "rows_per_second_pass2": 235.3,
   "resources": {
-   "rss_mb": 228.8,
-   "cpu_seconds": 843.2
+   "rss_mb": 167.8,
+   "cpu_seconds": 789.3
   },
   "collective_keys": 20897,
   "workers": 1
@@ -30,17 +30,17 @@
     "denominator": 100763,
     "value": 1.0,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "type_automatic_share",
     "definition": "offers whose type status is VERIFIED or HIGH_CONFIDENCE / all offers",
-    "numerator": 68895,
+    "numerator": 68442,
     "denominator": 100763,
-    "value": 0.6837,
+    "value": 0.6792,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -50,57 +50,57 @@
     "denominator": 100763,
     "value": 0.0312,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "type_status_high_confidence",
     "definition": "offers with type status HIGH_CONFIDENCE / all offers",
-    "numerator": 65750,
+    "numerator": 65297,
     "denominator": 100763,
-    "value": 0.6525,
+    "value": 0.648,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "type_status_candidate",
     "definition": "offers with type status CANDIDATE / all offers",
-    "numerator": 993,
+    "numerator": 951,
     "denominator": 100763,
-    "value": 0.0099,
+    "value": 0.0094,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "type_status_ambiguous",
     "definition": "offers with type status AMBIGUOUS / all offers",
-    "numerator": 230,
+    "numerator": 183,
     "denominator": 100763,
-    "value": 0.0023,
+    "value": 0.0018,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "type_status_conflict",
     "definition": "offers with type status CONFLICT / all offers",
-    "numerator": 187,
+    "numerator": 307,
     "denominator": 100763,
-    "value": 0.0019,
+    "value": 0.003,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "type_status_unresolved",
     "definition": "offers with type status UNRESOLVED / all offers",
-    "numerator": 29593,
+    "numerator": 30015,
     "denominator": 100763,
-    "value": 0.2937,
+    "value": 0.2979,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -110,7 +110,7 @@
     "denominator": 100763,
     "value": 0.0086,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -120,27 +120,27 @@
     "denominator": 100763,
     "value": 0.3035,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "oem_status_conflict",
     "definition": "offers with oem_status CONFLICT / all offers",
-    "numerator": 12882,
+    "numerator": 12871,
     "denominator": 100763,
-    "value": 0.1278,
+    "value": 0.1277,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "oem_status_high_confidence",
     "definition": "offers with oem_status HIGH_CONFIDENCE / all offers",
-    "numerator": 42207,
+    "numerator": 42218,
     "denominator": 100763,
-    "value": 0.4189,
+    "value": 0.419,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -150,7 +150,7 @@
     "denominator": 100763,
     "value": 0.0002,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -160,7 +160,7 @@
     "denominator": 100763,
     "value": 0.0044,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -170,7 +170,7 @@
     "denominator": 100763,
     "value": 0.1452,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -180,7 +180,7 @@
     "denominator": 100763,
     "value": 0.0163,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -190,7 +190,7 @@
     "denominator": 100763,
     "value": 0.5128,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -200,7 +200,7 @@
     "denominator": 100763,
     "value": 0.471,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -210,7 +210,7 @@
     "denominator": 100763,
     "value": 0.9068,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -220,7 +220,7 @@
     "denominator": 100763,
     "value": 0.042,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -230,57 +230,57 @@
     "denominator": 100763,
     "value": 0.0513,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "master_status_ambiguous",
     "definition": "offers with master_status AMBIGUOUS / all offers",
-    "numerator": 230,
+    "numerator": 183,
     "denominator": 100763,
-    "value": 0.0023,
+    "value": 0.0018,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "master_status_candidate",
     "definition": "offers with master_status CANDIDATE / all offers",
-    "numerator": 993,
+    "numerator": 951,
     "denominator": 100763,
-    "value": 0.0099,
+    "value": 0.0094,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "master_status_conflict",
     "definition": "offers with master_status CONFLICT / all offers",
-    "numerator": 187,
+    "numerator": 307,
     "denominator": 100763,
-    "value": 0.0019,
+    "value": 0.003,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "master_status_high_confidence",
     "definition": "offers with master_status HIGH_CONFIDENCE / all offers",
-    "numerator": 65750,
+    "numerator": 65297,
     "denominator": 100763,
-    "value": 0.6525,
+    "value": 0.648,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "master_status_unresolved",
     "definition": "offers with master_status UNRESOLVED / all offers",
-    "numerator": 30458,
+    "numerator": 30880,
     "denominator": 100763,
-    "value": 0.3023,
+    "value": 0.3065,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -290,7 +290,7 @@
     "denominator": 100763,
     "value": 0.0312,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -300,7 +300,7 @@
     "denominator": 100324,
     "value": 0.2084,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -310,17 +310,17 @@
     "denominator": 100763,
     "value": 1.0,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
     "metric": "distinct_types_automatic",
     "definition": "distinct canonical types among automatic decisions (count)",
-    "numerator": 318,
-    "denominator": 318,
+    "numerator": 319,
+    "denominator": 319,
     "value": 1.0,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -330,7 +330,7 @@
     "denominator": 100763,
     "value": 1.0,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -340,7 +340,7 @@
     "denominator": 100763,
     "value": 0.9956,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    },
    {
@@ -350,7 +350,7 @@
     "denominator": 100763,
     "value": 0.0513,
     "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-    "version_key": "0a889a31acc41622",
+    "version_key": "2af81cc163380967",
     "scope": {}
    }
   ],
@@ -368,35 +368,35 @@
     "manufacturer": "ACURA",
     "model": "ILX",
     "offers": 1002,
-    "automatic": 625,
-    "conflict": 1,
-    "unresolved": 364,
+    "automatic": 619,
+    "conflict": 2,
+    "unresolved": 369,
     "rejected": 12
    },
    {
     "manufacturer": "ACURA",
     "model": "INTEGRA",
     "offers": 649,
-    "automatic": 414,
-    "conflict": 3,
-    "unresolved": 220,
+    "automatic": 411,
+    "conflict": 5,
+    "unresolved": 221,
     "rejected": 12
    },
    {
     "manufacturer": "ACURA",
     "model": "MDX",
     "offers": 1296,
-    "automatic": 801,
-    "conflict": 7,
-    "unresolved": 464,
+    "automatic": 797,
+    "conflict": 9,
+    "unresolved": 466,
     "rejected": 24
    },
    {
     "manufacturer": "ACURA",
     "model": "RDX",
     "offers": 802,
-    "automatic": 505,
-    "conflict": 2,
+    "automatic": 503,
+    "conflict": 4,
     "unresolved": 271,
     "rejected": 24
    },
@@ -404,8 +404,8 @@
     "manufacturer": "ACURA",
     "model": "RLX",
     "offers": 247,
-    "automatic": 128,
-    "conflict": 1,
+    "automatic": 127,
+    "conflict": 2,
     "unresolved": 106,
     "rejected": 12
    },
@@ -413,9 +413,9 @@
     "manufacturer": "ACURA",
     "model": "TLX",
     "offers": 1111,
-    "automatic": 727,
-    "conflict": 5,
-    "unresolved": 355,
+    "automatic": 726,
+    "conflict": 4,
+    "unresolved": 357,
     "rejected": 24
    },
    {
@@ -431,8 +431,8 @@
     "manufacturer": "ACURA",
     "model": "Запасне колесо (16)",
     "offers": 304,
-    "automatic": 206,
-    "conflict": 1,
+    "automatic": 205,
+    "conflict": 2,
     "unresolved": 85,
     "rejected": 12
    },
@@ -440,62 +440,62 @@
     "manufacturer": "ALFA ROMEO",
     "model": "ROMEO",
     "offers": 1003,
-    "automatic": 654,
-    "conflict": 0,
-    "unresolved": 349,
+    "automatic": 648,
+    "conflict": 5,
+    "unresolved": 350,
     "rejected": 0
    },
    {
     "manufacturer": "AUDI",
     "model": "A3",
     "offers": 6436,
-    "automatic": 4468,
-    "conflict": 17,
-    "unresolved": 1901,
+    "automatic": 4460,
+    "conflict": 20,
+    "unresolved": 1906,
     "rejected": 50
    },
    {
     "manufacturer": "AUDI",
     "model": "A4",
     "offers": 12972,
-    "automatic": 8795,
-    "conflict": 51,
-    "unresolved": 4076,
+    "automatic": 8718,
+    "conflict": 56,
+    "unresolved": 4148,
     "rejected": 50
    },
    {
     "manufacturer": "AUDI",
     "model": "A5",
     "offers": 7979,
-    "automatic": 5371,
-    "conflict": 32,
-    "unresolved": 2501,
+    "automatic": 5339,
+    "conflict": 38,
+    "unresolved": 2527,
     "rejected": 75
    },
    {
     "manufacturer": "AUDI",
     "model": "A6",
     "offers": 12369,
-    "automatic": 8359,
-    "conflict": 51,
-    "unresolved": 3834,
+    "automatic": 8294,
+    "conflict": 67,
+    "unresolved": 3883,
     "rejected": 125
    },
    {
     "manufacturer": "AUDI",
     "model": "A7",
     "offers": 5920,
-    "automatic": 4155,
-    "conflict": 28,
-    "unresolved": 1687,
+    "automatic": 4127,
+    "conflict": 38,
+    "unresolved": 1705,
     "rejected": 50
    },
    {
     "manufacturer": "AUDI",
     "model": "A8",
     "offers": 3521,
-    "automatic": 2507,
-    "conflict": 20,
+    "automatic": 2495,
+    "conflict": 32,
     "unresolved": 944,
     "rejected": 50
    },
@@ -503,27 +503,27 @@
     "manufacturer": "AUDI",
     "model": "Q3",
     "offers": 6021,
-    "automatic": 4093,
-    "conflict": 18,
-    "unresolved": 1860,
+    "automatic": 4075,
+    "conflict": 23,
+    "unresolved": 1873,
     "rejected": 50
    },
    {
     "manufacturer": "AUDI",
     "model": "Q5",
     "offers": 9739,
-    "automatic": 6730,
-    "conflict": 55,
-    "unresolved": 2929,
+    "automatic": 6650,
+    "conflict": 63,
+    "unresolved": 3001,
     "rejected": 25
    },
    {
     "manufacturer": "AUDI",
     "model": "Q7",
     "offers": 9862,
-    "automatic": 6726,
-    "conflict": 44,
-    "unresolved": 3042,
+    "automatic": 6689,
+    "conflict": 63,
+    "unresolved": 3060,
     "rejected": 50
    },
    {
@@ -548,9 +548,9 @@
     "manufacturer": "VOLVO",
     "model": "EX40",
     "offers": 252,
-    "automatic": 171,
+    "automatic": 170,
     "conflict": 3,
-    "unresolved": 64,
+    "unresolved": 65,
     "rejected": 14
    },
    {
@@ -566,78 +566,74 @@
     "manufacturer": "VOLVO",
     "model": "S60",
     "offers": 2118,
-    "automatic": 1580,
-    "conflict": 2,
-    "unresolved": 508,
+    "automatic": 1577,
+    "conflict": 1,
+    "unresolved": 512,
     "rejected": 28
    },
    {
     "manufacturer": "VOLVO",
     "model": "S90",
     "offers": 1997,
-    "automatic": 1424,
-    "conflict": 5,
-    "unresolved": 554,
+    "automatic": 1421,
+    "conflict": 2,
+    "unresolved": 560,
     "rejected": 14
    },
    {
     "manufacturer": "VOLVO",
     "model": "V60",
     "offers": 2361,
-    "automatic": 1751,
-    "conflict": 4,
-    "unresolved": 578,
+    "automatic": 1748,
+    "conflict": 3,
+    "unresolved": 582,
     "rejected": 28
    },
    {
     "manufacturer": "VOLVO",
     "model": "V90",
     "offers": 2363,
-    "automatic": 1632,
-    "conflict": 7,
-    "unresolved": 710,
+    "automatic": 1628,
+    "conflict": 6,
+    "unresolved": 715,
     "rejected": 14
    },
    {
     "manufacturer": "VOLVO",
     "model": "XC40",
     "offers": 1609,
-    "automatic": 1022,
-    "conflict": 12,
-    "unresolved": 561,
+    "automatic": 1018,
+    "conflict": 10,
+    "unresolved": 567,
     "rejected": 14
    },
    {
     "manufacturer": "VOLVO",
     "model": "XC60",
     "offers": 3635,
-    "automatic": 2534,
-    "conflict": 19,
-    "unresolved": 1054,
+    "automatic": 2522,
+    "conflict": 10,
+    "unresolved": 1075,
     "rejected": 28
    },
    {
     "manufacturer": "VOLVO",
     "model": "XC90",
     "offers": 4076,
-    "automatic": 2876,
-    "conflict": 19,
-    "unresolved": 1167,
+    "automatic": 2834,
+    "conflict": 12,
+    "unresolved": 1216,
     "rejected": 14
    }
   ],
   "proposed_types": [
    [
     "Кронштейн",
-    1828
+    1852
    ],
    [
     "Антена",
     1031
-   ],
-   [
-    "Заглушка",
-    606
    ],
    [
     "Емблема (напис моделі)",
@@ -660,6 +656,10 @@
     489
    ],
    [
+    "Заглушка",
+    469
+   ],
+   [
     "Накладка дверей",
     399
    ],
@@ -669,7 +669,7 @@
    ],
    [
     "Ущільнювач",
-    370
+    371
    ],
    [
     "Болт кріплення підрамника",
@@ -694,6 +694,10 @@
    [
     "Відбійник капота",
     295
+   ],
+   [
+    "Оббивка сидіння",
+    287
    ],
    [
     "Датчик нахилу",
@@ -776,6 +780,10 @@
     145
    ],
    [
+    "Накладка полозка сидіння",
+    133
+   ],
+   [
     "Корпус блока запобіжників",
     121
    ],
@@ -818,18 +826,10 @@
    [
     "Маслоприймач",
     83
-   ],
-   [
-    "Датчик освітленості",
-    82
-   ],
-   [
-    "Модуль-панель дверей (носій склопідіймача)",
-    82
    ]
   ],
   "sample": "D:/CarPot_Transfer/CarPot_Final/CarPot/data-studio/snapshot/local_aleto.sqlite3 (100763 offer rows)",
-  "version_key": "0a889a31acc41622"
+  "version_key": "2af81cc163380967"
  },
  "catalogues": {
   "acura-adx-2025-2026": {
@@ -872,13 +872,13 @@
    "priced": 1002,
    "old_typed": 531,
    "old_distinct_types": 140,
-   "new_automatic": 625,
-   "new_distinct_types": 177,
-   "types_only_new": 47,
+   "new_automatic": 619,
+   "new_distinct_types": 176,
+   "types_only_new": 46,
    "oem_keys": 585,
-   "oem_keys_with_automatic_type": 42,
-   "conflicts": 1,
-   "unresolved": 364,
+   "oem_keys_with_automatic_type": 41,
+   "conflicts": 2,
+   "unresolved": 369,
    "top_proposals": [
     [
      "Датчик удару",
@@ -907,13 +907,13 @@
    "priced": 649,
    "old_typed": 339,
    "old_distinct_types": 98,
-   "new_automatic": 414,
-   "new_distinct_types": 122,
-   "types_only_new": 37,
+   "new_automatic": 411,
+   "new_distinct_types": 121,
+   "types_only_new": 36,
    "oem_keys": 321,
-   "oem_keys_with_automatic_type": 43,
-   "conflicts": 3,
-   "unresolved": 220,
+   "oem_keys_with_automatic_type": 42,
+   "conflicts": 5,
+   "unresolved": 221,
    "top_proposals": [
     [
      "Кронштейн",
@@ -942,12 +942,12 @@
    "priced": 304,
    "old_typed": 186,
    "old_distinct_types": 78,
-   "new_automatic": 206,
-   "new_distinct_types": 87,
-   "types_only_new": 19,
+   "new_automatic": 205,
+   "new_distinct_types": 86,
+   "types_only_new": 18,
    "oem_keys": 218,
    "oem_keys_with_automatic_type": 6,
-   "conflicts": 1,
+   "conflicts": 2,
    "unresolved": 85,
    "top_proposals": [
     [
@@ -977,13 +977,13 @@
    "priced": 1016,
    "old_typed": 558,
    "old_distinct_types": 137,
-   "new_automatic": 622,
-   "new_distinct_types": 161,
-   "types_only_new": 40,
+   "new_automatic": 618,
+   "new_distinct_types": 159,
+   "types_only_new": 38,
    "oem_keys": 640,
    "oem_keys_with_automatic_type": 33,
-   "conflicts": 4,
-   "unresolved": 378,
+   "conflicts": 6,
+   "unresolved": 380,
    "top_proposals": [
     [
      "Антена",
@@ -1047,12 +1047,12 @@
    "priced": 423,
    "old_typed": 218,
    "old_distinct_types": 77,
-   "new_automatic": 260,
-   "new_distinct_types": 86,
-   "types_only_new": 20,
+   "new_automatic": 258,
+   "new_distinct_types": 85,
+   "types_only_new": 19,
    "oem_keys": 230,
    "oem_keys_with_automatic_type": 16,
-   "conflicts": 0,
+   "conflicts": 2,
    "unresolved": 151,
    "top_proposals": [
     [
@@ -1083,8 +1083,8 @@
    "old_typed": 214,
    "old_distinct_types": 70,
    "new_automatic": 245,
-   "new_distinct_types": 82,
-   "types_only_new": 20,
+   "new_distinct_types": 81,
+   "types_only_new": 19,
    "oem_keys": 199,
    "oem_keys_with_automatic_type": 17,
    "conflicts": 2,
@@ -1117,12 +1117,12 @@
    "priced": 247,
    "old_typed": 100,
    "old_distinct_types": 37,
-   "new_automatic": 128,
-   "new_distinct_types": 49,
-   "types_only_new": 16,
+   "new_automatic": 127,
+   "new_distinct_types": 47,
+   "types_only_new": 14,
    "oem_keys": 132,
    "oem_keys_with_automatic_type": 11,
-   "conflicts": 1,
+   "conflicts": 2,
    "unresolved": 106,
    "top_proposals": [
     [
@@ -1152,13 +1152,13 @@
    "priced": 782,
    "old_typed": 445,
    "old_distinct_types": 130,
-   "new_automatic": 504,
+   "new_automatic": 503,
    "new_distinct_types": 154,
    "types_only_new": 35,
    "oem_keys": 467,
    "oem_keys_with_automatic_type": 34,
-   "conflicts": 3,
-   "unresolved": 263,
+   "conflicts": 2,
+   "unresolved": 265,
    "top_proposals": [
     [
      "Датчик удару",
@@ -1236,13 +1236,13 @@
    "priced": 1003,
    "old_typed": 585,
    "old_distinct_types": 158,
-   "new_automatic": 654,
-   "new_distinct_types": 186,
-   "types_only_new": 40,
+   "new_automatic": 648,
+   "new_distinct_types": 184,
+   "types_only_new": 38,
    "oem_keys": 713,
    "oem_keys_with_automatic_type": 20,
-   "conflicts": 0,
-   "unresolved": 349,
+   "conflicts": 5,
+   "unresolved": 350,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1271,13 +1271,13 @@
    "priced": 2311,
    "old_typed": 1343,
    "old_distinct_types": 182,
-   "new_automatic": 1614,
+   "new_automatic": 1611,
    "new_distinct_types": 223,
    "types_only_new": 52,
    "oem_keys": 955,
    "oem_keys_with_automatic_type": 199,
-   "conflicts": 5,
-   "unresolved": 667,
+   "conflicts": 7,
+   "unresolved": 668,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1306,13 +1306,13 @@
    "priced": 4125,
    "old_typed": 2380,
    "old_distinct_types": 203,
-   "new_automatic": 2854,
+   "new_automatic": 2849,
    "new_distinct_types": 250,
    "types_only_new": 63,
    "oem_keys": 1636,
    "oem_keys_with_automatic_type": 315,
-   "conflicts": 12,
-   "unresolved": 1234,
+   "conflicts": 13,
+   "unresolved": 1238,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1327,12 +1327,12 @@
      31
     ],
     [
-     "Заглушка",
-     28
-    ],
-    [
      "Емблема (напис моделі)",
      25
+    ],
+    [
+     "Замок запалювання",
+     22
     ]
    ]
   },
@@ -1341,13 +1341,13 @@
    "priced": 3929,
    "old_typed": 2175,
    "old_distinct_types": 180,
-   "new_automatic": 2652,
-   "new_distinct_types": 222,
-   "types_only_new": 56,
+   "new_automatic": 2626,
+   "new_distinct_types": 221,
+   "types_only_new": 55,
    "oem_keys": 1402,
-   "oem_keys_with_automatic_type": 401,
-   "conflicts": 11,
-   "unresolved": 1241,
+   "oem_keys_with_automatic_type": 400,
+   "conflicts": 13,
+   "unresolved": 1265,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1376,13 +1376,13 @@
    "priced": 9043,
    "old_typed": 5208,
    "old_distinct_types": 216,
-   "new_automatic": 6143,
+   "new_automatic": 6092,
    "new_distinct_types": 260,
    "types_only_new": 61,
    "oem_keys": 2456,
    "oem_keys_with_automatic_type": 611,
-   "conflicts": 40,
-   "unresolved": 2835,
+   "conflicts": 43,
+   "unresolved": 2883,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1411,21 +1411,17 @@
    "priced": 2953,
    "old_typed": 1694,
    "old_distinct_types": 173,
-   "new_automatic": 2076,
+   "new_automatic": 2075,
    "new_distinct_types": 214,
    "types_only_new": 59,
    "oem_keys": 1040,
    "oem_keys_with_automatic_type": 258,
-   "conflicts": 11,
+   "conflicts": 12,
    "unresolved": 841,
    "top_proposals": [
     [
      "Кронштейн",
      51
-    ],
-    [
-     "Заглушка",
-     33
     ],
     [
      "Емблема (напис моделі)",
@@ -1434,6 +1430,10 @@
     [
      "Динамік салону (не дверний)",
      19
+    ],
+    [
+     "Накладка полозка сидіння",
+     17
     ],
     [
      "Ущільнювач",
@@ -1465,13 +1465,13 @@
    "priced": 4989,
    "old_typed": 2727,
    "old_distinct_types": 205,
-   "new_automatic": 3289,
-   "new_distinct_types": 252,
-   "types_only_new": 63,
+   "new_automatic": 3258,
+   "new_distinct_types": 251,
+   "types_only_new": 62,
    "oem_keys": 1982,
-   "oem_keys_with_automatic_type": 507,
-   "conflicts": 21,
-   "unresolved": 1654,
+   "oem_keys_with_automatic_type": 506,
+   "conflicts": 26,
+   "unresolved": 1680,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1487,7 +1487,7 @@
     ],
     [
      "Заглушка",
-     42
+     36
     ],
     [
      "Підголівник",
@@ -1500,17 +1500,17 @@
    "priced": 757,
    "old_typed": 427,
    "old_distinct_types": 87,
-   "new_automatic": 501,
+   "new_automatic": 500,
    "new_distinct_types": 106,
    "types_only_new": 32,
    "oem_keys": 308,
    "oem_keys_with_automatic_type": 36,
-   "conflicts": 1,
+   "conflicts": 2,
    "unresolved": 230,
    "top_proposals": [
     [
-     "Заглушка",
-     12
+     "Накладка полозка сидіння",
+     11
     ],
     [
      "Ковпачок колісного болта",
@@ -1535,13 +1535,13 @@
    "priced": 4320,
    "old_typed": 2460,
    "old_distinct_types": 208,
-   "new_automatic": 2944,
-   "new_distinct_types": 258,
-   "types_only_new": 65,
+   "new_automatic": 2920,
+   "new_distinct_types": 256,
+   "types_only_new": 63,
    "oem_keys": 1793,
-   "oem_keys_with_automatic_type": 407,
-   "conflicts": 21,
-   "unresolved": 1330,
+   "oem_keys_with_automatic_type": 406,
+   "conflicts": 27,
+   "unresolved": 1348,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1556,12 +1556,12 @@
      36
     ],
     [
-     "Заглушка",
-     34
-    ],
-    [
      "Прикурювач / розетка 12 В",
      29
+    ],
+    [
+     "Накладка панелі приладів",
+     26
     ]
    ]
   },
@@ -1570,13 +1570,13 @@
    "priced": 2826,
    "old_typed": 1536,
    "old_distinct_types": 180,
-   "new_automatic": 1860,
-   "new_distinct_types": 222,
-   "types_only_new": 56,
+   "new_automatic": 1840,
+   "new_distinct_types": 220,
+   "types_only_new": 54,
    "oem_keys": 1135,
-   "oem_keys_with_automatic_type": 230,
-   "conflicts": 15,
-   "unresolved": 926,
+   "oem_keys_with_automatic_type": 229,
+   "conflicts": 19,
+   "unresolved": 942,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1605,13 +1605,13 @@
    "priced": 4360,
    "old_typed": 2553,
    "old_distinct_types": 206,
-   "new_automatic": 3006,
+   "new_automatic": 2987,
    "new_distinct_types": 253,
    "types_only_new": 65,
    "oem_keys": 1809,
-   "oem_keys_with_automatic_type": 345,
-   "conflicts": 13,
-   "unresolved": 1316,
+   "oem_keys_with_automatic_type": 344,
+   "conflicts": 18,
+   "unresolved": 1330,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1619,7 +1619,7 @@
     ],
     [
      "Заглушка",
-     69
+     57
     ],
     [
      "Підголівник",
@@ -1640,13 +1640,13 @@
    "priced": 106,
    "old_typed": 39,
    "old_distinct_types": 15,
-   "new_automatic": 48,
-   "new_distinct_types": 19,
-   "types_only_new": 7,
+   "new_automatic": 47,
+   "new_distinct_types": 18,
+   "types_only_new": 6,
    "oem_keys": 70,
    "oem_keys_with_automatic_type": 8,
    "conflicts": 1,
-   "unresolved": 32,
+   "unresolved": 33,
    "top_proposals": [
     [
      "Полозок сидіння",
@@ -1661,11 +1661,11 @@
      2
     ],
     [
-     "Повітропровід (не впускний)",
+     "Накладка полозка сидіння",
      1
     ],
     [
-     "Датчик удару",
+     "Повітропровід (не впускний)",
      1
     ]
    ]
@@ -1675,21 +1675,17 @@
    "priced": 2516,
    "old_typed": 1505,
    "old_distinct_types": 169,
-   "new_automatic": 1811,
+   "new_automatic": 1805,
    "new_distinct_types": 205,
    "types_only_new": 52,
    "oem_keys": 1010,
-   "oem_keys_with_automatic_type": 202,
-   "conflicts": 9,
+   "oem_keys_with_automatic_type": 201,
+   "conflicts": 15,
    "unresolved": 671,
    "top_proposals": [
     [
      "Кронштейн",
      39
-    ],
-    [
-     "Заглушка",
-     21
     ],
     [
      "Заглушка ручки дверей",
@@ -1698,6 +1694,10 @@
     [
      "Ковпачок колісного болта",
      14
+    ],
+    [
+     "Накладка полозка сидіння",
+     11
     ],
     [
      "Антена",
@@ -1710,13 +1710,13 @@
    "priced": 3404,
    "old_typed": 1912,
    "old_distinct_types": 175,
-   "new_automatic": 2344,
-   "new_distinct_types": 221,
-   "types_only_new": 59,
+   "new_automatic": 2322,
+   "new_distinct_types": 219,
+   "types_only_new": 57,
    "oem_keys": 1288,
-   "oem_keys_with_automatic_type": 329,
-   "conflicts": 19,
-   "unresolved": 1016,
+   "oem_keys_with_automatic_type": 328,
+   "conflicts": 23,
+   "unresolved": 1034,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1731,12 +1731,12 @@
      36
     ],
     [
-     "Заглушка",
+     "Прикурювач / розетка 12 В",
      29
     ],
     [
-     "Прикурювач / розетка 12 В",
-     29
+     "Накладка панелі приладів",
+     25
     ]
    ]
   },
@@ -1745,12 +1745,12 @@
    "priced": 1694,
    "old_typed": 1021,
    "old_distinct_types": 138,
-   "new_automatic": 1261,
+   "new_automatic": 1255,
    "new_distinct_types": 169,
    "types_only_new": 43,
    "oem_keys": 665,
-   "oem_keys_with_automatic_type": 149,
-   "conflicts": 8,
+   "oem_keys_with_automatic_type": 148,
+   "conflicts": 14,
    "unresolved": 400,
    "top_proposals": [
     [
@@ -1780,12 +1780,12 @@
    "priced": 1827,
    "old_typed": 1017,
    "old_distinct_types": 131,
-   "new_automatic": 1246,
-   "new_distinct_types": 157,
-   "types_only_new": 37,
+   "new_automatic": 1240,
+   "new_distinct_types": 156,
+   "types_only_new": 36,
    "oem_keys": 621,
-   "oem_keys_with_automatic_type": 177,
-   "conflicts": 12,
+   "oem_keys_with_automatic_type": 176,
+   "conflicts": 18,
    "unresolved": 544,
    "top_proposals": [
     [
@@ -1815,13 +1815,13 @@
    "priced": 2890,
    "old_typed": 1729,
    "old_distinct_types": 193,
-   "new_automatic": 2034,
+   "new_automatic": 2024,
    "new_distinct_types": 238,
    "types_only_new": 63,
    "oem_keys": 1008,
    "oem_keys_with_automatic_type": 212,
-   "conflicts": 10,
-   "unresolved": 821,
+   "conflicts": 14,
+   "unresolved": 827,
    "top_proposals": [
     [
      "Антена",
@@ -1850,13 +1850,13 @@
    "priced": 3131,
    "old_typed": 1666,
    "old_distinct_types": 197,
-   "new_automatic": 2059,
+   "new_automatic": 2051,
    "new_distinct_types": 234,
    "types_only_new": 58,
    "oem_keys": 1241,
    "oem_keys_with_automatic_type": 255,
-   "conflicts": 8,
-   "unresolved": 1039,
+   "conflicts": 9,
+   "unresolved": 1046,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1885,13 +1885,13 @@
    "priced": 9739,
    "old_typed": 5845,
    "old_distinct_types": 217,
-   "new_automatic": 6730,
-   "new_distinct_types": 265,
-   "types_only_new": 68,
+   "new_automatic": 6650,
+   "new_distinct_types": 264,
+   "types_only_new": 67,
    "oem_keys": 2632,
-   "oem_keys_with_automatic_type": 571,
-   "conflicts": 55,
-   "unresolved": 2929,
+   "oem_keys_with_automatic_type": 569,
+   "conflicts": 63,
+   "unresolved": 3001,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1910,8 +1910,8 @@
      60
     ],
     [
-     "Молдинг дверей",
-     55
+     "Оббивка сидіння",
+     56
     ]
    ]
   },
@@ -1920,13 +1920,13 @@
    "priced": 1914,
    "old_typed": 1126,
    "old_distinct_types": 177,
-   "new_automatic": 1334,
+   "new_automatic": 1330,
    "new_distinct_types": 210,
    "types_only_new": 49,
    "oem_keys": 948,
    "oem_keys_with_automatic_type": 107,
-   "conflicts": 8,
-   "unresolved": 547,
+   "conflicts": 9,
+   "unresolved": 550,
    "top_proposals": [
     [
      "Кронштейн",
@@ -1955,13 +1955,13 @@
    "priced": 7948,
    "old_typed": 4577,
    "old_distinct_types": 218,
-   "new_automatic": 5392,
+   "new_automatic": 5359,
    "new_distinct_types": 280,
    "types_only_new": 72,
    "oem_keys": 2652,
-   "oem_keys_with_automatic_type": 588,
-   "conflicts": 36,
-   "unresolved": 2495,
+   "oem_keys_with_automatic_type": 585,
+   "conflicts": 54,
+   "unresolved": 2510,
    "top_proposals": [
     [
      "Кронштейн",
@@ -2044,13 +2044,13 @@
    "priced": 252,
    "old_typed": 139,
    "old_distinct_types": 51,
-   "new_automatic": 171,
-   "new_distinct_types": 65,
-   "types_only_new": 22,
+   "new_automatic": 170,
+   "new_distinct_types": 64,
+   "types_only_new": 21,
    "oem_keys": 168,
    "oem_keys_with_automatic_type": 20,
    "conflicts": 3,
-   "unresolved": 64,
+   "unresolved": 65,
    "top_proposals": [
     [
      "Блок керування сидінням",
@@ -2149,21 +2149,21 @@
    "priced": 1575,
    "old_typed": 909,
    "old_distinct_types": 131,
-   "new_automatic": 1136,
+   "new_automatic": 1133,
    "new_distinct_types": 172,
    "types_only_new": 51,
    "oem_keys": 746,
    "oem_keys_with_automatic_type": 245,
-   "conflicts": 2,
-   "unresolved": 423,
+   "conflicts": 1,
+   "unresolved": 427,
    "top_proposals": [
     [
-     "Антена",
+     "Кронштейн",
      24
     ],
     [
-     "Кронштейн",
-     23
+     "Антена",
+     24
     ],
     [
      "Кронштейн підрамника",
@@ -2184,21 +2184,21 @@
    "priced": 1997,
    "old_typed": 1165,
    "old_distinct_types": 162,
-   "new_automatic": 1424,
+   "new_automatic": 1421,
    "new_distinct_types": 207,
    "types_only_new": 56,
    "oem_keys": 967,
-   "oem_keys_with_automatic_type": 320,
-   "conflicts": 5,
-   "unresolved": 554,
+   "oem_keys_with_automatic_type": 318,
+   "conflicts": 2,
+   "unresolved": 560,
    "top_proposals": [
     [
-     "Кронштейн підрамника",
+     "Кронштейн",
      27
     ],
     [
-     "Кронштейн",
-     24
+     "Кронштейн підрамника",
+     27
     ],
     [
      "Антена",
@@ -2254,17 +2254,17 @@
    "priced": 1817,
    "old_typed": 1108,
    "old_distinct_types": 145,
-   "new_automatic": 1315,
+   "new_automatic": 1312,
    "new_distinct_types": 188,
    "types_only_new": 54,
    "oem_keys": 841,
    "oem_keys_with_automatic_type": 274,
-   "conflicts": 4,
-   "unresolved": 484,
+   "conflicts": 3,
+   "unresolved": 488,
    "top_proposals": [
     [
      "Кронштейн",
-     24
+     25
     ],
     [
      "Антена",
@@ -2289,17 +2289,17 @@
    "priced": 2363,
    "old_typed": 1379,
    "old_distinct_types": 190,
-   "new_automatic": 1632,
-   "new_distinct_types": 232,
+   "new_automatic": 1628,
+   "new_distinct_types": 233,
    "types_only_new": 57,
    "oem_keys": 1150,
    "oem_keys_with_automatic_type": 358,
-   "conflicts": 7,
-   "unresolved": 710,
+   "conflicts": 6,
+   "unresolved": 715,
    "top_proposals": [
     [
      "Кронштейн",
-     31
+     33
     ],
     [
      "Кронштейн підрамника",
@@ -2324,17 +2324,17 @@
    "priced": 1609,
    "old_typed": 885,
    "old_distinct_types": 175,
-   "new_automatic": 1022,
+   "new_automatic": 1018,
    "new_distinct_types": 221,
    "types_only_new": 59,
    "oem_keys": 973,
    "oem_keys_with_automatic_type": 123,
-   "conflicts": 12,
-   "unresolved": 561,
+   "conflicts": 10,
+   "unresolved": 567,
    "top_proposals": [
     [
      "Кронштейн",
-     55
+     56
     ],
     [
      "Антена",
@@ -2394,17 +2394,17 @@
    "priced": 3095,
    "old_typed": 1798,
    "old_distinct_types": 204,
-   "new_automatic": 2096,
-   "new_distinct_types": 248,
+   "new_automatic": 2084,
+   "new_distinct_types": 249,
    "types_only_new": 61,
    "oem_keys": 1607,
-   "oem_keys_with_automatic_type": 399,
-   "conflicts": 19,
-   "unresolved": 966,
+   "oem_keys_with_automatic_type": 397,
+   "conflicts": 10,
+   "unresolved": 987,
    "top_proposals": [
     [
      "Кронштейн",
-     59
+     66
     ],
     [
      "Емблема (напис моделі)",
@@ -2429,21 +2429,25 @@
    "priced": 4076,
    "old_typed": 2474,
    "old_distinct_types": 210,
-   "new_automatic": 2876,
+   "new_automatic": 2834,
    "new_distinct_types": 261,
    "types_only_new": 63,
    "oem_keys": 1800,
-   "oem_keys_with_automatic_type": 764,
-   "conflicts": 19,
-   "unresolved": 1167,
+   "oem_keys_with_automatic_type": 747,
+   "conflicts": 12,
+   "unresolved": 1216,
    "top_proposals": [
     [
      "Кронштейн",
-     72
+     81
     ],
     [
      "Накладка панелі приладів",
      55
+    ],
+    [
+     "Оббивка сидіння",
+     32
     ],
     [
      "Емблема (напис моделі)",
@@ -2452,23 +2456,19 @@
     [
      "Накладка дверей",
      27
-    ],
-    [
-     "Передня чверть кузова (вирізка)",
-     26
     ]
    ]
   }
  },
  "versions": {
-  "engine": "carpot.recognition.engine.2.0.2",
+  "engine": "carpot.recognition.engine.2.0.3",
   "lexicon": "carpot.recognition.lexicon.v1",
-  "lexicon_sha256": "a030146bbce0e35d26d72ea6bada148e05637ed0c224df42153d2271fc26d9a1",
+  "lexicon_sha256": "44c52ab1738e11f8adf8d3a57cde380916750bbab83413bbbfedad1b3786b982",
   "shared_rules": "acdedef4a5751519bff6090b7cc511f2adda360df8423e0a06acb0697de545a6",
   "market_classifier": "carpot.market-classifier.v1",
   "attributes": "carpot.recognition.attributes.v1",
   "oem": "carpot.recognition.oem.v1",
-  "guards": "carpot.recognition.guards.v1",
+  "guards": "carpot.recognition.guards.v2",
   "equivalents_sha256": "50ff769836d24fc72a0ea32f7158a2daf99b9ac3e460e2a154f862c2b1e83d3b"
  }
 }

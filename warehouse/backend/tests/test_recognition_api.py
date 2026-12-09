@@ -188,3 +188,29 @@ def test_unknown_filter_and_mode_are_refused(client, recog, monkeypatch):
     admin(client, monkeypatch)
     assert client.post(P + "/jobs", json=dict(mode="destroy")).status_code == 422
     assert client.post(P + "/jobs", json=dict(mode="full", filters=dict(account_id="x"))).status_code == 422
+
+
+def test_crm_read_endpoints_and_management_routes(client, recog, monkeypatch):
+    """Every CRM subsection has a working route; metrics carry definition / numerator / denominator."""
+    admin(client, monkeypatch)
+    run_job(client, dict(mode="full", filters=dict(catalogue=recog)))
+    ov = client.get(P + "/overview").json()
+    assert ov["results"] >= len(OFFERS) and ov["automatic_share"]["denominator"] == ov["results"]
+    src = client.get(P + "/sources").json()["sources"]
+    assert {s["id"] for s in src} >= {"market_evidence", "oracle", "partsbond", "images"}
+    q = client.get(P + "/quality").json()
+    assert all({"definition", "numerator", "denominator", "value", "sample", "version_key"} <= set(m) for m in q["metrics"])
+    assert client.get(P + "/coverage").json()["coverage"]
+    assert client.get(P + "/versions").json()["active"]["engine"].startswith("carpot.recognition.engine.2")
+    d = client.get(P + "/dictionaries").json()
+    assert d["lexicon"]["rules"] and d["equivalents"]["groups"]
+    assert client.get(P + "/conflicts").status_code == 200
+    rule = client.post(P + "/rules", json=dict(kind="lexicon", name="lexicon_v1", version="test", sha256="0" * 64,
+                                               rationale="test registration of a rule version", tests=["unit_tests"])).json()
+    assert client.post(f"{P}/rules/{rule['id']}/disable").json()["enabled"] is False
+    assert client.post(P + "/decisions", json=dict(key="VOLVO:31480124", type_name="Стартер", verdict="confirmed")).status_code == 201
+    assert client.post(P + "/decisions", json=dict(key="VOLVO:1", type_name="Немає такого типу", verdict="confirmed")).status_code == 422
+    csv_r = client.get(P + "/export/results.csv")
+    assert csv_r.status_code == 200 and "type_status" in csv_r.text.splitlines()[0]
+    ops = {e["operation"] for e in client.get(P + "/audit", params=dict(limit=200)).json()["items"]}
+    assert {"rule.register", "rule.disable", "decision.confirmed", "export.results"} <= ops

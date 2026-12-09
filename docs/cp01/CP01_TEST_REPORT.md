@@ -1,13 +1,15 @@
 # CP-01 — Звіт тестування
 
+> Оновлено після відновлення сесії (engine 2.0.3, `c0df1dea`): модульні **74 passed** (+13 тестів класів 2.0.3: перевірка голови для правил без першого слова, збереження правильних рішень, розділення компонентів сидіння/дверей); API/інтеграційні **10 passed** на PostgreSQL 16.6 (+1 smoke-тест усіх CRM-підрозділів: overview, sources, quality з чисельником/знаменником, coverage, versions, dictionaries, conflicts, реєстрація/вимкнення правила, Feedback-рішення з валідацією типу, експорт CSV, аудит цих дій). CI `warehouse-full` (повний бекенд, Linux): success на `1df23eef` і `f8b67024`; для фінальних комітів — див. PR #628.
+
 Усі цифри — з фактичних запусків 2026-12-09. Нічого не позначено успішним без запуску.
 
 ## 1. Нові тести CP-01
 
 | Набір | Де | Середовище | Результат |
 |---|---|---|---|
-| Модульні / негативні / регресійні рушія (`unit_tests/test_recognition_engine.py`) | 61 тест: контрольні приклади пакета (Drive Unit, C-pillar, двері передні/задні, корпус/елемент/фільтр у зборі, двигун/блок/ГБЦ/short block), 18 негативних пар, контекстні правила, витратні матеріали, атрибути, OEM (нулі, марка, кілька номерів, aftermarket, телефон), незалежність вимірів, колектив (копії, самовиключення), guards, цілісність еталону (dev/test без спільних OEM), dev-benchmark, аудит-редакція секретів, права, fuzzy лише кандидат, регресії 2.0.1 | Python 3.12, локально | **61 passed** |
-| API / інтеграційні (`tests/test_recognition_api.py`) | 9 тестів: власник робочого простору — 403 на всіх маршрутах; viewer читає, але не запускає; dry-run; повне завдання ідемпотентне, повтор не дублює результати, **кількість parts/vehicles/canonical_types не змінюється**; режим analyse нічого не зберігає; pause/resume/cancel/retry + відновлення після «перезапуску» з контрольної точки; аудит append-only (UPDATE/DELETE відхилено БД); пропозиції → пакет → apply → rollback (рядки overlay лишаються неактивними) | PostgreSQL 16.6 локально | **9 passed** |
+| Модульні / негативні / регресійні рушія (`unit_tests/test_recognition_engine.py`) | 61 тест: контрольні приклади пакета (Drive Unit, C-pillar, двері передні/задні, корпус/елемент/фільтр у зборі, двигун/блок/ГБЦ/short block), 18 негативних пар, контекстні правила, витратні матеріали, атрибути, OEM (нулі, марка, кілька номерів, aftermarket, телефон), незалежність вимірів, колектив (копії, самовиключення), guards, цілісність еталону (dev/test без спільних OEM), dev-benchmark, аудит-редакція секретів, права, fuzzy лише кандидат, регресії 2.0.1 | Python 3.12, локально | **61 passed** (2.0.2); **74 passed** (2.0.3) |
+| API / інтеграційні (`tests/test_recognition_api.py`) | 9 тестів: власник робочого простору — 403 на всіх маршрутах; viewer читає, але не запускає; dry-run; повне завдання ідемпотентне, повтор не дублює результати, **кількість parts/vehicles/canonical_types не змінюється**; режим analyse нічого не зберігає; pause/resume/cancel/retry + відновлення після «перезапуску» з контрольної точки; аудит append-only (UPDATE/DELETE відхилено БД); пропозиції → пакет → apply → rollback (рядки overlay лишаються неактивними) | PostgreSQL 16.6 локально | **9 passed**; **10 passed** (2.0.3) |
 | Міграція | upgrade → downgrade → upgrade; 9 таблиць; тригер блокує UPDATE/DELETE/TRUNCATE аудиту | PostgreSQL 16.6 | виконано вручну, успішно |
 
 ## 2. Регресія всього бекенда (локально, Windows + PostgreSQL 16.6)
@@ -22,7 +24,7 @@
 Перший прогін: падали `Frontend build and component selection`, `frontend-browsers`, `corporate-browser`, `Integrated dismantling → stock → checkout`. Причина у фронтенді: перевірки готовності (`smartSearch.ts`, `teamReadiness.ts`, `WorkshopDialogs.tsx`) мають перелік дозволених ревізій Alembic, а нової `d20261209001` там не було. Виправлено за наявною конвенцією (`f8b67024`).
 
 - Прогін 1 (`1df23eef`, увесь код CP-01): **`warehouse-full` (повний `pytest tests unit_tests` на Linux + PostgreSQL) — success**; finance, Global Billing — success; 3 фронтенд-браузерні — failure (причина вище).
-- Прогін 2 (`f8b67024`): Frontend build, frontend-browsers, corporate-browser, Integrated dismantling → stock → checkout, Backend VIN/assembly/orders/access, Catalogue read-only API, finance, Global Billing — **success**; `warehouse-full` на момент звіту виконувався (бекенд-код між прогонами не змінювався).
+- Прогін 2 (`f8b67024`): усі перевірки **success**, включно з `warehouse-full` (00:55–01:33 UTC).
 
 ## 4. Продуктивність (один процес, один потік, CPU ноутбука)
 
