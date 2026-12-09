@@ -43,6 +43,9 @@ def readiness(db: DB, who: Auth):
 def preview(body: PreviewInput, db: DB, who: Auth):
     if not platform_admin(who.user):
         raise HTTPException(403, "Доступно лише адміністратору платформи")
+    from app.services.vin_management import local_only
+    if local_only():
+        raise HTTPException(403, "Зовнішні VIN-запити вимкнено в тестовому режимі")
     if not body.acknowledge_provider_quota:
         raise HTTPException(422, "Підтвердіть можливе списання квоти провайдера")
     if not vin_vinstate.test_gate_enabled():

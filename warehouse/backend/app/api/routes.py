@@ -190,6 +190,9 @@ def listing(
     stmt = select(model).where(
         model.account_id == account_id, model.archived == archived, *filters
     )
+    # Removed donors retain their financial history, but are not recoverable archive cards.
+    if model is Vehicle:
+        stmt = stmt.where(Vehicle.dismantling_v3['removed'].as_string().is_(None))
     if q:
         fields = (
             [model.manufacturer, model.model, model.donor_id, model.vin,
@@ -496,6 +499,15 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             facts.setdefault("kind", provider[0]["kind"])
             if len({row["model_id"] for row in provider}) == 1:
                 facts["model_id"] = provider[0]["model_id"]
+        if not resolution.choice and not facts.get("kind"):
+            # The factory catalogue of this exact VIN names the class itself: a car missing from TecDoc is still formed
+            # from the Master and the factory parts, without any invented directory id.
+            from app.services import partsbond_epc, vehicle_source
+            own = next(iter((vehicle_source.find(db, values["vin"]) or {}).get("identities", [])), None)
+            if vehicle_source.own_identity(own):
+                facts["kind"] = own["kind"]
+            elif partsbond_epc.Store(db, values["vin"]).get("vin", {"vin": values["vin"]}) is not None:
+                facts["kind"] = "passenger"             # PartsBond catalogues passenger cars; its answer exists even without a package
         if resolution.choice:
             require_permission(who, "vehicles.create", "catalog.view")
             adapter = CatalogueAdapter()
@@ -755,7 +767,7 @@ def vin_catalogue_candidates(
 
 
 @router.get("/vehicles/vin/decode", tags=["Vehicles"])
-def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(min_length=17, max_length=17)):
+def vehicle_vin_decode_legacy(who: Auth, response: Response, db: DB, vin: str = Query(min_length=17, max_length=17)):
     """Compatibility route: free public lookup only, never spends provider tokens."""
     import re
     value = vin.strip().upper()
@@ -763,7 +775,8 @@ def vehicle_vin_decode_legacy(who: Auth, response: Response, vin: str = Query(mi
         raise HTTPException(422, 'VIN має складатися з 17 символів без I, O, Q')
     from app.services.vin_lookup import lookup
     from app.services.vin_resolution import issue_context
-    decoded = lookup(value, public_only=True)
+    from app.services.vin_management import local_only, local_decode
+    decoded = local_decode(db, who, value) if local_only() else lookup(value, public_only=True)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
 
@@ -781,6 +794,11 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
     from app.permissions import require_permission
     from app.services import plan_parts_vin
     require_permission(who, "vehicles.create", "catalog.view")
+    from app.services.vin_management import local_only, local_decode
+    if local_only():
+        decoded = local_decode(db, who, value)
+        response.headers["Cache-Control"] = "no-store"
+        return {**decoded, "resolution_context": issue_context(decoded, who), "partsbond": partsbond_state(db, who, value)}
     if os.getenv("PLAN_PARTS_ENABLED", "").lower() == "true":
         rows, cached = plan_parts_vin.lookup(db, who, value)
     else:
@@ -798,6 +816,20 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
             decoded["consistency_issues"].pop(field, None)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
+
+
+def partsbond_state(db, who, vin):
+    """Saved factory catalogue of the VIN and what this account may do about it. A broken saved row never breaks the decoder."""
+    import logging
+    from app.services import partsbond_epc, vehicle_images
+    try:
+        state = partsbond_epc.view(db, who, vin)
+        if state["saved"]["vin"] and vehicle_images.binding(db, vin) is None:
+            vehicle_images.capture_later(vin)       # a saved answer without its picture: kept once, then shared
+        return state
+    except Exception:
+        logging.getLogger(__name__).exception("PartsBond state of a VIN is not readable")
+        return None
 
 
 def vin_clarifications(header):
@@ -1270,6 +1302,8 @@ def bulk(data: BulkInput, db: DB, who: Auth):
 
 
 def archive_row(db, row, account_id, archived, reason):
+    if isinstance(row, Vehicle) and not archived and 'removed' in (row.dismantling_v3 or {}):
+        raise HTTPException(409, 'Видалений автомобіль не можна відновити з архіву')
     if isinstance(row, Part) and archived and row.reserved_quantity:
         raise HTTPException(409, "Спершу зніміть резерв")
     before = snapshot(row)

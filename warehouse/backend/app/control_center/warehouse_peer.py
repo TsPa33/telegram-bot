@@ -32,7 +32,7 @@ def call(workspace, staff, action, command):
         "request_id": str(command.request_id), "action": action,
         "args": command.args, "reason": command.reason,
     })
-    if len(payload) > 65536:
+    if len(payload) > (1_048_576 if action == "vinbase.import" else 65536):
         raise HTTPException(422, "Завеликий запит")
     try:
         with httpx.Client(timeout=httpx.Timeout(20, connect=3), follow_redirects=False) as http:
@@ -48,11 +48,13 @@ def call(workspace, staff, action, command):
                 value = json.loads(raw)
                 if response.status_code != 200:
                     detail = value.get("detail")
-                    if response.status_code in {402, 403, 404, 409, 422}:
+                    if response.status_code in {402, 403, 404, 409, 413, 422}:
                         raise HTTPException(
                             response.status_code, detail if isinstance(detail, str) else "Warehouse відхилив запит"
                         )
                     raise ValueError("Invalid service response")
                 return value
     except (httpx.HTTPError, ValueError, AttributeError):
+        if action in {"vinbase.decode", "vinbase.retry"}:
+            raise HTTPException(503, "Результат не підтверджено. Не повторюйте платний запит; перевірте VIN та журнал.") from None
         raise HTTPException(503, "Не вдалося підтвердити результат у Warehouse. Повторіть цей самий запит.") from None

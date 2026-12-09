@@ -1,0 +1,2 @@
+# CarPot Data Studio: carpot-deploy may start and stop only its own services. No other root command.
+carpot-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl start carpot-aleto-queue.service, /usr/bin/systemctl stop carpot-aleto-queue.service, /usr/bin/systemctl start carpot-price-worker.service, /usr/bin/systemctl stop carpot-price-worker.service, /usr/bin/systemctl restart carpot-price-worker.service, /usr/bin/systemctl start carpot-data-studio-agent.service, /usr/bin/systemctl restart carpot-data-studio-agent.service, /usr/bin/systemctl start carpot-aleto-backup.service

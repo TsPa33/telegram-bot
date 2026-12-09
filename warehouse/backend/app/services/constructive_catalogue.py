@@ -9,6 +9,7 @@ Feature flag: ``WAREHOUSE_CATALOGUE_GENERATOR=constructive`` on top of ``WAREHOU
 publish into different scopes, so switching the flag back restores the previous catalogue at once. A vehicle keeps the snapshot
 it was created with; only an explicit ``refine`` of that vehicle replaces its untouched rows.
 """
+from datetime import datetime, timezone
 from functools import lru_cache
 import json
 import logging
@@ -395,12 +396,15 @@ def check_answers(answers):
             raise HTTPException(422, "Невідома характеристика або значення: " + path[:100])
 
 
-def selected_modification(vehicle, choice):
-    """(identity, parts graph) of a modification chosen later for a vehicle added without one."""
+def selected_modification(vehicle, choice, replace=False):
+    """(identity, parts graph) of a modification chosen later for a vehicle added without one.
+
+    ``replace``: an explicit change of the modification by a person (never automatic); the make and model stay.
+    """
     from app.services import vin_resolution, vin_source_directory
     from app.services.unified_catalogue import CatalogueAdapter
 
-    if (vehicle.dismantling_v3 or {}).get("oracle_vehicle_identity"):
+    if (vehicle.dismantling_v3 or {}).get("oracle_vehicle_identity") and not replace:
         raise HTTPException(409, "Автомобіль уже має обрану модифікацію")
     adapter = CatalogueAdapter()
     source, attributes, _ = vin_source_directory.catalogue_identity(adapter, choice.identity, manufacturer=choice.manufacturer, model=choice.model, year=vehicle.year)
@@ -413,7 +417,7 @@ def selected_modification(vehicle, choice):
     return dict(source, source_attributes=attributes, catalogue_readiness=readiness), envelope
 
 
-def refine(db, who, vehicle, changes, expected, selected=None):
+def refine(db, who, vehicle, changes, expected, selected=None, envelope=None, replace=False):
     """Rebuild the catalogue of one vehicle after its owner stated more. The caller holds the account and vehicle locks.
 
     Untouched rows follow the new snapshot, touched rows stay exactly as they are with their own origin, nothing is deleted.
@@ -429,11 +433,16 @@ def refine(db, who, vehicle, changes, expected, selected=None):
         raise HTTPException(409, "Автомобіль створено попереднім каталогом; його план не змінюється")
     if pin["content_sha"] != expected:
         raise HTTPException(409, "Каталог автомобіля вже оновлено. Відкрийте картку ще раз")
-    identity, envelope = state.get("oracle_vehicle_identity"), None
-    before = snapshot(vehicle)
+    identity = state.get("oracle_vehicle_identity")     # envelope: a fresh source plan, so new market evidence is used
+    before, replaced = snapshot(vehicle), None
     if selected:
-        if identity:
+        if identity and not replace:
             raise HTTPException(409, "Автомобіль уже має обрану модифікацію")
+        if identity:                                        # an explicit change: the previous choice stays in history
+            if identity.get("source_modification_id") == selected[0].get("source_modification_id"):
+                raise HTTPException(409, "Цю модифікацію вже обрано")
+            replaced = {k: identity.get(k) for k in ("kind", "manufacturer_id", "model_id", "source_modification_id", "modification")}
+            state["identity_history"] = [*state.get("identity_history", []), dict(replaced, replaced_at=datetime.now(timezone.utc).isoformat())][-10:]
         identity, envelope = selected
         contracts.carry_characteristics(vehicle, identity.get("source_attributes"))
         state["oracle_vehicle_identity"] = identity = dict(identity, identity_fingerprint=generator_basis(vehicle))
@@ -485,8 +494,10 @@ def refine(db, who, vehicle, changes, expected, selected=None):
         if (origin["canonical_type_id"], origin["position"] is not None) in general:
             continue                                        # the same parts are already handled without (or with) named places
         db.add(DismantlingItem(account_id=vehicle.account_id, vehicle_id=vehicle.id, source=contracts.SOURCE, catalog_key=catalog_key, quantity=None, **fields)); result["added"] += 1
-    record(db, vehicle.account_id, vehicle, "catalogue_contract_refine", "Уточнено комплектацію та каталог автомобіля", before,
-           after_extra=dict(content_sha256=version.content_sha, previous_sha256=pin["content_sha"], changes=result))
+    record(db, vehicle.account_id, vehicle, "catalogue_contract_modification" if replaced else "catalogue_contract_refine",
+           "Змінено модифікацію та каталог автомобіля" if replaced else "Уточнено комплектацію та каталог автомобіля", before,
+           after_extra=dict(content_sha256=version.content_sha, previous_sha256=pin["content_sha"], changes=result,
+                            **({"modification": identity.get("modification"), "previous_modification": replaced.get("modification")} if replaced else {})))
     return result
 
 

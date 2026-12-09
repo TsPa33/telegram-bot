@@ -26,11 +26,13 @@ def report_of(facts, identity, settings):
     """Fields of the VIN answer in the words the card uses; a value the provider did not state is absent."""
     size = re.match(r"\d[.,]\d", facts.get("displacement", ""))
     power = re.match(r"\d+", facts.get("power", ""))
-    values = dict(manufacturer=identity["manufacturer"], model=identity["model"], year=int(facts["model_year"]), engine_code=facts.get("engine_code"),
+    year = re.match(r"(?:19|20)\d\d", str(facts.get("model_year") or settings.get("report", {}).get("year") or ""))
+    values = dict(manufacturer=identity["manufacturer"], model=identity["model"], year=int(year[0]) if year else None, engine_code=facts.get("engine_code"),
                   engine_displacement_l=size and size[0].replace(",", "."), engine_power_kw=power and str(round(int(power[0]) * 0.73549875)), fuel_type=facts.get("fuel"), transmission=facts.get("transmission"),
                   transmission_code=facts.get("transmission_code"), drive_type={"Повний": "AWD", "Передній": "FWD", "Задній": "RWD"}.get(facts.get("drive")),
                   trim=facts.get("trim"), doors=facts.get("doors"), market=facts.get("market"))
-    return {k: v for k, v in {**values, **settings.get("report", {})}.items() if v}
+    # values the card cannot hold are cut, never a reason to lose the whole package
+    return {k: (v[:160] if isinstance(v, str) else v) for k, v in {**values, **settings.get("report", {})}.items() if v}
 
 
 def additional_of(car, values):
@@ -43,7 +45,7 @@ def additional_of(car, values):
     absent = [i["name"] for items in car["equipment"].values() for i in items if not i["present"]]
     if absent:
         rows.append(dict(key="factory_not_installed", label="Не встановлено заводом", value="; ".join(absent)))
-    return rows
+    return [dict(key=r["key"][:60], label=str(r["label"])[:80], value=str(r["value"])[:1500]) for r in rows if str(r["value"]).strip()]
 
 
 def facts_of(car, settings):
@@ -96,22 +98,32 @@ def parts_of(catalogue, settings):
         if not lines:
             out(reasons[0])
             continue
-        codes = [c for c in item["oem"] if c in {r["oem"] for r in lines}]
+        # the package keeps numbers as letters and digits (52119-02A10 -> 5211902A10); the saved catalogue keeps them as written
+        codes = list(dict.fromkeys(re.sub("[^A-Z0-9]", "", c.upper()) for c in item["oem"] if c in {r["oem"] for r in lines}))
+        codes = [c for c in codes if 3 <= len(c) <= 40][:60]
+        if not codes:
+            out("немає придатного номера OEM")
+            continue
         name, tid, status, category, subcategory = item["name"], item["type_id"], item["status"], None, None
         if tid is None:
-            decision = decisions.get(name)
+            decision = decisions.get(name) or settings.get("unreviewed")      # automatic settings: no decision yet
             if decision is None:
                 raise PackageError(f"Немає рішення для функції «{name}»")
             if decision["action"] == "skip":
-                out("не є окремою деталлю розбирання")
+                out(decision.get("reason") or "не є окремою деталлю розбирання")
                 continue
             name = decision["name"]
             if decision["action"] == "existing":
+                if name not in by_name:
+                    out("тип із рішення відсутній у чинному Master")
+                    continue
                 tid, status = by_name[name], "candidate"
             else:
                 status, category, subcategory = "new_type", decision["category"], decision["subcategory"]
-        parts.append(dict(type_id=tid, name=name, category=category, subcategory=subcategory, status=status, fitment=FITMENT[item["fitment"]], side=item["side"],
-                          position=item["position"], oem=codes, quantity=item["reference_quantity"], detail=detail_of(lines[0], name, settings.get("words", {})), path=path(item["nodes"][0])))
+        quantity = item["reference_quantity"] if isinstance(item["reference_quantity"], int) and 0 < item["reference_quantity"] <= 99 else None
+        parts.append(dict(type_id=tid, name=str(name)[:200], category=category, subcategory=subcategory, status=status, fitment=FITMENT[item["fitment"]],
+                          side=item["side"], position=item["position"], oem=codes, quantity=quantity, detail=detail_of(lines[0], name, settings.get("words", {})),
+                          path=path(item["nodes"][0]) or "Заводський каталог"))
     return parts, left
 
 

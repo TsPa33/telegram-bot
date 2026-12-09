@@ -33,6 +33,9 @@ def readiness(db: DB, who: Auth):
 def preview(body: VINTrialRequest, db: DB, who: Auth):
     if not platform_admin(who.user):
         raise HTTPException(403, "Доступ лише адміністратору")
+    from app.services.vin_management import local_only
+    if local_only():
+        raise HTTPException(403, "Зовнішні VIN-запити вимкнено в тестовому режимі")
     if not body.acknowledge_free_quota:
         raise HTTPException(422, "Підтвердіть використання безкоштовної квоти")
     vin=body.vin.strip().upper()

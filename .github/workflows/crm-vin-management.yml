@@ -1,0 +1,77 @@
+name: CRM VIN management gate
+
+on:
+  push:
+    branches: [feature/crm-vin-management]
+  pull_request:
+    paths:
+      - 'warehouse/backend/app/services/vin_management.py'
+      - 'warehouse/backend/app/services/partsbond_epc.py'
+      - 'warehouse/backend/app/services/vehicle_source*.py'
+      - 'warehouse/backend/app/partsbond/**'
+      - 'warehouse/backend/app/api/partsbond_epc.py'
+      - 'warehouse/frontend/src/PartsBondIntake.tsx'
+      - 'warehouse/frontend/src/VehicleVinQuickAdd.tsx'
+      - 'warehouse/backend/vin_management_tests/**'
+      - 'warehouse/frontend/src/control/**'
+      - '.github/workflows/crm-vin-management.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  vin-backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-vin-test-only
+          POSTGRES_DB: warehouse_vin_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d warehouse_vin_test"
+          --health-interval 5s
+          --health-retries 10
+
+    env:
+      VIN_MANAGEMENT_PG_TEST_URL: postgresql+psycopg://postgres:disposable-vin-test-only@127.0.0.1:5432/warehouse_vin_test
+      PYTHONPATH: '${{ github.workspace }}:${{ github.workspace }}/warehouse/backend'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install --require-hashes -r warehouse/backend/requirements-control-center.lock
+
+      - name: Run VIN management tests
+        working-directory: warehouse/backend
+        run: python -m pytest -q --rootdir=. --import-mode=importlib vin_management_tests
+
+      - run: python -m compileall -q warehouse/backend/app
+
+  crm-frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: warehouse/frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - run: npm ci
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npx vite build --config vite.control.config.ts
+      - run: npm run build

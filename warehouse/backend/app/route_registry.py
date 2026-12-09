@@ -115,6 +115,9 @@ KNOWN_ROUTES = frozenset({
     ('GET', '/api/v1/vehicles/vin/tecalliance/readiness'),
     ('GET', '/api/v1/vehicles/vin/vinstate/readiness'),
     ('POST', '/api/v1/vehicles/vin/vinstate/preview'),
+    ('GET', '/api/v1/vehicles/vin/partsbond/epc'),
+    ('POST', '/api/v1/vehicles/vin/partsbond/epc'),
+    ('POST', '/api/v1/vehicles/vin/partsbond/decode'),
     ('GET', '/api/v1/vehicles/vin/paid/quote'),
     ('POST', '/api/v1/vehicles/vin/paid/confirm'),
     ('GET', '/api/v1/vehicles/{id}'),
@@ -294,3 +297,54 @@ KNOWN_ROUTES = KNOWN_ROUTES.union({
 })
 # Shared catalogue pictures and stored market guidance of visible rows.
 KNOWN_ROUTES=KNOWN_ROUTES.union({('GET','/api/v1/parts-reference'),('GET','/api/v1/vehicles/{id}/dismantling-v3/market')})
+KNOWN_ROUTES=KNOWN_ROUTES.union({('POST','/api/v1/parts/{id}/price-lookup'),('GET','/api/v1/parts/{id}/price-lookup')})
+
+# Stage 2 market evidence routes; platform checks remain in their handlers.
+KNOWN_ROUTES = KNOWN_ROUTES.union({
+    ('GET', '/api/v1/platform/market-evidence'),
+    ('POST', '/api/v1/platform/market-evidence/sync'),
+    ('GET', '/api/v1/vehicles/{id}/market-comparison'),
+    ('POST', '/api/v1/vehicles/{id}/market-catalogue-refresh'),
+})
+
+# CP-01 Part Recognition Engine 2.0 (platform level; handlers check app.recognition.access).
+KNOWN_ROUTES = KNOWN_ROUTES.union({
+    ('GET', '/api/v1/platform/recognition/access'),
+    ('GET', '/api/v1/platform/recognition/overview'),
+    ('GET', '/api/v1/platform/recognition/sources'),
+    ('GET', '/api/v1/platform/recognition/jobs'),
+    ('POST', '/api/v1/platform/recognition/jobs'),
+    ('GET', '/api/v1/platform/recognition/jobs/{job_id}'),
+    ('POST', '/api/v1/platform/recognition/jobs/{job_id}/{action}'),
+    ('POST', '/api/v1/platform/recognition/recognise'),
+    ('GET', '/api/v1/platform/recognition/results'),
+    ('GET', '/api/v1/platform/recognition/results/{result_id}'),
+    ('GET', '/api/v1/platform/recognition/conflicts'),
+    ('GET', '/api/v1/platform/recognition/dictionaries'),
+    ('GET', '/api/v1/platform/recognition/rules'),
+    ('POST', '/api/v1/platform/recognition/rules'),
+    ('POST', '/api/v1/platform/recognition/rules/{rule_id}/{action}'),
+    ('GET', '/api/v1/platform/recognition/proposals'),
+    ('POST', '/api/v1/platform/recognition/proposals/generate'),
+    ('POST', '/api/v1/platform/recognition/proposals/{proposal_id}/{verdict}'),
+    ('GET', '/api/v1/platform/recognition/batches'),
+    ('POST', '/api/v1/platform/recognition/batches'),
+    ('POST', '/api/v1/platform/recognition/batches/{batch_id}/{action}'),
+    ('POST', '/api/v1/platform/recognition/decisions'),
+    ('GET', '/api/v1/platform/recognition/decisions'),
+    ('GET', '/api/v1/platform/recognition/quality'),
+    ('GET', '/api/v1/platform/recognition/coverage'),
+    ('GET', '/api/v1/platform/recognition/versions'),
+    ('GET', '/api/v1/platform/recognition/audit'),
+    ('GET', '/api/v1/platform/recognition/export/results.csv'),
+
+    ('GET', '/api/v1/platform/recognition/oem-registry'),
+    ('GET', '/api/v1/platform/recognition/oem-registry/{key}'),
+    ('POST', '/api/v1/platform/recognition/oem-registry/{key}/decision'),
+    ('POST', '/api/v1/platform/recognition/oem-registry/{key}/requeue'),
+    ('GET', '/api/v1/platform/recognition/oem-queue'),
+    ('GET', '/api/v1/platform/recognition/oem-sources'),
+    ('POST', '/api/v1/platform/recognition/oem-sources/{source_id}/{action}'),
+    ('GET', '/api/v1/platform/recognition/oem-coverage'),
+    ('GET', '/api/v1/platform/recognition/oem-costs'),
+})

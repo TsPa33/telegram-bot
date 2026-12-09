@@ -159,25 +159,33 @@ def cached_plan_parts(db, who, ktype):
 
 
 def saved_aleto(db, account_id, vehicle):
-    # The existing local source has account and exact model keys. Read evidence only.
+    """Market offers of the vehicle's model line and generation: the account's imported package and the shared evidence
+    the Data Studio collects (market_evidence). Model names are compared by model line ("XC60 II (246)" == "XC60"),
+    generations by years. Read evidence only."""
+    from app.services import market_evidence
+
+    key = market_evidence.model_key(vehicle.model)
     offers = db.execute(
-        select(AletoOffer.id, AletoOffer.source_article, AletoOffer.title, AletoOffer.oem, AletoOffer.condition,
+        select(AletoOffer.id, AletoOffer.source_article, AletoOffer.title, AletoOffer.oem, AletoOffer.condition, AletoModel.model,
                AletoTaxonomy.raw_category, AletoTaxonomy.raw_subcategory)
         .join(AletoApplication, (AletoApplication.offer_id == AletoOffer.id) & (AletoApplication.account_id == account_id))
         .join(AletoModel, (AletoModel.id == AletoApplication.model_id) & (AletoModel.account_id == account_id))
         .outerjoin(AletoTaxonomy, (AletoTaxonomy.offer_id == AletoOffer.id) &
                    (AletoTaxonomy.model_id == AletoModel.id) & (AletoTaxonomy.account_id == account_id))
-        .where(AletoOffer.account_id == account_id, func.lower(AletoModel.manufacturer) == vehicle.manufacturer.lower(),
-               func.lower(AletoModel.model) == vehicle.model.lower())
+        .where(AletoOffer.account_id == account_id, func.lower(AletoModel.manufacturer) == vehicle.manufacturer.lower())
         .order_by(AletoOffer.source_article, AletoTaxonomy.raw_category, AletoTaxonomy.raw_subcategory)
     )
     grouped = {}
     for item in offers:
-        row = grouped.setdefault(item.id, dict(article=item.source_article, title=item.title, oem=item.oem,
-                                               condition=item.condition, paths=[]))
-        if item.raw_category:
+        if market_evidence.model_key(item.model) != key:
+            continue
+        row = grouped.setdefault(item.source_article, dict(article=item.source_article, title=item.title, oem=item.oem,
+                                                           condition=item.condition, paths=[]))
+        if item.raw_category and (item.raw_category, item.raw_subcategory or "") not in row["paths"]:
             row["paths"].append((item.raw_category, item.raw_subcategory or ""))
-    return list(grouped.values())
+    for o in market_evidence.offers_for(db, vehicle):
+        grouped.setdefault(o["article"], dict(article=o["article"], title=o["title"], oem=o["oem"], condition=o["condition"], paths=list(o["paths"])))
+    return [grouped[a] for a in sorted(grouped)]
 
 
 def build_from_sources(envelope, parts, market, vehicle, profile):
@@ -192,7 +200,7 @@ def build_from_sources(envelope, parts, market, vehicle, profile):
     if market:
         names = dict(manufacturer=vehicle.manufacturer, model=vehicle.model)
         types = data_engine.types_by_source_id(catalogue)
-        additions, _ = aleto_evidence.select_additions(market, types, profile, **names)
+        additions, _ = aleto_evidence.select_additions(market, types, profile, include_candidates=True, **names)
         wider = data_engine.build_catalogue(parts, oracle, profile=profile, additions=additions)
         evidence, _ = aleto_evidence.collect(market, types, profile,
                                              rows=[row for row in wider["included"] if "duplicate_of" not in row], **names)
@@ -214,14 +222,18 @@ def prepare_sources(db, who, vehicle, identity, envelope):
     scope = scope_for(vehicle, identity)
     current = active(db, who.workspace_account_id, scope)
     source_sha = envelope["payload"].get("source_snapshot_sha") if envelope else None
+    market = saved_aleto(db, who.workspace_account_id, vehicle) if envelope else []
+    if source_sha and market:
+        # New market evidence makes the saved catalogue stale the same way a new source snapshot does.
+        from app.services.market_evidence import fingerprint
+        source_sha = digest([source_sha, fingerprint(market)])
     if current and (not source_sha or current.source_sha in (None, source_sha)):
         validate(current.payload, profile)
         return current
     if not envelope:
         return None
     try:
-        payload = build_from_sources(envelope, cached_plan_parts(db, who, profile["ktype"]),
-                                     saved_aleto(db, who.workspace_account_id, vehicle), vehicle, profile)
+        payload = build_from_sources(envelope, cached_plan_parts(db, who, profile["ktype"]), market, vehicle, profile)
         validate(payload, profile)
     except (ValueError, TypeError, KeyError, HTTPException):
         if current:

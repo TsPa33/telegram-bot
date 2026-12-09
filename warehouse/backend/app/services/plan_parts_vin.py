@@ -109,7 +109,7 @@ def cached_identities(db, vin, workspace=None):
     """Read a saved identity only. This path never reserves or spends tokens."""
     workspace = workspace or db.info.get("workspace_account_id")
     if package := vehicle_source.announce(db, vin):
-        return deepcopy(package["identities"])              # shared data of this exact VIN come before any older answer: no request, no quota
+        return deepcopy(vehicle_source.directory_identities(package))   # shared data of this exact VIN come before any older answer: no request, no quota
     saved = db.scalar(_receipts(vin, workspace).where(PlanPartsResponse.http_status == 200,
         PlanPartsResponse.body.is_not(None)).order_by(PlanPartsResponse.created_at.desc()).limit(1))
     if not saved:
@@ -130,6 +130,9 @@ def lookup(db, who, vin, transport=None):
     rows = cached_identities(db, vin, who.workspace_account_id)
     if rows is not None:
         return rows, True
+    from app.services.vin_management import local_only
+    if local_only():
+        raise HTTPException(403, "Нові платні VIN-запити Plan.Parts вимкнено")
     query = _receipts(vin, who.workspace_account_id)
     if db.scalar(query.where(PlanPartsResponse.status.in_(["pending", "uncertain"])).limit(1)):
         raise HTTPException(503, IN_PROGRESS)

@@ -82,6 +82,32 @@ class Access(Input):
     role: str = Field(pattern="^(ADMIN|MANAGER)$")
 
 
+class IntakeCall(Input):
+    method: str = Field(pattern="^(GET|POST)$")
+    path: str = Field(min_length=1, max_length=200, pattern=r"^/vehicles(/[A-Za-z0-9_-]+)*$")
+    query: str = Field(default="", max_length=2000)
+    headers: dict[str, str] = Field(default_factory=dict, max_length=3)
+
+
+class Coverage(Input):
+    ids: list[UUID] = Field(default_factory=list, max_length=200)
+
+
+class VehicleChange(Input):
+    id: UUID
+    kind: str = Field(pattern="^(modification|refresh)$")
+    modification: dict | None = None
+    expected: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
+
+
+def change_choice(change):
+    from app.api.dismantling_v3 import ContractModification
+
+    if (change.kind == "modification") != (change.modification is not None):
+        raise HTTPException(422, "Оберіть нову модифікацію")
+    return ContractModification.model_validate(change.modification) if change.modification is not None else None
+
+
 @dataclass(frozen=True)
 class StaffScope:
     workspace_account_id: str
@@ -299,6 +325,32 @@ def execute(db, owner, command, key, background):
                 "access": entitlements.state(db, workspace), "usage": entitlements.usage(db, workspace)}
     if action == "vin.read":
         return vin_status(db, workspace)
+    if action == "intake.identity":
+        from app.services import crm_intake
+
+        return {**crm_intake.identity(db, scope), "workspace_name": owner.name,
+                "access": entitlements.state(db, workspace), "usage": entitlements.usage(db, workspace)}
+    if action == "intake.call":
+        from app.services import crm_intake
+
+        data = IntakeCall.model_validate(args)
+        return crm_intake.call(db, scope, data.method, data.path, data.query, data.headers)
+    if action == "vehicles.coverage":
+        from app.services import crm_intake
+
+        return crm_intake.coverage(db, workspace, Coverage.model_validate(args).ids)
+    if action == "vehicles.change-preview":
+        from app.services import crm_intake
+
+        change = VehicleChange.model_validate(args)
+        return crm_intake.preview(db, scope, str(change.id), change_choice(change))
+    if action in {"vehicles.modification", "vehicles.catalogue-refresh"}:
+        from app.services import crm_intake
+
+        change = VehicleChange.model_validate(args)
+        if (action == "vehicles.modification") != (change.kind == "modification") or not change.expected:
+            raise HTTPException(422, "Перегляньте зміни перед застосуванням")
+        return crm_intake.apply(db, scope, str(change.id), change.expected, change_choice(change))
     if action == "account.read":
         totals = db.execute(select(
             func.count(Part.id), func.coalesce(func.sum(Part.quantity), 0),
@@ -389,6 +441,8 @@ def dispatch(raw, proof, key, background):
         raise HTTPException(401, "Недійсний службовий запит") from None
     try:
         command = Command.model_validate_json(raw)
+        if len(raw) > 65536 and command.action != "vinbase.import":
+            raise HTTPException(413, "Завеликий запит")
         if not peer.permitted(command.role, command.action):
             raise HTTPException(403, "Недостатньо прав для цієї дії")
         mutating = command.action not in peer.READ_ACTIONS
@@ -409,6 +463,11 @@ def dispatch(raw, proof, key, background):
             if not remembered:
                 raise HTTPException(409, "Запит уже використано")
             db.execute(delete(nonce).where(nonce.c.expires_at < now()))
+            if command.action.startswith("vinbase."):
+                from app.services.vin_management import operation
+                result = jsonable_encoder(operation(db, command))
+                db.flush()
+                return result
             if command.action == "catalogue.read" and command.workspace_id is None:
                 return jsonable_encoder(catalogue_status(db))
             if command.workspace_id is None or command.action == "catalogue.read":
@@ -453,7 +512,7 @@ async def operations(request: Request, background: BackgroundTasks):
         raise HTTPException(401, "Недійсний службовий запит")
     body = bytearray()
     async for chunk in request.stream():
-        if len(body) + len(chunk) > 65536:
+        if len(body) + len(chunk) > 1_048_576:
             raise HTTPException(413)
         body.extend(chunk)
     return await run_in_threadpool(dispatch, bytes(body), proof, key, background)

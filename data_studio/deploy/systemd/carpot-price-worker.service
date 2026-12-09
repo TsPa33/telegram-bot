@@ -1,0 +1,29 @@
+[Unit]
+Description=CarPot Data Studio: Price Worker (Price Engine 1.0)
+Documentation=file:///opt/carpot/CHECKPOINT.md
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv
+ConditionPathExists=/opt/carpot/etc/price-worker.env
+ConditionPathExists=/srv/carpot/data/aleto/local_aleto.sqlite3
+
+[Service]
+Type=simple
+User=carpot-deploy
+Group=carpot-deploy
+WorkingDirectory=/opt/carpot/app/current
+Environment=PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/carpot/app/current:/opt/carpot/app/current/warehouse/backend
+# PRICE_WORKER_TOKEN and PRICE_SIGNING_KEY of the queue server; the file is 0600 and never printed.
+EnvironmentFile=/opt/carpot/etc/price-worker.env
+ExecStart=/opt/carpot/venv/bin/python -m price_engine.worker --config /opt/carpot/etc/price-worker.json
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/carpot/cache/price-worker
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

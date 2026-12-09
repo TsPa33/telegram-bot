@@ -4,6 +4,7 @@ import {
   Activity,
   Box,
   Boxes,
+  Database,
   ClipboardList,
   FileClock,
   KeyRound,
@@ -42,6 +43,8 @@ import Overview from "./Overview";
 import CompanyProfile from "./CompanyProfile";
 import WorkQueue from "./Tasks";
 import SecuritySettings from "./SecuritySettings";
+import DataStudio from "./DataStudio";
+import VinManagement from "./VinManagement";
 import "../tokens.css";
 import "../themes.css";
 import "./style.css";
@@ -59,7 +62,8 @@ const navigation = [
     label: "Управління платформою",
     links: [
       { view: "catalogue", name: "Каталог та ціни", Icon: Boxes },
-      { view: "vin", name: "VIN та API", Icon: Activity },
+      { view: "data-studio", name: "Data Studio", Icon: Database },
+      { view: "vin", name: "Управління VIN-базою", Icon: Activity },
       { view: "status", name: "Стан системи", Icon: Activity },
       { view: "administrators", name: "Адміністратори", Icon: ShieldCheck },
       { view: "audit", name: "Журнал дій", Icon: FileClock },
@@ -242,7 +246,7 @@ function Workspace({
               <p className="cc-nav-label">{label}</p>
               {links.map(({ view, name, Icon }) => {
                 if (
-                  (view === "audit" && !isOwner) ||
+                  ((view === "audit" || view === "vin") && !isOwner) ||
                   (view === "administrators" && !staff.can_assign)
                 )
                   return null;
@@ -403,17 +407,10 @@ function Workspace({
             <Catalogue environment={status.environment} allowed={staff.can_assign} revision={revision} />
           )}
           {route.view === "vin" && (
-            <>
-              <PageHeader title="VIN та API" />
-              <div className="cc-table-panel">
-                <Empty title="Дані VIN недоступні">
-                  Баланс, витрати та помилки провайдера потребують окремого
-                  підключення.
-                </Empty>
-              </div>
-            </>
+            isOwner ? <VinManagement /> : <div className="cc-table-panel"><Empty title="Розділ недоступний">Доступ лише власнику платформи.</Empty></div>
           )}
           {route.view === "status" && <ServiceStatus revision={revision} />}
+          {route.view === "data-studio" && (["Owner", "Administrator"].includes(staff.role) ? <DataStudio staff={staff} revision={revision} /> : <div className="cc-table-panel"><Empty title="Розділ недоступний">Data Studio доступна власнику та адміністраторам платформи.</Empty></div>)}
           {route.view === "administrators" && (
             <Administrators
               staff={staff}

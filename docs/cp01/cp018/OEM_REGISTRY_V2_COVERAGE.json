@@ -1,0 +1,38 @@
+{
+ "offers": 100763,
+ "numbers": 20904,
+ "by_status": {
+  "UNRESOLVED": {
+   "numbers": 17486,
+   "listings": 69711
+  },
+  "CANDIDATE": {
+   "numbers": 2012,
+   "listings": 17121
+  },
+  "CATALOGUE": {
+   "numbers": 1305,
+   "listings": 10854
+  },
+  "CONFIRMED": {
+   "numbers": 87,
+   "listings": 2343
+  },
+  "CONFLICT": {
+   "numbers": 7,
+   "listings": 273
+  },
+  "REJECTED": {
+   "numbers": 7,
+   "listings": 22
+  }
+ },
+ "seconds": 7.12,
+ "sources": {
+  "catalogue_names": "d5e1e0d40f760574",
+  "catalogue": "3315a26f7366feda",
+  "cards": "C:/Users/Lenovo/AppData/Local/Temp/claude/7fc0250fa098b8eb/23ccf709-07a6-4b00-941b-b1bc500a6134/scratchpad/oemfirst/cards",
+  "oracle": "carpot.oracle.index.v1:20343474:5382176:16437"
+ },
+ "note": "stored sources only; no network request was made"
+}

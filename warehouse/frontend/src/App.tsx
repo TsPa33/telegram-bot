@@ -1,4 +1,4 @@
-import {ThemeSwitch,MobileThemeSwitch} from "./Theme";
+import {ThemeSwitch} from "./Theme";
 import {
   Archive as ArchiveIcon,
   ArrowDownLeft,
@@ -231,7 +231,7 @@ export default function App() {
             </span>
           </div>
           <div className="user">
-            <ThemeSwitch/><MobileThemeSwitch/>
+            <ThemeSwitch/>
             <span className="avatar" title={user.name+' · '+roleLabel(user.role)} aria-label={user.name+' · '+roleLabel(user.role)}>
               {user.name.slice(0, 1).toUpperCase()}
             </span>

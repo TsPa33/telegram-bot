@@ -227,7 +227,7 @@ function SalesWorkspaceContent({quick=false,notify,accountId,grouped=false,inven
       pricePresentation={(part,donor)=>({
        editor:<SellerPriceEditor part={part} compact onSaved={updated}/>,
        footer:<><AletoPriceButton part={part} vehicle={donor} onSaved={updated}/><PriceReferenceRow part={part}/></>,
-       market:<div className="wpc-market" aria-label="Ринковий орієнтир">
+       market:<div className="wpc-market" aria-label="Ринковий орієнтир"><span className="wpc-label">Ринковий орієнтир</span>
         {!can('catalog.view')?'Ринкові ціни недоступні':market.error?'Не вдалося завантажити ціни':<PriceSummary g={market.rows[part.id]} showRelated/>}
        </div>,
       })}

@@ -1,0 +1,24 @@
+{
+ "canonical_type_id": "e0f9be06-1cd0-5766-99f4-677c0bbf57c7",
+ "name": "Стартер",
+ "oem": [
+  "31407197",
+  "31419543",
+  "36003124",
+  "36010074",
+  "36010805"
+ ],
+ "manufacturer": "Volvo",
+ "model": "XC90",
+ "generation": "II (256)",
+ "year": 2016,
+ "modification": "T6 AWD",
+ "engine": "T6",
+ "placement": {
+  "side": "unknown",
+  "position": "unknown",
+  "mount": []
+ },
+ "condition": "used",
+ "currency": "UAH"
+}
