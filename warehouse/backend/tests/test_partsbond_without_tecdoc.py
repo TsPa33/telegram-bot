@@ -29,6 +29,10 @@ def no_requests(monkeypatch, saved):
     monkeypatch.setattr(plan_parts_vin, "_receipts", refuse)
 
 
+def own_package(**changes):
+    return dict(package(), vin=VIN, identities=[OWN], report=dict(manufacturer="VOLVO", model="XC60 II", year=2019, fuel_type="Бензин"), **changes)
+
+
 def add_without_modification(client):
     decoded = response(client.post("/api/v1/vehicles/vin/decode", params={"vin": VIN}))
     assert decoded["plan_parts_identities"] == [], "the own identity is not a TecDoc modification to choose"
@@ -40,7 +44,7 @@ def add_without_modification(client):
 
 
 def test_a_car_missing_from_tecdoc_is_added_with_its_factory_plan_and_shared(client, no_requests):
-    sha = save(package(vin=VIN, identities=[OWN], report=dict(manufacturer="VOLVO", model="XC60 II", year=2019, fuel_type="Бензин")))
+    sha = save(own_package())
     seen = []
     for email in (None, "other-client@example.test"):                  # the fixture is already signed in as the first client
         if email:
@@ -67,8 +71,8 @@ def test_a_car_missing_from_tecdoc_is_added_with_its_factory_plan_and_shared(cli
 
 
 def test_an_own_identity_without_its_catalogue_id_is_refused():
-    broken = package(vin=VIN, identities=[{k: v for k, v in OWN.items() if k != "mcid"}])
+    vs.check(own_package())
     with pytest.raises(vs.PackageError):
-        vs.check(broken)
+        vs.check(own_package(identities=[{k: v for k, v in OWN.items() if k != "mcid"}]))
     with pytest.raises(vs.PackageError):
-        vs.check(package(vin=VIN, identities=[dict(OWN, source_modification_id=107555)]))   # no mixing with a directory id
+        vs.check(own_package(identities=[dict(OWN, source_modification_id=107555)]))   # no mixing with a directory id   # no mixing with a directory id
