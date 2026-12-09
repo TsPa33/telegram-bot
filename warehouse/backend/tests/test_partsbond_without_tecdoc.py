@@ -30,7 +30,7 @@ def no_requests(monkeypatch, saved):
 
 
 def own_package(**changes):
-    return dict(package(), vin=VIN, identities=[OWN], report=dict(manufacturer="VOLVO", model="XC60 II", year=2019, fuel_type="Бензин"), **changes)
+    return {**package(), "vin": VIN, "identities": [OWN], "report": dict(manufacturer="VOLVO", model="XC60 II", year=2019, fuel_type="Бензин"), **changes}
 
 
 def add_without_modification(client):
