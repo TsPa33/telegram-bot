@@ -57,15 +57,20 @@ def paid_decode(body: PaidDecode, db: DB, who: Auth, response: Response):
     from app.services.vin_resolution import issue_context
 
     require_create(who)
-    if not epc.paid_allowed(who):
+    if not epc.paid_allowed(who, db):
         raise HTTPException(403, "Платний запит PartsBond недоступний для цього акаунта")
     if not body.confirmed:
         raise HTTPException(422, "Підтвердьте вартість запиту")
     vin = epc.vin_value(body.vin)
     latest = vm.latest_attempt(db, vin)
     if latest is not None and vm.successful_raw(latest) and latest.status in ("uncertain", "response_received"):
-        vm.reprocess(db, vin, str(who.actor_id))         # the answer was received and paid: processed again without a request
-        db.commit()
+        # the answer was received and paid: it is processed again without a request; if the card still cannot use it,
+        # it stays saved and the factory catalogue is loaded from it anyway
+        try:
+            vm.reprocess(db, vin, str(who.actor_id))
+            db.commit()
+        except HTTPException:
+            db.rollback()
     else:
         try:
             # One click = at most one paid request. A previous refusal stays reserved in the budget; no automatic repeats.
@@ -76,13 +81,14 @@ def paid_decode(body: PaidDecode, db: DB, who: Auth, response: Response):
             if attempt is None or attempt.vehicle.get("request_id") != body.request_key:
                 raise                                     # nothing was sent: budget, limit, a request already running
             code = attempt.vehicle.get("provider_code")
-            if attempt.status == "refused" and code == 5:
-                raise HTTPException(409, "Сервіс тимчасово недоступний") from None
-            if attempt.status == "refused":
-                raise HTTPException(409, "PartsBond: " + CODES.get(code, f"код {code}")) from None
-            if attempt.status == "uncertain":
-                raise HTTPException(409, "Відповідь PartsBond не отримано. Можна повторити запит") from None
-            raise HTTPException(409, error.detail) from None
+            if not vm.successful_raw(attempt):            # a received answer is kept and used; only a missing one is reported
+                if attempt.status == "refused" and code == 5:
+                    raise HTTPException(409, "Сервіс тимчасово недоступний") from None
+                if attempt.status == "refused":
+                    raise HTTPException(409, "PartsBond: " + CODES.get(code, f"код {code}")) from None
+                if attempt.status == "uncertain":
+                    raise HTTPException(409, "Відповідь PartsBond не отримано. Можна повторити запит") from None
+                raise HTTPException(409, error.detail) from None
     from app.services import vehicle_images
     vehicle_images.capture_later(vin)               # the picture named in the answer just saved; no further paid request
     decoded = vm.local_decode(db, who, vin)

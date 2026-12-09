@@ -33,8 +33,18 @@ RESOURCE = "vehicle_source"
 SOURCE = "factory"                          # value of `sources` and OEM `source` in the catalogue contract
 LABEL = "Заводський каталог за VIN"
 KEY = "vehicle_source"
-MAX_BYTES = 2 * 1024 * 1024                 # compressed
-MAX_PLAIN = 16 * 1024 * 1024
+def _limit(name, default):
+    """Bounds of one package, configurable on the server. They protect memory, not the size of a real catalogue:
+    the Volvo XC90 II package is 0.12 MiB compressed with 1 024 parts."""
+    try:
+        return max(1, int(os.getenv(name, "")))
+    except ValueError:
+        return default
+
+
+MAX_BYTES = _limit("WAREHOUSE_VEHICLE_SOURCE_MAX_BYTES", 8 * 1024 * 1024)      # compressed
+MAX_PLAIN = _limit("WAREHOUSE_VEHICLE_SOURCE_MAX_PLAIN", 64 * 1024 * 1024)
+MAX_PARTS = _limit("WAREHOUSE_VEHICLE_SOURCE_MAX_PARTS", 20_000)
 FITMENT = ("vin_codes", "catalogue")        # checked against the codes of the VIN | listed for it without conditions
 REPORT_FIELDS = ("manufacturer", "model", "year", "generation", "engine", "engine_code", "engine_displacement_l", "engine_power_kw",
                  "fuel_type", "transmission", "transmission_code", "drive_type", "body_class", "trim", "doors", "market")
@@ -73,11 +83,11 @@ def check(package):
         need(row.get("kind") in ("passenger", "commercial") and all(type(row.get(k)) is int and row[k] > 0 for k in ("manufacturer_id", "model_id", "source_modification_id"))
              and all(text(row.get(k), 200) for k in ("manufacturer", "model", "name")), "Некоректна модифікація")
     facts = package.get("report")
-    need(isinstance(facts, dict) and set(facts) <= set(REPORT_FIELDS) and {"manufacturer", "model", "year"} <= set(facts), "Некоректні характеристики")
+    need(isinstance(facts, dict) and set(facts) <= set(REPORT_FIELDS) and {"manufacturer", "model"} <= set(facts), "Некоректні характеристики")
     need(all(isinstance(v, (str, int)) and 0 < len(str(v)) <= 160 for v in facts.values()), "Некоректне значення характеристики")
     for row in package.get("additional", []):
         need(text(row.get("key"), 60) and text(row.get("label"), 80) and text(row.get("value"), 1500), "Некоректна додаткова характеристика")
-    need(isinstance(package.get("parts"), list) and 0 < len(package["parts"]) <= 5000, "Некоректний перелік деталей")
+    need(isinstance(package.get("parts"), list) and 0 < len(package["parts"]) <= MAX_PARTS, "Некоректний перелік деталей")
     types = master()["types"]
     for part in package["parts"]:
         need(part.get("type_id") is None or part["type_id"] in types, "Тип деталі відсутній у Master")

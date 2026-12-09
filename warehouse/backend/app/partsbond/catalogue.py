@@ -98,20 +98,24 @@ def build(store, *, vin, rules, evidence, options=(), node_rules=(), names=None,
     groups = store.get("group", dict(mcid=car["mcid"], brandCode=car["brand"], vin=vin))
     if groups is None:
         raise PartsBondError("Немає збережених головних груп")
-    branches, queue = [], [("group:" + str(g["num"]), dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(g["num"]))) for g in groups["data"]]
+    anomalies = []                                  # rows of the provider left out of the tree or the parts; the raw answers stay saved
+    groups_data = [g for g in groups["data"] if isinstance(g, dict) and g.get("num") is not None]
+    branches, queue = [], [("group:" + str(g["num"]), dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(g["num"]))) for g in groups_data]
     asked = set()
     while queue:
         parent, request = queue.pop(0)
         signature = cache_key("structure", request)
         if signature in asked:
-            raise PartsBondError("Гілка каталогу повторюється")
+            anomalies.append(dict(reason="Гілка каталогу повторюється", item=parent))
+            continue
         asked.add(signature)
         saved = store.get("structure", request)
-        if saved is None:
+        if saved is None or not isinstance(saved.get("data"), list):
             continue  # stays unexpanded and the catalogue is reported as incomplete
-        branches.append((parent, saved["data"]))
-        queue.extend((tree.node_key(row), tree.child_request(row, **identity)) for row in saved["data"] if row.get("has_child") == 1)
-    nodes = tree.normalize(groups["data"], branches)
+        rows_of = [row for row in saved["data"] if isinstance(row, dict)]
+        branches.append((parent, rows_of))
+        queue.extend((tree.node_key(row), tree.child_request(row, **identity)) for row in rows_of if tree.has_children(row))
+    nodes = tree.normalize(groups_data, branches, anomalies)
     rows, diagrams, loaded = [], {}, set()
     for key in nodes["order"]:
         node = nodes["nodes"][key]
@@ -120,7 +124,11 @@ def build(store, *, vin, rules, evidence, options=(), node_rules=(), names=None,
         saved = store.get("part", dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=node["num"], mid=node["mid"], subgroup=node["subgroup"]))
         if saved is None:
             continue
-        own, diagrams[key] = parts.normalize_node(node, saved)
+        try:
+            own, diagrams[key] = parts.normalize_node(node, saved)
+        except PartsBondError as error:             # this node's answer cannot be read: it stays saved and is counted as not loaded
+            anomalies.append(dict(reason=str(error), item=node["name"][:200]))
+            continue
         loaded.add(key)
         node["contradiction"] = node_contradiction(node, car, node_rules)
         rows.extend(own)
@@ -143,7 +151,8 @@ def build(store, *, vin, rules, evidence, options=(), node_rules=(), names=None,
         node["name_uk"] = next((node_names[k] for k in (key, re.split(r" ?, ", key)[0]) if k in node_names), "")
     plan = build_plan(rows)
     return dict(contract=CONTRACT, provider=PROVIDER, schema=SCHEMA, vehicle=car, image=image, tree=nodes, rows=rows, diagrams=diagrams,
-                plan=plan, stats=statistics(nodes, loaded, rows, diagrams, plan), agreement=mapping.agreement(rows, evidence, rules, contexts))
+                plan=plan, stats=dict(statistics(nodes, loaded, rows, diagrams, plan), anomalies=len(anomalies)), anomalies=anomalies[:200],
+                agreement=mapping.agreement(rows, evidence, rules, contexts))
 
 
 def statistics(nodes, loaded, rows, diagrams, plan):

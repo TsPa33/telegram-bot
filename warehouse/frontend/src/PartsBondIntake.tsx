@@ -13,7 +13,7 @@ export type PartsBondState={
   package:{sha256:string;identity:{source?:string;source_modification_id?:number;name?:string;model?:string};parts:number;complete?:boolean|null;
     nodes_total?:number|null;nodes_loaded?:number|null}|null;
   estimate:{credits:number;exact:boolean;requests:number|null};
-  budget?:{available_credits:number;budget_credits:number;reserved_credits:number;api_enabled:boolean};
+  budget?:{available_credits:number;budget_credits:number;reserved_credits:number;api_enabled:boolean;blocked_reason?:string|null;vin_cost?:number};
   vin_attempt?:{status:string;provider_code:number|null;provider_message:string|null;busy:boolean;can_retry:boolean};
 };
 

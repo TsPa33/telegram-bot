@@ -126,12 +126,13 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     }
   }
 
-  const characteristics=manual?draft:{
-    ...result?.vehicle,
+  const characteristicsOf=(decoded:VinDecode|null):Row=>manual?draft:{
+    ...decoded?.vehicle,
     ...Object.fromEntries(reviewFields.filter(key=>!(key in clarifications.answers)).map(key=>[key,null])),
     ...clarifications.answers,
     ...(clarifications.model_correction?{model:clarifications.model_correction}:{}),
   };
+  const characteristics=characteristicsOf(result);
   const sourceRequired=!!result?.plan_parts_identities?.length;
   const sourceUnavailable=choice?.graph.status==='unavailable';
   const hasGraph=choice?.graph.status==='exact'||choice?.graph.status==='partial';
@@ -155,7 +156,8 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     if(!result)return false;
     setStages(before=>({...before,catalogue:{state:'active',detail:partial?'з уже збережених вузлів':''}}));
     let state=await api<PartsBondState>('/vehicles/vin/partsbond/epc','POST',{vin,
-      max_credits:partial?0:Math.min(5000,plan.credits),allow_partial:partial});
+      // the CRM budget is the limit; the estimate is shown to the person, it never stops a load half way by itself
+      max_credits:partial?0:Math.min(5000,catalogue?.budget?.available_credits??plan.credits),allow_partial:partial});
     let job=state.job, misses=0;
     while(job&&['queued','running','building'].includes(job.status)){
       if(!alive.current)return false;
@@ -184,10 +186,56 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
 
   async function create(how:'normal'|'partial'|'skip'='normal'){
     if(!ready||writing.current)return;
+    if(!valuesFor(result))return;
+    writing.current=true;
+    onSavingChange(true);
+    setError('');
+    setExisting(null);
+    setStop(null);
+    const fetchCatalogue=!manual&&!!result&&(how==='partial'||how==='normal'&&(plan.action==='build'||wantCatalogue&&(plan.action==='fetch'||plan.action==='complete')));
+    let values=valuesFor(result) as Row;
+    try{
+      if(fetchCatalogue){
+        if(!await loadCatalogue(how==='partial'))return;
+        if(choice){
+          const sha=await refreshedGraph();
+          if(sha&&values.vin_resolution)(values.vin_resolution as Row).graph_sha=sha;
+        }else{
+          // A long catalogue load can outlive the signed VIN context: read the saved data again (free) and save from it.
+          const fresh=await api<VinDecode>('/vehicles/vin/decode?vin='+encodeURIComponent(vin),'POST');
+          setResult(fresh);setCatalogue(fresh.partsbond||null);
+          values=valuesFor(fresh)||values;
+        }
+      }
+      setStages(before=>({...before,plan:{state:'active'},save:{state:'pending'}}));
+      const row=await api('/vehicles','POST',values);
+      setStages(before=>({...before,plan:{state:'done'},save:{state:'done'}}));
+      onCreated(row);
+    }catch(e){
+      const message=(e as Error).message;
+      setStages(before=>before&&Object.fromEntries(Object.entries(before).map(([key,item])=>[key,item?.state==='active'?{...item,state:'error'}:item])) as Stages);
+      setError(/застарів|Повторіть розпізнавання/.test(message)&&fetchCatalogue?
+        message+' Каталог уже збережено: натисніть «Визначити автомобіль» ще раз — нових платних запитів не буде.':message);
+      const detail=e instanceof ApiError&&e.detail&&typeof e.detail==='object'?e.detail as Row:null;
+      if(e instanceof ApiError&&e.status===409&&typeof detail?.vehicle_id==='string'){
+        try{
+          const found=await api<Row>('/vehicles/'+encodeURIComponent(detail.vehicle_id));
+          if(found.id===detail.vehicle_id&&found.vin?.trim().toUpperCase()===vin)setExisting(found);
+        }catch{/* Keep the duplicate message if the donor is no longer visible. */}
+      }
+    }finally{
+      writing.current=false;
+      onSavingChange(false);
+    }
+  }
+
+  /** The request body of POST /vehicles from one decoded answer; null (with a message) when the year is malformed. */
+  function valuesFor(decoded:VinDecode|null):Row|null{
+    const characteristics=characteristicsOf(decoded);
     const year=String(characteristics.year||'').trim();
     if(year&&!/^\d{4}$/.test(year)){
       setError('Вкажіть модельний рік чотирма цифрами.');
-      return;
+      return null;
     }
     requestKey.current ||= crypto.randomUUID();
     const values:Row={
@@ -215,44 +263,11 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
       const liters=amount>=100||/(?:cc|cm3|см3)/i.test(raw)?amount/1000:amount;
       if(Number.isFinite(liters)&&liters>=0.05&&liters<=99.9)values.engine_displacement_l=Math.round(liters*10)/10;
     }
-    if(!manual&&result?.resolution_context){
-      values.vin_resolution={context:result.resolution_context,clarifications,accept_base_catalogue:acceptBase,
+    if(!manual&&decoded?.resolution_context){
+      values.vin_resolution={context:decoded.resolution_context,clarifications,accept_base_catalogue:acceptBase,
         ...(choice?{choice:choice.candidate.choice,graph_sha:choice.graph.source_snapshot_sha}:{})};
     }
-    writing.current=true;
-    onSavingChange(true);
-    setError('');
-    setExisting(null);
-    setStop(null);
-    const fetchCatalogue=!manual&&!!result&&(how==='partial'||how==='normal'&&(plan.action==='build'||wantCatalogue&&(plan.action==='fetch'||plan.action==='complete')));
-    try{
-      if(fetchCatalogue){
-        if(!await loadCatalogue(how==='partial'))return;
-        if(choice){
-          const sha=await refreshedGraph();
-          if(sha&&values.vin_resolution)(values.vin_resolution as Row).graph_sha=sha;
-        }
-      }
-      setStages(before=>({...before,plan:{state:'active'},save:{state:'pending'}}));
-      const row=await api('/vehicles','POST',values);
-      setStages(before=>({...before,plan:{state:'done'},save:{state:'done'}}));
-      onCreated(row);
-    }catch(e){
-      const message=(e as Error).message;
-      setStages(before=>before&&Object.fromEntries(Object.entries(before).map(([key,item])=>[key,item?.state==='active'?{...item,state:'error'}:item])) as Stages);
-      setError(/застарів|Повторіть розпізнавання/.test(message)&&fetchCatalogue?
-        message+' Каталог уже збережено: натисніть «Визначити автомобіль» ще раз — нових платних запитів не буде.':message);
-      const detail=e instanceof ApiError&&e.detail&&typeof e.detail==='object'?e.detail as Row:null;
-      if(e instanceof ApiError&&e.status===409&&typeof detail?.vehicle_id==='string'){
-        try{
-          const found=await api<Row>('/vehicles/'+encodeURIComponent(detail.vehicle_id));
-          if(found.id===detail.vehicle_id&&found.vin?.trim().toUpperCase()===vin)setExisting(found);
-        }catch{/* Keep the duplicate message if the donor is no longer visible. */}
-      }
-    }finally{
-      writing.current=false;
-      onSavingChange(false);
-    }
+    return values;
   }
 
   return <section className="vin-intake" aria-label={manual?'Ручне додавання автомобіля':'Додавання автомобіля за VIN'}>
@@ -306,16 +321,17 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     {result&&<>
       {!Object.keys(result.vehicle).length&&<IntakeFeedback>{result.message}</IntakeFeedback>}
       {offerVin&&<div className="vin-partsbond">
+        {catalogue?.budget?.blocked_reason&&<IntakeFeedback kind="error"><p>{catalogue.budget.blocked_reason}</p></IntakeFeedback>}
         {catalogue?.vin_attempt?.can_retry?<IntakeFeedback kind="error">
           <p>{catalogue.vin_attempt.busy?'Сервіс тимчасово недоступний':
             catalogue.vin_attempt.provider_message?`PartsBond: ${catalogue.vin_attempt.provider_message}`:'Відповідь PartsBond не отримано'}</p>
-          <button type="button" disabled={buying||saving||!!catalogue.budget&&catalogue.budget.available_credits<VIN_CREDITS}
+          <button type="button" disabled={buying||saving||!!catalogue?.budget?.blocked_reason||!!catalogue.budget&&catalogue.budget.available_credits<VIN_CREDITS}
             onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':'Повторити запит'}</button>
         </IntakeFeedback>:<IntakeFeedback>
           <p>{result.live_data_received?'Заводських даних PartsBond для цього VIN у базі CarPot немає. Отримати характеристики, комплектацію, фото та каталог запчастин':
             'У базі CarPot немає даних цього VIN. Отримати характеристики автомобіля з PartsBond'}: {VIN_CREDITS} кредитів
             {catalogue?.budget?` (доступно ${catalogue.budget.available_credits})`:''}.</p>
-          <button type="button" disabled={buying||saving||!!catalogue?.budget&&catalogue.budget.available_credits<VIN_CREDITS}
+          <button type="button" disabled={buying||saving||!!catalogue?.budget?.blocked_reason||!!catalogue?.budget&&catalogue.budget.available_credits<VIN_CREDITS}
             onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':'Отримати дані PartsBond'}</button>
         </IntakeFeedback>}
       </div>}

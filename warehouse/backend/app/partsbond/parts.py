@@ -43,8 +43,9 @@ def occurrence(node, row, index):
     side, position = placement(base, qualifiers, row.get("model"), node["name"])
     raw = str(row.get("pid") or "").strip()
     flag = row.get("colorvalue")
+    flag = int(flag) if isinstance(flag, str) and flag.strip() in ("0", "1") else flag
     if flag not in (0, 1, None):
-        raise PartsBondError("Невідома ознака рядка каталогу")
+        flag = None                                 # an unknown mark says nothing: applicability stays «unknown»
     return dict(id=f"{node['key']}#{index}", node=node["key"], pnum=str(row.get("pnum") or "").strip(), oem_raw=raw,
                 oem=re.sub(r"\s+", "", raw).upper(), name=str(row.get("label") or ""), base=base, qualifiers=qualifiers,
                 side=side, position=position, quantity_raw=str(row.get("quantity") or ""), quantity=quantity(row.get("quantity")),
@@ -81,11 +82,13 @@ def diagram(body):
 
 def normalize_node(node, body):
     detail = body["data"].get("part_detail") if isinstance(body.get("data"), dict) else None
+    if isinstance(detail, list) and detail and all(isinstance(g, dict) for g in detail):
+        detail = [detail]                           # one group written without its own list
     if not isinstance(detail, list) or not all(isinstance(g, list) for g in detail):
         raise PartsBondError("Невідомий формат списку деталей вузла")
     if str(body["data"].get("mid", node["mid"])) != node["mid"]:
         raise PartsBondError("Відповідь належить іншому вузлу")
-    rows = [occurrence(node, row, i) for i, row in enumerate(r for g in detail for r in g)]
+    rows = [occurrence(node, row, i) for i, row in enumerate(r for g in detail for r in g if isinstance(r, dict))]
     picture = diagram(body)
     numbers = {r["pnum"] for r in rows if r["pnum"]}
     for spot in picture["hotspots"]:  # a number is meaningful only inside its own node

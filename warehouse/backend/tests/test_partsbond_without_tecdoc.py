@@ -65,7 +65,9 @@ def test_a_car_missing_from_tecdoc_is_added_with_its_factory_plan_and_shared(cli
         client.post("/api/v1/auth/logout")
     assert seen[0] == seen[1], "the other client gets the same saved factory data"
     with Session(engine()) as db:
-        assert db.scalar(select(func.count()).select_from(VinEvidenceSnapshot)) == 1, "one shared copy, nothing bought"
+        sources = dict(db.execute(select(VinEvidenceSnapshot.source, func.count()).group_by(VinEvidenceSnapshot.source)).all())
+        assert sources.get("vehicle_source") == 1, "one shared copy"
+        assert not sources.get("partsbond_raw") and not sources.get("crm_paid_reservation"), "nothing bought"
         assert not db.scalar(select(func.count()).select_from(PlanPartsResponse))
         assert len({v.account_id for v in db.scalars(select(Vehicle).where(Vehicle.vin == VIN))}) == 2
 

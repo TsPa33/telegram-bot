@@ -502,10 +502,12 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
         if not resolution.choice and not facts.get("kind"):
             # The factory catalogue of this exact VIN names the class itself: a car missing from TecDoc is still formed
             # from the Master and the factory parts, without any invented directory id.
-            from app.services import vehicle_source
+            from app.services import partsbond_epc, vehicle_source
             own = next(iter((vehicle_source.find(db, values["vin"]) or {}).get("identities", [])), None)
             if vehicle_source.own_identity(own):
                 facts["kind"] = own["kind"]
+            elif partsbond_epc.Store(db, values["vin"]).get("vin", {"vin": values["vin"]}) is not None:
+                facts["kind"] = "passenger"             # PartsBond catalogues passenger cars; its answer exists even without a package
         if resolution.choice:
             require_permission(who, "vehicles.create", "catalog.view")
             adapter = CatalogueAdapter()

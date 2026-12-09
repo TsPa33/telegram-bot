@@ -847,7 +847,7 @@ def create_app():
         from .warehouse_peer import call
         if staff.role != "Owner":
             raise HTTPException(403, "Доступ лише власнику платформи")
-        if action not in {"list", "read", "import", "decode", "reprocess", "release", "retry", "configure"}:
+        if action not in {"list", "read", "import", "decode", "reprocess", "release", "retry", "configure", "access"}:
             raise HTTPException(404)
         return call(None, staff, "vinbase." + action, data)
 

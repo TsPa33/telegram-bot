@@ -64,20 +64,16 @@ class Stop(Exception):
 
 # ---------------------------------------------------------------- access
 
-def accounts():
-    """{(actor id, workspace id)} allowed to buy. Ids, not names: a renamed account keeps its rights, a namesake gets none."""
-    out = set()
-    for item in os.getenv("WAREHOUSE_VIN_PARTSBOND_ACCOUNTS", "").split(","):
-        actor, _, workspace = item.strip().partition(":")
-        if actor and workspace:
-            out.add((actor.strip(), workspace.strip()))
-    return out
-
-
-def paid_allowed(who):
+def paid_allowed(who, db=None):
+    """Only named accounts may buy, on staging. Ids, not names: the Railway variable WAREHOUSE_VIN_PARTSBOND_ACCOUNTS
+    (``actor id:workspace id``) and the list the platform owner keeps in the CRM (vinbase.access)."""
     from app.config import is_staging
+    from app.services import vin_management as vm
 
-    return is_staging() and (str(who.actor_id), str(who.workspace_account_id)) in accounts()
+    if not is_staging():
+        return False
+    pair = (str(who.actor_id), str(who.workspace_account_id))
+    return pair in vm.env_accounts() or (db is not None and pair in vm.paid_pairs(db))
 
 
 def vin_value(value):
@@ -170,11 +166,28 @@ class Store:
 
             report = vm.report(self.db, self.vin)      # the VIN answer bought through the CRM or the decoder
             raw = report.vehicle.get("raw") if report else None
+            if not (isinstance(raw, dict) and str(raw.get("code")) == "1"):
+                # a paid answer whose card fields could not be normalised is still the factory answer of this VIN
+                attempt = next((a for a in vm.attempts(self.db, self.vin) if vm.successful_raw(a)), None)
+                raw = attempt.vehicle["raw_response"] if attempt else None
             found = raw if isinstance(raw, dict) and str(raw.get("code")) == "1" else None
         return found
 
 
 # ---------------------------------------------------------------- what is saved and what is missing
+
+def branch_or_leaf(row, car, vin):
+    """("branch", next structure request) | ("leaf", part request) | (None, None) for a row that names no request."""
+    from app.partsbond import tree
+
+    if not isinstance(row, dict) or row.get("num") in (None, ""):
+        return None, None
+    identity = dict(mcid=car["mcid"], brand=car["brand"], vin=vin)
+    if tree.has_children(row):
+        return "branch", tree.child_request(row, **identity)
+    request = dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(row["num"]), mid=str(row.get("mid") or ""), subgroup=str(row.get("subgroup") or ""))
+    return ("leaf", request) if request["mid"] and request["subgroup"] else (None, None)
+
 
 def survey(store, vin):
     """What the saved answers of one VIN cover. Requests that are still unknown (children of unloaded branches) are not counted."""
@@ -195,7 +208,7 @@ def survey(store, vin):
         out["missing"] = [("group", group_params)]
         return out
     out["groups_saved"] = True
-    queue = [dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(g["num"])) for g in groups["data"]]
+    queue = [dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(g["num"])) for g in groups.get("data") or [] if isinstance(g, dict) and g.get("num") is not None]
     leaves, missing, seen = [], [], set()
     while queue:
         request = queue.pop(0)
@@ -208,11 +221,12 @@ def survey(store, vin):
             missing.append(("structure", request))
             continue
         out["structures_saved"] += 1
-        for row in saved["data"]:
-            if row.get("has_child") == 1:
-                queue.append(tree.child_request(row, **identity))
-            else:
-                leaves.append(dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(row["num"]), mid=str(row["mid"]), subgroup=str(row["subgroup"])))
+        for row in saved.get("data") or []:
+            kind, request = branch_or_leaf(row, car, vin)
+            if kind == "branch":
+                queue.append(request)
+            elif kind == "leaf":
+                leaves.append(request)
     unique = {cache_key("part", p): p for p in leaves}
     loaded = {k for k in unique if k in store.keys()}
     out.update(structures_missing=len(missing), leaves_total=len(unique), leaves_loaded=len(loaded), tree_complete=not missing,
@@ -262,6 +276,7 @@ def budget(db):
 
     s = vm.settings(db)
     return dict(budget_credits=s["budget_credits"], reserved_credits=s["reserved_credits"], available_credits=max(0, s["budget_credits"] - s["reserved_credits"]),
+                blocked_reason=s["blocked_reason"], vin_cost=s["cost_credits"],
                 budget_source=s["budget_source"], api_enabled=s["api_enabled"], credentials_configured=s["credentials_configured"],
                 vin_daily_limit=s["daily_limit"], vin_daily_attempts=s["daily_attempts"], epc_daily_limit=epc_daily_limit(), epc_requests_today=today_requests(db),
                 epc_reserved_credits=s.get("epc_reserved_credits", 0))
@@ -311,9 +326,10 @@ class Buyer:
                 raise Refused(code, "PartsBond: " + CODES.get(code, f"код {code}"))
             state = budget(db)
             if not state["api_enabled"]:
-                raise Stop("disabled", "Платні запити PartsBond вимкнено або не налаштовано ключі")
+                raise Stop("disabled", "Платні запити PartsBond вимкнено на сервері або не налаштовано ключі")
             if state["available_credits"] < price:
-                raise Stop("budget", f"Недостатньо внутрішнього бюджету: доступно {state['available_credits']} кредитів")
+                raise Stop("budget", f"Вичерпано внутрішній бюджет CarPot: доступно {state['available_credits']} кредитів. Отримані дані збережено; "
+                                     "після збільшення бюджету в CRM продовжіть з місця зупинки")
             if state["epc_daily_limit"] is not None and state["epc_requests_today"] >= state["epc_daily_limit"]:
                 raise Stop("daily", "Вичерпано денний ліміт запитів каталогу")
             values = dict(status="pending", observed_at=now(), vehicle=dict(method=method, key=key, params=request_params(method, params), origin="api",
@@ -537,7 +553,7 @@ def walk(factory, vin, buyer, progress, *, saved_only=False):
     progress(stage="tree")
     identity = dict(mcid=car["mcid"], brand=car["brand"], vin=vin)
     groups, _ = get("group", dict(mcid=car["mcid"], brandCode=car["brand"], vin=vin))
-    queue = [dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(g["num"])) for g in groups["data"]]
+    queue = [dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(g["num"])) for g in groups.get("data") or [] if isinstance(g, dict) and g.get("num") is not None]
     leaves, done = [], 0
     while queue:
         request = queue.pop(0)
@@ -551,11 +567,12 @@ def walk(factory, vin, buyer, progress, *, saved_only=False):
             continue
         done += 1
         progress(stage="tree", structures=done)
-        for row in saved["data"]:
-            if row.get("has_child") == 1:
-                queue.append(ptree.child_request(row, **identity))
-            else:
-                leaves.append(dict(brandCode=car["brand"], mcid=car["mcid"], vin=vin, num=str(row["num"]), mid=str(row["mid"]), subgroup=str(row["subgroup"])))
+        for row in saved.get("data") or []:
+            kind, request = branch_or_leaf(row, car, vin)
+            if kind == "branch":
+                queue.append(request)
+            elif kind == "leaf":
+                leaves.append(request)
     leaves = list({cache_key("part", p): p for p in leaves}.values())
     with factory() as db:
         have = Store(db, vin).keys()
@@ -613,7 +630,7 @@ def run(vin, actor, *, paid, build=True, max_credits=0, allow_partial=False, ses
         _write_job(session_factory, vin, status="failed", reason="invalid_answer", message=str(error), spent=buyer.spent if buyer else 0)
     except Exception as error:                      # the walk must leave a readable state; the details stay in the log
         log.exception("PartsBond EPC walk failed")
-        _write_job(session_factory, vin, status="failed", reason="error", message="Внутрішня помилка обробки каталогу: " + type(error).__name__,
+        _write_job(session_factory, vin, status="failed", reason="error", message="Не вдалося обробити каталог. Отримані дані збережено; спробуйте продовжити",
                    spent=buyer.spent if buyer else 0)
     finally:
         if buyer:
@@ -643,7 +660,7 @@ def view(db, who, vin):
         found = dict(vin_saved=bool(state), groups_saved=bool(state), tree_complete=state.get("stage") == "parts", leaves_total=state.get("total") or 0,
                      leaves_loaded=state.get("loaded") or 0, structures_saved=state.get("structures") or 0, missing=[])
     cost = estimate(found)
-    allowed = paid_allowed(who)
+    allowed = paid_allowed(who, db)
     open_requests = uncertain(db, vin)
     # a package made before this module states no completeness: the saved answers tell it
     epc = (package or {}).get("epc") or (dict(complete=found["tree_complete"] and found["leaves_total"] > 0 and found["leaves_loaded"] == found["leaves_total"],
@@ -673,7 +690,7 @@ _threads = {}
 def start(db, who, vin, *, max_credits=0, allow_partial=False, client_factory=Client, background=True, session_factory=None, schemes=True):
     """Fetch what is missing (paid accounts only) and form the catalogue of this exact VIN. No directory modification is needed."""
     vin = vin_value(vin)
-    paid = paid_allowed(who)
+    paid = paid_allowed(who, db)
     _lock(db, "pb-job:" + vin)
     state = (job_row(db, vin).vehicle if job_row(db, vin) else None) or {}
     if state.get("status") in ("queued", "running", "building") and not stale(state):

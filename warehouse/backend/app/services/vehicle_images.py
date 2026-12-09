@@ -168,7 +168,13 @@ def capture_later(vin):
             if engine is not None:
                 engine.dispose()
 
-    threading.Thread(target=work, name="vehicle-image-" + vin, daemon=True).start()
+    thread = threading.Thread(target=work, name="vehicle-image-" + vin, daemon=True)
+    RUNNING.append(thread)
+    thread.start()
+    RUNNING[:] = [t for t in RUNNING if t.is_alive()]
+
+
+RUNNING = []                                        # background pictures of this process; tests wait for them
 
 
 def images(db, vins):

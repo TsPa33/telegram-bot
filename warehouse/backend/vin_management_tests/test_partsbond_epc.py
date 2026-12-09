@@ -2,7 +2,9 @@
 import gzip
 import json
 import os
+import re
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -60,6 +62,7 @@ class Provider:
 def db(tmp_path, monkeypatch):
     engine = create_engine("sqlite:///" + str(tmp_path / "epc.sqlite"))
     Evidence.__table__.create(engine)
+    __import__('app.models', fromlist=['Account']).Account.__table__.create(engine)   # e-mails of the paid-access list
     monkeypatch.setattr(plan_parts_vin, "_lock", lambda *_: None)    # SQLite has no advisory locks
     monkeypatch.setattr(vm, "_lock", lambda *_: None)
     for key, value in dict(WAREHOUSE_ENV="staging", WAREHOUSE_VEHICLE_SOURCES_ENABLED="true", WAREHOUSE_VIN_PARTSBOND_LIVE="true",
@@ -336,3 +339,104 @@ def test_diagrams_of_the_numbers_are_kept_once_from_the_saved_nodes(db, monkeypa
     again = Provider()
     start(db, OTHER, again)                                                           # another client: nothing bought, nothing fetched again
     assert again.calls == [] and job(db)["schemes"]["numbers"] == 0 and job(db)["schemes"]["already"] > 0
+
+
+def big_catalogue(nodes=40, rows=300, hyphen=False, odd=False):
+    """A synthetic modern car: 40 nodes x 300 rows = 12 000 raw rows, numbers in the provider's own spelling."""
+    names = ["Headlight,  Left", "Headlight,  right", "front door,  Left", "lock,  Left Front"]
+    branch = [sample.branch("3", "35", 1, f"node {n}", f"35/{n}", 0, f"B{n}") for n in range(nodes)]
+    if odd:                                            # what a real tree can contain: a repeated node and numbers written as text
+        branch.append(dict(branch[0]))
+        branch[1] = {**branch[1], "level": "1", "has_child": "0", "colorvalue": "1"}
+    answers = {}
+    for n in range(nodes):
+        answers[f"B{n}"] = sample.node_answer(f"part:3:35:B{n}", [[sample.part(str(r % 90 + 1), (f"52{n:03d}-{r:05d}" if hyphen else f"9{n:03d}{r:05d}"),
+                                                                       names[r % 4], quantity="120" if r == 0 else "1") for r in range(rows)]])
+    return dict(groups=[dict(num="3", label="electrical system")], branch=branch, answers=answers)
+
+
+def big_provider(data):
+    provider = Provider()
+
+    def answer(method, params):
+        if method == "vin":
+            return sample.vin_answer()
+        if method == "group":
+            return dict(code=1, data=data["groups"])
+        if method == "structure":
+            return dict(code=1, data=data["branch"])
+        return data["answers"][params["mid"]]
+    return provider, answer
+
+
+def test_a_catalogue_of_more_than_ten_thousand_rows_is_kept_and_formed(db, monkeypatch):
+    data = big_catalogue(hyphen=True, odd=True)
+    provider, answer = big_provider(data)
+    monkeypatch.setattr(sys.modules[__name__], "answer_for", answer)
+    started = time.time()
+    start(db, OWNER, provider, max_credits=200)
+    state = job(db)
+    assert state["status"] == "ready", state
+    summary = state["package"]
+    assert summary["rows"] == 12_000 and summary["tree"]["loaded"] == summary["tree"]["leaves"] == 40
+    assert summary["parts"] > 0 and summary["oem"] > 1000 and time.time() - started < 120
+    with db() as session:
+        package = vehicle_source.find(session, sample.VIN)
+        saved = epc.saved_catalogue(session, sample.VIN)
+    assert all(re.fullmatch("[A-Z0-9]{3,40}", c) for p in package["parts"] for c in p["oem"])          # 52000-00001 -> 5200000001
+    assert any("-" in r["oem"] for r in saved["rows"])                                               # the raw spelling is kept
+    assert all(p["quantity"] is None or p["quantity"] <= 99 for p in package["parts"])
+    assert saved["stats"]["anomalies"] >= 1 and len(saved["rows"]) == 12_000
+
+
+def test_a_vin_answer_without_a_year_still_forms_a_package(db, monkeypatch):
+    plain = sample.vin_answer()
+    plain["data"].pop("year", None)
+    plain["standard"].pop("produced_year", None)
+    original = answer_for
+    monkeypatch.setattr(sys.modules[__name__], "answer_for", lambda m, p: plain if m == "vin" else original(m, p))
+    start(db, OWNER, Provider(), max_credits=200)
+    with db() as session:
+        package = vehicle_source.find(session, sample.VIN)
+    assert job(db)["status"] == "ready" and "year" not in package["report"] and package["parts"]
+
+
+def test_the_platform_owner_grants_paid_access_in_the_crm(db):
+    from app.models import Account
+
+    with db() as session, session.begin():
+        session.add(Account(id="crm-user", email="Pavlo@Example.test", name="Pavlo", password_hash="x", role="DIRECTOR"))
+    user = SimpleNamespace(actor_id="crm-user", workspace_account_id="crm-user")
+    owner = lambda action, args, reason="Тест власника": SimpleNamespace(role="Owner", workspace_id=None, action=action, args=args, actor_id="owner", reason=reason)
+    with db() as session:
+        assert not epc.paid_allowed(user, session)
+    with db() as session, session.begin():
+        with pytest.raises(HTTPException):
+            vm.operation(session, SimpleNamespace(role="Administrator", workspace_id=None, action="vinbase.access", args={}, actor_id="x"))
+        state = vm.operation(session, owner("vinbase.access", dict(email="pavlo@example.test", enabled=True)))
+        assert [a["email"] for a in state["paid_accounts"] if a["source"] == "crm"] == ["Pavlo@Example.test"]
+    with db() as session:
+        assert epc.paid_allowed(user, session) and epc.view(session, user, sample.VIN)["paid_allowed"]
+    with db() as session, session.begin():
+        vm.operation(session, owner("vinbase.access", dict(email="pavlo@example.test", enabled=False)))
+        with pytest.raises(HTTPException):
+            vm.operation(session, owner("vinbase.access", dict(email="nobody@example.test", enabled=True)))
+    with db() as session:
+        assert not epc.paid_allowed(user, session)
+
+
+@pytest.mark.parametrize("change,needle", [
+    (dict(WAREHOUSE_VIN_PARTSBOND_LIVE="false"), "вимкнено"),
+    (dict(WAREHOUSE_VIN_PARTSBOND_API_TOKEN=""), "ключі"),
+    (dict(WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS="10"), "бюджету"),
+    (dict(WAREHOUSE_VIN_PARTSBOND_DAILY_LIMIT="0"), "денний ліміт"),
+])
+def test_every_block_names_its_reason(db, monkeypatch, change, needle):
+    for key, value in change.items():
+        monkeypatch.setenv(key, value)
+    with db() as session:
+        reason = vm.settings(session)["blocked_reason"]
+        assert needle in reason and epc.view(session, OWNER, sample.VIN)["budget"]["blocked_reason"] == reason
+    with pytest.raises(HTTPException) as refused:
+        vm.paid(sample.VIN, "owner-actor", "request-0000000099", session_factory=db, client_factory=Provider(), repeat=True)
+    assert needle in refused.value.detail

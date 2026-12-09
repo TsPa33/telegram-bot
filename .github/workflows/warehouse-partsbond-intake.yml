@@ -11,6 +11,10 @@ on:
       - 'warehouse/backend/app/services/vehicle_source*.py'
       - 'warehouse/backend/app/services/epc_schemes.py'
       - 'warehouse/backend/tests/test_partsbond_without_tecdoc.py'
+      - 'warehouse/backend/tests/test_partsbond_flow.py'
+      - 'warehouse/backend/app/partsbond/**'
+      - 'warehouse/backend/app/services/vin_management.py'
+      - 'warehouse/frontend/src/control/VinManagement.tsx'
       - 'warehouse/backend/tests/test_vehicle_source.py'
       - '.github/workflows/warehouse-partsbond-intake.yml'
   push:
@@ -76,4 +80,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --require-hashes -r requirements.lock
-      - run: python -m pytest -q tests/test_partsbond_without_tecdoc.py tests/test_vehicle_source.py
+      - run: python -m pytest -q tests/test_partsbond_flow.py tests/test_partsbond_without_tecdoc.py tests/test_vehicle_source.py

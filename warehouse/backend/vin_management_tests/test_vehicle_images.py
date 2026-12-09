@@ -31,6 +31,7 @@ def render(size=(400, 200)):
 def db(tmp_path, monkeypatch):
     engine = create_engine("sqlite:///" + str(tmp_path / "img.sqlite"))
     Evidence.__table__.create(engine)
+    __import__('app.models', fromlist=['Account']).Account.__table__.create(engine)   # e-mails of the paid-access list
     monkeypatch.setenv("WAREHOUSE_VEHICLE_SOURCES_ENABLED", "true")
     vehicle_source._packages.clear()
     with Session(engine) as session, session.begin():

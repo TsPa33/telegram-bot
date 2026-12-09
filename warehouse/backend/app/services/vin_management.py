@@ -24,10 +24,11 @@ REPORT = "crm-vin-v1"
 ATTEMPT = "crm-attempt-v1"
 ATTEMPT_PREFIX = "crm-attempt-v2-"
 CONFIG = "crm-settings-v1"
+ACCESS = "crm-access-v1"       # Warehouse accounts allowed to buy, managed by the platform owner in the CRM
 CONFIG_VIN = "00000000000000000"
 COST = 80
 LABEL = "PartsBond"
-ACTIONS = {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode", "vinbase.reprocess", "vinbase.release", "vinbase.retry", "vinbase.configure"}
+ACTIONS = {"vinbase.list", "vinbase.read", "vinbase.import", "vinbase.decode", "vinbase.reprocess", "vinbase.release", "vinbase.retry", "vinbase.configure", "vinbase.access"}
 READS = {"vinbase.list", "vinbase.read"}
 SECRET_KEYS = {"token", "open_id", "secret", "secret_key", "api_key", "apikey", "authorization", "password", "access_token", "refresh_token"}
 
@@ -221,10 +222,69 @@ def settings(db):
     from app.services.partsbond_epc import spent as epc_spent
     epc = epc_spent(db)
     reserved = (total-released)*COST + epc
+    switch = live_env()["PARTSBOND_LIVE"].lower()=="true"
+    blocked = (None if enabled and budget >= reserved+COST and daily < day_limit else
+               "Платні запити PartsBond вимкнено на сервері" if not switch else
+               "Не налаштовано ключі PartsBond" if not configured else
+               f"Недостатньо внутрішнього бюджету CarPot: доступно {max(0, budget-reserved)}, потрібно {COST} кредитів. Змініть бюджет у CRM" if budget < reserved+COST else
+               f"Вичерпано денний ліміт VIN-запитів ({daily}/{day_limit}). Змініть ліміт у CRM")
     return dict(cost_credits=COST, budget_credits=budget, reserved_credits=reserved, epc_reserved_credits=epc, daily_limit=day_limit, daily_attempts=daily,
-                released_attempts=released, released_credits=released*COST, total_attempts=total,
-                live_enabled=enabled and budget >= reserved+COST and daily < day_limit, credentials_configured=configured,
-                api_enabled=enabled, provider_balance=None, budget_source="crm" if config else "environment", budget_last_change=(config.vehicle.get("audit") or [None])[-1] if config else None)
+                available_credits=max(0, budget-reserved), released_attempts=released, released_credits=released*COST, total_attempts=total,
+                live_enabled=blocked is None, blocked_reason=blocked, credentials_configured=configured,
+                api_enabled=enabled, provider_balance=None, budget_source="crm" if config else "environment", budget_last_change=(config.vehicle.get("audit") or [None])[-1] if config else None,
+                paid_accounts=access_accounts(db))
+
+
+def env_accounts():
+    out = set()
+    for item in os.getenv("WAREHOUSE_VIN_PARTSBOND_ACCOUNTS", "").split(","):
+        actor, _, workspace = item.strip().partition(":")
+        if actor and workspace:
+            out.add((actor.strip(), workspace.strip()))
+    return out
+
+
+def access_accounts(db):
+    """[{actor_id, workspace_id, email, source}] allowed to buy in the Warehouse: Railway variable and CRM list together."""
+    from app.models import Account
+    config = row(db, CONFIG_VIN, ACCESS)
+    listed = {(a["actor_id"], a["workspace_id"]): dict(a, source="crm") for a in (config.vehicle.get("accounts", []) if config else [])}
+    for pair in env_accounts() - set(listed):
+        account = db.get(Account, pair[0])
+        listed[pair] = dict(actor_id=pair[0], workspace_id=pair[1], email=account.email if account else None, source="environment")
+    return sorted(listed.values(), key=lambda a: (a.get("email") or "", a["actor_id"]))
+
+
+def paid_pairs(db):
+    return {(a["actor_id"], a["workspace_id"]) for a in access_accounts(db)}
+
+
+def set_access(db, args, actor, reason):
+    """Allow or stop paid PartsBond requests in the Warehouse for one account, found by its e-mail. Audited."""
+    from app.models import Account
+    if set(args) != {"email", "enabled"} or not isinstance(args["email"], str) or type(args["enabled"]) is not bool or not reason or len(reason.strip()) < 3:
+        raise HTTPException(422, "Вкажіть e-mail акаунта, дію та причину")
+    email = args["email"].strip().lower()
+    account = db.scalar(select(Account).where(func.lower(Account.email) == email))
+    if account is None or not account.is_active:
+        raise HTTPException(404, "Активний акаунт із таким e-mail не знайдено")
+    pair = dict(actor_id=account.id, workspace_id=account.workspace_account_id or account.id, email=account.email)
+    if not args["enabled"] and (pair["actor_id"], pair["workspace_id"]) in env_accounts():
+        raise HTTPException(409, "Доступ задано змінною сервера WAREHOUSE_VIN_PARTSBOND_ACCOUNTS; його вимикає адміністратор Railway")
+    _lock(db, "vinbase-access-v1")
+    config = row(db, CONFIG_VIN, ACCESS)
+    accounts = [a for a in (config.vehicle.get("accounts", []) if config else []) if a["actor_id"] != account.id]
+    if args["enabled"]:
+        accounts.append({**pair, "added_at": datetime.now(timezone.utc).isoformat(), "added_by": actor})
+    audit = {"actor_id": actor, "reason": reason.strip(), "at": datetime.now(timezone.utc).isoformat(), "email": account.email, "enabled": args["enabled"]}
+    data = {"accounts": accounts, "audit": [*(config.vehicle.get("audit", []) if config else []), audit][-200:]}
+    if config:
+        config.vehicle = data
+    else:
+        db.add(Evidence(provider=PROVIDER, vin=CONFIG_VIN, contract_version=ACCESS, source="crm_access_config", status="configured", vehicle=data, missing=[],
+                        logo_field_available=False))
+    db.flush()
+    return settings(db)
 
 
 def configure(db, args, actor, reason):
@@ -299,8 +359,9 @@ def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client,
             raise HTTPException(409,"Попередньої спроби немає")
         if len(previous)>=99999: raise HTTPException(409,"Вичерпано ліміт історії VIN")
         version = ATTEMPT if not previous else ATTEMPT_PREFIX+f"{len(previous):05d}"
-        if not settings(db)["live_enabled"]:
-            raise HTTPException(409,"Платний API вимкнено, відсутні ключі або вичерпано бюджет")
+        state = settings(db)
+        if not state["live_enabled"]:
+            raise HTTPException(409, state["blocked_reason"])
         db.add(Evidence(provider=PROVIDER,vin=vin,contract_version=version,source="crm_paid_reservation",status="pending",
                         vehicle={"actor_id":actor,"request_id":request_id,"reserved_credits":COST,"retry_of":retry_attempt_id},missing=[],logo_field_available=False))
     status="uncertain"; error_code=None; body=None; diagnostic="transport_error"
@@ -308,7 +369,7 @@ def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client,
         client=client_factory(live_env())
         try:
             import httpx
-            client.http.timeout=httpx.Timeout(15,connect=3)
+            client.http.timeout=httpx.Timeout(30,connect=5)
             raw=client.get("vin",{"vin":vin})
             try:
                 payload=json.loads(raw)
@@ -326,6 +387,12 @@ def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client,
                 attempt=row(db,vin,version)
                 attempt.vehicle={**attempt.vehicle,"raw_response":body,"diagnostic":"response_received"}
                 attempt.status="response_received"
+                if str(body.get("code"))=="1":
+                    # The paid answer also enters the shared EPC store at once: the catalogue walk and every client use it
+                    # even when the card fields cannot be normalised. It is never bought again.
+                    from app.services import partsbond_epc
+                    if partsbond_epc.raw_row(db, vin, partsbond_epc.cache_key("vin", {"vin": vin})) is None:
+                        db.add(Evidence(**partsbond_epc.raw_values(vin, "vin", {"vin": vin}, json.dumps(body, ensure_ascii=False), origin="crm_paid_attempt")))
         body=validate(raw)
         diagnostic="normalization_failed"
         prepare(vin,body)
@@ -368,6 +435,8 @@ def operation(db, command):
     action,args=command.action,command.args
     if action=="vinbase.configure":
         return configure(db,args,str(command.actor_id),getattr(command,"reason",None))
+    if action=="vinbase.access":
+        return set_access(db,args,str(command.actor_id),getattr(command,"reason",None))
     if action=="vinbase.list":
         if set(args)-{"q","offset"}: raise HTTPException(422,"Некоректні параметри")
         q=args.get("q",""); offset=args.get("offset",0)
