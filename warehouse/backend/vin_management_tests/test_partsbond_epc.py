@@ -261,3 +261,37 @@ def test_an_old_package_without_completeness_is_judged_by_the_saved_answers(db, 
     with db() as session:
         package = epc.view(session, OWNER, sample.VIN)["package"]
     assert (package["complete"], package["nodes_loaded"], package["nodes_total"]) == (False, 3, 4)
+
+
+def test_a_refused_vin_answer_is_repeated_only_after_reconciliation(db, monkeypatch):
+    """Code 5 (provider busy) without data: blocked, released by the owner as not charged, then one confirmed repeat."""
+    import httpx
+    from app.partsbond.transport import Client
+
+    answers = [dict(code=5, data=[], msg="busy"), sample.vin_answer()]
+    sent = []
+
+    def handler(request):
+        sent.append(request.url.path)
+        return httpx.Response(200, json=answers.pop(0))
+
+    client = lambda env: Client(env, transport=httpx.MockTransport(handler))
+    with pytest.raises(HTTPException) as refused:
+        vm.paid(sample.VIN, "owner-actor", "request-0000000001", session_factory=db, client_factory=client)
+    assert refused.value.status_code == 409
+    with pytest.raises(HTTPException) as blocked:                                  # no repeat without reconciliation
+        vm.paid(sample.VIN, "owner-actor", "request-0000000002", session_factory=db, client_factory=client)
+    assert "звірка" in blocked.value.detail and len(sent) == 1
+    with db() as session, session.begin():
+        state = epc.view(session, OWNER, sample.VIN)
+        assert state["vin_attempt"] == dict(status="refused", provider_code=5, provider_message="сервіс зайнятий", can_release=True, can_retry=False)
+        with pytest.raises(HTTPException):
+            epc.reconcile(session, OWNER, sample.VIN, charged=True, reason="Списано")
+    with db() as session, session.begin():
+        assert epc.reconcile(session, OWNER, sample.VIN, charged=False, reason="Баланс 760 не змінився")["released_vin_attempt"]
+        latest = vm.latest_attempt(session, sample.VIN)
+        assert latest.status == "released" and vm.settings(session)["reserved_credits"] == 0      # history kept, reserve returned
+    result = vm.paid(sample.VIN, "owner-actor", "request-0000000003", session_factory=db, client_factory=client, retry_attempt_id=latest.id)
+    assert result["status"] == "saved" and len(sent) == 2
+    with db() as session:
+        assert len(vm.attempts(session, sample.VIN)) == 2 and vm.settings(session)["reserved_credits"] == 80

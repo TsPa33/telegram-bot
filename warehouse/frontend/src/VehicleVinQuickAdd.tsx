@@ -121,6 +121,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     }catch(e){
       setError((e as Error).message);
       setStages(before=>({...before,vehicle:{state:'error'}}));
+      try{setCatalogue(await readCatalogue(vin));}catch{/* the message above stays */}
     }finally{
       setBuying(false);
     }
@@ -305,12 +306,16 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     {result&&<>
       {!Object.keys(result.vehicle).length&&<IntakeFeedback>{result.message}</IntakeFeedback>}
       {offerVin&&<div className="vin-partsbond">
-        <IntakeFeedback>
-          <p>У базі CarPot немає даних цього VIN. Отримати характеристики автомобіля з PartsBond: {VIN_CREDITS} кредитів
+        {catalogue?.vin_attempt?.can_release?<IntakeFeedback kind="error">
+          <p>Попередній запит PartsBond не дав даних{catalogue.vin_attempt.provider_message?`: ${catalogue.vin_attempt.provider_message}`:''}
+            {catalogue.vin_attempt.provider_code!=null?` (код ${catalogue.vin_attempt.provider_code})`:''}. Повтор можливий після звірки балансу.</p>
+          <ReconcileForm vin={vin} disabled={buying||saving} onDone={async()=>{setError('');setCatalogue(await readCatalogue(vin));}}/>
+        </IntakeFeedback>:<IntakeFeedback>
+          <p>У базі CarPot немає даних цього VIN. {catalogue?.vin_attempt?.can_retry?'Повторити запит':'Отримати характеристики автомобіля'} з PartsBond: {VIN_CREDITS} кредитів
             {catalogue?.budget?` (доступно ${catalogue.budget.available_credits})`:''}.</p>
           <button type="button" disabled={buying||saving||!!catalogue?.budget&&catalogue.budget.available_credits<VIN_CREDITS}
-            onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':'Отримати дані PartsBond'}</button>
-        </IntakeFeedback>
+            onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':catalogue?.vin_attempt?.can_retry?'Повторити запит PartsBond':'Отримати дані PartsBond'}</button>
+        </IntakeFeedback>}
       </div>}
       <DonorSummary title={[characteristics.manufacturer,characteristics.model,characteristics.year].filter(Boolean).join(' · ')
         ||'Характеристики потребують уточнення'} facts={[

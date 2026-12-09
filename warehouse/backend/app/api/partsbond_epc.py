@@ -67,7 +67,9 @@ def paid_decode(body: PaidDecode, db: DB, who: Auth, response: Response):
     if not body.confirmed:
         raise HTTPException(422, "Підтвердьте вартість запиту")
     vin = epc.vin_value(body.vin)
-    vm.paid(vin, str(who.actor_id), body.request_key)
+    # A repeat is possible only after a person reconciled the previous attempt (released); refused or uncertain ones stay blocked.
+    latest = vm.latest_attempt(db, vin)
+    vm.paid(vin, str(who.actor_id), body.request_key, retry_attempt_id=latest.id if latest is not None and latest.status == "released" else None)
     from app.services import vehicle_images
     vehicle_images.capture_later(vin)               # the picture named in the answer just saved; no further paid request
     decoded = vm.local_decode(db, who, vin)

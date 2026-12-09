@@ -15,6 +15,7 @@ export type PartsBondState={
     nodes_total?:number|null;nodes_loaded?:number|null}|null;
   estimate:{credits:number;exact:boolean;requests:number|null};
   budget?:{available_credits:number;budget_credits:number;reserved_credits:number;api_enabled:boolean};
+  vin_attempt?:{status:string;provider_code:number|null;provider_message:string|null;can_release:boolean;can_retry:boolean};
 };
 
 export const VIN_CREDITS=80;

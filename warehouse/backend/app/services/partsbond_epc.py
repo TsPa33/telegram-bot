@@ -620,7 +620,14 @@ def view(db, who, vin):
                             nodes_total=epc.get("leaves"), nodes_loaded=epc.get("loaded")) if package else None,
                uncertain=len(open_requests), estimate=cost if found["missing"] or not found["vin_saved"] else dict(credits=0, exact=True, requests=0))
     if allowed:
+        from app.services import vin_management as vm
+
         out["budget"] = budget(db)
+        attempt = vm.latest_attempt(db, vin)
+        if attempt is not None and not found["vin_saved"]:
+            code = attempt.vehicle.get("provider_code")
+            out["vin_attempt"] = dict(status=attempt.status, provider_code=code, provider_message=CODES.get(code) if code is not None else None,
+                                      can_release=vm.can_release(attempt), can_retry=attempt.status == "released")
     return out
 
 
@@ -668,12 +675,23 @@ def start(db, who, vin, candidate, *, max_credits=0, allow_partial=False, client
 
 
 def reconcile(db, who, vin, *, charged, reason):
-    """A person compared the provider's balance: release the reservations of unanswered requests so they may be sent again."""
+    """A person compared the provider's balance: release the reservations of unanswered requests so they may be sent again.
+
+    The VIN answer itself (80 credits) goes through the CRM release of ``vin_management``: only a refused or uncertain attempt
+    without a successful answer, only when nothing was charged. A charged attempt stays as it is."""
+    from app.services import vin_management as vm
+
     if not paid_allowed(who):
         raise HTTPException(403, "Доступно лише власнику платного доступу")
     vin = vin_value(vin)
     if not reason or len(reason.strip()) < 3:
         raise HTTPException(422, "Вкажіть результат звірки балансу")
+    attempt = vm.latest_attempt(db, vin)
+    released_vin = None
+    if attempt is not None and vm.can_release(attempt):
+        if charged:
+            raise HTTPException(409, "Списаний запит VIN без даних не повертається. Повторний запит буде новою оплатою; зверніться до PartsBond")
+        released_vin = vm.release(db, vin, attempt.id, str(who.actor_id), "Warehouse: " + reason.strip())["attempt_id"]
     _lock(db, "vinbase-budget-v1")
     rows = uncertain(db, vin)
     for row in rows:
@@ -682,7 +700,7 @@ def reconcile(db, who, vin, *, charged, reason):
         # charged: the credits stay spent in the budget; the request may still be sent again, it is a new purchase
         row.status = "released"
     db.flush()
-    return dict(released=len(rows), view=view(db, who, vin))
+    return dict(released=len(rows), released_vin_attempt=released_vin, view=view(db, who, vin))
 
 
 # ---------------------------------------------------------------- import of answers saved before this module existed
