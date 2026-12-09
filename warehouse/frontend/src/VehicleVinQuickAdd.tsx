@@ -45,7 +45,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
   const writing=useRef(false);
   const [stages,setStages]=useState<Stages|null>(null);
   const [catalogue,setCatalogue]=useState<PartsBondState|null>(null);
-  const [wantCatalogue,setWantCatalogue]=useState(true);
+  const [wantChoice,setWantCatalogue]=useState<boolean|null>(null);
   const [stop,setStop]=useState<CatalogueStop|null>(null);
   const [reconciling,setReconciling]=useState(false);
   const [buying,setBuying]=useState(false);
@@ -80,7 +80,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     setCatalogue(null);
     setStop(null);
     setReconciling(false);
-    setWantCatalogue(true);
+    setWantCatalogue(null);
     select(null);
   }
   function received(decoded:VinDecode, paid:boolean){
@@ -145,6 +145,8 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     :checkingChoice?'Перевіряємо вибір каталогу…':!hasMake||!hasModel?'Вкажіть марку та модель автомобіля.':'Підтвердьте характеристики та спосіб формування каталогу вище.';
 
   const plan=cataloguePlan(catalogue,choice?.candidate.source_modification_id);
+  // A missing catalogue is fetched unless the person unticks it; completing a saved one is their explicit choice.
+  const wantCatalogue=wantChoice??plan.action==='fetch';
   const offerVin=!manual&&!!result&&!!catalogue?.paid_allowed&&!result.live_data_received;
 
   /** Start or continue the shared catalogue walk and follow its real progress. True when the package is ready. */
