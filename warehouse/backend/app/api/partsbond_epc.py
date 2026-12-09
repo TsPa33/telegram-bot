@@ -68,6 +68,8 @@ def paid_decode(body: PaidDecode, db: DB, who: Auth, response: Response):
         raise HTTPException(422, "Підтвердьте вартість запиту")
     vin = epc.vin_value(body.vin)
     vm.paid(vin, str(who.actor_id), body.request_key)
+    from app.services import vehicle_images
+    vehicle_images.capture_later(vin)               # the picture named in the answer just saved; no further paid request
     decoded = vm.local_decode(db, who, vin)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who), "partsbond": epc.view(db, who, vin)}

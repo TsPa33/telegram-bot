@@ -450,6 +450,13 @@ def build_package(db, vin, identity, *, allow_partial=False):
         codes.update(str(r.get("pid") or "").strip() for g in body["data"]["part_detail"] for r in g)
     old = vehicle_source.find(db, vin)
     image = old.get("image") if old else None          # a render reviewed earlier for this VIN stays with it
+    if image is None:                                   # otherwise the picture of the saved VIN answer; optional
+        from app.services import vehicle_images
+
+        sha = vehicle_images.capture(db, vin)
+        kept = vehicle_images.blob(db, sha) if sha else None
+        if kept is not None:
+            image = dict(webp=kept.vehicle["webp"], sha256=sha, kind="factory_render", licence="owner_decision_2026_12_05")
     data = pcat.build(store, vin=vin, rules=rules, evidence=evidence_of(settings, rules, codes - {""}), options=options, node_rules=node_rules, names=names)
     stats = data["stats"]["tree"]
     if not stats["leaves"] or not stats["loaded"]:
@@ -603,7 +610,9 @@ def view(db, who, vin):
     cost = estimate(found)
     allowed = paid_allowed(who)
     open_requests = uncertain(db, vin)
-    epc = (package or {}).get("epc") or {}
+    # a package made before this module states no completeness: the saved answers tell it
+    epc = (package or {}).get("epc") or (dict(complete=found["tree_complete"] and found["leaves_total"] > 0 and found["leaves_loaded"] == found["leaves_total"],
+                                              leaves=found["leaves_total"] or None, loaded=found["leaves_loaded"]) if package and found["vin_saved"] else {})
     out = dict(vin=vin, paid_allowed=allowed, job={k: v for k, v in state.items() if k not in ("actor_id", "workspace_id")} or None,
                saved=dict(vin=found["vin_saved"], tree=found["tree_complete"], structures=found["structures_saved"], nodes_total=found["leaves_total"],
                           nodes_loaded=found["leaves_loaded"], complete=found["tree_complete"] and found["leaves_total"] > 0 and found["leaves_loaded"] == found["leaves_total"]),

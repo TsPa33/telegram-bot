@@ -213,6 +213,9 @@ def images(rows):
     found = {vin: sha if picture else None for vin, sha, picture in db.execute(
         select(Evidence.vin, SHA, Evidence.vehicle["image"].as_boolean()).where(Evidence.source == RESOURCE, Evidence.status == "validated", Evidence.vin.in_(set(vins.values())))
         .order_by(Evidence.observed_at, Evidence.id.desc()))}
+    from app.services import vehicle_images                 # a picture kept from the VIN answer when no package carries one
+    for vin, sha in vehicle_images.images(db, [v for v in set(vins.values()) if not found.get(v)]).items():
+        found[vin] = sha
     return {id: dict(url="/api/v1/vehicle-photos/reference/" + found[vin], kind="factory_render", attribution=LABEL) for id, vin in vins.items() if found.get(vin)}
 
 

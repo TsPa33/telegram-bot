@@ -74,6 +74,11 @@ def db(tmp_path, monkeypatch):
         session.add(Evidence(provider="partsbond", vin=epc.CONFIG_VIN, contract_version=epc.MAPPING_VERSION, source=epc.MAPPING, status="configured",
                              vehicle=dict(files={k: epc._gz(v) for k, v in mapping.items()}), missing=[], logo_field_available=False))
     vehicle_source._packages.clear()
+    from app.partsbond import media
+
+    def offline(url, *_, **__):
+        raise PartsBondError("no network in tests")
+    monkeypatch.setattr(media, "download", offline)
     yield factory
     engine.dispose()
 
@@ -240,3 +245,19 @@ def test_a_list_is_prefetched_without_vehicles_and_estimated(db):
     assert after == dict(after, vin_saved=True, nodes="4/4", package=False, credits=0, exact=True)
     with db() as session:
         assert epc.view(session, OTHER, sample.VIN)["saved"]["complete"]          # the next client forms it without a request
+
+
+def test_an_old_package_without_completeness_is_judged_by_the_saved_answers(db, monkeypatch):
+    provider = Provider()
+    provider.fail.add(("part", "N9"))
+    start(db, OWNER, provider, max_credits=200)
+    with db() as session, session.begin():
+        epc.reconcile(session, OWNER, sample.VIN, charged=False, reason="Баланс не змінився")
+    with db() as session:
+        epc.start(session, OWNER, sample.VIN, CANDIDATE, allow_partial=True, background=False, session_factory=db, client_factory=Provider())
+    found = dict(vehicle_source.find(db(), sample.VIN))
+    found.pop("epc")
+    monkeypatch.setattr(vehicle_source, "find", lambda *_: found)               # as the package bought before 2026-12-09
+    with db() as session:
+        package = epc.view(session, OWNER, sample.VIN)["package"]
+    assert (package["complete"], package["nodes_loaded"], package["nodes_total"]) == (False, 3, 4)

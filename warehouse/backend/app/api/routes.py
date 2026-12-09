@@ -812,9 +812,12 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
 def partsbond_state(db, who, vin):
     """Saved factory catalogue of the VIN and what this account may do about it. A broken saved row never breaks the decoder."""
     import logging
-    from app.services import partsbond_epc
+    from app.services import partsbond_epc, vehicle_images
     try:
-        return partsbond_epc.view(db, who, vin)
+        state = partsbond_epc.view(db, who, vin)
+        if state["saved"]["vin"] and vehicle_images.binding(db, vin) is None:
+            vehicle_images.capture_later(vin)       # a saved answer without its picture: kept once, then shared
+        return state
     except Exception:
         logging.getLogger(__name__).exception("PartsBond state of a VIN is not readable")
         return None
