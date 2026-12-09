@@ -419,16 +419,22 @@ def reviewed(db, vin):
 
 
 def automatic_settings(vin, identity):
-    """Settings of a VIN nobody has reviewed: the chosen modification, nothing else. A function the Master has no type for is
-    kept in the saved catalogue and left out of the plan until an administrator decides about it."""
+    """Settings of a VIN nobody has reviewed: its own identity, nothing else. A function the Master has no type for is kept in
+    the saved catalogue (rows, OEM, diagrams) and left out of the plan until an administrator decides about it."""
     return dict(vin=vin, received=date.today().isoformat(), identity=identity, report={}, card={}, facts={}, words={}, values={}, functions={},
                 other_equipment=[], unreviewed=dict(action="skip", reason="функція без типу в Master, чекає рішення"))
 
 
-def package_identity(candidate):
-    return dict(kind=candidate["kind"], manufacturer_id=int(candidate["manufacturer_id"]), model_id=int(candidate["model_id"]),
-                source_modification_id=int(candidate["source_modification_id"]), manufacturer=str(candidate["manufacturer"])[:200],
-                model=str(candidate["model"])[:200], name=str(candidate.get("modification") or candidate.get("name") or candidate["model"])[:200])
+def vin_identity(car):
+    """The provider's own identity of the exact VIN: brand code, catalogue id (mcid), make, model and its configuration.
+    No TecDoc/Oracle id is invented; the package is found by the VIN itself."""
+    facts = {f["key"]: f["value"] for f in car["facts"]}
+    manufacturer = str(facts.get("manufacturer") or car["brand"]).strip()[:200]
+    model = str(facts.get("model") or car.get("catalogue_code") or "?").strip()[:200]
+    words = [facts.get(k) for k in ("engine_denomination", "displacement", "fuel", "drive", "trim")]
+    name = ", ".join(str(w) for w in words if w)[:200] or model
+    return dict(kind="passenger", source="partsbond_vin", brand=str(car["brand"])[:200], mcid=str(car["mcid"])[:400],
+                manufacturer=manufacturer, model=model, name=name)
 
 
 def evidence_of(settings, rules, codes):
@@ -444,18 +450,21 @@ def evidence_of(settings, rules, codes):
     return found
 
 
-def build_package(db, vin, identity, *, allow_partial=False):
-    """Normalise the saved answers, form the vehicle package and keep both in the shared catalogue. No request is sent."""
-    from app.partsbond import catalogue as pcat
+def build_package(db, vin, *, allow_partial=False):
+    """Normalise the saved answers, keep the catalogue and form the vehicle package. No request is sent.
+
+    Without a reviewed decision the package carries the VIN's own identity (``vin_identity``), so a car missing from TecDoc gets
+    its plan from the factory catalogue and the Master as well. Rows, OEM numbers and positions without a Master type stay in the
+    saved catalogue; a package without any placed part is simply not formed and never blocks adding the car."""
+    from app.partsbond import catalogue as pcat, vehicle
     from app.services import vehicle_source, vehicle_source_partsbond as vsp
 
     rules, options, node_rules, names, mapped = mapping(db)
-    if not mapped:
-        raise Stop("mapping", "Правила зіставлення PartsBond не імпортовано")
-    settings = reviewed(db, vin)
-    if settings is None or settings["identity"]["source_modification_id"] != identity["source_modification_id"]:
-        settings = automatic_settings(vin, identity)
     store = Store(db, vin)
+    answer = store.get("vin", {"vin": vin})
+    if answer is None:
+        raise Stop("vin", "Відповіді VIN PartsBond немає")
+    settings = reviewed(db, vin) or automatic_settings(vin, vin_identity(vehicle.normalize(answer)))
     codes = set()
     for body in store.bodies("part"):
         codes.update(str(r.get("pid") or "").strip() for g in body["data"]["part_detail"] for r in g)
@@ -474,15 +483,19 @@ def build_package(db, vin, identity, *, allow_partial=False):
         raise Stop("incomplete", "Немає жодного завантаженого вузла каталогу")
     if not stats["complete"] and not allow_partial:
         raise Stop("incomplete", f"Каталог завантажено не повністю: {stats['loaded']}/{stats['leaves']} вузлів")
-    package, left = vsp.build(data, settings)
-    if image:
-        package["image"] = image
-    package["epc"] = dict(complete=stats["complete"], leaves=stats["leaves"], loaded=stats["loaded"], rows=data["stats"]["rows"], oem=data["stats"]["oem"],
-                          reviewed=settings.get("unreviewed") is None)
-    body = vehicle_source.pack(package)
-    saved = vehicle_source.store(db, body)
-    summary = dict(sha256=saved.vehicle["sha256"], parts=len(package["parts"]), oem=len({c for p in package["parts"] for c in p["oem"]}), left_out=left,
-                   tree=stats, rows=data["stats"]["rows"], catalogue_oem=data["stats"]["oem"], diagrams=data["stats"]["diagrams"], plan=data["stats"]["plan"])
+    summary = dict(sha256=None, parts=0, oem=0, left_out={}, tree=stats, rows=data["stats"]["rows"], catalogue_oem=data["stats"]["oem"],
+                   diagrams=data["stats"]["diagrams"], plan=data["stats"]["plan"], unresolved=data["stats"]["plan_status"].get("unresolved", 0),
+                   mapping=mapped, reason=None)
+    try:
+        package, left = vsp.build(data, settings)
+        if image:
+            package["image"] = image
+        package["epc"] = dict(complete=stats["complete"], leaves=stats["leaves"], loaded=stats["loaded"], rows=data["stats"]["rows"], oem=data["stats"]["oem"],
+                              reviewed=settings.get("unreviewed") is None)
+        saved = vehicle_source.store(db, vehicle_source.pack(package))
+        summary.update(sha256=saved.vehicle["sha256"], parts=len(package["parts"]), oem=len({c for p in package["parts"] for c in p["oem"]}), left_out=left)
+    except vehicle_source.PackageError as error:   # e.g. nothing placed in the Master yet: the catalogue below is still kept
+        summary["reason"] = str(error)
     text = json.dumps(dict(tree=data["tree"], rows=data["rows"], diagrams=data["diagrams"], plan=data["plan"], stats=data["stats"], vehicle=data["vehicle"]),
                       ensure_ascii=False, sort_keys=True, default=sorted)
     row = db.scalar(select(Evidence).where(Evidence.provider == PROVIDER, Evidence.vin == vin, Evidence.contract_version == CATALOGUE_VERSION))
@@ -494,6 +507,11 @@ def build_package(db, vin, identity, *, allow_partial=False):
         row.vehicle, row.observed_at = value, now()
     db.flush()
     return summary
+
+
+def saved_catalogue(db, vin):
+    row = db.scalar(select(Evidence).where(Evidence.provider == PROVIDER, Evidence.vin == vin, Evidence.contract_version == CATALOGUE_VERSION))
+    return json.loads(_plain(row.vehicle["body"])) if row is not None else None
 
 
 # ---------------------------------------------------------------- the walk
@@ -557,8 +575,10 @@ def walk(factory, vin, buyer, progress, *, saved_only=False):
     return dict(total=len(leaves), loaded=loaded, refused=refused)
 
 
-def run(vin, identity, actor, *, paid, max_credits=0, allow_partial=False, session_factory=None, client_factory=Client):
-    """One walk of one VIN, then the package. Called in a background thread; every state change is committed."""
+def run(vin, actor, *, paid, build=True, max_credits=0, allow_partial=False, session_factory=None, client_factory=Client, schemes=True):
+    """One walk of one VIN, then the catalogue, the package and the diagrams. Called in a background thread; every state change is committed.
+
+    ``build=False``: prefetch of a list of VINs, the answers are saved and nothing else is formed."""
     from app.db import engine as make_engine
 
     engine = None
@@ -573,14 +593,18 @@ def run(vin, identity, actor, *, paid, max_credits=0, allow_partial=False, sessi
 
     try:
         result = walk(session_factory, vin, buyer, progress, saved_only=allow_partial)
-        if identity is None:                        # prefetch of a list of VINs: the answers are saved, no vehicle and no package
+        if not build:                               # prefetch of a list of VINs: the answers are saved, no vehicle and no package
             _write_job(session_factory, vin, status="fetched", stage="ready", reason=None, message=None, spent=buyer.spent if buyer else 0, **result)
             return
         _write_job(session_factory, vin, status="building", stage="oem", **result)
         with session_factory() as db, db.begin():
-            summary = build_package(db, vin, identity, allow_partial=allow_partial)
+            summary = build_package(db, vin, allow_partial=allow_partial)
         _write_job(session_factory, vin, status="ready", stage="ready", package=summary, reason=None, message=None,
                    spent=buyer.spent if buyer else 0)
+        if schemes:                                 # diagrams of the numbers come after: the car can already be added
+            from app.services import epc_schemes
+
+            _write_job(session_factory, vin, schemes=epc_schemes.attach(session_factory, vin))
     except Stop as stop:
         _write_job(session_factory, vin, status="stopped", reason=stop.reason, message=str(stop), spent=buyer.spent if buyer else 0)
     except Refused as error:
@@ -646,20 +670,14 @@ def view(db, who, vin):
 _threads = {}
 
 
-def start(db, who, vin, candidate, *, max_credits=0, allow_partial=False, client_factory=Client, background=True, session_factory=None):
-    """Fetch what is missing (paid accounts only) and form the package of the chosen modification."""
-    from app.services import vehicle_source
-
+def start(db, who, vin, *, max_credits=0, allow_partial=False, client_factory=Client, background=True, session_factory=None, schemes=True):
+    """Fetch what is missing (paid accounts only) and form the catalogue of this exact VIN. No directory modification is needed."""
     vin = vin_value(vin)
-    identity = package_identity(candidate)
     paid = paid_allowed(who)
     _lock(db, "pb-job:" + vin)
     state = (job_row(db, vin).vehicle if job_row(db, vin) else None) or {}
     if state.get("status") in ("queued", "running", "building") and not stale(state):
         return view(db, who, vin)
-    package = vehicle_source.find(db, vin)
-    if package and package["identities"][0]["source_modification_id"] != identity["source_modification_id"]:
-        raise HTTPException(409, "Заводський каталог цього VIN уже прив’язано до іншої модифікації. Оберіть її або додайте автомобіль без нього")
     found = survey(Store(db, vin), vin)
     complete = found["tree_complete"] and found["leaves_total"] > 0 and found["leaves_loaded"] == found["leaves_total"]
     if not paid and not complete and not (allow_partial and found["leaves_loaded"]):
@@ -669,12 +687,13 @@ def start(db, who, vin, candidate, *, max_credits=0, allow_partial=False, client
     if type(max_credits) is not int or max_credits < 0 or max_credits > 5000:
         raise HTTPException(422, "Некоректна погоджена сума")
     # written under the lock of this VIN: a second request sees the queued walk and only reads its progress
-    _set_job(db, vin, status="queued", stage="tree", identity=identity, actor_id=str(who.actor_id), workspace_id=str(who.workspace_account_id),
+    _set_job(db, vin, status="queued", stage="tree", actor_id=str(who.actor_id), workspace_id=str(who.workspace_account_id),
              max_credits=max_credits, started_at=now().isoformat(), reason=None, message=None, total=found["leaves_total"] or None,
-             loaded=found["leaves_loaded"], refused=0, structures=found["structures_saved"], spent=0)
+             loaded=found["leaves_loaded"], refused=0, structures=found["structures_saved"], spent=0, schemes=None)
     db.commit()
-    args = (vin, identity, str(who.actor_id))
-    kwargs = dict(paid=paid, max_credits=max_credits, allow_partial=allow_partial, client_factory=client_factory, session_factory=session_factory)
+    args = (vin, str(who.actor_id))
+    kwargs = dict(paid=paid, max_credits=max_credits, allow_partial=allow_partial, client_factory=client_factory, session_factory=session_factory,
+                  schemes=schemes)
     if background:
         thread = threading.Thread(target=run, args=args, kwargs=kwargs, name="partsbond-epc-" + vin, daemon=True)
         _threads[vin] = thread
@@ -800,7 +819,7 @@ if __name__ == "__main__":
         sys.exit(0)
     if command == "fetch":
         vin, max_credits, actor = vin_value(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-        run(vin, None, actor, paid=True, max_credits=max_credits)
+        run(vin, actor, paid=True, build=False, max_credits=max_credits)
         with Session(make_engine()) as session:
             print(json.dumps(job_row(session, vin).vehicle, ensure_ascii=False, indent=1))
         sys.exit(0)

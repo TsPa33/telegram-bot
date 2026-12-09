@@ -10,7 +10,7 @@ export type PartsBondJob={
 export type PartsBondState={
   vin:string; paid_allowed:boolean; uncertain:number; job:PartsBondJob|null;
   saved:{vin:boolean;tree:boolean;structures:number;nodes_total:number;nodes_loaded:number;complete:boolean};
-  package:{sha256:string;identity:{source_modification_id:number;name?:string};parts:number;complete?:boolean|null;
+  package:{sha256:string;identity:{source?:string;source_modification_id?:number;name?:string;model?:string};parts:number;complete?:boolean|null;
     nodes_total?:number|null;nodes_loaded?:number|null}|null;
   estimate:{credits:number;exact:boolean;requests:number|null};
   budget?:{available_credits:number;budget_credits:number;reserved_credits:number;api_enabled:boolean};
@@ -54,7 +54,8 @@ export function jobStages(job:PartsBondJob|null|undefined, before:Stages):Stages
   if(!job)return before;
   const nodes=job.total?`${job.loaded??0}/${job.total} вузлів`:job.structures?`гілок каталогу: ${job.structures}`:'';
   const stopped=['stopped','failed','interrupted'].includes(job.status);
-  if(job.status==='ready')return {...before,catalogue:{state:'done',detail:nodes},oem:{state:'done',detail:job.package?`${job.package.parts} позицій, ${job.package.oem} OEM`:''}};
+  if(job.status==='ready')return {...before,catalogue:{state:'done',detail:nodes},oem:{state:'done',detail:job.package?.parts?`${job.package.parts} позицій, ${job.package.oem} OEM`:
+    'каталог збережено; позиції без типу Master чекають зіставлення'}};
   if(job.status==='building')return {...before,catalogue:{state:'done',detail:nodes},oem:{state:'active'}};
   return {...before,catalogue:{state:stopped?'error':'active',detail:nodes||(stopped?'':'отримуємо структуру')}};
 }
@@ -68,12 +69,14 @@ export async function readCatalogue(vin:string){
 export type CataloguePlan={action:'none'|'build'|'fetch'|'complete';credits:number;exact:boolean;text:string;warning?:string};
 
 /** What adding this VIN with the chosen modification would do with the shared factory catalogue. */
-export function cataloguePlan(state:PartsBondState|null|undefined, modification:number|undefined):CataloguePlan{
+/** What adding this VIN would do with its shared factory catalogue. A TecDoc modification is optional: a package made from
+ *  the VIN's own identity fits whatever is chosen; an older package reviewed for one directory modification fits only it. */
+export function cataloguePlan(state:PartsBondState|null|undefined, modification?:number):CataloguePlan{
   const none=(text:string):CataloguePlan=>({action:'none',credits:0,exact:true,text});
-  if(!state||!modification)return none('');
+  if(!state)return none('');
   const pkg=state.package;
-  if(pkg&&pkg.identity.source_modification_id!==modification)
-    return none('Заводський каталог цього VIN збережено для іншої модифікації. Оберіть її, щоб отримати запчастини та OEM з каталогу.');
+  if(pkg&&modification&&pkg.identity.source!=='partsbond_vin'&&pkg.identity.source_modification_id!==modification)
+    return none('Заводський каталог цього VIN збережено для іншої модифікації. Оберіть її або не обирайте модифікацію, щоб отримати запчастини та OEM з каталогу.');
   const available=state.budget?.available_credits;
   const short=(need:number)=>available!=null&&available<need?
     `Внутрішнього бюджету недостатньо: потрібно ${need}, доступно ${available} кредитів. Завантаження зупиниться з усіма вже отриманими даними; продовжити можна після погодження бюджету в CRM.`:undefined;

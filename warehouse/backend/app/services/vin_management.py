@@ -167,7 +167,7 @@ def local_decode(db, who, vin):
     from app.services.crm_intake import _import_module
     package = vehicle_source.announce(db, vin)
     if package:
-        return {**vehicle_source.vin_report(package), "plan_parts_identities":package["identities"], "cache_source":"factory"}
+        return {**vehicle_source.vin_report(package), "plan_parts_identities":vehicle_source.directory_identities(package), "cache_source":"factory"}
     item = report(db, vin)
     if item:
         return {**decoded(vin, item), "cache_source":"partsbond"}

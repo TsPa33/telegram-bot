@@ -73,7 +73,7 @@ def decode(db, scope, vin):
     factory = vehicle_source.announce(db, value)
     if factory or imported is not None:
         decoded = vehicle_source.vin_report(factory) if factory else imported["report"]
-        decoded["plan_parts_identities"] = factory["identities"] if factory else ((imported.get("plan") or {}).get("identities") or [])
+        decoded["plan_parts_identities"] = vehicle_source.directory_identities(factory) if factory else ((imported.get("plan") or {}).get("identities") or [])
         decoded["cached"], decoded["cache_source"] = True, "factory" if factory else "workspace_import"
     else:
         rows = plan_parts_vin.cached_identities(db, value, scope.workspace_account_id)

@@ -31,7 +31,8 @@ class PaidDecode(BaseModel):
 class StartCatalogue(BaseModel):
     model_config = ConfigDict(extra="forbid")
     vin: str = Field(min_length=17, max_length=17)
-    vin_resolution: VinResolutionInput
+    # Kept for older clients; the factory catalogue of a VIN never depends on a TecDoc/Oracle modification.
+    vin_resolution: VinResolutionInput | None = None
     max_credits: int = Field(default=0, ge=0, le=5000, strict=True)
     allow_partial: bool = False
 
@@ -91,18 +92,7 @@ def paid_decode(body: PaidDecode, db: DB, who: Auth, response: Response):
 
 @router.post("/epc")
 def start_catalogue(body: StartCatalogue, db: DB, who: Auth, response: Response):
-    """Load the missing part of the factory catalogue (paid accounts) and form the package of the chosen modification."""
-    from app.permissions import require_permission
-    from app.services import vin_resolution
-    from app.services.unified_catalogue import CatalogueAdapter
-
-    require_permission(who, "vehicles.create", "catalog.view")
-    vin = epc.vin_value(body.vin)
-    resolution = body.vin_resolution
-    if not resolution.choice:
-        raise HTTPException(422, "Оберіть модифікацію автомобіля")
-    context = vin_resolution.trusted_context(resolution.context, who, vin)
-    candidate, _ = vin_resolution.selected_candidate(CatalogueAdapter(), context, resolution.clarifications, resolution.choice, who)
+    """Load the missing part of the factory catalogue of this exact VIN (paid accounts) and form its package and diagrams."""
+    require_create(who)
     response.headers["Cache-Control"] = "no-store"
-    return epc.start(db, who, vin, candidate, max_credits=body.max_credits, allow_partial=body.allow_partial)
-
+    return epc.start(db, who, epc.vin_value(body.vin), max_credits=body.max_credits, allow_partial=body.allow_partial)

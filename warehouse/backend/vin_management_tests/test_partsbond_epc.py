@@ -85,7 +85,7 @@ def db(tmp_path, monkeypatch):
 
 def start(factory, who, provider, **kw):
     with factory() as session:
-        return epc.start(session, who, sample.VIN, CANDIDATE, background=False, session_factory=factory, client_factory=provider, **kw)
+        return epc.start(session, who, sample.VIN, background=False, session_factory=factory, client_factory=provider, **kw)
 
 
 def job(factory):
@@ -112,7 +112,9 @@ def test_the_whole_catalogue_is_bought_once_and_shared(db):
     assert state["package"]["tree"]["complete"] and state["package"]["parts"] > 0 and state["spent"] == 80 + 9
     with db() as session:
         package = vehicle_source.find(session, sample.VIN)
-        assert package["identities"][0]["source_modification_id"] == 33 and package["epc"]["complete"] is True
+        own = package["identities"][0]
+        assert own["source"] == "partsbond_vin" and (own["brand"], own["mcid"], own["model"]) == (sample.BRAND, sample.MCID, "D90") and package["epc"]["complete"] is True
+        assert not {"manufacturer_id", "model_id", "source_modification_id"} & set(own)      # no directory id is invented
         assert vm.settings(session)["epc_reserved_credits"] == 89          # the shared CRM budget sees the catalogue requests
         assert session.scalar(select(Evidence).where(Evidence.source == epc.CATALOGUE)) is not None
     # another company, the same VIN: everything comes from the shared catalogue, nothing is bought
@@ -201,12 +203,14 @@ def test_a_missing_answer_with_the_provider_off_stops_without_a_request(db, monk
     assert job(db)["reason"] == "disabled" and provider.calls == []
 
 
-def test_the_package_keeps_the_modification_it_was_made_for(db):
+def test_a_car_missing_from_tecdoc_gets_its_package_without_any_modification(db):
     start(db, OWNER, Provider(), max_credits=200)
-    with db() as session, pytest.raises(HTTPException) as refused:
-        epc.start(session, OWNER, sample.VIN, {**CANDIDATE, "source_modification_id": 44}, max_credits=0, background=False, session_factory=db,
-                  client_factory=Provider())
-    assert refused.value.status_code == 409
+    with db() as session:
+        package = vehicle_source.find(session, sample.VIN)
+    assert vehicle_source.speaks_about(package, None)                                 # no directory choice at all
+    assert vehicle_source.speaks_about(package, dict(kind="passenger", source_modification_id=44))
+    assert vehicle_source.directory_identities(package) == []                         # nothing to pick in TecDoc
+    assert {p["type_id"] for p in package["parts"]} and all(p["oem"] for p in package["parts"])
 
 
 def test_a_partial_catalogue_is_never_called_complete(db):
@@ -218,7 +222,7 @@ def test_a_partial_catalogue_is_never_called_complete(db):
         view = epc.view(session, OWNER, sample.VIN)
     assert view["saved"]["nodes_loaded"] == 3 and view["saved"]["nodes_total"] == 4 and not view["saved"]["complete"] and view["package"] is None
     with db() as session:
-        epc.start(session, OTHER, sample.VIN, CANDIDATE, max_credits=0, allow_partial=True, background=False, session_factory=db, client_factory=Provider())
+        epc.start(session, OTHER, sample.VIN, max_credits=0, allow_partial=True, background=False, session_factory=db, client_factory=Provider())
         package = vehicle_source.find(session, sample.VIN)
     assert package["epc"] == dict(package["epc"], complete=False, leaves=4, loaded=3)
 
@@ -246,7 +250,7 @@ def test_a_list_is_prefetched_without_vehicles_and_estimated(db):
     with db() as session:
         before = epc.estimate_list(session, [sample.VIN])
     assert before["vins"][0]["vin_saved"] is False and before["credits"] == 80 + epc.TYPICAL_REQUESTS - 1 and not before["vins"][0]["exact"]
-    epc.run(sample.VIN, None, "owner-actor", paid=True, max_credits=200, session_factory=db, client_factory=provider)
+    epc.run(sample.VIN, "owner-actor", paid=True, build=False, max_credits=200, session_factory=db, client_factory=provider)
     assert job(db)["status"] == "fetched" and len(provider.calls) == 10
     with db() as session:
         after = epc.estimate_list(session, [sample.VIN])["vins"][0]
@@ -262,7 +266,7 @@ def test_an_old_package_without_completeness_is_judged_by_the_saved_answers(db, 
     provider.fail.add(("part", "N9"))
     start(db, OWNER, provider, max_credits=200)
     with db() as session:
-        epc.start(session, OWNER, sample.VIN, CANDIDATE, allow_partial=True, background=False, session_factory=db, client_factory=Provider())
+        epc.start(session, OWNER, sample.VIN, allow_partial=True, background=False, session_factory=db, client_factory=Provider())
     found = dict(vehicle_source.find(db(), sample.VIN))
     found.pop("epc")
     monkeypatch.setattr(vehicle_source, "find", lambda *_: found)               # as the package bought before 2026-12-09
@@ -302,3 +306,33 @@ def test_a_busy_vin_answer_is_repeated_by_one_click_and_each_request_counts(db, 
         history = vm.attempts(session, sample.VIN)
         assert [a.status for a in history] == ["success", "refused"] and history[0].vehicle["retry_of"] == history[1].id
         assert vm.settings(session)["reserved_credits"] == 160                     # both requests stay in the budget
+
+
+def test_diagrams_of_the_numbers_are_kept_once_from_the_saved_nodes(db, monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from app.partsbond import media
+    from app.services import part_reference
+
+    fetched = []
+
+    def diagram(url, *_, **__):
+        fetched.append(url)
+        out = io.BytesIO()
+        Image.new("RGB", (1000, 500), (255, 255, 255)).save(out, "PNG")
+        return out.getvalue()
+    monkeypatch.setattr(media, "download", diagram)
+    start(db, OWNER, Provider(), max_credits=200)
+    state = job(db)
+    assert state["status"] == "ready" and state["schemes"]["numbers"] > 0 and state["schemes"]["failed"] == 0
+    assert len(fetched) == len(set(fetched))                                          # one file per diagram
+    with db() as session:
+        package = vehicle_source.find(session, sample.VIN)
+        found = part_reference.find(session, [(package["report"]["manufacturer"], c) for p in package["parts"] for c in p["oem"]])
+    scheme = next(iter(found.values()))["schemes"][0]
+    assert scheme["url"].startswith(part_reference.URL) and all(0 <= c <= 1 for p in scheme["points"] for c in p)
+    again = Provider()
+    start(db, OTHER, again)                                                           # another client: nothing bought, nothing fetched again
+    assert again.calls == [] and job(db)["schemes"]["numbers"] == 0 and job(db)["schemes"]["already"] > 0

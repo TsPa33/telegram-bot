@@ -66,6 +66,10 @@ def check(package):
     identities = package.get("identities")
     need(isinstance(identities, list) and len(identities) == 1, "Потрібна одна модифікація")
     for row in identities:
+        if own_identity(row):                   # the provider's own identity of this exact VIN: no directory id is invented
+            need(row.get("kind") in ("passenger", "commercial") and all(text(row.get(k), 200) for k in ("manufacturer", "model", "name", "brand"))
+                 and text(row.get("mcid"), 400) and not set(row) & {"manufacturer_id", "model_id", "source_modification_id"}, "Некоректна ідентичність VIN")
+            continue
         need(row.get("kind") in ("passenger", "commercial") and all(type(row.get(k)) is int and row[k] > 0 for k in ("manufacturer_id", "model_id", "source_modification_id"))
              and all(text(row.get(k), 200) for k in ("manufacturer", "model", "name")), "Некоректна модифікація")
     facts = package.get("report")
@@ -239,8 +243,20 @@ def attached(vehicle):
     return live["sha256"] if live else ((getattr(vehicle, "dismantling_v3", None) or {}).get("catalogue_contract") or {}).get(KEY)
 
 
+def own_identity(row):
+    """A package made from the factory catalogue of the exact VIN, without any directory (TecDoc/Oracle) modification."""
+    return bool(row) and row.get("source") == "partsbond_vin"
+
+
+def directory_identities(package):
+    """Identities a person may choose in the directory; an own VIN identity is not one of them."""
+    return [row for row in (package or {}).get("identities", []) if not own_identity(row)]
+
+
 def speaks_about(package, identity):
     own = package["identities"][0] if package else None
+    if own_identity(own):
+        return True                             # found by the exact VIN: it describes this car whatever modification was chosen
     return bool(own and identity and all(identity.get(k) == own[k] for k in ("kind", "source_modification_id")))
 
 

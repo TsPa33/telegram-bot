@@ -147,14 +147,14 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
   const plan=cataloguePlan(catalogue,choice?.candidate.source_modification_id);
   // A missing catalogue is fetched unless the person unticks it; completing a saved one is their explicit choice.
   const wantCatalogue=wantChoice??plan.action==='fetch';
-  const offerVin=!manual&&!!result&&!!catalogue?.paid_allowed&&!result.live_data_received;
+  // Characteristics from any source are not the factory data: the paid account is offered PartsBond until its own VIN answer is saved.
+  const offerVin=!manual&&!!result&&!!catalogue?.paid_allowed&&!catalogue.saved.vin;
 
   /** Start or continue the shared catalogue walk and follow its real progress. True when the package is ready. */
   async function loadCatalogue(partial:boolean){
-    if(!result||!choice)return false;
+    if(!result)return false;
     setStages(before=>({...before,catalogue:{state:'active',detail:partial?'з уже збережених вузлів':''}}));
     let state=await api<PartsBondState>('/vehicles/vin/partsbond/epc','POST',{vin,
-      vin_resolution:{context:result.resolution_context,clarifications,choice:choice.candidate.choice},
       max_credits:partial?0:Math.min(5000,plan.credits),allow_partial:partial});
     let job=state.job, misses=0;
     while(job&&['queued','running','building'].includes(job.status)){
@@ -224,12 +224,14 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     setError('');
     setExisting(null);
     setStop(null);
-    const fetchCatalogue=!manual&&!!choice&&(how==='partial'||how==='normal'&&(plan.action==='build'||wantCatalogue&&(plan.action==='fetch'||plan.action==='complete')));
+    const fetchCatalogue=!manual&&!!result&&(how==='partial'||how==='normal'&&(plan.action==='build'||wantCatalogue&&(plan.action==='fetch'||plan.action==='complete')));
     try{
       if(fetchCatalogue){
         if(!await loadCatalogue(how==='partial'))return;
-        const sha=await refreshedGraph();
-        if(sha&&values.vin_resolution)(values.vin_resolution as Row).graph_sha=sha;
+        if(choice){
+          const sha=await refreshedGraph();
+          if(sha&&values.vin_resolution)(values.vin_resolution as Row).graph_sha=sha;
+        }
       }
       setStages(before=>({...before,plan:{state:'active'},save:{state:'pending'}}));
       const row=await api('/vehicles','POST',values);
@@ -310,7 +312,8 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
           <button type="button" disabled={buying||saving||!!catalogue.budget&&catalogue.budget.available_credits<VIN_CREDITS}
             onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':'Повторити запит'}</button>
         </IntakeFeedback>:<IntakeFeedback>
-          <p>У базі CarPot немає даних цього VIN. Отримати характеристики автомобіля з PartsBond: {VIN_CREDITS} кредитів
+          <p>{result.live_data_received?'Заводських даних PartsBond для цього VIN у базі CarPot немає. Отримати характеристики, комплектацію, фото та каталог запчастин':
+            'У базі CarPot немає даних цього VIN. Отримати характеристики автомобіля з PartsBond'}: {VIN_CREDITS} кредитів
             {catalogue?.budget?` (доступно ${catalogue.budget.available_credits})`:''}.</p>
           <button type="button" disabled={buying||saving||!!catalogue?.budget&&catalogue.budget.available_credits<VIN_CREDITS}
             onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':'Отримати дані PartsBond'}</button>
@@ -355,7 +358,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
         context={result.resolution_context} sourceRequired={sourceRequired} clarifications={clarifications} disabled={saving}
         onAnswer={(field,value)=>setAnswer(field,value==='unknown'?null:value)} onSelect={select} onPending={setCheckingChoice}/>}
       {hasGraph&&<PlanReady counts={choice?.graph.counts} construction={canUseMaster}/>}
-      {choice&&plan.text&&<div className="vin-partsbond" aria-label="Заводський каталог PartsBond">
+      {plan.text&&<div className="vin-partsbond" aria-label="Заводський каталог PartsBond">
         {plan.action==='fetch'||plan.action==='complete'?<label className="vin-confirm"><input type="checkbox" checked={wantCatalogue}
           disabled={saving} onChange={e=>setWantCatalogue(e.target.checked)}/>{plan.text}</label>:<IntakeFeedback>{plan.text}</IntakeFeedback>}
         {wantCatalogue&&plan.warning&&<IntakeFeedback>{plan.warning}</IntakeFeedback>}
