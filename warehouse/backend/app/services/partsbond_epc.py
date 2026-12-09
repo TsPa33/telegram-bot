@@ -51,6 +51,7 @@ STALE = timedelta(minutes=3)          # a running walk that wrote nothing for so
 VIN_RE = re.compile(r"[A-HJ-NPR-Z0-9]{17}")
 TYPICAL_REQUESTS = 460                # one VIN answer, the main groups, ~45 branches and ~410 nodes of a modern car (Volvo XC90 II)
 STAGES = ("local", "vehicle", "characteristics", "tree", "parts", "oem", "ready")
+RESEND_CODES = {5, None}               # «service busy» and no readable answer may be asked again by a person
 
 
 class Stop(Exception):
@@ -271,8 +272,9 @@ def budget(db):
 class Buyer:
     """Sends one request at a time, only after the reservation is committed."""
 
-    def __init__(self, factory, vin, actor, *, client_factory=Client, max_credits=0):
-        self.factory, self.vin, self.actor, self.client_factory = factory, vin, actor, client_factory
+    def __init__(self, factory, vin, actor, *, client_factory=Client, max_credits=0, resend=False):
+        # resend: a run the person started after a stop; a request without an answer (or «busy») is sent once more in it
+        self.factory, self.vin, self.actor, self.client_factory, self.resend = factory, vin, actor, client_factory, resend
         self.max_credits, self.spent, self.client = max_credits, 0, None
 
     def close(self):
@@ -298,10 +300,15 @@ class Buyer:
             row = raw_row(db, self.vin, key)
             if row is not None and row.status == "saved":
                 return body_of(row)
-            if row is not None and row.status in ("pending", "uncertain"):
-                raise Stop("uncertain", "Результат попереднього запиту невідомий. Звірте списання в кабінеті PartsBond")
-            if row is not None and row.status == "refused":
-                raise Stop("refused", "PartsBond відмовив у цьому запиті: " + CODES.get(row.vehicle.get("provider_code"), "невідомий код"))
+            if row is not None and row.status == "pending":
+                reserved = row.vehicle.get("reserved_at")
+                fresh = reserved is None or now() - _aware(datetime.fromisoformat(reserved)) < STALE
+                if fresh or not self.resend:                # another process is waiting for this answer right now
+                    raise Stop("running", "Цей запит PartsBond уже виконується")
+            code = row.vehicle.get("provider_code") if row is not None else None
+            if row is not None and row.status == "refused" and code not in RESEND_CODES:
+                # a definite answer of the provider (no data, wrong parameters): buying it again changes nothing
+                raise Refused(code, "PartsBond: " + CODES.get(code, f"код {code}"))
             state = budget(db)
             if not state["api_enabled"]:
                 raise Stop("disabled", "Платні запити PartsBond вимкнено або не налаштовано ключі")
@@ -314,9 +321,12 @@ class Buyer:
                                                                            retry_of=row.id if row is not None else None))
             if row is None:
                 db.add(Evidence(provider=PROVIDER, vin=self.vin, contract_version=version_of(key), source=RAW, missing=[], logo_field_available=False, **values))
-            else:                                       # a released reservation: the person confirmed that nothing was charged
+            else:                                       # sent again on the person's request: the earlier reservation stays counted
+                earlier = row.vehicle.get("credits", 0) if row.status != "released" or row.vehicle.get("charged") else 0
                 row.status, row.observed_at = values["status"], values["observed_at"]
-                row.vehicle = {**values["vehicle"], "history": [*row.vehicle.get("history", []), {k: row.vehicle.get(k) for k in ("released_at", "released_by", "reason", "provider_code")}]}
+                row.vehicle = {**values["vehicle"], "credits": earlier + price,
+                               "history": [*row.vehicle.get("history", []), {k: row.vehicle.get(k) for k in ("status", "provider_code", "credits", "reserved_at", "finished_at")}
+                                           | {"status": row.vehicle.get("status") or "uncertain"}]}
         self.spent += price
         status, code, raw = "uncertain", None, None
         try:
@@ -334,14 +344,15 @@ class Buyer:
             if status == "saved":
                 text = raw.decode("utf-8-sig")
                 saved = raw_values(self.vin, method, params, text, origin="api", credits=price, actor=self.actor)
-                row.vehicle = {**saved["vehicle"], "reserved_at": row.vehicle.get("reserved_at"), "history": row.vehicle.get("history", [])}
+                row.vehicle = {**saved["vehicle"], "credits": row.vehicle.get("credits", price), "reserved_at": row.vehicle.get("reserved_at"),
+                               "history": row.vehicle.get("history", [])}
             else:
                 row.vehicle = {**row.vehicle, "provider_code": code, "finished_at": now().isoformat()}
             row.status = status
         if status == "refused":
             raise Refused(code, f"PartsBond: {CODES.get(code, 'невідомий код ' + str(code))}")
         if status == "uncertain":
-            raise Stop("uncertain", "PartsBond не відповів. Запит міг бути списаний; повторно не надсилаємо до звірки балансу")
+            raise Stop("uncertain", "Відповідь PartsBond не отримано. Отримані дані збережено; можна продовжити")
         return body
 
 
@@ -555,7 +566,7 @@ def run(vin, identity, actor, *, paid, max_credits=0, allow_partial=False, sessi
         engine = make_engine()
         session_factory = lambda: Session(engine, expire_on_commit=False)
     # forming from what is saved (allow_partial) never buys, whoever asks
-    buyer = Buyer(session_factory, vin, actor, client_factory=client_factory, max_credits=max_credits) if paid and not allow_partial else None
+    buyer = Buyer(session_factory, vin, actor, client_factory=client_factory, max_credits=max_credits, resend=True) if paid and not allow_partial else None
 
     def progress(**changes):
         _write_job(session_factory, vin, status="running", **changes)
@@ -627,7 +638,8 @@ def view(db, who, vin):
         if attempt is not None and not found["vin_saved"]:
             code = attempt.vehicle.get("provider_code")
             out["vin_attempt"] = dict(status=attempt.status, provider_code=code, provider_message=CODES.get(code) if code is not None else None,
-                                      can_release=vm.can_release(attempt), can_retry=attempt.status == "released")
+                                      busy=attempt.status == "refused" and code == 5,
+                                      can_retry=attempt.status in ("refused", "uncertain", "released") and not vm.successful_raw(attempt))
     return out
 
 
@@ -648,8 +660,6 @@ def start(db, who, vin, candidate, *, max_credits=0, allow_partial=False, client
     package = vehicle_source.find(db, vin)
     if package and package["identities"][0]["source_modification_id"] != identity["source_modification_id"]:
         raise HTTPException(409, "Заводський каталог цього VIN уже прив’язано до іншої модифікації. Оберіть її або додайте автомобіль без нього")
-    if uncertain(db, vin) and paid:
-        raise HTTPException(409, "Є запит PartsBond з невідомим результатом. Звірте списання й підтвердьте продовження")
     found = survey(Store(db, vin), vin)
     complete = found["tree_complete"] and found["leaves_total"] > 0 and found["leaves_loaded"] == found["leaves_total"]
     if not paid and not complete and not (allow_partial and found["leaves_loaded"]):
@@ -672,35 +682,6 @@ def start(db, who, vin, candidate, *, max_credits=0, allow_partial=False, client
     else:
         run(*args, **kwargs)
     return view(db, who, vin)
-
-
-def reconcile(db, who, vin, *, charged, reason):
-    """A person compared the provider's balance: release the reservations of unanswered requests so they may be sent again.
-
-    The VIN answer itself (80 credits) goes through the CRM release of ``vin_management``: only a refused or uncertain attempt
-    without a successful answer, only when nothing was charged. A charged attempt stays as it is."""
-    from app.services import vin_management as vm
-
-    if not paid_allowed(who):
-        raise HTTPException(403, "Доступно лише власнику платного доступу")
-    vin = vin_value(vin)
-    if not reason or len(reason.strip()) < 3:
-        raise HTTPException(422, "Вкажіть результат звірки балансу")
-    attempt = vm.latest_attempt(db, vin)
-    released_vin = None
-    if attempt is not None and vm.can_release(attempt):
-        if charged:
-            raise HTTPException(409, "Списаний запит VIN без даних не повертається. Повторний запит буде новою оплатою; зверніться до PartsBond")
-        released_vin = vm.release(db, vin, attempt.id, str(who.actor_id), "Warehouse: " + reason.strip())["attempt_id"]
-    _lock(db, "vinbase-budget-v1")
-    rows = uncertain(db, vin)
-    for row in rows:
-        row.vehicle = {**row.vehicle, "released_at": now().isoformat(), "released_by": str(who.actor_id), "reason": reason.strip(), "charged": bool(charged),
-                       "credits": row.vehicle.get("credits", 0) if charged else 0, "prior_status": row.status}
-        # charged: the credits stay spent in the budget; the request may still be sent again, it is a new purchase
-        row.status = "released"
-    db.flush()
-    return dict(released=len(rows), released_vin_attempt=released_vin, view=view(db, who, vin))
 
 
 # ---------------------------------------------------------------- import of answers saved before this module existed

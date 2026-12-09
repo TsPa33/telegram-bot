@@ -267,7 +267,9 @@ def save(db, vin, body, actor, source):
     db.add(item); db.flush()
     return view(item, details=True)
 
-def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client, retry_attempt_id=None):
+def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client, retry_attempt_id=None, repeat=False):
+    """``repeat``: the person pressed «Повторити запит» in the Warehouse. A refused or unanswered attempt is followed by a new
+    paid attempt; the earlier reservation stays counted (it is never returned without a reconciliation in the CRM)."""
     from app.config import is_staging
     if not is_staging():
         raise HTTPException(403, "Платний VIN доступний лише на staging")
@@ -284,7 +286,14 @@ def paid(vin, actor, request_id, *, session_factory=None, client_factory=Client,
         if any(a.vehicle.get("request_id")==request_id for a in previous):
             raise HTTPException(409,"Цю спробу вже виконано")
         if previous:
-            if previous[0].status!="released" or retry_attempt_id!=previous[0].id:
+            last=previous[0]
+            if last.status=="pending":
+                raise HTTPException(409,"Запит PartsBond уже виконується")
+            if repeat and last.status in {"refused","uncertain","released"}:
+                if successful_raw(last):
+                    raise HTTPException(409,"Відповідь PartsBond уже отримано. Її буде оброблено без нової оплати")
+                retry_attempt_id=last.id
+            elif last.status!="released" or retry_attempt_id!=last.id:
                 raise HTTPException(409,"Попередня спроба заблокована. Потрібна звірка списання та явне підтвердження повтору.")
         elif retry_attempt_id is not None:
             raise HTTPException(409,"Попередньої спроби немає")

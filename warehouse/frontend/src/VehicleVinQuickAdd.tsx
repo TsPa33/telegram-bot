@@ -5,7 +5,7 @@ import VinCataloguePicker,{fieldLabels,type Clarifications,type VinChoice,type V
 import VinDiagnostics from './VinDiagnostics';
 import OracleVehiclePicker,{type OracleVehicle} from './OracleVehiclePicker';
 import {ConstructionFields, type ConstructionFacts, DonorSummary, IntakeDisclosure, IntakeFeedback, ModelYearOptions, PlanReady, displacement, measurement, modificationName} from './DonorIntakePresentation';
-import {IntakeStages, ReconcileForm, activeLabel, VIN_CREDITS, cataloguePlan, jobStages, readCatalogue, sleep, type PartsBondJob, type PartsBondState, type Stages} from './PartsBondIntake';
+import {IntakeStages, activeLabel, VIN_CREDITS, cataloguePlan, jobStages, readCatalogue, sleep, type PartsBondJob, type PartsBondState, type Stages} from './PartsBondIntake';
 import './vin-intake.css';
 
 export type VinDecode={
@@ -47,7 +47,6 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
   const [catalogue,setCatalogue]=useState<PartsBondState|null>(null);
   const [wantChoice,setWantCatalogue]=useState<boolean|null>(null);
   const [stop,setStop]=useState<CatalogueStop|null>(null);
-  const [reconciling,setReconciling]=useState(false);
   const [buying,setBuying]=useState(false);
   const alive=useRef(true);
   const valid=/^[A-HJ-NPR-Z0-9]{17}$/.test(vin);
@@ -79,7 +78,6 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     setStages(null);
     setCatalogue(null);
     setStop(null);
-    setReconciling(false);
     setWantCatalogue(null);
     select(null);
   }
@@ -119,9 +117,10 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     try{
       received(await api<VinDecode>('/vehicles/vin/partsbond/decode','POST',{vin,request_key:crypto.randomUUID(),confirmed:true}),true);
     }catch(e){
-      setError((e as Error).message);
       setStages(before=>({...before,vehicle:{state:'error'}}));
-      try{setCatalogue(await readCatalogue(vin));}catch{/* the message above stays */}
+      let offered=false;
+      try{const state=await readCatalogue(vin);setCatalogue(state);offered=!!state.vin_attempt?.can_retry;}catch{/* the message below is shown */}
+      if(!offered)setError((e as Error).message);   // a refusal is shown once, next to «Повторити запит»
     }finally{
       setBuying(false);
     }
@@ -225,7 +224,6 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     setError('');
     setExisting(null);
     setStop(null);
-    setReconciling(false);
     const fetchCatalogue=!manual&&!!choice&&(how==='partial'||how==='normal'&&(plan.action==='build'||wantCatalogue&&(plan.action==='fetch'||plan.action==='complete')));
     try{
       if(fetchCatalogue){
@@ -306,15 +304,16 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
     {result&&<>
       {!Object.keys(result.vehicle).length&&<IntakeFeedback>{result.message}</IntakeFeedback>}
       {offerVin&&<div className="vin-partsbond">
-        {catalogue?.vin_attempt?.can_release?<IntakeFeedback kind="error">
-          <p>Попередній запит PartsBond не дав даних{catalogue.vin_attempt.provider_message?`: ${catalogue.vin_attempt.provider_message}`:''}
-            {catalogue.vin_attempt.provider_code!=null?` (код ${catalogue.vin_attempt.provider_code})`:''}. Повтор можливий після звірки балансу.</p>
-          <ReconcileForm vin={vin} disabled={buying||saving} onDone={async()=>{setError('');setCatalogue(await readCatalogue(vin));}}/>
+        {catalogue?.vin_attempt?.can_retry?<IntakeFeedback kind="error">
+          <p>{catalogue.vin_attempt.busy?'Сервіс тимчасово недоступний':
+            catalogue.vin_attempt.provider_message?`PartsBond: ${catalogue.vin_attempt.provider_message}`:'Відповідь PartsBond не отримано'}</p>
+          <button type="button" disabled={buying||saving||!!catalogue.budget&&catalogue.budget.available_credits<VIN_CREDITS}
+            onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':'Повторити запит'}</button>
         </IntakeFeedback>:<IntakeFeedback>
-          <p>У базі CarPot немає даних цього VIN. {catalogue?.vin_attempt?.can_retry?'Повторити запит':'Отримати характеристики автомобіля'} з PartsBond: {VIN_CREDITS} кредитів
+          <p>У базі CarPot немає даних цього VIN. Отримати характеристики автомобіля з PartsBond: {VIN_CREDITS} кредитів
             {catalogue?.budget?` (доступно ${catalogue.budget.available_credits})`:''}.</p>
           <button type="button" disabled={buying||saving||!!catalogue?.budget&&catalogue.budget.available_credits<VIN_CREDITS}
-            onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':catalogue?.vin_attempt?.can_retry?'Повторити запит PartsBond':'Отримати дані PartsBond'}</button>
+            onClick={()=>void buyVin()}>{buying?'Отримуємо дані…':'Отримати дані PartsBond'}</button>
         </IntakeFeedback>}
       </div>}
       <DonorSummary title={[characteristics.manufacturer,characteristics.model,characteristics.year].filter(Boolean).join(' · ')
@@ -363,12 +362,7 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
       </div>}
       {stop&&<IntakeFeedback kind="error">
         <p>{stop.message}</p>
-        {stop.job?.reason==='uncertain'&&catalogue?.paid_allowed?(reconciling?<ReconcileForm vin={vin} disabled={saving} onDone={async()=>{
-            setReconciling(false);
-            setCatalogue(await readCatalogue(vin));
-            setStop(before=>before&&{...before,job:before.job&&{...before.job,reason:'reconciled'},message:'Звірку збережено. Можна продовжити завантаження.'});
-          }}/>:<button type="button" disabled={saving} onClick={()=>setReconciling(true)}>Звірити баланс PartsBond</button>):
-          <button type="button" disabled={saving||!ready} onClick={()=>void create('normal')}>Продовжити з місця зупинки</button>}
+        <button type="button" disabled={saving||!ready} onClick={()=>void create('normal')}>Продовжити з місця зупинки</button>
         {!catalogue?.package&&stop.loaded>0&&<button type="button" disabled={saving||!ready} onClick={()=>void create('partial')}>
           Додати з уже отриманими вузлами ({stop.loaded})</button>}
         <button type="button" disabled={saving||!ready} onClick={()=>void create('skip')}>

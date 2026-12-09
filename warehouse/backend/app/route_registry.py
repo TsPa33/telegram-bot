@@ -118,7 +118,6 @@ KNOWN_ROUTES = frozenset({
     ('GET', '/api/v1/vehicles/vin/partsbond/epc'),
     ('POST', '/api/v1/vehicles/vin/partsbond/epc'),
     ('POST', '/api/v1/vehicles/vin/partsbond/decode'),
-    ('POST', '/api/v1/vehicles/vin/partsbond/reconcile'),
     ('GET', '/api/v1/vehicles/vin/paid/quote'),
     ('POST', '/api/v1/vehicles/vin/paid/confirm'),
     ('GET', '/api/v1/vehicles/{id}'),

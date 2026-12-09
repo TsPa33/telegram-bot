@@ -1,4 +1,3 @@
-import {useState} from 'react';
 import {Check, CircleAlert, LoaderCircle} from 'lucide-react';
 import {api} from './api';
 
@@ -15,7 +14,7 @@ export type PartsBondState={
     nodes_total?:number|null;nodes_loaded?:number|null}|null;
   estimate:{credits:number;exact:boolean;requests:number|null};
   budget?:{available_credits:number;budget_credits:number;reserved_credits:number;api_enabled:boolean};
-  vin_attempt?:{status:string;provider_code:number|null;provider_message:string|null;can_release:boolean;can_retry:boolean};
+  vin_attempt?:{status:string;provider_code:number|null;provider_message:string|null;busy:boolean;can_retry:boolean};
 };
 
 export const VIN_CREDITS=80;
@@ -90,27 +89,4 @@ export function cataloguePlan(state:PartsBondState|null|undefined, modification:
   return {action:'fetch',credits,exact:state.estimate.exact,warning:short(credits),
     text:state.estimate.exact?`Завантажити каталог запчастин і OEM з PartsBond: ${credits} кредитів.`:
       `Завантажити каталог запчастин і OEM з PartsBond: орієнтовно ${credits} кредитів (точну кількість буде видно після отримання структури каталогу).`};
-}
-
-/** A person compares the provider's balance before an unanswered request may be sent again. */
-export function ReconcileForm({vin,onDone,disabled}:{vin:string;onDone:()=>void;disabled?:boolean}){
-  const [charged,setCharged]=useState<boolean|null>(null);
-  const [reason,setReason]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState('');
-  return <form className="vin-reconcile" onSubmit={async e=>{
-    e.preventDefault();
-    if(charged===null||reason.trim().length<3)return;
-    setBusy(true);setError('');
-    try{await api('/vehicles/vin/partsbond/reconcile','POST',{vin,charged,reason:reason.trim()});onDone();}
-    catch(err){setError((err as Error).message);}
-    finally{setBusy(false);}
-  }}>
-    <p>Перевірте баланс у кабінеті PartsBond: чи списано кредит за запит без відповіді.</p>
-    <label className="vin-confirm"><input type="radio" name="charged" checked={charged===false} onChange={()=>setCharged(false)} disabled={disabled||busy}/>Баланс не змінився</label>
-    <label className="vin-confirm"><input type="radio" name="charged" checked={charged===true} onChange={()=>setCharged(true)} disabled={disabled||busy}/>Кредит списано</label>
-    <label>Коментар<input value={reason} maxLength={300} onChange={e=>setReason(e.target.value)} disabled={disabled||busy} placeholder="Наприклад: баланс 1240 → 1240"/></label>
-    {error&&<p role="alert">{error}</p>}
-    <button type="submit" disabled={disabled||busy||charged===null||reason.trim().length<3}>{busy?'Зберігаємо…':'Підтвердити звірку'}</button>
-  </form>;
 }

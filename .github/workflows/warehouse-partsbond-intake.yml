@@ -1,0 +1,42 @@
+name: Warehouse PartsBond intake (browser, synthetic provider)
+on:
+  pull_request:
+    paths:
+      - 'warehouse/frontend/src/VehicleVinQuickAdd.tsx'
+      - 'warehouse/frontend/src/PartsBondIntake.tsx'
+      - 'warehouse/frontend/src/vin-intake.css'
+      - 'warehouse/frontend/tests/partsbond-intake*'
+      - 'warehouse/backend/app/api/partsbond_epc.py'
+      - 'warehouse/backend/app/services/partsbond_epc.py'
+      - '.github/workflows/warehouse-partsbond-intake.yml'
+  push:
+    branches: [hotfix/warehouse-partsbond-live]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: warehouse/frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx vite --host 127.0.0.1 --port 5181 --strictPort > /tmp/partsbond-vite.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5181/tests/partsbond-intake.html >/dev/null && break; sleep 1; done
+          node tests/partsbond-intake-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: partsbond-intake-screenshots
+          path: warehouse/frontend/test-results/partsbond-*.png
+          retention-days: 5

@@ -144,23 +144,34 @@ def test_the_agreed_sum_is_not_exceeded(db):
     assert job(db)["reason"] == "confirm" and job(db)["spent"] == 82 and len(provider.calls) == 3
 
 
-def test_an_unanswered_request_waits_for_reconciliation(db):
+def test_an_unanswered_request_is_sent_again_only_when_the_person_continues(db):
     provider = Provider()
     provider.fail.add(("part", "N2"))
     start(db, OWNER, provider, max_credits=200)
-    assert job(db)["reason"] == "uncertain"
-    with pytest.raises(HTTPException) as refused:
-        start(db, OWNER, Provider(), max_credits=200)
-    assert refused.value.status_code == 409
-    with db() as session, session.begin():
+    assert job(db)["reason"] == "uncertain" and len(provider.calls) == 9           # stopped at once, nothing repeated by itself
+    with db() as session:
         assert epc.view(session, OWNER, sample.VIN)["uncertain"] == 1
-        with pytest.raises(HTTPException):
-            epc.reconcile(session, OTHER, sample.VIN, charged=False, reason="баланс")
-        assert epc.reconcile(session, OWNER, sample.VIN, charged=False, reason="Баланс не змінився")["released"] == 1
+    again = Provider()
+    start(db, OWNER, again, max_credits=200)                                        # the person pressed «Продовжити»
+    assert job(db)["status"] == "ready"
+    assert [(m, p.get("mid")) for m, p in again.calls] == [("part", "N2"), ("part", "N9")]   # breadth-first: N3, N1, N2, N9
+    with db() as session:
+        row = epc.raw_row(session, sample.VIN, epc.cache_key("part", dict(brandCode=sample.BRAND, mcid=sample.MCID, vin=sample.VIN, num="3", mid="N2", subgroup="35")))
+        assert row.status == "saved" and row.vehicle["credits"] == 2 and row.vehicle["history"][0]["status"] == "uncertain"
+        assert vm.settings(session)["epc_reserved_credits"] == 90                  # the unanswered request stays counted
+
+
+def test_a_definite_refusal_is_not_bought_again(db, monkeypatch):
+    answers = {"N9": dict(code=0, data=[])}
+    original = answer_for
+
+    def refusing(method, params):
+        return answers.get(params.get("mid")) or original(method, params)
+    monkeypatch.setattr(sys.modules[__name__], "answer_for", refusing)
+    start(db, OWNER, Provider(), max_credits=200, allow_partial=False)
     again = Provider()
     start(db, OWNER, again, max_credits=200)
-    assert job(db)["status"] == "ready"
-    assert [(m, p.get("mid")) for m, p in again.calls] == [("part", "N2"), ("part", "N9")]   # leaves come in the provider's breadth-first order: N3, N1, N2, N9
+    assert again.calls == [] and job(db)["reason"] == "incomplete"
 
 
 def test_nothing_is_bought_for_an_account_without_paid_access(db):
@@ -202,9 +213,8 @@ def test_a_partial_catalogue_is_never_called_complete(db):
     provider = Provider()
     provider.fail.add(("part", "N9"))
     start(db, OWNER, provider, max_credits=200)
-    with db() as session, session.begin():
-        epc.reconcile(session, OWNER, sample.VIN, charged=True, reason="Списано без відповіді")
-        assert vm.settings(session)["epc_reserved_credits"] == 89               # charged: the credit stays spent
+    with db() as session:
+        assert vm.settings(session)["epc_reserved_credits"] == 89               # the unanswered request stays counted
         view = epc.view(session, OWNER, sample.VIN)
     assert view["saved"]["nodes_loaded"] == 3 and view["saved"]["nodes_total"] == 4 and not view["saved"]["complete"] and view["package"] is None
     with db() as session:
@@ -251,8 +261,6 @@ def test_an_old_package_without_completeness_is_judged_by_the_saved_answers(db, 
     provider = Provider()
     provider.fail.add(("part", "N9"))
     start(db, OWNER, provider, max_credits=200)
-    with db() as session, session.begin():
-        epc.reconcile(session, OWNER, sample.VIN, charged=False, reason="Баланс не змінився")
     with db() as session:
         epc.start(session, OWNER, sample.VIN, CANDIDATE, allow_partial=True, background=False, session_factory=db, client_factory=Provider())
     found = dict(vehicle_source.find(db(), sample.VIN))
@@ -263,8 +271,8 @@ def test_an_old_package_without_completeness_is_judged_by_the_saved_answers(db, 
     assert (package["complete"], package["nodes_loaded"], package["nodes_total"]) == (False, 3, 4)
 
 
-def test_a_refused_vin_answer_is_repeated_only_after_reconciliation(db, monkeypatch):
-    """Code 5 (provider busy) without data: blocked, released by the owner as not charged, then one confirmed repeat."""
+def test_a_busy_vin_answer_is_repeated_by_one_click_and_each_request_counts(db, monkeypatch):
+    """Code 5 (provider busy): the next click sends one new paid request; the earlier reservation is not returned."""
     import httpx
     from app.partsbond.transport import Client
 
@@ -276,22 +284,21 @@ def test_a_refused_vin_answer_is_repeated_only_after_reconciliation(db, monkeypa
         return httpx.Response(200, json=answers.pop(0))
 
     client = lambda env: Client(env, transport=httpx.MockTransport(handler))
-    with pytest.raises(HTTPException) as refused:
-        vm.paid(sample.VIN, "owner-actor", "request-0000000001", session_factory=db, client_factory=client)
-    assert refused.value.status_code == 409
-    with pytest.raises(HTTPException) as blocked:                                  # no repeat without reconciliation
+    with pytest.raises(HTTPException):
+        vm.paid(sample.VIN, "owner-actor", "request-0000000001", session_factory=db, client_factory=client, repeat=True)
+    with pytest.raises(HTTPException) as blocked:                                  # the CRM path keeps its reconciliation
         vm.paid(sample.VIN, "owner-actor", "request-0000000002", session_factory=db, client_factory=client)
     assert "звірка" in blocked.value.detail and len(sent) == 1
-    with db() as session, session.begin():
+    with db() as session:
         state = epc.view(session, OWNER, sample.VIN)
-        assert state["vin_attempt"] == dict(status="refused", provider_code=5, provider_message="сервіс зайнятий", can_release=True, can_retry=False)
-        with pytest.raises(HTTPException):
-            epc.reconcile(session, OWNER, sample.VIN, charged=True, reason="Списано")
-    with db() as session, session.begin():
-        assert epc.reconcile(session, OWNER, sample.VIN, charged=False, reason="Баланс 760 не змінився")["released_vin_attempt"]
-        latest = vm.latest_attempt(session, sample.VIN)
-        assert latest.status == "released" and vm.settings(session)["reserved_credits"] == 0      # history kept, reserve returned
-    result = vm.paid(sample.VIN, "owner-actor", "request-0000000003", session_factory=db, client_factory=client, retry_attempt_id=latest.id)
+        assert state["vin_attempt"] == dict(status="refused", provider_code=5, provider_message="сервіс зайнятий", busy=True, can_retry=True)
+        assert vm.settings(session)["reserved_credits"] == 80
+    with pytest.raises(HTTPException) as again:                                    # the same click twice is one request
+        vm.paid(sample.VIN, "owner-actor", "request-0000000001", session_factory=db, client_factory=client, repeat=True)
+    assert again.value.status_code == 409 and len(sent) == 1
+    result = vm.paid(sample.VIN, "owner-actor", "request-0000000003", session_factory=db, client_factory=client, repeat=True)
     assert result["status"] == "saved" and len(sent) == 2
     with db() as session:
-        assert len(vm.attempts(session, sample.VIN)) == 2 and vm.settings(session)["reserved_credits"] == 80
+        history = vm.attempts(session, sample.VIN)
+        assert [a.status for a in history] == ["success", "refused"] and history[0].vehicle["retry_of"] == history[1].id
+        assert vm.settings(session)["reserved_credits"] == 160                     # both requests stay in the budget
