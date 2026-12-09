@@ -1,0 +1,226 @@
+"""Factory catalogue of PartsBond in the Warehouse: invented vehicle, SQLite, a fake provider. No network, no shared database."""
+import gzip
+import json
+import os
+import sys
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+
+sys.path.insert(0, os.path.dirname(__file__))
+import partsbond_sample as sample  # noqa: E402
+from app.models.vin_evidence import VinEvidenceSnapshot as Evidence
+from app.partsbond import PartsBondError
+from app.services import partsbond_epc as epc, plan_parts_vin, vehicle_source, vin_management as vm
+
+OWNER = SimpleNamespace(actor_id="owner-actor", workspace_account_id="owner-company")
+OTHER = SimpleNamespace(actor_id="other-actor", workspace_account_id="other-company")
+CANDIDATE = dict(kind="passenger", manufacturer_id=11, model_id=22, source_modification_id=33, manufacturer="DEMO", model="D90", modification="2.0 AT")
+NODES = {**sample.NODES, "part:3:35:N9": [[sample.part("1", "9009001", "Fog lamp", mark=0)]]}
+
+
+def answer_for(method, params):
+    if method == "vin":
+        return sample.vin_answer()
+    if method == "group":
+        return dict(code=1, data=sample.GROUPS)
+    if method == "structure":
+        key = f"structure:{params['num']}:root" if "subgroup" not in params else f"structure:{params['num']}:{params['subgroup']}:{params['level']}:{params['full_condition_path']}"
+        return dict(code=1, data=sample.STRUCTURE[key])
+    key = f"part:{params['num']}:{params['subgroup']}:{params['mid']}"
+    return sample.node_answer(key, NODES[key])
+
+
+class Provider:
+    """Counts what would be charged. ``fail``: request keys that get no answer (a broken connection)."""
+
+    def __init__(self):
+        self.calls, self.fail = [], set()
+
+    def __call__(self, env):
+        provider = self
+
+        class Client:
+            http = SimpleNamespace(close=lambda: None)
+
+            def get(self, method, params):
+                provider.calls.append((method, params))
+                if (method, params.get("mid")) in provider.fail:
+                    provider.fail.discard((method, params.get("mid")))
+                    raise PartsBondError("PartsBond не відповів: ReadTimeout")
+                return json.dumps(answer_for(method, params)).encode()
+
+        return Client()
+
+
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    engine = create_engine("sqlite:///" + str(tmp_path / "epc.sqlite"))
+    Evidence.__table__.create(engine)
+    monkeypatch.setattr(plan_parts_vin, "_lock", lambda *_: None)    # SQLite has no advisory locks
+    monkeypatch.setattr(vm, "_lock", lambda *_: None)
+    for key, value in dict(WAREHOUSE_ENV="staging", WAREHOUSE_VEHICLE_SOURCES_ENABLED="true", WAREHOUSE_VIN_PARTSBOND_LIVE="true",
+                           WAREHOUSE_VIN_PARTSBOND_OPEN_ID="synthetic", WAREHOUSE_VIN_PARTSBOND_API_TOKEN="a" * 32,
+                           WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS="200", WAREHOUSE_VIN_PARTSBOND_DAILY_LIMIT="5",
+                           WAREHOUSE_VIN_PARTSBOND_ACCOUNTS="owner-actor:owner-company").items():
+        monkeypatch.setenv(key, value)
+    factory = lambda: Session(engine, expire_on_commit=False)
+    with factory() as session, session.begin():
+        mapping = {"names.tsv": sample.NAMES, "equipment.tsv": "\n".join(f"{o['code']}|{o['group']}|{'+' if o['present'] else '-'}|{o['name']}" for o in sample.OPTIONS),
+                   "node_conflicts.tsv": "headlight halogen|JB05|авто зі світлодіодними фарами"}
+        session.add(Evidence(provider="partsbond", vin=epc.CONFIG_VIN, contract_version=epc.MAPPING_VERSION, source=epc.MAPPING, status="configured",
+                             vehicle=dict(files={k: epc._gz(v) for k, v in mapping.items()}), missing=[], logo_field_available=False))
+    vehicle_source._packages.clear()
+    yield factory
+    engine.dispose()
+
+
+def start(factory, who, provider, **kw):
+    with factory() as session:
+        return epc.start(session, who, sample.VIN, CANDIDATE, background=False, session_factory=factory, client_factory=provider, **kw)
+
+
+def job(factory):
+    with factory() as session:
+        return epc.job_row(session, sample.VIN).vehicle
+
+
+def test_only_the_named_account_and_company_may_buy(monkeypatch):
+    monkeypatch.setenv("WAREHOUSE_ENV", "staging")
+    monkeypatch.setenv("WAREHOUSE_VIN_PARTSBOND_ACCOUNTS", "owner-actor:owner-company")
+    assert epc.paid_allowed(OWNER)
+    assert not epc.paid_allowed(OTHER)
+    assert not epc.paid_allowed(SimpleNamespace(actor_id="owner-actor", workspace_account_id="other-company"))   # same person, other company
+    monkeypatch.setenv("WAREHOUSE_ENV", "production")
+    assert not epc.paid_allowed(OWNER)
+
+
+def test_the_whole_catalogue_is_bought_once_and_shared(db):
+    provider = Provider()
+    start(db, OWNER, provider, max_credits=200)
+    state = job(db)
+    assert state["status"] == "ready", state
+    assert [m for m, _ in provider.calls] == ["vin", "group", "structure", "structure", "structure", "structure", "part", "part", "part", "part"]
+    assert state["package"]["tree"]["complete"] and state["package"]["parts"] > 0 and state["spent"] == 80 + 9
+    with db() as session:
+        package = vehicle_source.find(session, sample.VIN)
+        assert package["identities"][0]["source_modification_id"] == 33 and package["epc"]["complete"] is True
+        assert vm.settings(session)["epc_reserved_credits"] == 89          # the shared CRM budget sees the catalogue requests
+        assert session.scalar(select(Evidence).where(Evidence.source == epc.CATALOGUE)) is not None
+    # another company, the same VIN: everything comes from the shared catalogue, nothing is bought
+    other = Provider()
+    with db() as session:
+        seen = epc.view(session, OTHER, sample.VIN)
+    assert seen["paid_allowed"] is False and seen["package"]["parts"] > 0 and seen["saved"]["complete"] and seen["estimate"]["credits"] == 0
+    assert "budget" not in seen
+    start(db, OTHER, other)
+    assert other.calls == [] and job(db)["status"] == "ready"
+
+
+def test_a_stopped_walk_continues_from_the_first_missing_answer(db, monkeypatch):
+    monkeypatch.setenv("WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS", "84")     # VIN 80 + group + three branches
+    provider = Provider()
+    start(db, OWNER, provider, max_credits=200)
+    assert job(db)["status"] == "stopped" and job(db)["reason"] == "budget"
+    assert len(provider.calls) == 5
+    monkeypatch.setenv("WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS", "200")
+    again = Provider()
+    start(db, OWNER, again, max_credits=200)
+    assert job(db)["status"] == "ready"
+    assert [m for m, _ in again.calls] == ["structure", "part", "part", "part", "part"]   # nothing already saved is bought again
+
+
+def test_the_agreed_sum_is_not_exceeded(db):
+    provider = Provider()
+    start(db, OWNER, provider, max_credits=82)
+    assert job(db)["reason"] == "confirm" and job(db)["spent"] == 82 and len(provider.calls) == 3
+
+
+def test_an_unanswered_request_waits_for_reconciliation(db):
+    provider = Provider()
+    provider.fail.add(("part", "N2"))
+    start(db, OWNER, provider, max_credits=200)
+    assert job(db)["reason"] == "uncertain"
+    with pytest.raises(HTTPException) as refused:
+        start(db, OWNER, Provider(), max_credits=200)
+    assert refused.value.status_code == 409
+    with db() as session, session.begin():
+        assert epc.view(session, OWNER, sample.VIN)["uncertain"] == 1
+        with pytest.raises(HTTPException):
+            epc.reconcile(session, OTHER, sample.VIN, charged=False, reason="баланс")
+        assert epc.reconcile(session, OWNER, sample.VIN, charged=False, reason="Баланс не змінився")["released"] == 1
+    again = Provider()
+    start(db, OWNER, again, max_credits=200)
+    assert job(db)["status"] == "ready"
+    assert [(m, p.get("mid")) for m, p in again.calls] == [("part", "N2"), ("part", "N9")]   # leaves come in the provider's breadth-first order: N3, N1, N2, N9
+
+
+def test_nothing_is_bought_for_an_account_without_paid_access(db):
+    provider = Provider()
+    with pytest.raises(HTTPException) as refused:
+        start(db, OTHER, provider)
+    assert refused.value.status_code == 403 and provider.calls == []
+
+
+def test_saved_data_stay_available_when_the_provider_is_off(db, monkeypatch):
+    start(db, OWNER, Provider(), max_credits=200)
+    monkeypatch.setenv("WAREHOUSE_VIN_PARTSBOND_LIVE", "false")
+    monkeypatch.setenv("WAREHOUSE_VIN_PARTSBOND_BUDGET_CREDITS", "0")
+    vehicle_source._packages.clear()                                         # as after a restart: nothing kept in memory
+    with db() as session:
+        assert vehicle_source.find(session, sample.VIN)["parts"]
+        assert epc.view(session, OTHER, sample.VIN)["saved"]["complete"]
+    provider = Provider()
+    start(db, OTHER, provider)
+    assert provider.calls == [] and job(db)["status"] == "ready"
+
+
+def test_a_missing_answer_with_the_provider_off_stops_without_a_request(db, monkeypatch):
+    monkeypatch.setenv("WAREHOUSE_VIN_PARTSBOND_LIVE", "false")
+    provider = Provider()
+    start(db, OWNER, provider, max_credits=200)
+    assert job(db)["reason"] == "disabled" and provider.calls == []
+
+
+def test_the_package_keeps_the_modification_it_was_made_for(db):
+    start(db, OWNER, Provider(), max_credits=200)
+    with db() as session, pytest.raises(HTTPException) as refused:
+        epc.start(session, OWNER, sample.VIN, {**CANDIDATE, "source_modification_id": 44}, max_credits=0, background=False, session_factory=db,
+                  client_factory=Provider())
+    assert refused.value.status_code == 409
+
+
+def test_a_partial_catalogue_is_never_called_complete(db):
+    provider = Provider()
+    provider.fail.add(("part", "N9"))
+    start(db, OWNER, provider, max_credits=200)
+    with db() as session, session.begin():
+        epc.reconcile(session, OWNER, sample.VIN, charged=True, reason="Списано без відповіді")
+        assert vm.settings(session)["epc_reserved_credits"] == 89               # charged: the credit stays spent
+        view = epc.view(session, OWNER, sample.VIN)
+    assert view["saved"]["nodes_loaded"] == 3 and view["saved"]["nodes_total"] == 4 and not view["saved"]["complete"] and view["package"] is None
+    with db() as session:
+        epc.start(session, OTHER, sample.VIN, CANDIDATE, max_credits=0, allow_partial=True, background=False, session_factory=db, client_factory=Provider())
+        package = vehicle_source.find(session, sample.VIN)
+    assert package["epc"] == dict(package["epc"], complete=False, leaves=4, loaded=3)
+
+
+def test_answers_are_kept_as_received():
+    text = json.dumps(sample.vin_answer(), ensure_ascii=False)
+    values = epc.raw_values(sample.VIN, "vin", {"vin": sample.VIN}, text, origin="test")
+    row = Evidence(**values)
+    assert epc.body_of(row) == sample.vin_answer() and gzip.decompress(__import__("base64").b64decode(values["vehicle"]["body"])).decode() == text
+    row.vehicle = {**row.vehicle, "sha256": "0" * 64}
+    with pytest.raises(PartsBondError):
+        epc.body_of(row)
+
+
+def test_a_name_is_confirmed_only_by_the_same_number_from_an_independent_source():
+    payload = dict(types=[dict(canonical_type_id="T1", oem=[dict(code="111", source="oracle")]), dict(canonical_type_id="T2", oem=[dict(code="222", source="aleto")])])
+    parts = [dict(type_id="T1", status="candidate", oem=["111"]), dict(type_id="T1", status="candidate", oem=["222"]),
+             dict(type_id="T1", status="candidate", oem=["333"]), dict(type_id=None, status="new_type", oem=["111"])]
+    out = vehicle_source.confirmed_by_others(payload, parts)
+    assert [p["status"] for p in out] == ["confirmed", "candidate", "candidate", "new_type"]

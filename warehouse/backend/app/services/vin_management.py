@@ -217,8 +217,11 @@ def settings(db):
     try: credentials(live_env()); configured=True
     except PartsBondError: configured=False
     enabled = live_env()["PARTSBOND_LIVE"].lower()=="true" and configured
-    reserved = (total-released)*COST
-    return dict(cost_credits=COST, budget_credits=budget, reserved_credits=reserved, daily_limit=day_limit, daily_attempts=daily,
+    # One budget for the VIN answers and the factory catalogue requests of the Warehouse (partsbond_epc).
+    from app.services.partsbond_epc import spent as epc_spent
+    epc = epc_spent(db)
+    reserved = (total-released)*COST + epc
+    return dict(cost_credits=COST, budget_credits=budget, reserved_credits=reserved, epc_reserved_credits=epc, daily_limit=day_limit, daily_attempts=daily,
                 released_attempts=released, released_credits=released*COST, total_attempts=total,
                 live_enabled=enabled and budget >= reserved+COST and daily < day_limit, credentials_configured=configured,
                 api_enabled=enabled, provider_balance=None, budget_source="crm" if config else "environment", budget_last_change=(config.vehicle.get("audit") or [None])[-1] if config else None)

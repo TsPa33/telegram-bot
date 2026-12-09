@@ -356,3 +356,46 @@ dialog.vin-intake-dialog :is(button, select, input, summary):focus-visible {
 
 .vin-intake .vin-disabled-reason { margin: 0; color: var(--vin-muted); font-size: .78rem; line-height: 1.4; }
 .vin-intake .vin-footer .vin-disabled-reason { flex: 1 1 220px; text-align: start; }
+
+/* PartsBond intake: real stages of adding a vehicle. Colours come from the active family and mode. */
+.vin-intake .vin-stages {
+  display: grid;
+  gap: 5px;
+  margin: 2px 0 0;
+  padding: 10px 12px;
+  list-style: none;
+  border: 1px solid var(--vin-line, var(--color-border));
+  border-radius: 9px;
+  background: var(--vin-raised, var(--color-subtle));
+}
+.vin-stage { display: flex; align-items: flex-start; gap: 9px; color: var(--vin-muted, var(--color-secondary)); font-size: .82rem; line-height: 1.35; }
+.vin-stage-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid var(--vin-line, var(--color-border));
+  border-radius: 50%;
+}
+.vin-stage-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.vin-stage-text small { color: var(--vin-muted, var(--color-secondary)); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.vin-stage-active { color: var(--vin-ink, var(--color-text)); font-weight: 600; }
+.vin-stage-active .vin-stage-mark { border-color: var(--vin-gold, var(--color-accent)); color: var(--vin-gold, var(--color-accent)); }
+.vin-stage-active .vin-stage-mark svg { animation: vin-spin 1s linear infinite; }
+.vin-stage-done, .vin-stage-skipped { color: var(--vin-ink, var(--color-text)); }
+.vin-stage-done .vin-stage-mark, .vin-stage-skipped .vin-stage-mark {
+  border-color: var(--vin-fill, var(--color-accent-strong));
+  background: var(--vin-fill, var(--color-accent-strong));
+  color: var(--vin-on-gold, var(--color-on-accent));
+}
+.vin-stage-error { color: var(--vin-error-text, var(--color-danger)); }
+.vin-stage-error .vin-stage-mark { border-color: var(--vin-error-border, var(--color-danger)); }
+@media (prefers-reduced-motion: reduce) { .vin-stage-active .vin-stage-mark svg { animation: none; } }
+.vin-intake .vin-partsbond { display: grid; gap: 7px; }
+.vin-intake .vin-reconcile { display: grid; gap: 7px; margin-top: 7px; }
+.vin-intake .vin-reconcile label:not(.vin-confirm) { display: grid; gap: 4px; }
+.vin-intake .vin-feedback-error button + button { margin-inline-start: 7px; }
+@media (max-width: 450px) {
+  .vin-intake .vin-feedback-error button { width: 100%; margin-inline-start: 0; }
+}

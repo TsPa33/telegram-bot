@@ -789,7 +789,7 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
     if local_only():
         decoded = local_decode(db, who, value)
         response.headers["Cache-Control"] = "no-store"
-        return {**decoded, "resolution_context": issue_context(decoded, who)}
+        return {**decoded, "resolution_context": issue_context(decoded, who), "partsbond": partsbond_state(db, who, value)}
     if os.getenv("PLAN_PARTS_ENABLED", "").lower() == "true":
         rows, cached = plan_parts_vin.lookup(db, who, value)
     else:
@@ -807,6 +807,17 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
             decoded["consistency_issues"].pop(field, None)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
+
+
+def partsbond_state(db, who, vin):
+    """Saved factory catalogue of the VIN and what this account may do about it. A broken saved row never breaks the decoder."""
+    import logging
+    from app.services import partsbond_epc
+    try:
+        return partsbond_epc.view(db, who, vin)
+    except Exception:
+        logging.getLogger(__name__).exception("PartsBond state of a VIN is not readable")
+        return None
 
 
 def vin_clarifications(header):

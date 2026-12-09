@@ -414,6 +414,24 @@ def _new_row(id, part):
                                           vin_configuration=dict(status="not_verified", depends_on_equipment=None, reasons=[]), blocks_receiving=False), oem=[])
 
 
+def confirmed_by_others(payload, parts):
+    """A provider name gives only a candidate function. The same OEM number that an independent source of the formed catalogue
+    (Oracle, used offers, the CarPot catalogue) holds for exactly this type confirms it; a number held for another type confirms nothing."""
+    others = defaultdict(set)
+    for row in payload["types"]:
+        for entry in row["oem"]:
+            if entry["source"] != SOURCE:
+                others[entry["code"]].add(row["canonical_type_id"])
+    out = []
+    for part in parts:
+        if part["status"] == "candidate" and part["type_id"]:
+            named = set().union(*(others.get(code, set()) for code in part["oem"]))
+            if named == {part["type_id"]}:
+                part = dict(part, status="confirmed", confirmed_by="independent_oem")
+        out.append(part)
+    return out
+
+
 def enrich(payload, package, *, excluded=()):
     """Join the parts of the package with a formed catalogue. Every row and number the catalogue already had is kept.
 
@@ -423,7 +441,7 @@ def enrich(payload, package, *, excluded=()):
     for row in payload["types"]:
         rows.setdefault(row["canonical_type_id"], row)
     groups = defaultdict(list)
-    for part in package["parts"]:
+    for part in confirmed_by_others(payload, package["parts"]):
         groups[type_id(part)].append(part)
     excluded = set(excluded)
     added = []

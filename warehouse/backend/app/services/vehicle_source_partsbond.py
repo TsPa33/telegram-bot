@@ -26,7 +26,10 @@ def report_of(facts, identity, settings):
     """Fields of the VIN answer in the words the card uses; a value the provider did not state is absent."""
     size = re.match(r"\d[.,]\d", facts.get("displacement", ""))
     power = re.match(r"\d+", facts.get("power", ""))
-    values = dict(manufacturer=identity["manufacturer"], model=identity["model"], year=int(facts["model_year"]), engine_code=facts.get("engine_code"),
+    year = re.match(r"(?:19|20)\d\d", str(facts.get("model_year") or settings.get("report", {}).get("year") or ""))
+    if not year:
+        raise PackageError("Відповідь VIN не містить модельного року")
+    values = dict(manufacturer=identity["manufacturer"], model=identity["model"], year=int(year[0]), engine_code=facts.get("engine_code"),
                   engine_displacement_l=size and size[0].replace(",", "."), engine_power_kw=power and str(round(int(power[0]) * 0.73549875)), fuel_type=facts.get("fuel"), transmission=facts.get("transmission"),
                   transmission_code=facts.get("transmission_code"), drive_type={"Повний": "AWD", "Передній": "FWD", "Задній": "RWD"}.get(facts.get("drive")),
                   trim=facts.get("trim"), doors=facts.get("doors"), market=facts.get("market"))
@@ -99,11 +102,11 @@ def parts_of(catalogue, settings):
         codes = [c for c in item["oem"] if c in {r["oem"] for r in lines}]
         name, tid, status, category, subcategory = item["name"], item["type_id"], item["status"], None, None
         if tid is None:
-            decision = decisions.get(name)
+            decision = decisions.get(name) or settings.get("unreviewed")      # automatic settings: no decision yet
             if decision is None:
                 raise PackageError(f"Немає рішення для функції «{name}»")
             if decision["action"] == "skip":
-                out("не є окремою деталлю розбирання")
+                out(decision.get("reason") or "не є окремою деталлю розбирання")
                 continue
             name = decision["name"]
             if decision["action"] == "existing":
