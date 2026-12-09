@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from app.recognition.normalize import fold
 
-VERSION = "carpot.recognition.guards.v2"
+VERSION = "carpot.recognition.guards.v3"
 
 
 def _f(words):
@@ -78,6 +78,16 @@ HEADS = {
     "редуктор": "диференціал роздавальна",
     "фільтр": "фільтр",
     "фильтр": "фільтр",
+    # CP-01.9 (2.1.2): heads that named another object than the type a rule fired for (corpus-checked)
+    "патрубок": "патрубок шланг трубка труба маслопровід повітропровід впускний",
+    "дифузор": "дифузор кожух",
+    "кожух": "кожух захисний дифузор",
+    "лючок": "лючок корпус привід петля замок",
+    "лючек": "лючок корпус привід петля замок",
+    "керування": "блок перемикач кнопка панель підкермовий багатофункціональний",
+    "консоль": "консоль накладка бокс",
+    "траса": "труба вихлопна глушник середній",
+    "підсилювач": "підсилювач",
 }
 HEADS = {fold(k): _f(v) for k, v in HEADS.items()}
 

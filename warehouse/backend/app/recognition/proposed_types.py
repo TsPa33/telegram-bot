@@ -9,8 +9,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-FILE = Path(__file__).resolve().parents[1] / "data" / "recognition" / "proposed_types_v1.tsv"
-VERSION = "carpot.recognition.proposed_types.v1"
+FILE = Path(__file__).resolve().parents[1] / "data" / "recognition" / "proposed_types_v2.tsv"
+VERSION = "carpot.recognition.proposed_types.v2"
 
 
 def load(path=FILE):
@@ -21,10 +21,11 @@ def load(path=FILE):
     for line in text.splitlines():
         if not line.strip() or line.startswith("#"):
             continue
-        function, name, category, sub = line.split("|")[:4]
+        parts = line.split("|")
+        function, name, en, category, sub, family, role = (parts + [""] * 7)[:7]
         rec = type_record(name, category, sub, {"source": VERSION, "evidence": "recognised constructive function without a Master type; "
-                                                                             "proposed, not approved"})
-        rec["proposed"] = True
+                                                                             "proposed, approved in principle, final approval pending"})
+        rec.update(proposed=True, name_en=en, family=family, role=role)
         types[rec["id"]] = rec
         by_function[function] = rec["id"]
     return by_function, types, hashlib.sha256(text.encode("utf-8")).hexdigest()

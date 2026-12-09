@@ -23,10 +23,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from app.recognition import attributes as attrs
-from app.recognition import equivalents, guards, lexicon as lex, oem as oemlib
+from app.recognition import equivalents, families, guards, lexicon as lex, oem as oemlib
 from app.recognition.normalize import fold, phrase_key, tokens
 
-ENGINE_VERSION = "carpot.recognition.engine.2.1.1"
+ENGINE_VERSION = "carpot.recognition.engine.2.1.2"
 STATUSES = ("VERIFIED", "HIGH_CONFIDENCE", "CANDIDATE", "AMBIGUOUS", "CONFLICT", "UNRESOLVED", "REJECTED")
 AUTOMATIC = ("VERIFIED", "HIGH_CONFIDENCE")
 # Thresholds fixed on the dev split (docs/recognition/CP01_BENCHMARK_REPORT.md); they are rule counts, not probabilities.
@@ -87,7 +87,8 @@ class RecognitionEngine:
         self.versions = dict(engine=ENGINE_VERSION, lexicon=self.lexicon.version, lexicon_sha256=self.lexicon.sha256,
                              shared_rules=RULE_FINGERPRINT, market_classifier=market_classifier.VERSION, attributes=attrs.VERSION,
                              oem=oemlib.VERSION, guards=guards.VERSION, equivalents_sha256=equivalents.load()[2],
-                             sources=self.sources.fingerprints(), proposed_types=proposed_sha)
+                             sources=self.sources.fingerprints(), proposed_types=proposed_sha,
+                             families=families.fingerprint())
         self.disabled = set(getattr(self.sources.knowledge, "disabled_rules", ()) or ())
         self.version_key = hashlib.sha256(json.dumps(self.versions, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -280,7 +281,12 @@ class RecognitionEngine:
         if same and res["status"] in ("HIGH_CONFIDENCE", "CANDIDATE"):
             res.update(status="VERIFIED", reason=res["reason"] + "; confirmed by a brand-scoped catalogue link of the same OEM")
         elif res.get("name") and not same and res["status"] in AUTOMATIC:
-            res.update(status="CONFLICT", reason=f"catalogue names {confirmed}, title names {res['name']}")
+            rel = families.relate(res["name"], confirmed)
+            if rel:   # stored exports carry no supplier consensus: a related member never replaces the title, nothing is verified
+                res.update(reason=res["reason"] + f"; catalogue export names {confirmed} (same constructive family {rel['family']}, "
+                                                  "not the same part)", family=rel)
+            else:
+                res.update(status="CONFLICT", reason=f"catalogue names {confirmed}, title names {res['name']}")
         elif not res.get("name") and res["status"] in ("UNRESOLVED", "AMBIGUOUS") and confirmed in self.by_name:
             res.update(status="CANDIDATE", type_id=self.by_name[confirmed], name=confirmed,
                        reason=res["reason"] + "; catalogue link of the OEM names this function (title silent)")
@@ -323,6 +329,13 @@ class RecognitionEngine:
                 return dict(res, status="VERIFIED", reason=res["reason"] + f"; the OEM Registry names the same function ({registry['reason']})")
             return res
         if res.get("name") and res["status"] in AUTOMATIC + ("CANDIDATE",):
+            rel = families.relate(res["name"], rname)
+            if rel and registry["status"] in ("CATALOGUE", "CONFIRMED"):
+                # 2.1.2: two members of one constructive family - related, never the same part: no CONFLICT, never VERIFIED
+                w = rel["winner"]
+                return dict(res, status="HIGH_CONFIDENCE", type_id=self.by_name[w], name=w, basis=f"family:{rel['family']}",
+                            family=rel, reason=f"catalogue names {rname}, title names {res['name']}: one constructive family "
+                                               f"({rel['family']}); {rel['reason']}; not the same part, not verified")
             return dict(res, status="CONFLICT", reason=f"OEM Registry names {rname} ({registry['reason']}), title names {res['name']}",
                         registry_type=rname)
         if res["status"] == "AMBIGUOUS":

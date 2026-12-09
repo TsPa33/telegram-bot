@@ -3,6 +3,7 @@ from app.recognition.catalogue_index import CatalogueIndex
 from app.recognition.catalogue_names import CatalogueNames, split_name
 from app.recognition.engine import RecognitionEngine, Sources
 from app.recognition.knowledge import Knowledge
+from app.recognition import equivalents
 from app.recognition.registry import Evidence, OemRegistry, RegistryEntry, decide
 
 
@@ -178,3 +179,57 @@ def test_generic_or_contested_catalogue_names_block_nothing():
     for code in ("31480124", "31480125"):
         r = eng.recognise_offer(offer("Стартер Volvo XC60 18-21 T5, T6 Б/В", code))
         assert r["type"]["status"] in ("VERIFIED", "HIGH_CONFIDENCE")
+
+
+# ------------------------------------------------------------------------------------------------------------ 2.1.2
+import pytest  # noqa: E402
+
+from app.recognition import families  # noqa: E402
+
+
+def test_family_relates_members_but_never_makes_them_one_part():
+    rel = families.relate("Маточина колеса", "Підшипник маточини")
+    assert rel["family"] == "wheel_end" and rel["winner"] == "Маточина колеса"          # component never replaces assembly
+    rel = families.relate("Насос охолоджувальної рідини", "Додатковий водяний насос")
+    assert rel["winner"] == "Додатковий водяний насос"                                   # prefer=catalogue between parts
+    rel = families.relate("Насос охолоджувальної рідини", "Комплект водяного насоса та ременя ГРМ")
+    assert rel["winner"] == "Насос охолоджувальної рідини"                               # a kit never replaces the part
+    assert families.relate("Масляний фільтр", "Корпус масляного фільтра") is None           # different families stay a conflict
+    assert families.relate("Щітка склоочисника", "Важіль склоочисника") is None
+
+
+def test_family_member_from_the_catalogue_is_high_confidence_never_verified():
+    reg = OemRegistry([entry("VAG:7P0598611", Evidence(source="oracle_tecdoc", ref="3 suppliers", type_name="Підшипник маточини",
+                                                       function="Підшипник маточини", support=3))])
+    r = RecognitionEngine(Sources(registry=reg)).recognise_offer(offer("Маточина задня ліва VW Touareg Б/В", "7P0598611", make="AUDI"))
+    assert r["type"]["status"] == "HIGH_CONFIDENCE" and r["type"]["name"] == "Маточина колеса" and r["type"]["family"]["family"] == "wheel_end"
+    reg2 = OemRegistry([entry("VAG:1", Evidence(source="oracle_tecdoc", ref="x", type_name="Корпус масляного фільтра",
+                                                function="Корпус масляного фільтра"))])
+    r2 = RecognitionEngine(Sources(registry=reg2)).recognise_offer(offer("Фільтр масляний VW Б/В", "1", make="AUDI"))
+    if r2["type"].get("name") or r2["type"]["status"] == "CONFLICT":
+        assert r2["type"]["status"] != "VERIFIED"
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Підсилювач антени Audi Q3 8U 15-18 двері багажника Б/В", "Підсилювач антени"),
+    ("Антена плавець Volvo XC60 18-24 Б/В", "Антена"),
+    ("Кришка блока запобіжників підкапотна Volkswagen ID.4 21-26 Б/В", "Кришка блока запобіжників"),
+    ("Корпус блока запобіжників підкапотний VW Golf 15-17 Новий оригінал", "Корпус блока запобіжників"),
+    ("Обшивка спинки водійського сидіння Volvo XC60 шкіра чорна Б/В", "Оббивка сидіння"),
+    ("Датчик нахилу кузова задній правий Volvo V90 17-25 Новий аналог", "Датчик рівня підвіски"),
+    ("Ущільнювач скла внутрішній задній лівий Volvo XC40 19-26 Б/В", "Ущільнювач скла дверей"),
+    ("Блок реле Audi A5 F5 17-25 Б/В", "Блок реле"),
+    ("Лючок бензобака Audi A6 C8 19-25 Б/В", "Лючок паливного бака"),
+    ("Насос для виявлення витоків парів палива Audi A6 C7 12-18 Б/В", "Насос діагностики витоку паливних парів"),
+    ("Трубка охолодження АКПП Audi Q3 8U 15-18 обратка Б/В", "Шланг радіатора КПП"),
+])
+def test_2_1_2_separations(title, expected):
+    r = RecognitionEngine(Sources()).recognise_offer(offer(title, make="AUDI"))
+    assert r["type"]["status"] in ("VERIFIED", "HIGH_CONFIDENCE") and equivalents.canonical(r["type"]["name"]) == equivalents.canonical(expected)
+
+
+@pytest.mark.parametrize("title", ["Керування фарами Audi A3 22-26 під задні птф Б/В", "Дифузор кожух радіатора правий Acura RDX 19-25",
+                                   "Патрубок клапана ЕГР Alfa Romeo Giulia 17-21 2.0T Б/В", "Консоль центральна підлокітник та підсклянники Audi Q7"])
+def test_2_1_2_dependent_words_are_not_confirmed(title):
+    r = RecognitionEngine(Sources()).recognise_offer(offer(title, make="AUDI"))
+    assert r["type"]["status"] not in ("VERIFIED", "HIGH_CONFIDENCE")

@@ -311,4 +311,4 @@ def test_2_0_3_seat_and_door_components_are_not_forced_into_one_type(eng, title,
     r2 = rec(eng, title, make="AUDI", model="A4")
     if auto(r2):
         assert r2["master"]["scope"] == "proposed_type" and r2["master"]["status"] == "CANDIDATE"
-        assert r2["type"]["name"] == {"Оббивка сидіння": None}.get(proposed, r2["type"]["name"])
+        assert r2["type"]["name"] == proposed     # each function gets its own proposed type (CP-01.9: upholstery too)
