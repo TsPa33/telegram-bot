@@ -109,7 +109,7 @@ def cached_identities(db, vin, workspace=None):
     """Read a saved identity only. This path never reserves or spends tokens."""
     workspace = workspace or db.info.get("workspace_account_id")
     if package := vehicle_source.announce(db, vin):
-        return deepcopy(package["identities"])              # shared data of this exact VIN come before any older answer: no request, no quota
+        return deepcopy(vehicle_source.directory_identities(package))   # shared data of this exact VIN come before any older answer: no request, no quota
     saved = db.scalar(_receipts(vin, workspace).where(PlanPartsResponse.http_status == 200,
         PlanPartsResponse.body.is_not(None)).order_by(PlanPartsResponse.created_at.desc()).limit(1))
     if not saved:

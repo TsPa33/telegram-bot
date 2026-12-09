@@ -6,6 +6,12 @@ on:
   pull_request:
     paths:
       - 'warehouse/backend/app/services/vin_management.py'
+      - 'warehouse/backend/app/services/partsbond_epc.py'
+      - 'warehouse/backend/app/services/vehicle_source*.py'
+      - 'warehouse/backend/app/partsbond/**'
+      - 'warehouse/backend/app/api/partsbond_epc.py'
+      - 'warehouse/frontend/src/PartsBondIntake.tsx'
+      - 'warehouse/frontend/src/VehicleVinQuickAdd.tsx'
       - 'warehouse/backend/vin_management_tests/**'
       - 'warehouse/frontend/src/control/**'
       - '.github/workflows/crm-vin-management.yml'

@@ -33,8 +33,18 @@ RESOURCE = "vehicle_source"
 SOURCE = "factory"                          # value of `sources` and OEM `source` in the catalogue contract
 LABEL = "Заводський каталог за VIN"
 KEY = "vehicle_source"
-MAX_BYTES = 2 * 1024 * 1024                 # compressed
-MAX_PLAIN = 16 * 1024 * 1024
+def _limit(name, default):
+    """Bounds of one package, configurable on the server. They protect memory, not the size of a real catalogue:
+    the Volvo XC90 II package is 0.12 MiB compressed with 1 024 parts."""
+    try:
+        return max(1, int(os.getenv(name, "")))
+    except ValueError:
+        return default
+
+
+MAX_BYTES = _limit("WAREHOUSE_VEHICLE_SOURCE_MAX_BYTES", 8 * 1024 * 1024)      # compressed
+MAX_PLAIN = _limit("WAREHOUSE_VEHICLE_SOURCE_MAX_PLAIN", 64 * 1024 * 1024)
+MAX_PARTS = _limit("WAREHOUSE_VEHICLE_SOURCE_MAX_PARTS", 20_000)
 FITMENT = ("vin_codes", "catalogue")        # checked against the codes of the VIN | listed for it without conditions
 REPORT_FIELDS = ("manufacturer", "model", "year", "generation", "engine", "engine_code", "engine_displacement_l", "engine_power_kw",
                  "fuel_type", "transmission", "transmission_code", "drive_type", "body_class", "trim", "doors", "market")
@@ -66,14 +76,18 @@ def check(package):
     identities = package.get("identities")
     need(isinstance(identities, list) and len(identities) == 1, "Потрібна одна модифікація")
     for row in identities:
+        if own_identity(row):                   # the provider's own identity of this exact VIN: no directory id is invented
+            need(row.get("kind") in ("passenger", "commercial") and all(text(row.get(k), 200) for k in ("manufacturer", "model", "name", "brand"))
+                 and text(row.get("mcid"), 400) and not set(row) & {"manufacturer_id", "model_id", "source_modification_id"}, "Некоректна ідентичність VIN")
+            continue
         need(row.get("kind") in ("passenger", "commercial") and all(type(row.get(k)) is int and row[k] > 0 for k in ("manufacturer_id", "model_id", "source_modification_id"))
              and all(text(row.get(k), 200) for k in ("manufacturer", "model", "name")), "Некоректна модифікація")
     facts = package.get("report")
-    need(isinstance(facts, dict) and set(facts) <= set(REPORT_FIELDS) and {"manufacturer", "model", "year"} <= set(facts), "Некоректні характеристики")
+    need(isinstance(facts, dict) and set(facts) <= set(REPORT_FIELDS) and {"manufacturer", "model"} <= set(facts), "Некоректні характеристики")
     need(all(isinstance(v, (str, int)) and 0 < len(str(v)) <= 160 for v in facts.values()), "Некоректне значення характеристики")
     for row in package.get("additional", []):
         need(text(row.get("key"), 60) and text(row.get("label"), 80) and text(row.get("value"), 1500), "Некоректна додаткова характеристика")
-    need(isinstance(package.get("parts"), list) and 0 < len(package["parts"]) <= 5000, "Некоректний перелік деталей")
+    need(isinstance(package.get("parts"), list) and 0 < len(package["parts"]) <= MAX_PARTS, "Некоректний перелік деталей")
     types = master()["types"]
     for part in package["parts"]:
         need(part.get("type_id") is None or part["type_id"] in types, "Тип деталі відсутній у Master")
@@ -213,6 +227,9 @@ def images(rows):
     found = {vin: sha if picture else None for vin, sha, picture in db.execute(
         select(Evidence.vin, SHA, Evidence.vehicle["image"].as_boolean()).where(Evidence.source == RESOURCE, Evidence.status == "validated", Evidence.vin.in_(set(vins.values())))
         .order_by(Evidence.observed_at, Evidence.id.desc()))}
+    from app.services import vehicle_images                 # a picture kept from the VIN answer when no package carries one
+    for vin, sha in vehicle_images.images(db, [v for v in set(vins.values()) if not found.get(v)]).items():
+        found[vin] = sha
     return {id: dict(url="/api/v1/vehicle-photos/reference/" + found[vin], kind="factory_render", attribution=LABEL) for id, vin in vins.items() if found.get(vin)}
 
 
@@ -236,8 +253,20 @@ def attached(vehicle):
     return live["sha256"] if live else ((getattr(vehicle, "dismantling_v3", None) or {}).get("catalogue_contract") or {}).get(KEY)
 
 
+def own_identity(row):
+    """A package made from the factory catalogue of the exact VIN, without any directory (TecDoc/Oracle) modification."""
+    return bool(row) and row.get("source") == "partsbond_vin"
+
+
+def directory_identities(package):
+    """Identities a person may choose in the directory; an own VIN identity is not one of them."""
+    return [row for row in (package or {}).get("identities", []) if not own_identity(row)]
+
+
 def speaks_about(package, identity):
     own = package["identities"][0] if package else None
+    if own_identity(own):
+        return True                             # found by the exact VIN: it describes this car whatever modification was chosen
     return bool(own and identity and all(identity.get(k) == own[k] for k in ("kind", "source_modification_id")))
 
 
@@ -414,6 +443,24 @@ def _new_row(id, part):
                                           vin_configuration=dict(status="not_verified", depends_on_equipment=None, reasons=[]), blocks_receiving=False), oem=[])
 
 
+def confirmed_by_others(payload, parts):
+    """A provider name gives only a candidate function. The same OEM number that an independent source of the formed catalogue
+    (Oracle, used offers, the CarPot catalogue) holds for exactly this type confirms it; a number held for another type confirms nothing."""
+    others = defaultdict(set)
+    for row in payload["types"]:
+        for entry in row["oem"]:
+            if entry["source"] != SOURCE:
+                others[entry["code"]].add(row["canonical_type_id"])
+    out = []
+    for part in parts:
+        if part["status"] == "candidate" and part["type_id"]:
+            named = set().union(*(others.get(code, set()) for code in part["oem"]))
+            if named == {part["type_id"]}:
+                part = dict(part, status="confirmed", confirmed_by="independent_oem")
+        out.append(part)
+    return out
+
+
 def enrich(payload, package, *, excluded=()):
     """Join the parts of the package with a formed catalogue. Every row and number the catalogue already had is kept.
 
@@ -423,7 +470,7 @@ def enrich(payload, package, *, excluded=()):
     for row in payload["types"]:
         rows.setdefault(row["canonical_type_id"], row)
     groups = defaultdict(list)
-    for part in package["parts"]:
+    for part in confirmed_by_others(payload, package["parts"]):
         groups[type_id(part)].append(part)
     excluded = set(excluded)
     added = []

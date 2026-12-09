@@ -21,6 +21,7 @@ def answer(vin=VIN):
 def db(tmp_path,monkeypatch):
     engine=create_engine('sqlite:///'+str(tmp_path/'vin.sqlite'))
     Evidence.__table__.create(engine)
+    __import__('app.models', fromlist=['Account']).Account.__table__.create(engine)   # e-mails of the paid-access list
     monkeypatch.setattr(vm,'_lock',lambda *_:None) # SQLite does not provide PostgreSQL advisory locks.
     monkeypatch.setattr(vehicle_source,'find',lambda *_:None)
     monkeypatch.setattr(vehicle_source,'announce',lambda *_:None)

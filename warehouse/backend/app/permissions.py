@@ -137,6 +137,8 @@ def route_permissions(method,path,body):
         return ['vehicles.create']
     if path.startswith('/vehicles/vin/vinstate/'):
         return ['vehicles.create']
+    if path.startswith('/vehicles/vin/partsbond/'):
+        return ['vehicles.create']  # buying is checked again in the handler: named accounts only
     if path.startswith('/vehicles/vin/paid/'):
         return ['vehicles.create']
     if method=='DELETE' and path=='/vehicles/{id}':return ['vehicles.delete']

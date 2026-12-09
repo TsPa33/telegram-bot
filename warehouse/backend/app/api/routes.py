@@ -499,6 +499,15 @@ def vehicle_create(data: VehicleInput, db: DB, who: Auth, background_tasks: Back
             facts.setdefault("kind", provider[0]["kind"])
             if len({row["model_id"] for row in provider}) == 1:
                 facts["model_id"] = provider[0]["model_id"]
+        if not resolution.choice and not facts.get("kind"):
+            # The factory catalogue of this exact VIN names the class itself: a car missing from TecDoc is still formed
+            # from the Master and the factory parts, without any invented directory id.
+            from app.services import partsbond_epc, vehicle_source
+            own = next(iter((vehicle_source.find(db, values["vin"]) or {}).get("identities", [])), None)
+            if vehicle_source.own_identity(own):
+                facts["kind"] = own["kind"]
+            elif partsbond_epc.Store(db, values["vin"]).get("vin", {"vin": values["vin"]}) is not None:
+                facts["kind"] = "passenger"             # PartsBond catalogues passenger cars; its answer exists even without a package
         if resolution.choice:
             require_permission(who, "vehicles.create", "catalog.view")
             adapter = CatalogueAdapter()
@@ -789,7 +798,7 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
     if local_only():
         decoded = local_decode(db, who, value)
         response.headers["Cache-Control"] = "no-store"
-        return {**decoded, "resolution_context": issue_context(decoded, who)}
+        return {**decoded, "resolution_context": issue_context(decoded, who), "partsbond": partsbond_state(db, who, value)}
     if os.getenv("PLAN_PARTS_ENABLED", "").lower() == "true":
         rows, cached = plan_parts_vin.lookup(db, who, value)
     else:
@@ -807,6 +816,20 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
             decoded["consistency_issues"].pop(field, None)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
+
+
+def partsbond_state(db, who, vin):
+    """Saved factory catalogue of the VIN and what this account may do about it. A broken saved row never breaks the decoder."""
+    import logging
+    from app.services import partsbond_epc, vehicle_images
+    try:
+        state = partsbond_epc.view(db, who, vin)
+        if state["saved"]["vin"] and vehicle_images.binding(db, vin) is None:
+            vehicle_images.capture_later(vin)       # a saved answer without its picture: kept once, then shared
+        return state
+    except Exception:
+        logging.getLogger(__name__).exception("PartsBond state of a VIN is not readable")
+        return None
 
 
 def vin_clarifications(header):

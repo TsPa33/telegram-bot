@@ -9,6 +9,7 @@ const sources: Record<string,string> = {factory:"Заводський катал
 export default function VinManagement() {
   const [vin,setVin]=useState(""), [q,setQ]=useState(""), [history,setHistory]=useState<Row[]>([]), [settings,setSettings]=useState<Row>({}), [result,setResult]=useState<Row|null>(null), [busy,setBusy]=useState(false), [error,setError]=useState(""), [json,setJson]=useState(""), [confirm,setConfirm]=useState(false), [next,setNext]=useState<number|null>(null);
   const [budget,setBudget]=useState(""), [daily,setDaily]=useState(""), [configOpen,setConfigOpen]=useState(false), [configReason,setConfigReason]=useState(""), [releaseTarget,setReleaseTarget]=useState<Row|null>(null), [releaseReason,setReleaseReason]=useState(""), [noCharge,setNoCharge]=useState(false);
+  const [accessEmail,setAccessEmail]=useState(""), [accessReason,setAccessReason]=useState("");
   const valid=/^[A-HJ-NPR-Z0-9]{17}$/.test(vin);
   async function load(search=q, offset=0) {
     const data=await call("list",{q:search,offset});setHistory(data.items);setSettings(data.settings);setNext(data.next_offset);
@@ -23,6 +24,7 @@ export default function VinManagement() {
   async function search(offset=0){setBusy(true);setError("");try{await load(q,offset);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   async function configure(){setBusy(true);setError("");try{await call("configure",{budget_credits:Number(budget),daily_limit:Number(daily)},configReason.trim());setConfigOpen(false);await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   async function release(){if(!releaseTarget||!noCharge)return;setBusy(true);setError("");try{await call("release",{vin:releaseTarget.vin,attempt_id:releaseTarget.attempt_id,confirmed_no_charge:true},releaseReason.trim());setReleaseTarget(null);if(vin===releaseTarget.vin)setResult(await call("read",{vin}));await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+  async function access(email:string,enabled:boolean){setBusy(true);setError("");try{await call("access",{email,enabled},accessReason.trim());setAccessEmail("");setAccessReason("");await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   function startRelease(r:Row){setReleaseTarget(r);setReleaseReason("");setNoCharge(false);}
   function importJson(){try{const body=JSON.parse(json);void run("import",{vin,body},"Імпорт збереженої відповіді PartsBond");}catch{setError("Некоректний JSON. Вставте оригінальну відповідь без Markdown.");}}
   return <section className="vin-management">
@@ -32,6 +34,17 @@ export default function VinManagement() {
       <div><span>Новий запит</span><strong>{settings.cost_credits??80} кредитів</strong><small>Орієнтовно $0,80</small></div>
       <div><span>Зарезервовано / бюджет</span><strong>{settings.reserved_credits??"—"} / {settings.budget_credits??"—"}</strong><small>Внутрішній резерв, не списання. Повернено: {settings.released_credits??0} кредитів.</small></div>
       <div><span>Спроби сьогодні (UTC)</span><strong>{settings.daily_attempts??"—"} / {settings.daily_limit??"—"}</strong><small>Баланс провайдера не підключено</small></div>
+      <div><span>Доступно для запитів</span><strong>{settings.available_credits??"—"} кредитів</strong><small>З них каталоги запчастин (EPC): {settings.epc_reserved_credits??0} кредитів</small></div>
+    </div>
+    {settings.blocked_reason&&<p className="vin-error" role="status">{settings.blocked_reason}</p>}
+    <div className="cc-table-panel vin-panel"><h2>Платний доступ у Warehouse</h2>
+      <p>Ці акаунти можуть отримувати VIN і каталог запчастин PartsBond у формі «Додати автомобіль». Інші клієнти використовують лише збережені дані без оплати.</p>
+      <ul>{(settings.paid_accounts||[]).map((a:Row)=><li key={a.actor_id}>{a.email||a.actor_id} · {a.source==="crm"?"додано в CRM":"змінна сервера"}
+        {a.source==="crm"&&<button disabled={busy||accessReason.trim().length<3} onClick={()=>void access(a.email,false)}>Вимкнути</button>}</li>)}</ul>
+      {!(settings.paid_accounts||[]).length&&<p>Платний доступ не надано жодному акаунту.</p>}
+      <div className="vin-actions"><label>E-mail акаунта Warehouse<input type="email" maxLength={254} value={accessEmail} onChange={e=>setAccessEmail(e.target.value)} disabled={busy}/></label>
+        <label>Причина<input maxLength={300} value={accessReason} onChange={e=>setAccessReason(e.target.value)} disabled={busy}/></label>
+        <button disabled={busy||!/^[^@\s]+@[^@\s]+$/.test(accessEmail.trim())||accessReason.trim().length<3} onClick={()=>void access(accessEmail.trim(),true)}>Надати платний доступ</button></div>
     </div>
     <div className="cc-table-panel vin-panel"><h2>Налаштування лімітів</h2><p>Денний ліміт враховує всі зарезервовані спроби, навіть після повернення резерву. Вимикач API в Railway має пріоритет.</p>{settings.budget_last_change&&<p>Остання зміна: {date(settings.budget_last_change.at)} · {settings.budget_last_change.reason}</p>}<button disabled={busy||settings.budget_credits==null} onClick={()=>{setBudget(String(settings.budget_credits));setDaily(String(settings.daily_limit));setConfigReason("");setConfigOpen(true);}}>Змінити бюджет і ліміт</button>
     {configOpen&&<div className="vin-confirm vin-panel"><label>Загальний бюджет (кредити)<input type="number" min={0} max={1000000} step={1} value={budget} onChange={e=>setBudget(e.target.value)} disabled={busy}/></label><label>Денний ліміт спроб (UTC)<input type="number" min={0} max={10000} step={1} value={daily} onChange={e=>setDaily(e.target.value)} disabled={busy}/></label><label>Причина зміни<input maxLength={300} value={configReason} onChange={e=>setConfigReason(e.target.value)} disabled={busy}/></label><div className="vin-actions"><button disabled={busy||!/^\d+$/.test(budget)||!/^\d+$/.test(daily)||Number(budget)>1000000||Number(daily)>10000||configReason.trim().length<3} onClick={()=>void configure()}>Зберегти ліміти</button><button disabled={busy} onClick={()=>setConfigOpen(false)}>Скасувати</button></div></div>}</div>
