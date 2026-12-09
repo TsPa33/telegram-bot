@@ -1,0 +1,21 @@
+﻿no,hid,oem,seller_title,status_2_1_2,why,catalogue_evidence,reference_label,part_has_a_type
+1,V215,VAG:8U0805962C,Повітрозабірник Audi Q3 8U 15-18 середня частина Новий оригінал,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Повітропровід впуску,yes
+2,V025,VAG:4L0919258DT94,"Кільце парктроніка переднього бампера праве Audi Q7 4L 10-15 внутрішнє, off road pkg, чорний глянець Новий оригінал",UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Тримач датчика парктроніка,yes
+3,V023,VAG:09M927321B,Датчик швидкості АКПП Audi Q3 8U 15-18 AWD QNU G182 Б/В,UNRESOLVED,no rule names a function,"registry CANDIDATE; oracle_tecdoc: Датчик частоты вращения, автоматическая коробка передач",Датчик швидкості,yes
+4,V386,VAG:80B863969AH7M8,Вставка центральної консолі права Audi Q5 80A 21-25 під темно коричневе дерево Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Накладка центральної консолі,yes
+5,V056,VOLVO:32321854,Бризковики передні комплект 2шт Volvo XC40 19-26 Новий оригінал,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Бризковик,yes
+6,V402,HONDA:52308SVBA01,Скоба кріплення заднього стабілізатора ліва Acura ILX 13-22 Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Кронштейн кріплення стабілізатора;Кріплення стабілізатора,yes
+7,V408,VAG:06N971595N,Провід моторний Audi Q5 80A 21-25 2.0T MHEV Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Джгут проводки двигуна,yes
+8,V353,VAG:4M0883426F38M,"Вставка Isofix заднього ряду 2 ряду сидінь центральне Audi Q7 17-18 шкіра чорна, під хімчистку Б/В дефект",UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Накладка кріплення ISOFIX,yes
+9,V303,VAG:4M0883425FAL9,Вставка Isofix заднього ряду 2 ряду сидінь ліве Audi Q7 17-18 шкіра темно-коричнева Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Накладка кріплення ISOFIX,yes
+10,V479,VAG:4K0035914,Сабвуфер Audi A6 C8 19-25 Bang and Olufsen Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Динамік салону,yes
+11,V307,FCA:50537480,Пічка у зборі Alfa Romeo Giulia 17-19 під автохолодильник Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Корпус кліматичної установки,yes
+12,V184,VAG:06J115611L,Щуп оливний VW Tiguan 09-18 2.0 Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Щуп рівня оливи;Масляний щуп,yes
+13,V127,VAG:8V5807434E9B9,"Губа заднього бампера Audi A3 8V 17-19 структура з хромом молдингом під 2 одинарні труби, подряпини Б/В дефект",UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Спойлер;∅Губа заднього бампера,yes
+14,V033,VAG:8W0129618,Повітрозабірник Audi A4 B9 17-25 2.0T задня частина Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Повітропровід впуску,yes
+15,V384,VAG:8V0962108,Кнопка блокування дверей задня права Audi A3 8V 15-17 Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Кнопка центрального замка,yes
+16,V213,VOLVO:32282609,Датчик рівня рідини бачка омивача Volvo XC60 18-26 Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Датчик рівня рідини омивача,yes
+17,V180,VAG:4M0035399N,Динамік твітер у передній стійці правий Audi Q7 17-26 верхній Bose Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Динамік салону,yes
+18,V423,VAG:06M145674DA,Повітропровід на колектор Audi Q5 80A 18-25 3.0T Б/В,UNRESOLVED,no Master type for this function: Повітропровід (не впускний),registry UNRESOLVED; ,Повітропровід впуску,yes
+19,V031,VAG:4M0035621H,Сабвуфер Audi Q7 20-26 Bang and Olufsen Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Динамік салону,yes
+20,V480,VAG:83A035382A,Сабвуфер Audi Q3 83A 19-24 Bang and Olufsen Б/В,UNRESOLVED,no rule names a function,registry UNRESOLVED; ,Динамік салону,yes

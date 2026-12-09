@@ -1,0 +1,95 @@
+# carpot.recognition.proposed_types.v2 (CP-01.9, 2026-12-09) — semantic review of the 78 CP-01.8 proposals, approved in
+# principle by the owner, + functions separated in CP-01.9. Each row is a PROPOSED canonical type: the engine may name it,
+# the Master mapping stays CANDIDATE until the owner's final approval (change batch). IDs: canonical_rules.type_record.
+# Separated on purpose (never one type): antenna / antenna amplifier; fuse-box housing / cover; seat upholstery / seat
+# assembly / seat frame trim; tilt (alarm) sensor stays without a type, body-level sensor = existing «Датчик положення
+# кузова (коректор фар)»; front body cut / rear quarter; single part / assembly / repair kit (column role).
+# A family groups constructively related functions; the same family never means the same part, OEM or interchangeability.
+# Columns: lexicon function | Ukrainian name | English name | category | subcategory | family | role (part|assembly|kit|trim)
+Антена|Антена|Antenna|Електрика|Антени та зв'язок|antenna|part
+Підсилювач антени|Підсилювач антени|Antenna Amplifier|Електрика|Антени та зв'язок|antenna|part
+Емблема (напис моделі)|Емблема|Emblem / Nameplate|Кузов|Емблеми та написи|emblem|trim
+Динамік салону (не дверний)|Динамік салону|Interior Speaker (non-door)|Салон|Аудіосистема|speaker|part
+Датчик удару|Датчик удару системи подушок безпеки|Airbag Impact Sensor|Безпека|Подушки безпеки|airbag_sensor|part
+Прикурювач / розетка 12 В|Прикурювач / розетка 12 В|Cigarette Lighter / 12V Socket|Електрика|Розетки та USB|power_socket|part
+Накладка панелі приладів|Накладка панелі приладів|Instrument Panel Trim|Салон|Передня панель|dash_trim|trim
+Ковпачок колісного болта|Ковпачок колісного болта|Wheel Bolt Cap|Ходова частина|Колеса|wheel_fastener|trim
+Болт кріплення підрамника|Болт кріплення підрамника|Subframe Bolt|Ходова частина|Підрамник|subframe|part
+Підголівник|Підголівник|Headrest|Салон|Сидіння|seat|part
+Тримач сонцезахисного козирка|Тримач сонцезахисного козирка|Sun Visor Holder|Салон|Оздоблення даху|sun_visor|part
+Молдинг дверей|Молдинг дверей|Door Molding|Кузов|Двері|door_trim_ext|trim
+Кнопка багажника|Кнопка відкривання багажника|Liftgate Release Switch|Кузов|Багажник|liftgate_switch|part
+Відбійник капота|Відбійник капота|Hood Bumper|Кузов|Капот|body_bumper_stop|part
+Ущільнювач крила|Ущільнювач крила|Fender Seal|Кузов|Крила|body_seal|part
+Решітка вентиляції кузова|Клапан вентиляції кузова|Body Pressure Vent|Кузов|Вентиляція кузова|body_vent|part
+Відбійник кришки багажника|Відбійник кришки багажника|Liftgate Bumper|Кузов|Багажник|body_bumper_stop|part
+Кронштейн підрамника|Кронштейн підрамника|Subframe Bracket|Ходова частина|Підрамник|subframe|part
+Дефлектор повітропроводу стійки|Дефлектор повітропроводу стійки|Pillar Air Vent|Салон|Вентиляція салону|cabin_vent|part
+Дефлектор повітропроводу салону|Дефлектор повітропроводу салону|Dashboard / Console Air Vent|Салон|Вентиляція салону|cabin_vent|part
+Масловідділювач|Масловідділювач картерних газів|Oil Separator|Силовий агрегат|Вентиляція картера|crankcase_vent|part
+Скоба замка дверей|Скоба замка дверей|Door Lock Striker|Кузов|Двері|door_lock|part
+Блок керування сидінням|Блок керування сидінням|Seat Control Module / Switch Unit|Салон|Сидіння|seat_controls|part
+Заглушка ручки дверей|Заглушка ручки дверей|Door Handle Cap|Кузов|Двері|door_handle|trim
+Кнопки керування на кермі|Кнопки керування на кермі|Steering Wheel Switch|Салон|Кермо|steering_wheel|part
+Ручка відкривання капота|Ручка відкривання капота|Hood Release Handle|Кузов|Капот|hood_release|part
+Кронштейн ручки дверей|Кронштейн ручки дверей|Door Handle Base / Bracket|Кузов|Двері|door_handle|part
+Полозок сидіння|Полозок сидіння|Seat Track|Салон|Сидіння|seat|part
+Спинка заднього сидіння|Спинка заднього сидіння|Rear Seat Back|Салон|Сидіння|seat|assembly
+Обшивка кришки багажника|Обшивка кришки багажника|Liftgate Trim Panel|Салон|Багажник|liftgate_trim|trim
+Накладка полозка сидіння|Накладка полозка сидіння|Seat Track Cover|Салон|Сидіння|seat|trim
+Оббивка сидіння|Оббивка сидіння|Seat Upholstery / Cover|Салон|Сидіння|seat|trim
+Корпус блока запобіжників|Корпус блока запобіжників|Fuse Box Housing|Електрика|Запобіжники|fuse_box|part
+Кришка блока запобіжників|Кришка блока запобіжників|Fuse Box Cover|Електрика|Запобіжники|fuse_box|trim
+Блок реле|Блок реле|Relay Box|Електрика|Запобіжники|fuse_box|assembly
+Поперековий підпір сидіння|Поперековий підпір сидіння|Seat Lumbar Support|Салон|Сидіння|seat|part
+Вилка амортизатора|Вилка амортизатора|Shock Absorber Fork|Ходова частина|Амортизатори|strut|part
+Передня кришка ГБЦ|Кришка ГРМ|Timing Cover|Силовий агрегат|ГРМ|timing|part
+Кронштейн блока ABS|Кронштейн блока ABS|ABS Modulator Bracket|Гальмівна система|ABS|abs|part
+Накладка блока кнопок склопідіймача|Накладка блока кнопок склопідіймача|Window Switch Bezel|Салон|Двері|window_switch|trim
+Стійка кузова (вирізка)|Стійка кузова|Body Pillar (section)|Кузов|Кузовні вирізки|body_shell|assembly
+Передня частина кузова (вирізка)|Передня частина кузова (вирізка)|Front Body Section (cut)|Кузов|Кузовні вирізки|body_shell|assembly
+USB-хаб|USB-хаб|USB Hub|Електрика|Розетки та USB|power_socket|part
+Кронштейн компресора кондиціонера|Кронштейн компресора кондиціонера|A/C Compressor Bracket|Кліматична система|Кондиціонер|ac_compressor|part
+Маслоприймач|Маслоприймач|Oil Pick-Up|Силовий агрегат|Мащення|lubrication|part
+Датчик освітленості|Датчик освітленості|Sunlight / Light Sensor|Електрика|Датчики|light_sensor|part
+Модуль-панель дверей (носій склопідіймача)|Модуль-панель дверей|Door Module Carrier|Кузов|Двері|window_regulator|assembly
+Накладка кріплення ISOFIX|Накладка кріплення ISOFIX|ISOFIX Anchor Cover|Салон|Сидіння|seat|trim
+Петля кришки багажника|Петля кришки багажника|Liftgate / Deck Lid Hinge|Кузов|Багажник|liftgate_hinge|part
+Кришка бачка гальмівної рідини|Кришка бачка гальмівної рідини|Brake Fluid Reservoir Cap|Гальмівна система|Гідравліка|brake_reservoir|part
+Бокс центральної консолі|Бокс центральної консолі|Center Console Storage Box|Салон|Центральна консоль|console|part
+Вакуумний ресивер|Вакуумний ресивер|Vacuum Reservoir|Силовий агрегат|Вакуумна система|vacuum|part
+Джгут проводки сидіння|Джгут проводки сидіння|Seat Wiring Harness|Електрика|Проводка|harness|part
+Мотор люка даху|Мотор люка даху|Sunroof Motor|Кузов|Дах і люк|sunroof|part
+Запасне колесо (докатка)|Запасне колесо|Spare Wheel|Ходова частина|Колеса|wheel|assembly
+Підставка для ноги|Підставка для ноги|Footrest|Салон|Педалі|pedals|part
+Трубка щупа оливи|Трубка щупа оливи|Dipstick Tube|Силовий агрегат|Мащення|lubrication|part
+Розпірка підрамника (поперечина/підсилювач)|Розпірка підрамника|Subframe Brace|Ходова частина|Підрамник|subframe|part
+Підсклянник|Підсклянник|Cup Holder|Салон|Центральна консоль|console|part
+Замок запалювання|Замок запалювання|Ignition Switch / Lock|Електрика|Запуск|ignition|part
+Теплозахисний екран випускного колектора|Теплозахисний екран випускного колектора|Exhaust Manifold Heat Shield|Силовий агрегат|Випуск|exhaust_heat_shield|part
+Кронштейн камери|Кронштейн камери|Camera Bracket|Електрика|Камери|camera|part
+Напівпіддон|Напівпіддон двигуна|Upper Oil Pan|Силовий агрегат|Мащення|oil_pan|part
+Кожух кермової колонки|Кожух кермової колонки|Steering Column Cover|Салон|Кермо|steering_column|trim
+Накладка замка багажника|Накладка замка багажника|Liftgate Latch Cover|Кузов|Багажник|liftgate_trim|trim
+Корпус лючка паливного бака|Корпус лючка паливного бака|Fuel Filler Housing|Кузов|Лючок бензобака|fuel_door|part
+Лючок паливного бака|Лючок паливного бака|Fuel Filler Door|Кузов|Лючок бензобака|fuel_door|part
+Кришка блока керування двигуном|Кришка блока керування двигуном|ECU Cover|Електрика|Блоки керування|ecu|trim
+Болт маховика|Болт маховика|Flywheel Bolt|Силовий агрегат|Кривошипно-шатунний механізм|flywheel|part
+Корпус акумулятора|Корпус акумулятора|Battery Box / Housing|Електрика|Живлення|battery|part
+Личинка замка дверей|Личинка замка дверей|Door Lock Cylinder|Кузов|Двері|door_lock|part
+Водостік решітки склоочисника|Водостік решітки склоочисника|Cowl Drain|Кузов|Склоочисник|cowl|part
+Піддон склоочисників (жабо)|Піддон склоочисників (жабо)|Cowl Panel / Tray|Кузов|Склоочисник|cowl|part
+Скло панорамного даху|Скло панорамного даху|Panoramic Roof Glass|Кузов|Дах і люк|sunroof|part
+Гаситель коливань редуктора|Гаситель коливань редуктора|Differential Damper|Трансмісія та привід|Редуктор|differential|part
+Ущільнювач кришки багажника|Ущільнювач кришки багажника|Liftgate Weatherstrip|Кузов|Багажник|body_seal|part
+Ущільнювач скла дверей|Ущільнювач скла дверей|Door Glass Run Channel / Belt Seal|Кузов|Двері|body_seal|part
+Підлокітник обшивки дверей|Підлокітник обшивки дверей|Door Panel Armrest|Салон|Двері|door_trim_int|trim
+Масляний насос АКПП|Масляний насос АКПП|Automatic Transmission Oil Pump|Трансмісія та привід|АКПП|transmission|part
+Проекційний дисплей (HUD)|Проекційний дисплей (HUD)|Head-Up Display|Електрика|Дисплеї|display|part
+Сонцезахисна шторка дверей|Сонцезахисна шторка дверей|Door Sunshade|Салон|Двері|door_trim_int|part
+Планка підсвічування номера з ручкою|Планка підсвічування номера з ручкою|License Lamp Garnish with Handle|Кузов|Багажник|liftgate_trim|assembly
+Декоративна накладка вихлопу на бампері|Декоративна накладка вихлопу|Exhaust Tip Trim (bumper)|Кузов|Бампери|bumper_trim|trim
+Кришка редуктора заднього моста|Кришка редуктора заднього моста|Rear Differential Cover|Трансмісія та привід|Редуктор|differential|part
+Блок керування муфтою повного приводу|Блок керування муфтою повного приводу|AWD Coupling Control Module|Трансмісія та привід|Повний привід|awd_coupling|part
+Блок кнопок регулювання сидіння|Блок кнопок регулювання сидіння|Seat Adjustment Switch|Салон|Сидіння|seat_controls|part
+Насос діагностики витоку паливних парів|Насос діагностики витоку паливних парів|EVAP Leak Detection Pump|Силовий агрегат|Паливна система|evap|part

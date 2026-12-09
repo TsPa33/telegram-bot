@@ -1,0 +1,118 @@
+# carpot.recognition.type-families.v1 (CP-01.9) — constructive families of canonical types.
+# A family groups functions that catalogues routinely name for one another's OEMs (an assembly and its component, a kit and
+# its part, neighbouring members of one unit). Membership NEVER means the same part, the same OEM or interchangeability:
+# two members are still two types. Use (engine 2.1.2): when a reliable catalogue function and the title name DIFFERENT
+# members of ONE family, the result is not a CONFLICT and never VERIFIED; it is HIGH_CONFIDENCE for the member chosen by
+# the rule below, with both names in the evidence. Members of different families stay a CONFLICT.
+#   prefer=catalogue : the catalogue member wins (priority of evidence: exact OEM in a reliable catalogue > seller title),
+#                      except that a kit / repair kit / component named by the catalogue never replaces the seller's
+#                      single part or assembly (catalogue articles of a kit list the OEM of the part they contain)
+#   prefer=title     : the seller's member wins (the catalogue's naming in this family is coarser or systematically skewed,
+#                      e.g. TecDoc's "manual gearbox mount" PRD for automatic-gearbox mounts)
+# Built from the 1 290 catalogue-vs-title conflicts of the 2.1.1 corpus run (pairs), reviewed one by one.
+# Columns: family | prefer | canonical type | role (part|assembly|component|kit|repair_kit)
+wheel_end|title|Маточина колеса|assembly
+wheel_end|title|Підшипник маточини|component
+wheel_end|title|Комплект підшипника маточини колеса|kit
+wheel_end|title|Поворотний кулак|assembly
+intake_pressure_sensor|title|Датчик тиску наддуву|part
+intake_pressure_sensor|title|Датчик тиску у впускному колекторі|part
+intake_pressure_sensor|title|Датчик тиску впускного колектора|part
+intake_pressure_sensor|title|Датчик тиску вихлопних газів|part
+coolant_pump|catalogue|Насос охолоджувальної рідини|part
+coolant_pump|catalogue|Додатковий водяний насос|part
+coolant_pump|catalogue|Електричний водяний насос|part
+coolant_pump|catalogue|Циркуляційний насос автономного опалювача|part
+coolant_pump|catalogue|Комплект водяного насоса та ременя ГРМ|kit
+steering_linkage|title|Кермова тяга|assembly
+steering_linkage|title|Кермовий наконечник|component
+steering_linkage|title|Наконечник кермової тяги|component
+steering_linkage|title|Наконечник поперечної кермової тяги|component
+steering_linkage|title|Осьовий шарнір кермової тяги|component
+steering_linkage|title|Ремкомплект кермової тяги|repair_kit
+hvac_temperature_sensor|catalogue|Датчик температури в салоні|part
+hvac_temperature_sensor|catalogue|Датчик температури повітря HVAC|part
+hvac_temperature_sensor|catalogue|Датчик температури повітря салону|part
+boost_control|catalogue|Перепускний клапан турбокомпресора|part
+boost_control|catalogue|Клапан регулювання тиску наддуву|part
+boost_control|catalogue|Перетворювач тиску турбокомпресора|part
+boost_control|catalogue|Перетворювач тиску відпрацьованих газів|part
+ignition_lock|title|Замок запалювання|part
+ignition_lock|title|Замок кермової колонки|part
+propshaft_support|catalogue|Проміжний підшипник карданного вала|part
+propshaft_support|catalogue|Кронштейн карданного вала|part
+propshaft_support|catalogue|Підвіска карданного вала|part
+hvac_actuator|catalogue|Привід змішувальної заслінки|part
+hvac_actuator|catalogue|Привід заслінки кліматичної установки|part
+hvac_actuator|catalogue|Привід заслінки системи кондиціонування|part
+strut|title|Стійка підвіски|assembly
+strut|title|Амортизатор|component
+strut|title|Опора стійки амортизатора|component
+strut|title|Опора амортизатора|component
+strut|title|Ремкомплект опори стійки підвіски|repair_kit
+strut|title|Пильовик амортизатора (комплект)|kit
+underbody_shield|title|Захист двигуна|part
+underbody_shield|title|Шумоізоляція моторного відсіку|part
+underbody_shield|title|Захист днища|part
+powertrain_mount|title|Опора двигуна|part
+powertrain_mount|title|Опора автоматичної КПП|part
+powertrain_mount|title|Опора механічної КПП|part
+powertrain_mount|title|Опора КПП (підтримувальна)|part
+powertrain_mount|title|Кронштейн опори двигуна|component
+bumper_trim|title|Накладка бампера|trim
+bumper_trim|title|Спойлер|trim
+bumper_trim|title|Молдинг бампера|trim
+fuel_delivery|title|Паливний модуль|assembly
+fuel_delivery|title|Паливний насос|component
+fuel_delivery|title|Насос подачі пального низького тиску|component
+lighting_ecu|catalogue|Блок керування освітленням|part
+lighting_ecu|catalogue|Блок розпалу газорозрядної лампи|part
+lighting_ecu|catalogue|Блок запалювання газорозрядної лампи|part
+crankcase_vent|title|Масловідділювач картерних газів|assembly
+crankcase_vent|title|Клапан вентиляції картера|component
+control_arm|title|Важіль підвіски|assembly
+control_arm|title|Важіль підвіски колеса|assembly
+control_arm|title|Тяга підвіски|assembly
+control_arm|title|Опора важеля підвіски колеса|component
+control_arm|title|Ремкомплект важеля підвіски|repair_kit
+cam_timing|catalogue|Регулятор фаз розподільного вала|part
+cam_timing|catalogue|Клапан керування фазорегулятором розподільного вала|part
+side_glass|title|Скло дверей|part
+side_glass|title|Бічне скло|part
+exhaust_mount|title|Кріплення вихлопної системи|part
+exhaust_mount|title|Кронштейн каталізатора|part
+exhaust_mount|title|Гумове кріплення глушника|part
+thermostat|title|Корпус термостата|assembly
+thermostat|title|Термостат|component
+coolant_pipe|title|Патрубок системи охолодження (труба)|part
+coolant_pipe|title|Патрубок радіатора|part
+coolant_pipe|title|Патрубок охолодження|part
+coolant_tank|title|Розширювальний бачок охолодження|assembly
+coolant_tank|title|Кришка бачка охолоджувальної рідини|component
+coolant_tank|title|Кришка розширювального бачка охолодження|component
+driveshaft|title|Привід колеса|assembly
+driveshaft|title|Привідний вал|assembly
+driveshaft|title|ШРУС|component
+driveshaft|title|Комплект ШРУСа|kit
+driveshaft|title|Пильник приводного вала|component
+air_compressor|catalogue|Пневмокомпресор|part
+air_compressor|catalogue|Компресор пневмопідвіски|part
+air_compressor|catalogue|Компресор пневматичної системи|part
+blower_control|catalogue|Регулятор вентилятора салону|part
+blower_control|catalogue|Резистор вентилятора салону|part
+blower_control|catalogue|Додатковий резистор вентилятора|part
+turn_signal|catalogue|Покажчик повороту|part
+turn_signal|catalogue|Додатковий покажчик повороту|part
+alternator|title|Генератор|assembly
+alternator|title|Шків генератора|component
+alternator|title|Муфта генератора|component
+alternator|title|Обгінна муфта генератора|component
+washer_pump|catalogue|Насос омивача скла|part
+washer_pump|catalogue|Насос омивача фар|part
+washer_pump|catalogue|Насос омивача|part
+gearbox|title|Коробка передач|assembly
+gearbox|title|Автоматична коробка передач|assembly
+gearbox|title|Механічна коробка передач|assembly
+gearbox|title|Механічна КПП|assembly
+bumper|title|Бампер|assembly
+bumper|title|Облицювання бампера|part

@@ -1,0 +1,185 @@
+{
+ "all:A": {
+  "items": 231,
+  "automatic": 75,
+  "correct": 69,
+  "wrong": 6,
+  "precision": 92.0,
+  "wilson95": [
+   83.6,
+   96.3
+  ],
+  "identified": 29.9,
+  "conflicts": 0
+ },
+ "all:B": {
+  "items": 231,
+  "automatic": 27,
+  "correct": 26,
+  "wrong": 1,
+  "precision": 96.3,
+  "wilson95": [
+   81.7,
+   99.3
+  ],
+  "identified": 11.3,
+  "conflicts": 0
+ },
+ "all:C": {
+  "items": 231,
+  "automatic": 27,
+  "correct": 26,
+  "wrong": 1,
+  "precision": 96.3,
+  "wilson95": [
+   81.7,
+   99.3
+  ],
+  "identified": 11.3,
+  "conflicts": 0
+ },
+ "all:D": {
+  "items": 231,
+  "automatic": 79,
+  "correct": 72,
+  "wrong": 7,
+  "precision": 91.1,
+  "wilson95": [
+   82.8,
+   95.6
+  ],
+  "identified": 31.2,
+  "conflicts": 1
+ },
+ "all:items_with_master_type": 86,
+ "all:A:identified_of_master_typed": 80.2,
+ "all:B:identified_of_master_typed": 30.2,
+ "all:C:identified_of_master_typed": 30.2,
+ "all:D:identified_of_master_typed": 83.7,
+ "priority:A": {
+  "items": 116,
+  "automatic": 7,
+  "correct": 4,
+  "wrong": 3,
+  "precision": 57.1,
+  "wilson95": [
+   25.0,
+   84.2
+  ],
+  "identified": 3.4,
+  "conflicts": 0
+ },
+ "priority:B": {
+  "items": 116,
+  "automatic": 6,
+  "correct": 5,
+  "wrong": 1,
+  "precision": 83.3,
+  "wilson95": [
+   43.6,
+   97.0
+  ],
+  "identified": 4.3,
+  "conflicts": 0
+ },
+ "priority:C": {
+  "items": 116,
+  "automatic": 6,
+  "correct": 5,
+  "wrong": 1,
+  "precision": 83.3,
+  "wilson95": [
+   43.6,
+   97.0
+  ],
+  "identified": 4.3,
+  "conflicts": 0
+ },
+ "priority:D": {
+  "items": 116,
+  "automatic": 12,
+  "correct": 8,
+  "wrong": 4,
+  "precision": 66.7,
+  "wilson95": [
+   39.1,
+   86.2
+  ],
+  "identified": 6.9,
+  "conflicts": 0
+ },
+ "priority:items_with_master_type": 17,
+ "priority:A:identified_of_master_typed": 23.5,
+ "priority:B:identified_of_master_typed": 29.4,
+ "priority:C:identified_of_master_typed": 29.4,
+ "priority:D:identified_of_master_typed": 47.1,
+ "random:A": {
+  "items": 115,
+  "automatic": 68,
+  "correct": 65,
+  "wrong": 3,
+  "precision": 95.6,
+  "wilson95": [
+   87.8,
+   98.5
+  ],
+  "identified": 56.5,
+  "conflicts": 0
+ },
+ "random:B": {
+  "items": 115,
+  "automatic": 21,
+  "correct": 21,
+  "wrong": 0,
+  "precision": 100.0,
+  "wilson95": [
+   84.5,
+   100.0
+  ],
+  "identified": 18.3,
+  "conflicts": 0
+ },
+ "random:C": {
+  "items": 115,
+  "automatic": 21,
+  "correct": 21,
+  "wrong": 0,
+  "precision": 100.0,
+  "wilson95": [
+   84.5,
+   100.0
+  ],
+  "identified": 18.3,
+  "conflicts": 0
+ },
+ "random:D": {
+  "items": 115,
+  "automatic": 67,
+  "correct": 64,
+  "wrong": 3,
+  "precision": 95.5,
+  "wilson95": [
+   87.6,
+   98.5
+  ],
+  "identified": 55.7,
+  "conflicts": 1
+ },
+ "random:items_with_master_type": 69,
+ "random:A:identified_of_master_typed": 94.2,
+ "random:B:identified_of_master_typed": 30.4,
+ "random:C:identified_of_master_typed": 30.4,
+ "random:D:identified_of_master_typed": 92.8,
+ "quality": {
+  "S": 140,
+  "G": 71,
+  "N": 18,
+  "W": 2,
+  "D": 9
+ },
+ "timing_ms": {
+  "registry_build_per_oem": 0.014,
+  "engine_D_per_offer": 4.54
+ },
+ "catalogue_names_sha256": "32febb8cc3b0e6908db9c0ad0c7cd00d32bef5946efca21dcadbaec573faf165"
+}

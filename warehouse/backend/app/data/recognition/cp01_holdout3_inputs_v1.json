@@ -1,0 +1,4599 @@
+{
+"contract": "carpot.cp01.holdout3-inputs.v1",
+"drawn_after_commit": "c0df1dea",
+"seed": 20261212,
+"items": [
+{
+"gid": "M0001",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc60-2018-2023",
+"manufacturer": "VOLVO",
+"model": "XC60",
+"year_from": 2018,
+"year_to": 2026,
+"article": "375378",
+"title": "Педаль газу Volvo XC90 16-24 чорна Б/В",
+"oem": "32212451",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T12:29:49.180171+00:00",
+"paths": [
+[
+"Інтер",
+"Педалі"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "2",
+"node": "Accelerator pedal control $",
+"label": "ACCELERATOR PEDAL",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0002",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "543453",
+"title": "Важіль передній нижній лівий Volvo XC90 19-22 з кронштейнами та сайлентблоком, порваний сайлент, мікротріщини пильник Б/В дефект",
+"oem": "31360644",
+"condition": "Б/В дефект",
+"price_uah": 4550.0,
+"observed_at": "2026-11-29T15:11:15.129796+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Важіль передній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "6",
+"node": "Front suspension",
+"label": "Control arm, Left",
+"variant": "Left"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0003",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "765162",
+"title": "Компресор пневмопідвіски Volvo XC60 18-26 Новий аналог",
+"oem": "31360720",
+"condition": "Новий аналог",
+"price_uah": 14469.0,
+"observed_at": "2026-11-29T15:03:41.883949+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Пневмопідвіска"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "7",
+"node": "Rear air suspension, B4204T23 $ , B4204T27",
+"label": "compressor",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0004",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "548792",
+"title": "Педаль гальма Volvo XC90 16-22 T5, T6 без датчика та піропатрону Б/В",
+"oem": "32212253",
+"condition": "Б/В",
+"price_uah": 1138.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Педалі"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "5",
+"node": "Brake control brake pedal, B4204T27, TG-81SC AWD, L.H.D $ , ",
+"label": "Brake pedal",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0005",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "1014379",
+"title": "Захист днища задній лівий Volvo XC90 16-22 Новий оригінал",
+"oem": "31497158",
+"condition": "Новий оригінал",
+"price_uah": 6188.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Захист"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Air guide plate",
+"label": "Ripple paper roll, Left",
+"variant": "Left"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0006",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "375091",
+"title": "Трубка кондиціонера компресор-пічка 3 ряд Volvo XC90 16-26 Б/В",
+"oem": "31390897",
+"condition": "Б/В",
+"price_uah": 1820.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Двигун",
+"Система кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Oil pipeline, B4204T23 $ , B4204T27 $ , B4204T23",
+"label": "hose, rear",
+"variant": "rear"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0007",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "915581",
+"title": "Мотор регулювання нахилу подушки пасажирського сидіння Volvo XC60 18-24 Б/В",
+"oem": "31435221",
+"condition": "Б/В",
+"price_uah": 2048.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Seat sub bracket,Electric adjustment R.H, L.H.D",
+"label": "* motor",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0008",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "594156",
+"title": "Підсилювач переднього підрамника Volvo XC90 16-20 Новий оригінал",
+"oem": "31387240",
+"condition": "Новий оригінал",
+"price_uah": 9510.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Підрамник"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "2",
+"node": "Engine mounting bracket, B4204T27 $ , B4204T27",
+"label": "Cross rod",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0009",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "765272",
+"title": "Опора ресори верхня ліва Volvo XC90 16-26 Б/В",
+"oem": "31406168",
+"condition": "Б/В",
+"price_uah": 683.0,
+"observed_at": "2026-11-29T15:12:30.042743+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Ресора"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "7",
+"node": "Rear spring，Leaf spring, B4204T23 $ , B4204T27",
+"label": "SEAT-SPRING",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0010",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "916336",
+"title": "Опора ресори верхня права Volvo XC60 18-26 тип 2 Б/В",
+"oem": "31429558",
+"condition": "Б/В",
+"price_uah": 455.0,
+"observed_at": "2026-11-29T15:03:16.514470+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Ресора"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "7",
+"node": "Rear spring，Leaf spring, B4204T23 $ , B4204T27",
+"label": "SEAT-SPRING",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0011",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-s90-2017-2023",
+"manufacturer": "VOLVO",
+"model": "S90",
+"year_from": 2017,
+"year_to": 2025,
+"article": "763736",
+"title": "Антена плавець Volvo XC90 16-22 Б/В",
+"oem": "31438105",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T14:13:18.314288+00:00",
+"paths": [
+[
+"Електрика",
+"Антена"
+],
+[
+"Кузов",
+""
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "antenna system $",
+"label": "antenna",
+"variant": "For vehicles equip"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0012",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "377173",
+"title": "Обшивка арки права Volvo XC90 23-26 під 3 ряд, з підсклянником, сіра, під хімч, подряпини Б/В дефект",
+"oem": "32234371",
+"condition": "Б/В дефект",
+"price_uah": 4550.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Багажник"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Interior components cargo compartment panels $",
+"label": "Side panel, right",
+"variant": "right;7-seater sea"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0013",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "audi-a5-f5-17-",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2017,
+"year_to": 2025,
+"article": "406369",
+"title": "Супорт у зборі передній правий Audi A4 B9 17-25 під диск 314мм Б/В",
+"oem": "8W0615124",
+"condition": "Б/В",
+"price_uah": 865.0,
+"observed_at": "2026-11-30T00:49:04.215090+00:00",
+"paths": [
+[
+"Гальмівна система",
+"Супорт"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": [
+"78:Тормозной суппорт"
+]
+}
+},
+{
+"gid": "M0014",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "789367",
+"title": "Кронштейн дзеркала внутрішньосалонного Volvo XC90 16-22 Б/В",
+"oem": "31386951",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Дзеркало внутрішньосалонне"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Internal rearview mirror $",
+"label": "FIXER-FRAME,STEERING LOCK",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0015",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "659479",
+"title": "Рейлінги поперечні 2шт Volvo XC90 16-19 THULE, 128см, чорний, відсутні заглушки, надламані кріплення, вм'ятина, подряпини Б/В дефект",
+"oem": "31408915",
+"condition": "Б/В дефект",
+"price_uah": 4550.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Дах і люк"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Load fixture $",
+"label": "Loading retainer",
+"variant": "Used for high fuel"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0016",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "580073",
+"title": "Накладка задньої стійки передня ліва Volvo XC90 16-26 чорна, подряпина Б/В дефект",
+"oem": "31463314",
+"condition": "Б/В дефект",
+"price_uah": 1001.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Оздоблення стійок і прорізів"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Panel for A, B, C, C, D pillars$",
+"label": "Ripple paper roll, Left, C-pillar",
+"variant": "Left;C-pillar"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0017",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-s90-2017-2023",
+"manufacturer": "VOLVO",
+"model": "S90",
+"year_from": 2017,
+"year_to": 2025,
+"article": "810597",
+"title": "Накладка центральної консолі передня Volvo XC90 16-23 тип 1, чорна шкіра Б/В",
+"oem": "39827528",
+"condition": "Б/В",
+"price_uah": 683.0,
+"observed_at": "2026-11-29T14:14:46.983747+00:00",
+"paths": [
+[
+"Інтер",
+"Центральна консоль"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Transmission center console, B4204T23, L.H.D $ , B4204T27, L",
+"label": "Ripple paper roll",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0018",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc60-2009-2017",
+"manufacturer": "VOLVO",
+"model": "XC60",
+"year_from": 2009,
+"year_to": 2017,
+"article": "883471",
+"title": "Гідроблок АКПП Volvo XC90 16-22 TG-81FC AWD Б/В",
+"oem": "31437012",
+"condition": "Б/В",
+"price_uah": 45500.0,
+"observed_at": "2026-11-29T15:41:13.505401+00:00",
+"paths": [
+[
+"Трансмісія",
+"Коробка передач на запчастини"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "4",
+"node": "Automatic transmission, B4204T27, TG-81SC AWD $ , B4204T27, ",
+"label": "* control system",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0019",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-s90-2017-2023",
+"manufacturer": "VOLVO",
+"model": "S90",
+"year_from": 2017,
+"year_to": 2025,
+"article": "763899",
+"title": "Шифтер КПП Volvo XC90 16-22 T5, T6 Б/В",
+"oem": "31437771",
+"condition": "Б/В",
+"price_uah": 1365.0,
+"observed_at": "2026-11-29T14:15:08.836172+00:00",
+"paths": [
+[
+"Інтер",
+"Перемикання передач"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "4",
+"node": "Shift lever cabin, B4204T23, TG-81SC AWD, L.H.D $ , B4204T23",
+"label": "Gear lever fixing parts",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0020",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "487677",
+"title": "Решітка переднього бампера права Volvo XC90 16-19 з хром молдингом під парктронік Новий аналог",
+"oem": "31383045",
+"condition": "Новий аналог",
+"price_uah": 2912.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер передній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "ParkAssist Forward $",
+"label": "Lattice window, right",
+"variant": "right"
+},
+{
+"group": "8",
+"node": "bumper，front，Vehicle body kit",
+"label": "Lattice window, right, chromium",
+"variant": "right;chromium"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0021",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "601946",
+"title": "Лопух переднього підрамника лівий Volvo V90 17-25 T5, T6 Б/В",
+"oem": "32216401",
+"condition": "Б/В",
+"price_uah": 455.0,
+"observed_at": "2026-11-29T15:11:10.674038+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Підрамник"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Front beam system",
+"label": "Firmware reinforcement, subframe, Left",
+"variant": "subframe;Left"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0022",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "375488",
+"title": "Стабілізатор передній Volvo XC90 16-26 T5, T6, B5, B6 Б/В",
+"oem": "31406930",
+"condition": "Б/В",
+"price_uah": 1138.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Стабілізатор"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "7",
+"node": "Front roll bar, B4204T27 $ , B4204T23 $ , B4204T27",
+"label": "Anti roll beam",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0023",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "944135",
+"title": "Крило переднє ліве Volvo XC90 16-25 T5, T6 алюміній Новий аналог",
+"oem": "31651675",
+"condition": "Новий аналог",
+"price_uah": 11375.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Крила"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Front mudguard",
+"label": "Anterior wing, Left",
+"variant": "Left"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0024",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "763607",
+"title": "Antenna Amplifier Volvo XC90 16-22 Б/В",
+"oem": "31483411",
+"condition": "Б/В",
+"price_uah": 319.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Електрика",
+"Комп"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "antenna system $",
+"label": "Antenna amplifier",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0025",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "944431",
+"title": "Парктронік заднього бампера центральний Volvo XC90 16-19 Новий аналог",
+"oem": "31471048",
+"condition": "Новий аналог",
+"price_uah": 592.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер задній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "Behind parking assist $",
+"label": "Park assist sensors, center",
+"variant": "center;Spray in th"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0026",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "600502",
+"title": "Кнопка центрального замка задня ліва Volvo V90 17-22 Б/В",
+"oem": "31376459",
+"condition": "Б/В",
+"price_uah": 683.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Електрика",
+"Кнопки"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "Opening and closing doors $",
+"label": "switch, Left rear",
+"variant": "Left rear;Car lock"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0027",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "630207",
+"title": "Накладка керування склопідйомником переднім лівим Volvo XC90 16-22 сіра, під автоскладання дзеркал Б/В",
+"oem": "31407523",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Двері",
+"Двері передні ліві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Door panel，ago Interior code: XAXX., L.H.D $ Interior code: ",
+"label": "Ripple paper roll, Left",
+"variant": "Left;For vehicles "
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0028",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "375086",
+"title": "Труба підторпедна посилення Volvo XC90 16-26 Б/В",
+"oem": "32244007",
+"condition": "Б/В",
+"price_uah": 2048.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Передня панель"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "beam, L.H.D $ , L.H.D",
+"label": "Cross rod",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0029",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "764021",
+"title": "Накладка передньої панелі ліва Volvo XC90 16-25 під дерево, глянець, з підсвічуванням, волоський горіх Б/В",
+"oem": "31366524",
+"condition": "Б/В",
+"price_uah": 1820.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Передня панель"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Instrument panel kit, L.H.D $ , L.H.D",
+"label": "Decorative strip",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0030",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "374937",
+"title": "Кріплення заднього бампера ліве Volvo XC90 16-19 Б/В",
+"oem": "31407730",
+"condition": "Б/В",
+"price_uah": 1365.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер задній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "bumper，rear，Vehicle body kit",
+"label": "support, Left",
+"variant": "Left"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0031",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v60-2019-2023",
+"manufacturer": "VOLVO",
+"model": "V60",
+"year_from": 2019,
+"year_to": 2026,
+"article": "789692",
+"title": "Пластина поперекового підпору водійського сидіння Volvo XC90 16-18 Б/В",
+"oem": "31498948",
+"condition": "Б/В",
+"price_uah": 1820.0,
+"observed_at": "2026-11-29T14:45:00.969995+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Backrest，Electric",
+"label": "plate",
+"variant": "Excluding lateral "
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0032",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "793320",
+"title": "Заглушка ковпачок колісного болта Volvo V90 17-22 Срібло Новий оригінал",
+"oem": "31660919",
+"condition": "Новий оригінал",
+"price_uah": 182.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Колеса",
+"Гайки та болти"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "7",
+"node": "Wheel equipment",
+"label": "* Protective cap",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0033",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "763968",
+"title": "Ряд сидінь задній 3 ряд Volvo XC90 16-22 шкіра сіра, перфорація, під хімчистку Б/В",
+"oem": "39824784",
+"condition": "Б/В",
+"price_uah": 11375.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Rear seat third row cushion $",
+"label": "SEAT-FRONT SPRING,LOWER RUBBER",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0034",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v60-2015-2020",
+"manufacturer": "VOLVO",
+"model": "V60",
+"year_from": 2015,
+"year_to": 2018,
+"article": "883467",
+"title": "Гідротрансформатор АКПП Volvo XC90 16-22 TG-81FC AWD Б/В",
+"oem": "31437006",
+"condition": "Б/В",
+"price_uah": 6825.0,
+"observed_at": "2026-11-29T14:21:49.972074+00:00",
+"paths": [
+[
+"Трансмісія",
+"Коробка передач на запчастини"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "4",
+"node": "Automatic transmission, B4204T27, TG-81SC AWD $ , B4204T27, ",
+"label": "* Torque converter",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0035",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-s90-2017-2023",
+"manufacturer": "VOLVO",
+"model": "S90",
+"year_from": 2017,
+"year_to": 2025,
+"article": "541197",
+"title": "Накладка керування склопідйомником переднім лівим Volvo XC90 25-26 чорна під автоскладання дзеркал Б/В",
+"oem": "31407526",
+"condition": "Б/В",
+"price_uah": 683.0,
+"observed_at": "2026-11-29T14:10:54.156263+00:00",
+"paths": [
+[
+"Двері",
+"Двері передні ліві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Door panel，ago Interior code: XAXX., L.H.D $ Interior code: ",
+"label": "Ripple paper roll, Left",
+"variant": "Left;For vehicles "
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0036",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "919273",
+"title": "Молдинг обшивки дверей картки задньої правої Volvo XC90 16-20 під дерево береза, з підсвічуванням, подряпини Б/В дефект",
+"oem": "31407880",
+"condition": "Б/В дефект",
+"price_uah": 2457.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Двері",
+"Двері задні праві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Interior decoration door panel, L.H.D $ , L.H.D",
+"label": "model, rear, right",
+"variant": "rear;For vehicles "
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0037",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "1012132",
+"title": "Накладка переднього бампера права Volvo XC90 16-19 подряпин Б/В",
+"oem": "39829896",
+"condition": "Б/В",
+"price_uah": 1547.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер передній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Front of bumper",
+"label": "Spoiler, right",
+"variant": "right;Unpainted;Sp"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0038",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v60-2019-2023",
+"manufacturer": "VOLVO",
+"model": "V60",
+"year_from": 2019,
+"year_to": 2026,
+"article": "374922",
+"title": "Випарник пічки Volvo XC90 16-26 Б/В",
+"oem": "31404453",
+"condition": "Б/В",
+"price_uah": 2275.0,
+"observed_at": "2026-11-29T14:44:37.767678+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Composition of constant temperature device, L.H.D $ , L.H.D",
+"label": "* evaporator",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0039",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "581686",
+"title": "Кронштейн підлоги багажника передній лівий Volvo XC90 16-22 під 5 місць Б/В",
+"oem": "31366320",
+"condition": "Б/В",
+"price_uah": 1820.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Багажник"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Interior components cargo compartment floor area $",
+"label": "brace",
+"variant": "5-seater seat。"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0040",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc60-2018-2023",
+"manufacturer": "VOLVO",
+"model": "XC60",
+"year_from": 2018,
+"year_to": 2026,
+"article": "836016",
+"title": "Керування водійським сидінням Volvo XC90 16-26 чорний глянець Б/В",
+"oem": "31419579",
+"condition": "Б/В",
+"price_uah": 2730.0,
+"observed_at": "2026-11-29T12:43:37.533001+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Front seat cushion panel L.H.",
+"label": "control panel",
+"variant": "Electrically adjus"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0041",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "600539",
+"title": "Кнопка центрального замка задня права Volvo V90 17-22 Б/В",
+"oem": "31412152",
+"condition": "Б/В",
+"price_uah": 228.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Електрика",
+"Кнопки"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "Opening and closing doors $",
+"label": "switch, Right rear",
+"variant": "Right rear;Car loc"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0042",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "630227",
+"title": "Поріг лівий Volvo XC90 16-26 з ущільнювачем, синій, прим'ятий, тріщини, подряпини, зламане кріплення Б/В дефект",
+"oem": "31378129",
+"condition": "Б/В дефект",
+"price_uah": 6370.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Накладки порогів"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Threshold panel",
+"label": "support, Left",
+"variant": "Not spray painted。"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0043",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "789911",
+"title": "Обшивка 3 ряду сидіння задня права Volvo XC90 16-22 шкіра, бежева, з підголовником, з механізмом відкидання підголовника Б/В",
+"oem": "39825932",
+"condition": "Б/В",
+"price_uah": 3640.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Rear seat third row cushion $",
+"label": "Spring pad, right",
+"variant": "right"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0044",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "528196",
+"title": "Тяга кермова права Volvo XC90 16-26 Б/В",
+"oem": "31429234",
+"condition": "Б/В",
+"price_uah": 1365.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Рейка рульова"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "6",
+"node": "Steering gear, L.H.D $ , L.H.D",
+"label": "* Steering lever kit",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0045",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "543104",
+"title": "Плита розподільна АКБ Volvo XC90 16-18 зламані засувки Б/В дефект",
+"oem": "31346673",
+"condition": "Б/В дефект",
+"price_uah": 819.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Електрика",
+"АКБ 12в"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "Main fuse box, B4204T27 $ , B4204T23",
+"label": "Fuse box",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0046",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "1030338",
+"title": "Важіль нижній передній правий Volvo XC90 19-22 Новий аналог",
+"oem": "31360651",
+"condition": "Новий аналог",
+"price_uah": 9009.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Важіль передній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "6",
+"node": "Front suspension",
+"label": "Control arm, right",
+"variant": "right"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0047",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "984561",
+"title": "Форсунка оливна ДВС Volvo V90 17-21 T5 2.0T з болтом Б/В",
+"oem": "31316028",
+"condition": "Б/В",
+"price_uah": 319.0,
+"observed_at": "2026-11-29T14:56:17.706829+00:00",
+"paths": [
+[
+"Двигун",
+"Двигун на запчастини"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "2",
+"node": "Oil pump and wiring, B4204T28 $ , B4204T27",
+"label": "Piston cooling nozzle",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0048",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "854281",
+"title": "Накладка керування пасажирським сидінням Volvo XC90 16-26 чорна, подряпини Б/В дефект",
+"oem": "39831636",
+"condition": "Б/В дефект",
+"price_uah": 683.0,
+"observed_at": "2026-11-29T15:06:22.020454+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Front seat cushion panel R.H.",
+"label": "Side panel",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0049",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-s90-2017-2023",
+"manufacturer": "VOLVO",
+"model": "S90",
+"year_from": 2017,
+"year_to": 2025,
+"article": "375384",
+"title": "Петля дверей верхня задня права Volvo XC90 16-25 Б/В",
+"oem": "31424594",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T14:10:49.911444+00:00",
+"paths": [
+[
+"Двері",
+"Двері задні праві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Side door assembly $",
+"label": "hinge, Right rear, above",
+"variant": "Right rear;above"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0050",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "541828",
+"title": "Дефлектор повітропроводу задньої стійки правий Volvo XC90 16-25 чорний Б/В",
+"oem": "31497127",
+"condition": "Б/В",
+"price_uah": 683.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Air supply, L.H.D $ , L.H.D",
+"label": "Export, right, C-pillar",
+"variant": "right;C-pillar"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0051",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "audi-a5-2008-2016",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2008,
+"year_to": 2016,
+"article": "110496",
+"title": "Подушка КПП Audi A4 B8 09-16 2.0T AT, MT Б/В",
+"oem": "8K0399151BD",
+"condition": "Б/В",
+"price_uah": 683.0,
+"observed_at": "2026-11-30T00:11:02.105800+00:00",
+"paths": [
+[
+"Двигун",
+"Кріплення двигуна та кпп"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": [
+"249:Подвеска, ступенчатая коробка передач"
+]
+}
+},
+{
+"gid": "M0052",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "374860",
+"title": "Бризковик задній правий Volvo XC90 16-26 Б/В",
+"oem": "31399346",
+"condition": "Б/В",
+"price_uah": 1138.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+""
+],
+[
+"Кузов",
+"Бризговики"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Splash proofplate",
+"label": "Mudguard, after",
+"variant": "after;parts"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0053",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "1000330",
+"title": "Накладка арки крила задня ліва Volvo XC90 16-26 HEV вузький uf03, чорна, потерта Б/В",
+"oem": "39849990",
+"condition": "Б/В",
+"price_uah": 2594.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Крила"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Enlarged splash guard",
+"label": "Fender widening device, Left rear",
+"variant": "Left rear;Spray in"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0054",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "audi-a6-2019-2024",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2019,
+"year_to": 2025,
+"article": "882812",
+"title": "Термостат з корпусом у зборі VW Tiguan 18-24 Новий аналог",
+"oem": "06L121111F",
+"condition": "Новий аналог",
+"price_uah": 7007.0,
+"observed_at": "2026-11-30T02:03:03.337500+00:00",
+"paths": [
+[
+"Двигун",
+"Система охолодження"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": [
+"1260:Водяной насос",
+"316:Термостат, охлаждающая жидкость"
+]
+}
+},
+{
+"gid": "M0055",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v60-2019-2023",
+"manufacturer": "VOLVO",
+"model": "V60",
+"year_from": 2019,
+"year_to": 2026,
+"article": "375151",
+"title": "Датчик тиску наддуву Volvo XC90 16-22 на компресор Б/В",
+"oem": "31392382",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T14:45:43.609867+00:00",
+"paths": [
+[
+"Двигун",
+"Турбо"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "2",
+"node": "Air filter and throttle housing, B4204T27 $ , B4204T27",
+"label": "SENSOR ASSY-PRESSURE",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0056",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "409447",
+"title": "Фара передня права у зборі Audi A4 B9 17-19 ксенон+LED, павутиння у склі, пісок Б/В дефект",
+"oem": "8W0941044B",
+"condition": "Б/В дефект",
+"price_uah": 22295.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Кузов",
+"Оптика передня"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": [
+"259:Основная фара"
+]
+}
+},
+{
+"gid": "M0057",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "463868",
+"title": "Кронштейн птф лівий Volvo XC90 16-19 Новий аналог",
+"oem": "31383679",
+"condition": "Новий аналог",
+"price_uah": 728.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер передній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "bumper，front，Vehicle body kit",
+"label": "support, Left",
+"variant": "Left"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0058",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "989476",
+"title": "Накладка підкапотна центральна Volvo XC90 16-26 Новий оригінал",
+"oem": "31383508",
+"condition": "Новий оригінал",
+"price_uah": 3458.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Двигун",
+"Накладка двигуна"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Air guide plate",
+"label": "Ripple paper roll",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0059",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "380270",
+"title": "Реле керування вентилятором Volvo XC90 16-22 Б/В",
+"oem": "31398092",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Двигун",
+"Система охолодження"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "Fuses and relays",
+"label": "RELAY-TURN",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0060",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "1012420",
+"title": "Торпедо передня панель з AIRBAG Volvo XC90 16-25 під просту проекцію, сіра з чорним, під хімчистку Б/В",
+"oem": "31688115",
+"condition": "Б/В",
+"price_uah": 26618.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Передня панель"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "instrument panel, L.H.D $ , L.H.D",
+"label": "Tool Panel",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0061",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "374906",
+"title": "Захист арки бічний правий Volvo XC90 16-25 Б/В",
+"oem": "31425420",
+"condition": "Б/В",
+"price_uah": 455.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Захист"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Splash proofplate",
+"label": "Mudguard, right",
+"variant": "right"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0062",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc60-2018-2023",
+"manufacturer": "VOLVO",
+"model": "XC60",
+"year_from": 2018,
+"year_to": 2026,
+"article": "970883",
+"title": "Піддон решітки двірників правий Volvo XC60 22-26 Б/В",
+"oem": "32314249",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T12:37:42.285288+00:00",
+"paths": [
+[
+"Кузов",
+"Омивач і очисник"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Engine compartment insulation device $",
+"label": "Ripple paper roll, right",
+"variant": "right"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0063",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-s60-2019-2023",
+"manufacturer": "VOLVO",
+"model": "S60",
+"year_from": 2019,
+"year_to": 2025,
+"article": "837828",
+"title": "Керування пасажирським сидінням Volvo XC90 16-26 чорний глянець Б/В",
+"oem": "31419580",
+"condition": "Б/В",
+"price_uah": 2730.0,
+"observed_at": "2026-11-29T13:48:09.646768+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Front seat cushion panel R.H.",
+"label": "control panel",
+"variant": "Electrically adjus"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0064",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-s90-2017-2023",
+"manufacturer": "VOLVO",
+"model": "S90",
+"year_from": 2017,
+"year_to": 2025,
+"article": "781107",
+"title": "Керування водійським сидінням Volvo XC90 16-26 чорний глянець Б/В",
+"oem": "30644667",
+"condition": "Б/В",
+"price_uah": 3413.0,
+"observed_at": "2026-11-29T14:14:59.913915+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Front seat cushion panel L.H.",
+"label": "control panel",
+"variant": "Electrically adjus"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0065",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc60-2018-2023",
+"manufacturer": "VOLVO",
+"model": "XC60",
+"year_from": 2018,
+"year_to": 2026,
+"article": "789380",
+"title": "Керування клімат-контролем 3 ряду сидінь Volvo XC90 16-24 Б/В",
+"oem": "31674024",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T12:43:59.565845+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "3",
+"node": "Seat heater switch $",
+"label": "control panel",
+"variant": "Unused rear seat h"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0066",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "915251",
+"title": "Домкрат Volvo XC60 18-26 світла ручка Б/В",
+"oem": "31471906",
+"condition": "Б/В",
+"price_uah": 2730.0,
+"observed_at": "2026-11-29T15:06:04.268693+00:00",
+"paths": [
+[
+"Інтер",
+"Інструмент"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Tools and Jacks $",
+"label": "Jack",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0067",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "463113",
+"title": "Петля капота ліва Volvo XC90 16-26 Новий оригінал",
+"oem": "31352878",
+"condition": "Новий оригінал",
+"price_uah": 4414.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Капот"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Engine hood and accessories",
+"label": "Hood hinge, Left",
+"variant": "Left"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0068",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-s60-2011-2018",
+"manufacturer": "VOLVO",
+"model": "S60",
+"year_from": 2011,
+"year_to": 2018,
+"article": "375246",
+"title": "Колектор впускний Volvo XC90 16-17 Б/В",
+"oem": "31431777",
+"condition": "Б/В",
+"price_uah": 2048.0,
+"observed_at": "2026-11-29T13:32:45.862722+00:00",
+"paths": [
+[
+"Двигун",
+"Система впуску"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "2",
+"node": "Intake pipe(Manifold), B4204T23 $ ), B4204T27 $ ), B4204T28 ",
+"label": "Inlet pipe",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0069",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v90-2017-2022",
+"manufacturer": "VOLVO",
+"model": "V90",
+"year_from": 2017,
+"year_to": 2022,
+"article": "676663",
+"title": "Пневмоподушка задня права Volvo XC60 18-26 AWD Б/В",
+"oem": "32246195",
+"condition": "Б/В",
+"price_uah": 6825.0,
+"observed_at": "2026-11-29T15:04:15.812414+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Пневмопідвіска"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "7",
+"node": "Rear air suspension, B4204T23 $ , B4204T27",
+"label": "air spring, right",
+"variant": "right"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0070",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "592668",
+"title": "Скоба замка капота ліва Volvo XC90 16-25 тип 1 Новий оригінал",
+"oem": "31352886",
+"condition": "Новий оригінал",
+"price_uah": 956.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Кузов",
+"Капот"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Engine hood and accessories",
+"label": "Lock frame, Left",
+"variant": "Left"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0071",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc60-2018-2023",
+"manufacturer": "VOLVO",
+"model": "XC60",
+"year_from": 2018,
+"year_to": 2026,
+"article": "959333",
+"title": "Важіль поперечний нижній задній правий передній Volvo XC60 20-26 без пневмопідвіски Б/В",
+"oem": "36010853",
+"condition": "Б/В",
+"price_uah": 4550.0,
+"observed_at": "2026-11-29T12:40:21.434967+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Важіль задній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "6",
+"node": "Rear suspension without air suspension, B4204T23, TG-81SC AW",
+"label": "Control arm，exchange, right",
+"variant": "right"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0072",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "1001397",
+"title": "Спинка заднього ряду сидінь (2 ряд) права Volvo XC90 16-25 шкіра чорна, з підголовником та верхнім каркасом, під хімчистку, не фіксується підголовник, вм'ятини на тильній стороні Б/В дефект",
+"oem": "39824740",
+"condition": "Б/В дефект",
+"price_uah": 3640.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Rear seat of seat $",
+"label": "Spring pad, right",
+"variant": "right;5-seater sea"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0073",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc60-2018-2023",
+"manufacturer": "VOLVO",
+"model": "XC60",
+"year_from": 2018,
+"year_to": 2026,
+"article": "676867",
+"title": "Цапфа задня права Volvo XC60 18-26 Б/В",
+"oem": "32395005",
+"condition": "Б/В",
+"price_uah": 5005.0,
+"observed_at": "2026-11-29T12:40:21.431042+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Кулак, Цапфа, Маточина"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "6",
+"node": "Rear suspension with air suspension, B4204T27, TG-81SC AWD $",
+"label": "Steering knuckle, right",
+"variant": "right"
+},
+{
+"group": "6",
+"node": "Rear suspension without air suspension, B4204T23, TG-81SC AW",
+"label": "Steering knuckle, right",
+"variant": "right"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0074",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-xc90-16-",
+"manufacturer": "VOLVO",
+"model": "XC90",
+"year_from": 2016,
+"year_to": 2026,
+"article": "541853",
+"title": "Ремінь безпеки водійський з піропатроном Volvo XC90 16-26 чорний Б/В",
+"oem": "31322644",
+"condition": "Б/В",
+"price_uah": 6370.0,
+"observed_at": "2026-11-29T15:58:00.756228+00:00",
+"paths": [
+[
+"Інтер",
+""
+],
+[
+"Інтер",
+"Ремінь безпеки"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Front seat belt",
+"label": "Seat belt, Left, charcoal",
+"variant": "Left;charcoal"
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0075",
+"split": "holdout3_A",
+"stratum": "holdout3_A",
+"source": "aleto",
+"catalogue": "volvo-v60-2019-2023",
+"manufacturer": "VOLVO",
+"model": "V60",
+"year_from": 2019,
+"year_to": 2026,
+"article": "801545",
+"title": "Клапан пічки кондиціонера Volvo XC60 18-24 під R1234YF Б/В",
+"oem": "32260834",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-29T14:44:56.587990+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [
+{
+"group": "8",
+"node": "Oil pipeline, B4204T23 $ , B4204T27 $ , B4204T23",
+"label": "Expansion valve",
+"variant": ""
+}
+],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0076",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a3-8v-15-20",
+"manufacturer": "AUDI",
+"model": "A3",
+"year_from": 2015,
+"year_to": 2020,
+"article": "594418",
+"title": "Форсунка омивача фари права Audi A3 8V 15-16 4d Новий оригінал",
+"oem": "8V0955102",
+"condition": "Новий оригінал",
+"price_uah": 2958.0,
+"observed_at": "2026-11-29T21:12:47.129839+00:00",
+"paths": [
+[
+"Кузов",
+"Омивач і очисник"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0077",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a8-2019-2025",
+"manufacturer": "AUDI",
+"model": "A8",
+"year_from": 2019,
+"year_to": 2026,
+"article": "845849",
+"title": "Корпус задньої пічки передня частина Audi Q8 19-21 без актуатора Б/В",
+"oem": "4N0820027",
+"condition": "Б/В",
+"price_uah": 2275.0,
+"observed_at": "2026-11-30T06:07:19.125764+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0078",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a7-2019-2024",
+"manufacturer": "AUDI",
+"model": "A7",
+"year_from": 2019,
+"year_to": 2025,
+"article": "665670",
+"title": "Блок запобіжників підторпедний Audi A6 C8 19-25 чорний Б/В",
+"oem": "4N0937501",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-30T05:05:04.627928+00:00",
+"paths": [
+[
+"Електрика",
+"Блок запобіжників"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0079",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "877035",
+"title": "Відбивач заднього бампера лівий Audi A4 22-25 рест Новий оригінал",
+"oem": "8W0945105AC",
+"condition": "Новий оригінал",
+"price_uah": 1092.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер задній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0080",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "acura-tlx-2020-2023",
+"manufacturer": "ACURA",
+"model": "TLX",
+"year_from": 2021,
+"year_to": 2025,
+"article": "840726",
+"title": "Датчик світла Honda Insight 19-22 тип 2 Б/В",
+"oem": "39860TVAA01",
+"condition": "Б/В",
+"price_uah": 1138.0,
+"observed_at": "2026-11-29T20:18:57.978450+00:00",
+"paths": [
+[
+"Електрика",
+"Датчики"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0081",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "835292",
+"title": "Скоба замка дверей передніх лівих Audi E-Tron 19-24 Б/В",
+"oem": "3C0837767A",
+"condition": "Б/В",
+"price_uah": 137.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Двері",
+"Двері передні ліві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0082",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a5-2008-2016",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2008,
+"year_to": 2016,
+"article": "544590",
+"title": "Парктронік заднього бампера Audi A4 B8 09-16 седан Новий аналог",
+"oem": "1S0919275A",
+"condition": "Новий аналог",
+"price_uah": 728.0,
+"observed_at": "2026-11-30T00:11:02.105800+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер задній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0083",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "acura-rdx-2019-2023",
+"manufacturer": "ACURA",
+"model": "RDX",
+"year_from": 2019,
+"year_to": 2026,
+"article": "354409",
+"title": "Масловідбивач Honda Accord 13-17 2.4 Б/В",
+"oem": "112215A2A00",
+"condition": "Б/В",
+"price_uah": 228.0,
+"observed_at": "2026-11-29T19:55:47.660649+00:00",
+"paths": [
+[
+"Двигун",
+"Двигун на запчастини"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0084",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "399967",
+"title": "Заглушка ковпачок колісного болта Audi Q5 80A 18-25 сіра під секретку Б/В",
+"oem": "4M0601173A",
+"condition": "Б/В",
+"price_uah": 91.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Колеса",
+"Гайки та болти"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0085",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a8-2019-2025",
+"manufacturer": "AUDI",
+"model": "A8",
+"year_from": 2019,
+"year_to": 2026,
+"article": "968582",
+"title": "Патрубок охолодження генератора Audi A6 C8 19-25 3.0T 2 частини Б/В",
+"oem": "06M121661D",
+"condition": "Б/В",
+"price_uah": 3640.0,
+"observed_at": "2026-11-30T06:07:19.125764+00:00",
+"paths": [
+[
+"Двигун",
+"Система охолодження"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0086",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a3-2022-2023",
+"manufacturer": "AUDI",
+"model": "A3",
+"year_from": 2022,
+"year_to": 2026,
+"article": "1013138",
+"title": "Скоба кріплення паливної форсунки Audi A3 22-26 Б/В",
+"oem": "06N133036",
+"condition": "Б/В",
+"price_uah": 228.0,
+"observed_at": "2026-11-29T20:43:51.069530+00:00",
+"paths": [
+[
+"Двигун",
+"Паливна система"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0087",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "acura-mdx-07-13",
+"manufacturer": "ACURA",
+"model": "Запасне колесо (16)",
+"year_from": 2007,
+"year_to": 2013,
+"article": "976348",
+"title": "Керування водійським сидінням Honda Accord 23-26 чорне, з кнопками, потерті кнопки Б/В",
+"oem": "81653SDBA71",
+"condition": "Б/В",
+"price_uah": 1547.0,
+"observed_at": "2026-11-29T20:26:20.136916+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0088",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "851917",
+"title": "ABS АБС Audi A4 B9 20-20 під радар Б/В",
+"oem": "8W0614517AQBEF",
+"condition": "Б/В",
+"price_uah": 18200.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Гальмівна система",
+"ABS"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0089",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a5-2008-2016",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2008,
+"year_to": 2016,
+"article": "490789",
+"title": "Захист приводу переднього правий Audi A4 B9 17-25 алюміній Б/В",
+"oem": "8W0407720B",
+"condition": "Б/В",
+"price_uah": 137.0,
+"observed_at": "2026-11-30T00:11:02.105800+00:00",
+"paths": [
+[
+"Кузов",
+"Захист"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0090",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q3-2019-2023",
+"manufacturer": "AUDI",
+"model": "Q3",
+"year_from": 2019,
+"year_to": 2025,
+"article": "782241",
+"title": "Повідець двірника задній Audi Q3 83A 19-25 із заглушкою Б/В",
+"oem": "8W99554071P9",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-30T07:01:53.770331+00:00",
+"paths": [
+[
+"Кузов",
+"Омивач і очисник"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0091",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "665380",
+"title": "Перемикач підкермовий гітара у зборі Audi A6 C8 19-25 зі шлейфом Б/В",
+"oem": "4N0907129N",
+"condition": "Б/В",
+"price_uah": 10465.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Інтер",
+"Рульове колесо"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0092",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a8-2019-2025",
+"manufacturer": "AUDI",
+"model": "A8",
+"year_from": 2019,
+"year_to": 2026,
+"article": "643582",
+"title": "Мотор вентилятор пічки Audi Q5 80A 18-25 Б/В",
+"oem": "4M1820021B",
+"condition": "Б/В",
+"price_uah": 319.0,
+"observed_at": "2026-11-30T06:07:19.125764+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0093",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "670907",
+"title": "Сидіння пасажирське Audi Q5 80A 18-20 з airbag, електричне, підігрів, шкіра чорна з сірим рядком, Sport, S-Line Б/В",
+"oem": "80A881406PEWL",
+"condition": "Б/В",
+"price_uah": 15925.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0094",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q7-16-",
+"manufacturer": "AUDI",
+"model": "Q7",
+"year_from": 2016,
+"year_to": 2026,
+"article": "657829",
+"title": "Двері у зборі передні ліві Audi Q7 17-19 алюміній, keyless, білий LS9R Б/В",
+"oem": "4M0831051F",
+"condition": "Б/В",
+"price_uah": 34125.0,
+"observed_at": "2026-11-30T09:20:24.440666+00:00",
+"paths": [
+[
+"Двері",
+"Двері передні ліві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0095",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "528961",
+"title": "Гачок козирка правий Audi A5 F5 17-25 черн Новий оригінал",
+"oem": "8W0857562A4PK",
+"condition": "Новий оригінал",
+"price_uah": 455.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Інтер",
+"Оздоблення даху"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0096",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "acura-mdx-07-13",
+"manufacturer": "ACURA",
+"model": "Запасне колесо (16)",
+"year_from": 2007,
+"year_to": 2013,
+"article": "477550",
+"title": "Кришка розширювального бачка охолодження Honda Accord 13-17 Б/В",
+"oem": "19102PM5A00",
+"condition": "Б/В",
+"price_uah": 137.0,
+"observed_at": "2026-11-29T20:26:20.136916+00:00",
+"paths": [
+[
+"Двигун",
+"Система охолодження"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0097",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-c7-12-18",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2012,
+"year_to": 2018,
+"article": "504802",
+"title": "Цапфа передня ліва Audi A4 B8 13-16 рест Новий оригінал",
+"oem": "4G0407253B",
+"condition": "Новий оригінал",
+"price_uah": 28074.0,
+"observed_at": "2026-11-30T02:58:30.675856+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Кулак, Цапфа, Маточина"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0098",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "514761",
+"title": "Решітка двірників пластик Audi A5 F5 18-25 Б/В",
+"oem": "8W1819403A9B9",
+"condition": "Б/В",
+"price_uah": 683.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Кузов",
+"Омивач і очисник"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0099",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a3-2022-2023",
+"manufacturer": "AUDI",
+"model": "A3",
+"year_from": 2022,
+"year_to": 2026,
+"article": "920960",
+"title": "Замок лючка бензобака Volkswagen Tiguan 18-24 Новий оригінал",
+"oem": "8V0862159B",
+"condition": "Новий оригінал",
+"price_uah": 2093.0,
+"observed_at": "2026-11-29T20:43:51.069530+00:00",
+"paths": [
+[
+"Кузов",
+"Лючок бензобака"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0100",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-allroad-2017-2023",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "514566",
+"title": "Кронштейн глушника задній лівий Audi A5 F5 18-25 з гумкою Б/В",
+"oem": "4M0253144E",
+"condition": "Б/В",
+"price_uah": 182.0,
+"observed_at": "2026-11-29T23:20:38.675161+00:00",
+"paths": [
+[
+"Двигун",
+"Система випуску (вихлоп)"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0101",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "911656",
+"title": "Важіль верхній передній правий передній Audi Q8 19-23 порван сайлент Б/В дефект",
+"oem": "4M0407506B",
+"condition": "Б/В дефект",
+"price_uah": 319.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Важіль передній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0102",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "665071",
+"title": "Диск гальмівний задній лівий Audi A6 C8 19-25 330/22мм Б/В",
+"oem": "8W0615601K",
+"condition": "Б/В",
+"price_uah": 1365.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Гальмівна система",
+"Диск гальмівний"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0103",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-allroad-2017-2023",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "797012",
+"title": "Керування склопідйомником переднім лівим Audi Q5 80A 18-20 із захистом дітей Новий оригінал",
+"oem": "4M0959851B5PR",
+"condition": "Новий оригінал",
+"price_uah": 5187.0,
+"observed_at": "2026-11-29T23:20:38.675161+00:00",
+"paths": [
+[
+"Двері",
+"Двері передні ліві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0104",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-2004-2011",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2004,
+"year_to": 2011,
+"article": "466229",
+"title": "Ковпачок центральний Audi Q5 8R 09-17 на диск -17 Новий аналог",
+"oem": "4f0601165n",
+"condition": "Новий аналог",
+"price_uah": 455.0,
+"observed_at": "2026-11-30T01:52:19.090252+00:00",
+"paths": [
+[
+"Колеса",
+"Диски"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0105",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-c7-12-18",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2012,
+"year_to": 2018,
+"article": "531877",
+"title": "Вентилятор охолодження лівий Audi Q3 8U 15-18 CCTA Б/В",
+"oem": "8K0959455P",
+"condition": "Б/В",
+"price_uah": 2048.0,
+"observed_at": "2026-11-30T02:58:30.675856+00:00",
+"paths": [
+[
+"Двигун",
+"Система охолодження"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0106",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "996497",
+"title": "Ключ smart Audi A4 B9 21-25 тип 1, 4 кнопки, потертий, подряпини Б/В дефект",
+"oem": "4M0959754CGTKE",
+"condition": "Б/В дефект",
+"price_uah": 1820.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Електрика",
+"Ключ"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0107",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a7-2012-2018",
+"manufacturer": "AUDI",
+"model": "A7",
+"year_from": 2012,
+"year_to": 2018,
+"article": "903509",
+"title": "Накладка пасажирського сидіння задня Audi Q5 8R 09-17 чорна, подряпини, надлом кріплення Б/В дефект",
+"oem": "8R0881969HQAU",
+"condition": "Б/В дефект",
+"price_uah": 1229.0,
+"observed_at": "2026-11-30T04:32:35.263424+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0108",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-allroad-2017-2023",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "406636",
+"title": "Динамік задній правий Audi A4 B9 17-25 Bang and Olufsen Б/В",
+"oem": "8W5035411A",
+"condition": "Б/В",
+"price_uah": 455.0,
+"observed_at": "2026-11-29T23:20:38.675161+00:00",
+"paths": [
+[
+"Інтер",
+"Акустика, аудіосистема"
+],
+[
+"Двері",
+""
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0109",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a5-f5-17-",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2017,
+"year_to": 2025,
+"article": "825511",
+"title": "Радіатор кондиціонера (конденсер) Audi A6 C8 19-25 2.0T Новий аналог",
+"oem": "8W0816411Q",
+"condition": "Новий аналог",
+"price_uah": 6689.0,
+"observed_at": "2026-11-30T00:49:04.215090+00:00",
+"paths": [
+[
+"Двигун",
+"Система кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0110",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q7-10-15",
+"manufacturer": "AUDI",
+"model": "Q7",
+"year_from": 2007,
+"year_to": 2015,
+"article": "825210",
+"title": "Кермо голе Audi Q5 8R 13-17 шкіра чорний, без кнопок, подряпини, під хімічне чищення Б/В дефект",
+"oem": "4L0419091AC1KT",
+"condition": "Б/В дефект",
+"price_uah": 1502.0,
+"observed_at": "2026-11-30T08:56:21.853067+00:00",
+"paths": [
+[
+"Інтер",
+"Рульове колесо"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0111",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-2019-2024",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2019,
+"year_to": 2025,
+"article": "665450",
+"title": "Важіль поперечний задній лівий нижній Audi A6 C8 19-25 задній Б/В",
+"oem": "4M0501529Q",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-30T02:03:03.337500+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Важіль задній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0112",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q7-16-",
+"manufacturer": "AUDI",
+"model": "Q7",
+"year_from": 2016,
+"year_to": 2026,
+"article": "794673",
+"title": "Кронштейн підсилювача аудіо Audi Q7 16-21 Новий оригінал",
+"oem": "4M0907348E",
+"condition": "Новий оригінал",
+"price_uah": 2093.0,
+"observed_at": "2026-11-30T09:20:24.440666+00:00",
+"paths": [
+[
+"Інтер",
+"Акустика, аудіосистема"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0113",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-allroad-2017-2023",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "845514",
+"title": "Антена keyless Audi Q8 19-26 Б/В",
+"oem": "4M0907247",
+"condition": "Б/В",
+"price_uah": 228.0,
+"observed_at": "2026-11-29T23:20:38.675161+00:00",
+"paths": [
+[
+"Електрика",
+"Комп"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0114",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q3-15-18",
+"manufacturer": "AUDI",
+"model": "Q3",
+"year_from": 2015,
+"year_to": 2018,
+"article": "634224",
+"title": "Колектор впускний VW Tiguan 09-18 Новий аналог",
+"oem": "06J133201BH",
+"condition": "Новий аналог",
+"price_uah": 3049.0,
+"observed_at": "2026-11-30T06:28:26.959216+00:00",
+"paths": [
+[
+"Двигун",
+"Система впуску"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0115",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a7-2019-2024",
+"manufacturer": "AUDI",
+"model": "A7",
+"year_from": 2019,
+"year_to": 2025,
+"article": "546556",
+"title": "Датчик тиску колеса Audi Q7 17-26 Новий оригінал",
+"oem": "5Q0907275F",
+"condition": "Новий оригінал",
+"price_uah": 2002.0,
+"observed_at": "2026-11-30T05:05:04.627928+00:00",
+"paths": [
+[
+"Колеса",
+"Датчик тиску колеса"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0116",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-allroad-2019-2023",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2019,
+"year_to": 2026,
+"article": "916483",
+"title": "Блок керування HOMELINK Audi A5 F5 18-25 Б/В",
+"oem": "4N0907410B",
+"condition": "Б/В",
+"price_uah": 182.0,
+"observed_at": "2026-11-30T03:56:18.959934+00:00",
+"paths": [
+[
+"Електрика",
+"Комп"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0117",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-c7-12-18",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2012,
+"year_to": 2018,
+"article": "1001431",
+"title": "Ізоляція капота Audi A6 C7 12-18 потерта, прим'ята Б/В",
+"oem": "4G0863825",
+"condition": "Б/В",
+"price_uah": 1092.0,
+"observed_at": "2026-11-30T02:58:30.675856+00:00",
+"paths": [
+[
+"Кузов",
+"Капот"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0118",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a7-2019-2024",
+"manufacturer": "AUDI",
+"model": "A7",
+"year_from": 2019,
+"year_to": 2025,
+"article": "665682",
+"title": "Кнопка центрального замка дверей задніх правих Audi A6 C8 19-25 хром Б/В",
+"oem": "4K0962108A3Q7",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-30T05:05:04.627928+00:00",
+"paths": [
+[
+"Двері",
+"Двері задні праві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0119",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a5-2008-2016",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2008,
+"year_to": 2016,
+"article": "585203",
+"title": "Ікло підсилювача переднього бампера праве Audi A4 B8 09-16 Новий оригінал",
+"oem": "8K0807134D",
+"condition": "Новий оригінал",
+"price_uah": 4277.0,
+"observed_at": "2026-11-30T00:11:02.105800+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер передній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0120",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-c7-12-18",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2012,
+"year_to": 2018,
+"article": "539975",
+"title": "Комп'ютер дверей передніх правих Audi A6 C7 12-18 Б/В",
+"oem": "4G8959792J",
+"condition": "Б/В",
+"price_uah": 455.0,
+"observed_at": "2026-11-30T02:58:30.675856+00:00",
+"paths": [
+[
+"Двері",
+"Двері передні праві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0121",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q3-15-18",
+"manufacturer": "AUDI",
+"model": "Q3",
+"year_from": 2015,
+"year_to": 2018,
+"article": "529551",
+"title": "Скоба кріплення паливної форсунки Audi A5 F5 17-20 2.0T Б/В",
+"oem": "06G998907",
+"condition": "Б/В",
+"price_uah": 228.0,
+"observed_at": "2026-11-30T06:28:26.959216+00:00",
+"paths": [
+[
+"Двигун",
+"Паливна система"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0122",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-allroad-2019-2023",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2019,
+"year_to": 2026,
+"article": "665181",
+"title": "Опора радіатора нижня ліва Audi A6 C8 19-25 гума Б/В",
+"oem": "4M0121275A",
+"condition": "Б/В",
+"price_uah": 182.0,
+"observed_at": "2026-11-30T03:56:18.959934+00:00",
+"paths": [
+[
+"Двигун",
+"Система охолодження"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0123",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a5-f5-17-",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2017,
+"year_to": 2025,
+"article": "959462",
+"title": "Капот голий Audi A5 F5 18-25 сталь Новий аналог",
+"oem": "8W6823029",
+"condition": "Новий аналог",
+"price_uah": 15925.0,
+"observed_at": "2026-11-30T00:49:04.215090+00:00",
+"paths": [
+[
+"Кузов",
+"Капот"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0124",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q7-16-",
+"manufacturer": "AUDI",
+"model": "Q7",
+"year_from": 2016,
+"year_to": 2026,
+"article": "844553",
+"title": "Повітропровід на колектор Audi Q8 19-26 3.0T MHEV Новий оригінал",
+"oem": "06M145674DR",
+"condition": "Новий оригінал",
+"price_uah": 9237.0,
+"observed_at": "2026-11-30T09:20:24.440666+00:00",
+"paths": [
+[
+"Двигун",
+"Система впуску"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0125",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "851476",
+"title": "Дзеркало бічне праве у зборі Audi A4 B9 20-25 поворотник, підігрів, автозатемніння, пам'ять, BSM Б/В",
+"oem": "8W1857410AG9B9",
+"condition": "Б/В",
+"price_uah": 13650.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Двері",
+""
+],
+[
+"Кузов",
+"Бокове дзеркало"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0126",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a5-2008-2016",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2008,
+"year_to": 2016,
+"article": "483648",
+"title": "Диск гальмівний задній лівий Audi Q5 8R 09-17 300/11мм іржавий Б/В дефект",
+"oem": "8K0615601M",
+"condition": "Б/В дефект",
+"price_uah": 819.0,
+"observed_at": "2026-11-30T00:11:02.105800+00:00",
+"paths": [
+[
+"Гальмівна система",
+"Диск гальмівний"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0127",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a5-2008-2016",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2008,
+"year_to": 2016,
+"article": "878029",
+"title": "Трубка охолодження турбіни Audi Q5 8R 11-17 2.0T обратка Новий аналог",
+"oem": "06H121492D",
+"condition": "Новий аналог",
+"price_uah": 865.0,
+"observed_at": "2026-11-30T00:11:02.105800+00:00",
+"paths": [
+[
+"Двигун",
+"Турбо"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0128",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-2019-2024",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2019,
+"year_to": 2025,
+"article": "792534",
+"title": "Помпа водяна Audi A5 F5 18-25 Б/В",
+"oem": "06L121012H",
+"condition": "Б/В",
+"price_uah": 2503.0,
+"observed_at": "2026-11-30T02:03:03.337500+00:00",
+"paths": [
+[
+"Двигун",
+"Система охолодження"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0129",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "514692",
+"title": "Пічка у зборі Audi A5 F5 18-25 Б/В",
+"oem": "4M0820356",
+"condition": "Б/В",
+"price_uah": 6598.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0130",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a8-2019-2025",
+"manufacturer": "AUDI",
+"model": "A8",
+"year_from": 2019,
+"year_to": 2026,
+"article": "665685",
+"title": "Напрямна для заміни колеса Audi A6 C8 19-25 Б/В",
+"oem": "893012223",
+"condition": "Б/В",
+"price_uah": 137.0,
+"observed_at": "2026-11-30T06:07:19.125764+00:00",
+"paths": [
+[
+"Інтер",
+"Інструмент"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0131",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a3-8v-15-20",
+"manufacturer": "AUDI",
+"model": "A3",
+"year_from": 2015,
+"year_to": 2020,
+"article": "781815",
+"title": "Актуатор моторчик привід пічки кондиціонер Audi Q3 83A 19-25 Б/В",
+"oem": "2Q0907511F",
+"condition": "Б/В",
+"price_uah": 455.0,
+"observed_at": "2026-11-29T21:12:47.129839+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0132",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "656398",
+"title": "Торпедо передня панель з AIRBAG Audi A4 B9 17-25 чорна, без проекції Б/В",
+"oem": "8W1857001K24A",
+"condition": "Б/В",
+"price_uah": 15925.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Інтер",
+"Передня панель"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0133",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "397900",
+"title": "Опора амортизатора передня ліва Audi Q5 80A 18-25 Б/В",
+"oem": "80A412377B",
+"condition": "Б/В",
+"price_uah": 910.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Підвіска і рульове",
+"Стійка амортизатора"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0134",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a3-8v-15-20",
+"manufacturer": "AUDI",
+"model": "A3",
+"year_from": 2015,
+"year_to": 2020,
+"article": "164261",
+"title": "Датчик ABS передній лівий VW Atlas 18-23 Б/В",
+"oem": "WHT003861",
+"condition": "Б/В",
+"price_uah": 137.0,
+"observed_at": "2026-11-29T21:12:47.129839+00:00",
+"paths": [
+[
+"Гальмівна система",
+"ABS"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0135",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "acura-rdx-2019-2023",
+"manufacturer": "ACURA",
+"model": "RDX",
+"year_from": 2019,
+"year_to": 2026,
+"article": "548406",
+"title": "Кронштейн блока ECU комп'ютера двигуна Honda Civic XI FE/FL 22-26 лівий Б/В",
+"oem": "3782359B010",
+"condition": "Б/В",
+"price_uah": 364.0,
+"observed_at": "2026-11-29T19:55:47.660649+00:00",
+"paths": [
+[
+"Двигун",
+"Електроніка"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0136",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "965975",
+"title": "Дзеркало бічне ліве у зборі Audi A4 B9 17-19 15 пінів, поворотник, автозатемніння, під пам'ять, BSM, срібло, сколи Б/В",
+"oem": "8W1857409F9B9",
+"condition": "Б/В",
+"price_uah": 8645.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Двері",
+""
+],
+[
+"Кузов",
+"Бокове дзеркало"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0137",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "acura-ilx-13-",
+"manufacturer": "ACURA",
+"model": "ILX",
+"year_from": 2013,
+"year_to": 2022,
+"article": "366063",
+"title": "Важіль стоянкового гальма Acura ILX 13-15 дорест, подряпини Б/В дефект",
+"oem": "47105TX6A82ZB",
+"condition": "Б/В дефект",
+"price_uah": 1365.0,
+"observed_at": "2026-11-29T19:04:10.535090+00:00",
+"paths": [
+[
+"Гальмівна система",
+"Стоянкове гальмо"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0138",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "851147",
+"title": "Клапан пічки кондиціонера Audi A4 B9 17-25 2.0T під R1234YF Б/В",
+"oem": "8W0816679",
+"condition": "Б/В",
+"price_uah": 228.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Інтер",
+"Підігрів та кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0139",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "584968",
+"title": "Каркас решітки радіатора grill Audi Q5 80A 18-20 Новий оригінал",
+"oem": "80A853692",
+"condition": "Новий оригінал",
+"price_uah": 4232.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Кузов",
+"Решітка радіатора"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0140",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a7-2019-2024",
+"manufacturer": "AUDI",
+"model": "A7",
+"year_from": 2019,
+"year_to": 2025,
+"article": "507090",
+"title": "Турбіна Audi Q5 80A 18-20 2.0Т 101к Б/В",
+"oem": "06L145907D",
+"condition": "Б/В",
+"price_uah": 9100.0,
+"observed_at": "2026-11-30T05:05:04.627928+00:00",
+"paths": [
+[
+"Двигун",
+"Турбо"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0141",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a4-b9-16-",
+"manufacturer": "AUDI",
+"model": "A4",
+"year_from": 2017,
+"year_to": 2025,
+"article": "966159",
+"title": "Ключ smart Audi A4 B9 17-21 тип 1, 4 кнопки, потертий, подряпини, тички Б/В дефект",
+"oem": "4M0959754CM",
+"condition": "Б/В дефект",
+"price_uah": 956.0,
+"observed_at": "2026-11-29T22:06:10.242394+00:00",
+"paths": [
+[
+"Електрика",
+"Ключ"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0142",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a6-2019-2024",
+"manufacturer": "AUDI",
+"model": "A6",
+"year_from": 2019,
+"year_to": 2025,
+"article": "855979",
+"title": "Ресивер вакуумний повітряного насоса Audi A6 C8 19-25 3.0T Б/В",
+"oem": "06M131541C",
+"condition": "Б/В",
+"price_uah": 455.0,
+"observed_at": "2026-11-30T02:03:03.337500+00:00",
+"paths": [
+[
+"Двигун",
+"Система вентиляції"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0143",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a5-2008-2016",
+"manufacturer": "AUDI",
+"model": "A5",
+"year_from": 2008,
+"year_to": 2016,
+"article": "78714",
+"title": "Рейка паливна VW Tiguan 10-17 із датчиком Б/В",
+"oem": "06J133317AB",
+"condition": "Б/В",
+"price_uah": 501.0,
+"observed_at": "2026-11-30T00:11:02.105800+00:00",
+"paths": [
+[
+"Двигун",
+"Паливна система"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0144",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "673313",
+"title": "Бампер передній голий права частина Audi Q5 80A 18-20 під омивач фари без park assist та відбивача, S-Line Новий аналог",
+"oem": "80A807108EGRU",
+"condition": "Новий аналог",
+"price_uah": 3140.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Кузов",
+"Бампер передній"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0145",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a7-2012-2018",
+"manufacturer": "AUDI",
+"model": "A7",
+"year_from": 2012,
+"year_to": 2018,
+"article": "779947",
+"title": "Трубки системи охолодження Audi A6 C7 12-15 3.0T Новий аналог",
+"oem": "06E121083F",
+"condition": "Новий аналог",
+"price_uah": 2912.0,
+"observed_at": "2026-11-30T04:32:35.263424+00:00",
+"paths": [
+[
+"Двигун",
+"Система охолодження"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0146",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q7-10-15",
+"manufacturer": "AUDI",
+"model": "Q7",
+"year_from": 2007,
+"year_to": 2015,
+"article": "1027971",
+"title": "Трубка кондиціонера Audi Q7 4L 10-15 Новий аналог",
+"oem": "7L8820744G",
+"condition": "Новий аналог",
+"price_uah": 2958.0,
+"observed_at": "2026-11-30T08:56:21.853067+00:00",
+"paths": [
+[
+"Двигун",
+"Система кондиціонування"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0147",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a3-8v-15-20",
+"manufacturer": "AUDI",
+"model": "A3",
+"year_from": 2015,
+"year_to": 2020,
+"article": "904486",
+"title": "Обшивка дверей картка передня права Audi A3 8V 15-20 4d, 5d, чорна, шкіра, підлокітник шкіра чорна, Bang and Olufsen, вставка під алюміній, з ручкою, подряпини Б/В дефект",
+"oem": "8V5867104KWFA",
+"condition": "Б/В дефект",
+"price_uah": 3413.0,
+"observed_at": "2026-11-29T21:12:47.129839+00:00",
+"paths": [
+[
+"Двері",
+"Двері передні праві"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0148",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q7-16-",
+"manufacturer": "AUDI",
+"model": "Q7",
+"year_from": 2016,
+"year_to": 2026,
+"article": "777643",
+"title": "Ряд сидінь задній 2 ряд центральний Audi Q7 17-19 шкіра коричнева, з підлокітником та ременем, вм'ятини Б/В дефект",
+"oem": "4M0883404APEN7",
+"condition": "Б/В дефект",
+"price_uah": 5005.0,
+"observed_at": "2026-11-30T09:20:24.440666+00:00",
+"paths": [
+[
+"Інтер",
+"Сидіння"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0149",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-q5-18-",
+"manufacturer": "AUDI",
+"model": "Q5",
+"year_from": 2018,
+"year_to": 2024,
+"article": "860874",
+"title": "Турбіна Audi A6 C8 19-25 3.0T 169к Б/В",
+"oem": "06M145689M",
+"condition": "Б/В",
+"price_uah": 16380.0,
+"observed_at": "2026-11-30T07:41:54.945303+00:00",
+"paths": [
+[
+"Двигун",
+"Турбо"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+},
+{
+"gid": "M0150",
+"split": "holdout3_B",
+"stratum": "holdout3_B",
+"source": "aleto",
+"catalogue": "audi-a3-2022-2023",
+"manufacturer": "AUDI",
+"model": "A3",
+"year_from": 2022,
+"year_to": 2026,
+"article": "903884",
+"title": "Педаль газу Audi A3 8V 15-20 Б/В",
+"oem": "5Q1723503H",
+"condition": "Б/В",
+"price_uah": 455.0,
+"observed_at": "2026-11-29T20:43:51.069530+00:00",
+"paths": [
+[
+"Інтер",
+"Педалі"
+]
+],
+"independent_evidence": {
+"partsbond_epc": [],
+"oracle_prd": []
+}
+}
+]
+}
