@@ -62,6 +62,11 @@ class CatalogueIndex:
         self.sources.append(tag)
         return self
 
+    def fingerprint(self):
+        import hashlib
+        payload = [sorted(self.sources), len(self.oracle), len(self.epc)]
+        return hashlib.sha256(json.dumps(payload).encode()).hexdigest()[:16]
+
     def lookup(self, entries, offer):
         from app.services.canonical_rules import PRD_TYPES, TYPES
 

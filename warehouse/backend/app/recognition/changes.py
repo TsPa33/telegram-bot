@@ -2,7 +2,7 @@
 
 Nothing here writes canonical_types or any workspace table. An applied batch writes active rows into
 recognition_catalogue_overlay (synonyms, OEM links, attribute refinements, new types, duplicate merges) that readers may
-consult; rollback deactivates exactly the rows of that batch. A row a later batch superseded is not reverted: a
+consult; rollback deactivates exactly the rows of that batch and re-activates the values they superseded. A row a later batch superseded is not reverted: a
 rollback_conflict proposal is created for a person to resolve.
 """
 from __future__ import annotations
@@ -151,20 +151,31 @@ def transition(db, batch, action, *, actor, role="", reason=""):
 
 
 def _apply(db, batch):
-    n = 0
+    """Write the batch into the overlay. The rows it supersedes are remembered in the batch so that a rollback can
+    put exactly those values back (they stay in the table, inactive, for history)."""
+    n, applied = 0, []
     for item in batch.diff.get("add", []) + batch.diff.get("change", []):
         p = db.get(Proposal, item["proposal"])
         kind = OVERLAY_KIND[p.kind]
+        superseded = []
         for old in _active(db, kind, p.key):
             old.active, old.reverted_at = False, now()   # superseded, kept for history
-        db.add(Overlay(batch_id=batch.id, kind=kind, key=p.key, value=p.payload, active=True, created_at=now()))
+            superseded.append(old.id)
+        row = Overlay(batch_id=batch.id, kind=kind, key=p.key, value=p.payload, active=True, created_at=now())
+        db.add(row)
+        db.flush()
+        applied.append(dict(overlay_id=row.id, kind=kind, key=p.key, superseded=superseded))
         p.state = "applied"
         n += 1
-    return dict(overlay_rows=n)
+    batch.diff = dict(batch.diff, applied=applied)       # reassigned, so the JSON column is written
+    return dict(overlay_rows=n, superseded=sum(len(a["superseded"]) for a in applied))
 
 
 def _rollback(db, batch, actor):
-    reverted, conflicts = 0, 0
+    """Deactivate the rows of this batch and re-activate the values they superseded, unless a later batch has changed
+    the same entry since (then nothing is changed for that entry and a rollback_conflict proposal is created)."""
+    reverted, restored, conflicts = 0, 0, 0
+    superseded = {a["overlay_id"]: a.get("superseded", []) for a in (batch.diff or {}).get("applied", [])}
     for row in db.execute(select(Overlay).where(Overlay.batch_id == batch.id)).scalars().all():
         later = db.execute(select(Overlay).where(Overlay.kind == row.kind, Overlay.key == row.key, Overlay.batch_id != batch.id,
                                                  Overlay.created_at > row.created_at)).scalars().first()
@@ -177,6 +188,11 @@ def _rollback(db, batch, actor):
         if row.active:
             row.active, row.reverted_at = False, now()
             reverted += 1
+        for old_id in superseded.get(row.id, []):
+            old = db.get(Overlay, old_id)
+            if old is not None and not old.active:
+                old.active, old.reverted_at = True, None
+                restored += 1
     for p in db.execute(select(Proposal).where(Proposal.batch_id == batch.id, Proposal.state == "applied")).scalars():
         p.state = "rolled_back"
-    return dict(reverted=reverted, rollback_conflicts=conflicts)
+    return dict(reverted=reverted, restored=restored, rollback_conflicts=conflicts)

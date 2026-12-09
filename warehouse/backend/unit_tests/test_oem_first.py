@@ -1,0 +1,114 @@
+"""CP-01.7 OEM First: catalogue-name mapping, registry decisions, engine integration (pure, no database)."""
+from app.recognition.catalogue_index import CatalogueIndex
+from app.recognition.catalogue_names import CatalogueNames, split_name
+from app.recognition.engine import RecognitionEngine, Sources
+from app.recognition.knowledge import Knowledge
+from app.recognition.registry import Evidence, OemRegistry, RegistryEntry, decide
+
+
+def entry(key, *ev):
+    return decide(RegistryEntry(key=key, scope=key.split(":")[0], code=key.split(":")[1], evidence=list(ev)))
+
+
+def offer(title, oem="", make="VOLVO", **kw):
+    return dict(source="test", article=kw.pop("article", "t1"), catalogue="volvo-xc90-16-", title=title, oem=oem, manufacturer=make,
+                model="XC90", paths=[], **kw)
+
+
+def test_split_catalogue_name_keeps_the_current_number():
+    assert split_name("Fuel Rail - Volvo (31478556)") == ("Fuel Rail", "Volvo", "31478556")
+    assert split_name("Fan &amp; Motor - Audi (4H0-959-455-AD)") == ("Fan & Motor", "Audi", "4H0-959-455-AD")
+    assert split_name("Isolation") == ("Isolation", None, None)
+
+
+def test_catalogue_names_are_head_final_and_generic_names_decide_nothing():
+    n = CatalogueNames()
+    assert n.map("Fuel Rail - Volvo (31478556)")["target"] == "Паливна рампа"
+    assert n.map("Switch - Volvo (30644667)")["status"] == "generic"
+    assert n.map("Something Unknown")["status"] == "unknown"
+    assert n.map("Seat Lumbar Support Cushion - Volvo (1)")["status"] == "no_master_type"
+    # a modifier never decides: "Door" alone is not in the table, so "Hinge R Front Door" is not a door
+    assert n.map("Hinge R Front Door - Acura (1)")["target"] != "Двері кузова"
+
+
+def test_registry_status_from_evidence():
+    one = entry("VOLVO:31432775", Evidence(source="aleto_card", ref="676785", name="Fuel Rail", type_name="Паливна рампа"))
+    assert one.status == "CATALOGUE" and one.type_name == "Паливна рампа"
+    two = entry("VOLVO:31432775", Evidence(source="aleto_card", ref="1", type_name="Паливна рампа"),
+                Evidence(source="oracle_tecdoc", ref="2", type_name="Паливна рампа"))
+    assert two.status == "CONFIRMED"
+    clash = entry("VOLVO:1", Evidence(source="aleto_card", ref="1", type_name="Стартер"), Evidence(source="oracle_tecdoc", ref="2", type_name="Генератор"))
+    assert clash.status == "CONFLICT" and clash.type_name is None
+    named = entry("VOLVO:2", Evidence(source="aleto_card", ref="1", name="Switch"))
+    assert named.status == "CANDIDATE"
+    human = entry("VOLVO:3", Evidence(source="aleto_card", ref="1", type_name="Стартер"), Evidence(source="human", ref="d1", type_name=None))
+    assert human.status == "REJECTED"
+
+
+def test_oem_first_decides_silent_titles_and_flags_contradictions():
+    reg = OemRegistry([entry("VOLVO:36010011", Evidence(source="aleto_card", ref="657755", name="Caliper Support",
+                                                         type_name="Кронштейн гальмівного супорта"))])
+    eng = RecognitionEngine(Sources(registry=reg))
+    silent = eng.recognise_offer(offer("Деталь задня ліва Volvo XC90 16-26 Б/В", "36010011"))
+    assert silent["type"]["status"] == "HIGH_CONFIDENCE" and silent["type"]["name"] == "Кронштейн гальмівного супорта"
+    assert silent["type"]["basis"].startswith("oem_registry:")
+    assert silent["oem"]["status"] == "VERIFIED"
+    wrong = eng.recognise_offer(offer("Стартер Volvo XC90 16-22 T6 Б/В", "36010011"))
+    assert wrong["type"]["status"] == "CONFLICT"
+    base = RecognitionEngine(Sources())
+    assert base.recognise_offer(offer("Деталь задня ліва Volvo XC90 16-26 Б/В", "36010011"))["type"]["status"] == "UNRESOLVED"
+    agree = eng.recognise_offer(offer("Скоба супорта задня ліва Volvo XC90 16-26 Б/В", "36010011"))
+    assert agree["type"]["status"] == "VERIFIED"
+
+
+def test_agreeing_title_and_registry_give_verified():
+    reg = OemRegistry([entry("VOLVO:31480124", Evidence(source="aleto_card", ref="1", name="Starter", type_name="Стартер"))])
+    r = RecognitionEngine(Sources(registry=reg)).recognise_offer(offer("Стартер Volvo XC60 18-21 T5, T6 Б/В", "31480124"))
+    assert r["type"]["status"] == "VERIFIED"
+
+
+def test_registry_conflict_blocks_an_automatic_answer():
+    reg = OemRegistry([entry("VOLVO:31480124", Evidence(source="aleto_card", ref="1", type_name="Стартер"),
+                             Evidence(source="oracle_tecdoc", ref="2", type_name="Генератор"))])
+    r = RecognitionEngine(Sources(registry=reg)).recognise_offer(offer("Стартер Volvo XC60 18-21 T5, T6 Б/В", "31480124"))
+    assert r["type"]["status"] == "CONFLICT"
+
+
+def test_registry_number_of_another_make_format_is_verified_by_the_catalogue_link():
+    reg = OemRegistry([entry("VOLVO:C47619103", Evidence(source="oracle_tecdoc", ref="x", name="Adjust Motor"))])
+    r = RecognitionEngine(Sources(registry=reg)).recognise_offer(offer("Мотор сидіння Volvo XC90 Б/В", "C47619-103"))
+    assert r["oem"]["status"] == "VERIFIED"           # the catalogue link decides, not the number format
+    plain = RecognitionEngine(Sources()).recognise_offer(offer("Мотор сидіння Volvo XC90 Б/В", "C47619-103"))
+    assert plain["oem"]["status"] == "CONFLICT"
+
+
+def test_compatibility_is_not_verified_without_the_target_modification():
+    idx = CatalogueIndex()
+    idx.oracle["VOLVO:31480124"]["cars"].add(107555)
+    idx.sources.append("oracle-graph:107555")
+    eng = RecognitionEngine(Sources(catalogue=idx))
+    no_target = eng.recognise_offer(offer("Стартер Volvo XC90 Б/В", "31480124"))
+    assert no_target["compatibility"]["status"] == "CANDIDATE"
+    hit = eng.recognise_offer(offer("Стартер Volvo XC90 Б/В", "31480124", modification_id=107555))
+    assert hit["compatibility"]["status"] == "VERIFIED"
+    miss = eng.recognise_offer(offer("Стартер Volvo XC90 Б/В", "31480124", modification_id=1))
+    assert miss["compatibility"]["status"] == "CONFLICT"
+
+
+def test_disabled_rules_and_phrase_decisions_change_behaviour_and_the_version_key():
+    title = "Стартер Volvo XC60 18-21 T5, T6 Б/В"
+    on = RecognitionEngine(Sources()).recognise_offer(offer(title))
+    rules = {c["rule"] for c in on["type"]["candidates"]} | {c["source"] for c in on["type"]["candidates"]}
+    off_eng = RecognitionEngine(Sources(knowledge=Knowledge(disabled_rules=frozenset(rules))))
+    off = off_eng.recognise_offer(offer(title))
+    assert off["type"]["status"] == "UNRESOLVED" and off["version_key"] != on["version_key"]
+    from app.recognition.normalize import phrase_key
+    kn = Knowledge(decisions={"phrase:" + phrase_key(title): dict(id="d1", verdict="confirmed", type_name="Генератор")})
+    fixed = RecognitionEngine(Sources(knowledge=kn)).recognise_offer(offer(title))
+    assert fixed["type"]["status"] == "VERIFIED" and fixed["type"]["name"] == "Генератор"
+
+
+def test_source_versions_are_part_of_the_version_key():
+    a = RecognitionEngine(Sources(registry=OemRegistry([])))
+    b = RecognitionEngine(Sources(registry=OemRegistry([entry("VOLVO:1", Evidence(source="aleto_card", ref="1", type_name="Стартер"))])))
+    assert a.version_key != b.version_key and a.versions["sources"]["registry"] != b.versions["sources"]["registry"]

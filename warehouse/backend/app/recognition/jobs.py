@@ -33,6 +33,8 @@ STALE = timedelta(minutes=10)
 SAMPLE_LIMIT = 1000
 _ENGINE = None
 _LOCK = threading.Lock()
+_COLLECTIVE = {}            # (base version key, population size) -> CollectiveIndex built from the database
+_FULL = {}                  # sources fingerprint -> engine with full sources
 
 
 def now():
@@ -40,11 +42,66 @@ def now():
 
 
 def engine():
+    """Base engine (vocabulary, rule versions). It has NO evidence sources: never use it to decide offers of a job."""
     global _ENGINE
     with _LOCK:
         if _ENGINE is None:
             _ENGINE = RecognitionEngine(Sources())
         return _ENGINE
+
+
+def _collective_for(db):
+    """Collective OEM index over the whole stored population (title-only first pass), built once per population size."""
+    from app.recognition import collective as coll
+    path = os.getenv("WAREHOUSE_RECOGNITION_COLLECTIVE_FILE")
+    if path and os.path.exists(path):
+        key = ("file", path, os.path.getmtime(path))
+        if key not in _COLLECTIVE:
+            _COLLECTIVE[key] = coll.CollectiveIndex.load(path)
+        return _COLLECTIVE[key]
+    size = adapters.market_evidence_count(db, {})
+    key = (engine().version_key, size)
+    if key not in _COLLECTIVE:
+        offers, after = [], None
+        while True:
+            page = adapters.market_evidence_page(db, after=after, limit=2000, filters={})
+            if not page:
+                break
+            offers.extend(page)
+            after = (page[-1]["catalogue"], page[-1]["article"])
+        _COLLECTIVE.clear()
+        _COLLECTIVE[key] = coll.build(offers, engine())
+    return _COLLECTIVE[key]
+
+
+def _catalogue_for():
+    folder = os.getenv("WAREHOUSE_RECOGNITION_CATALOGUE_DIR")
+    epc = os.getenv("WAREHOUSE_RECOGNITION_PARTSBOND_EPC")
+    if not folder and not epc:
+        return None
+    from app.recognition.catalogue_index import CatalogueIndex
+    idx = CatalogueIndex()
+    if folder and os.path.isdir(folder):
+        idx.load_oracle_graphs(folder)
+    if epc and os.path.exists(epc):
+        idx.load_partsbond_epc(epc)
+    return idx
+
+
+def engine_for(db, *, collective=True):
+    """The engine a job (or the CRM preview) must use: confirmed knowledge, OEM Registry, collective index and stored
+    catalogue exports. Its version key covers the versions of all these sources, so results of another state are not reused."""
+    from app.recognition import knowledge as kn
+    k = kn.load_knowledge(db)
+    reg = kn.load_registry(db, k)
+    coll_idx = _collective_for(db) if collective else None
+    fp = (k.fingerprint(), reg.fingerprint(), id(coll_idx), os.getenv("WAREHOUSE_RECOGNITION_CATALOGUE_DIR"),
+          os.getenv("WAREHOUSE_RECOGNITION_PARTSBOND_EPC"))
+    with _LOCK:
+        if fp not in _FULL:
+            _FULL.clear()
+            _FULL[fp] = RecognitionEngine(Sources(collective=coll_idx, catalogue=_catalogue_for(), registry=reg, knowledge=k))
+        return _FULL[fp]
 
 
 def input_sha(offer):
@@ -127,7 +184,11 @@ def step(db, job, *, batch_size=BATCH_SIZE, source_rows=None):
         _finish(db, job)
         return 0
     started = time.perf_counter()
-    eng = engine()
+    eng = engine_for(db)
+    if job.version_key != eng.version_key:
+        # the version key covers the sources; a job records the state it actually ran with
+        job.version_key = eng.version_key
+        job.report = dict(job.report, sources=eng.versions.get("sources", {}))
     todo = _previous_status_keep(db, job, rows)
     store = job.mode not in ("analyse", "compare_versions")
     counts = dict(succeeded=0, conflicts=0, errors=0)

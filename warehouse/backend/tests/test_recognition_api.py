@@ -23,7 +23,8 @@ def recog():
     cat = "cp01-test-" + uuid.uuid4().hex[:8]
     with engine().begin() as c:
         for t in ("recognition_results", "recognition_jobs", "recognition_proposals", "recognition_change_batches",
-                  "recognition_catalogue_overlay", "recognition_rule_versions", "recognition_decisions", "recognition_metrics"):
+                  "recognition_catalogue_overlay", "recognition_rule_versions", "recognition_decisions", "recognition_metrics",
+                  "recognition_oem_registry", "recognition_oem_sources", "recognition_oem_lookups"):
             c.execute(text(f"DELETE FROM {t}"))
         c.execute(text("DELETE FROM market_evidence_offers WHERE catalogue LIKE 'cp01-test-%'"))
         for art, title, oem in OFFERS:
@@ -214,3 +215,94 @@ def test_crm_read_endpoints_and_management_routes(client, recog, monkeypatch):
     assert csv_r.status_code == 200 and "type_status" in csv_r.text.splitlines()[0]
     ops = {e["operation"] for e in client.get(P + "/audit", params=dict(limit=200)).json()["items"]}
     assert {"rule.register", "rule.disable", "decision.confirmed", "export.results"} <= ops
+
+
+# ----------------------------------------------------------------------------------------------------------- CP-01.7 OEM First
+def _dry(client, title, oem):
+    r = client.post(P + "/recognise", json=dict(title=title, oem=oem, manufacturer="VOLVO", model="XC90"))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_oem_registry_decision_reaches_the_engine(client, recog, monkeypatch):
+    """An administrator's decision on a number changes the next decision of the engine (OEM First), with history and audit."""
+    admin(client, monkeypatch)
+    before = _dry(client, "Деталь Volvo XC90 16-26 Б/В", "36010011")
+    assert before["type"]["status"] == "UNRESOLVED"
+    r = client.post(P + "/oem-registry/VOLVO:36010011/decision",
+                    json=dict(verdict="confirmed", type_name="Кронштейн гальмівного супорта", reason="Caliper Support (каталог)"))
+    assert r.status_code == 201, r.text
+    entry = r.json()["entry"]
+    assert entry["status"] == "CONFIRMED" and entry["fitment_verified"] is False
+    name = entry["type_name"]
+    silent = _dry(client, "Деталь Volvo XC90 16-26 Б/В", "36010011")
+    assert silent["type"]["status"] == "HIGH_CONFIDENCE" and silent["type"]["name"] == name
+    assert silent["oem"]["status"] == "VERIFIED" and silent["compatibility"]["status"] != "VERIFIED"
+    assert silent["versions"]["sources"]["registry"] != before["versions"].get("sources", {}).get("registry")
+    other = _dry(client, "Стартер Volvo XC90 16-22 T6 Б/В", "36010011")
+    assert other["type"]["status"] == "CONFLICT"
+    detail = client.get(P + "/oem-registry/VOLVO:36010011").json()
+    assert detail["history"] and detail["evidence"][0]["source"] == "human"
+    assert client.get(P + "/oem-registry", params=dict(q="36010011")).json()["total"] == 1
+    # rejecting the number takes the type away again
+    client.post(P + "/oem-registry/VOLVO:36010011/decision", json=dict(verdict="rejected", reason="помилковий номер"))
+    assert _dry(client, "Деталь Volvo XC90 16-26 Б/В", "36010011")["type"]["status"] == "UNRESOLVED"
+    ops = {e["operation"] for e in client.get(P + "/audit", params=dict(limit=200)).json()["items"]}
+    assert {"oem_registry.confirmed", "oem_registry.rejected", "oem_registry.upsert"} <= ops
+
+
+def test_disabled_rule_changes_engine_behaviour(client, recog, monkeypatch):
+    admin(client, monkeypatch)
+    on = _dry(client, "Стартер Volvo XC60 18-21 T5, T6 Б/В", "")
+    assert on["type"]["status"] in ("HIGH_CONFIDENCE", "VERIFIED")
+    used = [c["rule"] for c in on["type"]["candidates"]]
+    names = {"shared_rules"} if any(c["source"] == "shared_rules" for c in on["type"]["candidates"]) else set()
+    names |= {u for u in used if u.startswith("lexicon:")}
+    if any(c["source"] == "market_classifier" for c in on["type"]["candidates"]):
+        names.add("market_classifier")
+    for n in names:
+        rule = client.post(P + "/rules", json=dict(kind="rule", name=n, version="off", sha256="0" * 64,
+                                                   rationale="disable for the behaviour test", tests=["test_recognition_api"])).json()
+        assert client.post(f"{P}/rules/{rule['id']}/disable").json()["enabled"] is False
+    off = _dry(client, "Стартер Volvo XC60 18-21 T5, T6 Б/В", "")
+    assert off["type"]["status"] == "UNRESOLVED" and off["version_key"] != on["version_key"]
+
+
+def test_rollback_restores_the_value_a_batch_replaced(client, recog, monkeypatch):
+    from datetime import datetime, timezone
+    admin(client, monkeypatch)
+    now = datetime.now(timezone.utc)
+    pid = str(uuid.uuid4())
+    batches = []
+    for name in ("Стартер", "Генератор"):
+        # the same entry approved again with another value (a corrected synonym)
+        with engine().begin() as c:
+            c.execute(text("""INSERT INTO recognition_proposals (id, kind, key, payload, evidence, support, state, created_by, created_at)
+                              VALUES (:i, 'synonym', 'synonym:стартер-x', :p, '{}', 2, 'approved', 'test', :n)
+                              ON CONFLICT (kind, key) DO UPDATE SET payload = EXCLUDED.payload, state = 'approved', batch_id = NULL"""),
+                      dict(i=pid, p='{"phrase": "стартер-x", "type_name": "%s"}' % name, n=now))
+        b = client.post(P + "/batches", json=dict(title="oem link", proposal_ids=[pid])).json()
+        client.post(f"{P}/batches/{b['id']}/approve", json={})
+        assert client.post(f"{P}/batches/{b['id']}/apply", json={}).json()["state"] == "applied"
+        batches.append(b["id"])
+    with engine().connect() as c:
+        active = c.execute(text("SELECT value FROM recognition_catalogue_overlay WHERE key='synonym:стартер-x' AND active")).scalars().all()
+    assert len(active) == 1 and active[0]["type_name"] == "Генератор"
+    rolled = client.post(f"{P}/batches/{batches[1]}/rollback", json={}).json()
+    assert rolled["result"]["restored"] == 1
+    with engine().connect() as c:
+        active = c.execute(text("SELECT value FROM recognition_catalogue_overlay WHERE key='synonym:стартер-x' AND active")).scalars().all()
+    assert len(active) == 1 and active[0]["type_name"] == "Стартер"
+
+
+def test_oem_sources_terms_block_forbidden_sources(client, recog, monkeypatch):
+    admin(client, monkeypatch)
+    src = {s["id"]: s for s in client.get(P + "/oem-sources").json()["items"]}
+    assert src["fcp_euro"]["automated_allowed"] is False and src["fcp_euro"]["enabled"] is False
+    assert client.post(P + "/oem-sources/fcp_euro/enable").status_code == 409
+    assert client.post(P + "/oem-sources/oracle_exports/disable").json()["enabled"] is False
+    cov = client.get(P + "/oem-coverage").json()
+    assert "typed_numbers" in cov and cov["typed_numbers"]["denominator"] == cov["numbers"]
+    costs = client.get(P + "/oem-costs").json()
+    assert costs["total_cost"] == 0 and costs["paid_requests_made"] == 0
+    assert client.get(P + "/oem-queue").status_code == 200

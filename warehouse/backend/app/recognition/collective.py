@@ -50,6 +50,14 @@ class CollectiveIndex:
         return dict(independent_listings=len(seen), votes=dict(votes), sides=dict(sides), sources=sorted(sources), top=top,
                     note="distinct listings of the same scoped OEM; one source is one source however many listings it has")
 
+    def fingerprint(self):
+        """Content hash: two indexes with the same listings and decisions give the same version (cache key)."""
+        import hashlib
+        h = hashlib.sha256(VERSION.encode())
+        for k in sorted(self.by_key):
+            h.update(json.dumps([k, sorted(map(list, self.by_key[k]))], ensure_ascii=False, default=str).encode())
+        return h.hexdigest()[:16]
+
     # persistence ------------------------------------------------------------
     def dump(self, path):
         Path(path).write_text(json.dumps(dict(version=VERSION, keys=self.by_key), ensure_ascii=False), encoding="utf-8")

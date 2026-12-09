@@ -221,3 +221,90 @@ class RecognitionAuditEvent(Base):
                       CheckConstraint(_in("actor_type", ACTOR_TYPES), name="ck_recognition_audit_actor_type"),
                       Index("ix_recognition_audit_time", "occurred_at"),
                       Index("ix_recognition_audit_entity", "entity_type", "entity_id"))
+
+
+# ---------------------------------------------------------------------------------------------------------------- OEM First
+OEM_REGISTRY_STATUSES = ("CONFIRMED", "CATALOGUE", "CANDIDATE", "CONFLICT", "UNRESOLVED", "REJECTED")
+OEM_LOOKUP_STATES = ("queued", "done", "not_found", "failed", "blocked")
+OEM_SOURCE_ACCESS = ("stored", "owned_live", "shop_card", "external_manual", "human")
+
+
+class RecognitionOemRegistry(Base):
+    """CarPot OEM Registry: catalogue facts about one manufacturer-scoped OEM, reused by every offer and every client.
+
+    A record is a fact about the NUMBER (name, function, replacements, applications as a source states them); it is never a
+    verified fitment for a VIN or a modification. Every change goes to recognition_oem_registry_history and the audit log."""
+    __tablename__ = "recognition_oem_registry"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(120), unique=True)          # SCOPE:CODE
+    scope: Mapped[str] = mapped_column(String(30))
+    code: Mapped[str] = mapped_column(String(80), index=True)
+    raw: Mapped[list] = mapped_column(JSON, default=list)               # spellings seen in sources
+    catalog_name: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    uk_name: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    type_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    type_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    category: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    subcategory: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    attributes: Mapped[dict] = mapped_column(JSON, default=dict)
+    replacements: Mapped[list] = mapped_column(JSON, default=list)
+    applications: Mapped[list] = mapped_column(JSON, default=list)
+    images: Mapped[list] = mapped_column(JSON, default=list)            # metadata only
+    evidence: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="UNRESOLVED")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    lookup_state: Mapped[str] = mapped_column(String(20), default="queued")
+    lookup_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_lookup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    offers: Mapped[int] = mapped_column(Integer, default=0)             # listings carrying the number (demand)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (CheckConstraint(_in("status", OEM_REGISTRY_STATUSES), name="ck_recognition_oem_registry_status"),
+                      CheckConstraint(_in("lookup_state", OEM_LOOKUP_STATES), name="ck_recognition_oem_registry_lookup"),
+                      Index("ix_recognition_oem_registry_status", "status", "lookup_state"))
+
+
+class RecognitionOemRegistryHistory(Base):
+    """Every revision of a registry record (old and new value, who, why). Append-only like the audit log."""
+    __tablename__ = "recognition_oem_registry_history"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(120), index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    old_value: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    new_value: Mapped[dict] = mapped_column(JSON)
+    actor: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RecognitionOemSource(Base):
+    """A catalogue source the registry may use, with its terms: cost, automated access, reuse. Disabled = never queried."""
+    __tablename__ = "recognition_oem_sources"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    access: Mapped[str] = mapped_column(String(20))
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    cost_per_request: Mapped[float] = mapped_column(default=0.0)
+    automated_allowed: Mapped[bool] = mapped_column(Boolean, default=False)
+    reuse_allowed: Mapped[bool] = mapped_column(Boolean, default=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    rate_per_minute: Mapped[int] = mapped_column(Integer, default=0)
+    terms: Mapped[str] = mapped_column(Text, default="")
+    version: Mapped[str] = mapped_column(String(80), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (CheckConstraint(_in("access", OEM_SOURCE_ACCESS), name="ck_recognition_oem_source_access"),)
+
+
+class RecognitionOemLookup(Base):
+    """One request to one source for one OEM: outcome, duration, cost. The basis of cost control and of 'never twice'."""
+    __tablename__ = "recognition_oem_lookups"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(120), index=True)
+    source_id: Mapped[str] = mapped_column(String(40), index=True)
+    outcome: Mapped[str] = mapped_column(String(20))                   # found | not_found | error | blocked | skipped_cached
+    cost: Mapped[float] = mapped_column(default=0.0)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    job_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (Index("ix_recognition_oem_lookups_time", "created_at"),)

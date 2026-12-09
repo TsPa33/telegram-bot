@@ -1,0 +1,274 @@
+# CarPot catalogue part names (EN) -> canonical type. Head-final: the longest phrase that ENDS the name decides.
+# target: canonical type | ∅<function without a Master type> (never automatic) | - (too generic to name a function)
+# Provenance: (1) phrases seen in the CP-01.7 DEVELOPMENT sample of Aleto cards (200 OEMs, disjoint from the benchmark; all 200 cards);
+# (2) multi-word or unambiguous Master slugs (canonical_rules.MASTER_TYPES), single words that are usually modifiers excluded.
+# Benchmark items contributed no phrase. Version carpot.catalogue_names.en.v1 (2026-12-09).
+center pillar reinforced	∅Центральна стійка кузова
+sunroof motor	∅Мотор люка даху
+weatherstrip	-
+evaporative emissions system leak detection assembly	∅Насос діагностики витоку паливних парів
+safety catch	∅Гак замка капота
+parking aid sensor housing	Тримач датчика парктроніка
+seal	-
+radiator assembly	Радіатор охолодження
+water deflector	∅Водовідбійник
+seat lumbar support cushion	∅Поперековий підпір сидіння
+compressor	-
+dome lamp assembly	Плафон салону
+evaporator core	Випарник кондиціонера
+wheel speed sensor	Датчик частоти обертання колеса
+lumbar switch	∅Перемикач поперекового підпору
+bolt	-
+window molding	∅Молдинг вікна дверей
+stabilizer bar bracket	Кронштейн кріплення стабілізатора
+plate	-
+quarter glass	∅Кватирка
+blower motor	-
+headlight bracket	∅Кронштейн фари
+pipe assembly	-
+headlight washer cover	∅Заглушка омивача фар
+stabilizer bar link kit	Стійка стабілізатора
+movable glass	Скло дверей
+knock sensor	Датчик детонації
+lashingeye	∅Гак кріплення вантажу
+bumper cover	Облицювання бампера
+inst panel speaker	∅Динамік передньої панелі
+keyless entry transmitter	Ключ автомобіля
+axle assembly	Привід колеса
+control module	-
+dashboard air vent	∅Дефлектор повітропроводу передньої панелі
+drive shaft center support	Проміжний підшипник карданного вала
+channel cover	-
+multi	-
+side support	-
+amplifier bracket	∅Кронштейн підсилювача аудіо
+belt weather	∅Ущільнювач скла дверей
+rear body panel	∅Задня панель кузова
+insert panel	-
+windshield pillar trim	Обшивка стійки кузова
+wiring set	-
+keyless entry antenna	∅Антена безключового доступу
+sill trim	-
+side mount bracket	-
+trim	-
+rear shield bracket	∅Кронштейн захисту днища
+sun	-
+shift knob	Рукоятка важеля КПП
+headlamp assembly	Основна фара
+emblem	∅Емблема
+trunk trim panel insert	-
+mirror housing	∅Кришка бокового дзеркала
+mount bracket	-
+housing	-
+switch	-
+headrest	∅Підголівник
+headrest outer	∅Підголівник
+fuse box	Блок запобіжників
+pressure sensor	-
+suspension cross	-
+door interior trim panel	Обшивка дверей
+air cleaner assembly	Корпус повітряного фільтра
+auxiliary water pump	Додатковий водяний насос
+body a	-
+driver air bag	Подушка безпеки керма
+side bracket	-
+fog light	Протитуманна фара
+inter	-
+license bracket	Рамка номерного знака
+console panel	Накладка центральної консолі
+seat belt assembly	Ремінь безпеки
+door glass	Скло дверей
+cushion cover	∅Оббивка сидіння
+insert	-
+release fork	∅Вилка зчеплення
+adjuster	-
+sunroof glass	∅Скло люка даху
+gear shift assembly	∅Важіль перемикання передач
+caliper	Гальмівний супорт
+seat back panel	∅Накладка спинки сидіння
+heated nozzle	Форсунка омивача скла
+support bracket cap	-
+door weather	Ущільнювач дверей
+hoses	-
+oil pump	Масляний насос
+storage box	-
+carpet	Покриття підлоги
+condenser	Конденсатор кондиціонера
+control unit	-
+cross	-
+outer grille	Решітка бампера
+hvac heater control valve	Клапан системи охолодження
+upper quarter trim	Обшивка стійки кузова
+center bracket	-
+protector	-
+bezel	-
+shock absorber	Амортизатор
+engine cylinder head temperature sensor	Датчик температури охолоджувальної рідини
+wiper arm	Важіль склоочисника
+seat back cover	∅Оббивка спинки сидіння
+adjust motor	-
+starter	Стартер
+alternator	Генератор
+alternator clutch	Муфта генератора
+crankshaft	Колінчастий вал
+camshaft	Розподільний вал
+piston	Поршень
+intake valve	Впускний клапан
+exhaust valve	Випускний клапан
+valve cover	Клапанна кришка
+oil pan	Масляний піддон
+oil filter	Масляний фільтр
+oil cooler	Масляний радіатор
+drain plug	Зливна пробка піддона
+head bolts	Болти головки блока
+engine mount	Опора двигуна
+timing chain	Ланцюг ГРМ
+chain tensioner	Натягувач ланцюга ГРМ
+exhaust manifold	Випускний колектор
+intake manifold	Впускний колектор
+intercooler	Інтеркулер
+boost sensor	Датчик тиску наддуву
+cam sensor	Датчик положення розподільного вала
+engine ecu	Блок керування двигуном
+spark plug	Свічка запалювання
+ignition coil	Котушка запалювання
+glow plug	Свічка розжарювання
+fuel tank	Паливний бак
+fuel pump	-
+high pressure pump	Паливний насос високого тиску
+fuel rail	Паливна рампа
+fuel filter	Паливний фільтр
+fuel controller	Блок керування паливним насосом
+air filter	Повітряний фільтр
+radiator fan	Вентилятор радіатора
+water pump	Насос охолоджувальної рідини
+thermostat	Термостат
+expansion tank	Розширювальний бачок
+muffler	Глушник
+torque converter	Гідротрансформатор
+at filter	Фільтр автоматичної КПП
+at pan	Піддон автоматичної КПП
+at ecu	Блок керування автоматичною КПП
+flywheel	Маховик
+transfer case	Роздавальна коробка
+differential	Диференціал
+propshaft	Карданний вал
+halfshaft	Привід колеса
+cv joint	ШРУС
+cv boot	Пильник приводного вала
+subframe	Підрамник
+knuckle	Поворотний кулак
+hub bearing	Підшипник маточини
+stabilizer	Стабілізатор
+stabilizer link	Стійка стабілізатора
+stabilizer bush	Втулка стабілізатора
+ball joint	Кульова опора
+steering gear	Кермовий механізм
+steering rod	Кермова тяга
+steering end	Кермовий наконечник
+steering wheel	Кермо
+brake disc	Гальмівний диск
+brake pad	Гальмівні колодки
+brake hose	Гальмівний шланг
+master cylinder	Головний гальмівний циліндр
+abs sensor	Датчик частоти обертання колеса
+abs ecu	Блок керування гальмами
+wheel bolt	Колісний болт
+bumper	Бампер
+bumper carrier	Підсилювач бампера
+trunk lid	Кришка багажника / двері багажного відділення
+windscreen	Лобове скло
+rear glass	Заднє скло
+trunk strut	Газовий упор багажника
+spoiler	Спойлер
+undertray	Захист двигуна
+headlamp	Основна фара
+taillamp	Задній ліхтар
+foglamp	Протитуманна фара
+rear fog	Задній протитуманний ліхтар
+wiper motor	Мотор склоочисника
+parking sensor	Датчик паркування
+parking ecu	Блок паркування
+instrument panel	Торпедо
+seat frame	Каркас сидіння
+seat motor	Мотор регулювання сидіння
+dashboard	Торпедо
+rearview mirror	Внутрішнє дзеркало
+airbag	Подушка безпеки
+clock spring	Шлейф подушки безпеки
+seatbelt	Ремінь безпеки
+window regulator	Склопідіймач
+window motor	Мотор склопідіймача
+door lock	Замок дверей
+door handle	Ручка дверей
+ac compressor	Компресор кондиціонера
+ac condenser	Радіатор кондиціонера
+ac dryer	Осушувач кондиціонера
+ac valve	Розширювальний клапан кондиціонера
+heater core	Радіатор пічки
+cabin filter	Салонний фільтр
+truck cab	Кабіна вантажівки у зборі
+cab door	Двері кабіни
+cab mirror	Дзеркало кабіни
+cab lock	Замок кабіни
+cab tilt cylinder	Циліндр підйому кабіни
+cab tilt pump	Насос підйому кабіни
+leaf spring	Листова ресора
+air spring	Пневмоподушка підвіски
+air compressor	Пневмокомпресор
+air dryer	Осушувач пневмосистеми
+brake chamber	Гальмівна камера з енергоакумулятором
+fifth wheel	Сідельно-зчіпний пристрій
+traction motor	Тяговий електродвигун
+hv battery	Високовольтна тягова батарея
+traction inverter	Тяговий інвертор
+onboard charger	Бортовий зарядний пристрій
+charge port	Зарядний порт
+dc dc	Перетворювач DC/DC
+door trim	Обшивка бокових дверей
+door hinge	Петля бокових дверей
+door seal	Ущільнювач бокових дверей
+door check	Обмежувач відкривання дверей
+door speaker	Динамік у дверях
+brake drum	Гальмівний барабан
+brake shoe	Комплект барабанних колодок
+mount	-
+condenser mount	∅Кронштейн конденсатора кондиціонера
+speaker cover	∅Сітка динаміка
+catalytic converter	Каталізатор
+stoplamp switch	Вимикач стоп-сигналу
+cowl trim	-
+differential carrier assembly	Диференціал
+front bracket	-
+rocker molding	Накладка порога
+trim bezel	-
+adapter	-
+composite assembly	-
+hinge cover	∅Накладка петлі
+antenna	∅Антена
+radiator support air deflector	∅Повітропровід радіатора
+discharge hose	Трубка кондиціонера
+storage tray	-
+mass air flow sensor	Витратомір повітря
+horn	Звуковий сигнал
+luggage rack	Рейлінги
+bumper guide	∅Напрямна бампера
+nozzle	-
+steering column cover	∅Кожух кермової колонки
+panel	-
+air vent grille	∅Дефлектор повітропроводу
+lower grille	Решітка бампера
+front molding	-
+motor mount	Опора двигуна
+mirror base	-
+parking aid sensor bracket	Тримач датчика парктроніка
+air bag control module	Блок керування подушками безпеки
+control arm	Важіль підвіски
+pressure cylinder	-
+grille surround	∅Обрамлення решітки радіатора
+fog lamp assembly	Протитуманна фара
+cowl grille	∅Решітка жабо
+ignition immobilizer module	∅Блок блокування кермової колонки
+pillar trim	Обшивка стійки кузова
+rail end	∅Передня частина лонжерона
+center molding	-

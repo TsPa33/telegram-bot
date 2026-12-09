@@ -7,7 +7,8 @@ Pipeline (pure, no database or network):
   4. Candidate Generator   shared rules (exact phrase), lexicon, market title classifier, fuzzy (optional)
   5. Conflict Detector     context / head / function guards                   (guards)
   6. Collective evidence   other independent listings of the same scoped OEM  (collective)
-  7. Catalogue evidence    brand-scoped OEM in a catalogue source (Oracle article graph / PartsBond EPC), optional
+  7. Catalogue evidence    OEM Registry first (OEM First: catalogue facts about the number, human decisions), then
+                           brand-scoped OEM in stored catalogue exports (Oracle article graph / PartsBond EPC), optional
   8. Confidence Engine     a separate status per dimension: type, oem, attributes, compatibility, master mapping
   9. Evidence record       every input, rule, candidate, rejection and version that produced the decision
 
@@ -25,7 +26,7 @@ from app.recognition import attributes as attrs
 from app.recognition import equivalents, guards, lexicon as lex, oem as oemlib
 from app.recognition.normalize import fold, phrase_key, tokens
 
-ENGINE_VERSION = "carpot.recognition.engine.2.0.3"
+ENGINE_VERSION = "carpot.recognition.engine.2.1.0"
 STATUSES = ("VERIFIED", "HIGH_CONFIDENCE", "CANDIDATE", "AMBIGUOUS", "CONFLICT", "UNRESOLVED", "REJECTED")
 AUTOMATIC = ("VERIFIED", "HIGH_CONFIDENCE")
 # Thresholds fixed on the dev split (docs/recognition/CP01_BENCHMARK_REPORT.md); they are rule counts, not probabilities.
@@ -43,7 +44,18 @@ class Sources:
     collective: object | None = None          # app.recognition.collective.CollectiveIndex
     catalogue: object | None = None           # app.recognition.catalogue_index.CatalogueIndex
     images: object | None = None              # app.recognition.images.ImageEngine
-    decisions: dict = field(default_factory=dict)   # feedback: (scope:code or phrase) -> confirmed type name
+    registry: object | None = None            # app.recognition.registry.OemRegistry (OEM First)
+    knowledge: object | None = None           # app.recognition.knowledge.Knowledge: feedback decisions, disabled rules
+
+    def fingerprints(self):
+        """Versions of every connected source: a result is reusable only for the same sources (cache key)."""
+        out = {}
+        for name in ("collective", "catalogue", "registry", "knowledge"):
+            src = getattr(self, name)
+            if src is not None:
+                fp = getattr(src, "fingerprint", None)
+                out[name] = fp() if callable(fp) else "connected-unversioned"
+        return out
 
 
 class RecognitionEngine:
@@ -66,7 +78,9 @@ class RecognitionEngine:
             self.fuzzy = FuzzyMatcher()
         self.versions = dict(engine=ENGINE_VERSION, lexicon=self.lexicon.version, lexicon_sha256=self.lexicon.sha256,
                              shared_rules=RULE_FINGERPRINT, market_classifier=market_classifier.VERSION, attributes=attrs.VERSION,
-                             oem=oemlib.VERSION, guards=guards.VERSION, equivalents_sha256=equivalents.load()[2])
+                             oem=oemlib.VERSION, guards=guards.VERSION, equivalents_sha256=equivalents.load()[2],
+                             sources=self.sources.fingerprints())
+        self.disabled = set(getattr(self.sources.knowledge, "disabled_rules", ()) or ())
         self.version_key = hashlib.sha256(json.dumps(self.versions, sort_keys=True).encode()).hexdigest()[:16]
 
     @classmethod
@@ -96,12 +110,12 @@ class RecognitionEngine:
                     model=ae.model_line(offer.get("model") or ""), oem=offer.get("oem") or "", article=str(offer.get("article") or ""))
         out = []
         shared, market = self._shared_and_market(offer, base)
-        for tid in sorted(shared):
+        for tid in sorted(shared if "shared_rules" not in self.disabled else ()):
             out.append(dict(source="shared_rules", type_id=tid, name=self.types[tid]["name"], strength=3, rule="canonical_rules.exact_phrase"))
-        if market:
+        if market and "market_classifier" not in self.disabled:
             out.append(dict(source="market_classifier", type_id=market, name=self.types[market]["name"], strength=1,
                             rule="market_classifier.prefix_or_alias"))
-        hits = self.lexicon.match(toks)
+        hits = [r for r in self.lexicon.match(toks) if f"lexicon:{r.id}" not in self.disabled]
         if hits:
             top = hits[0].specificity
             for r in hits:
@@ -135,13 +149,16 @@ class RecognitionEngine:
                 c["blocked"] = reasons
                 negative.append(dict(candidate=c["name"], source=c["source"], reasons=reasons))
         live = [c for c in cands if not c.get("blocked")]
-        collective = self._collective(entries, offer, exclude_self)
+        collective = self._collective(entries, offer, exclude_self) if "collective_oem" not in self.disabled else {}
         catalogue = self._catalogue(entries, offer)
+        registry = self._registry(entries)
         type_res = self._decide_type(live, cands, collective, catalogue, rejected, toks)
+        type_res = self._oem_first(type_res, registry)
         type_res = self._kit_check(type_res, a)
-        oem_res = self._oem_status(entries, collective, catalogue, type_res)
+        type_res = self._phrase_decision(type_res, title)     # a person's verdict on this exact title is final
+        oem_res = self._oem_status(entries, collective, catalogue, type_res, registry)
         attr_res = self._attribute_status(a, collective, catalogue)
-        compat = self._compatibility(offer, a, catalogue)
+        compat = self._compatibility(offer, a, catalogue, registry)
         mapping = self._master_mapping(type_res)
         mapping["placement_key"] = "|".join([equivalents.canonical(type_res["name"]) if type_res.get("name") else "-"] +
                                             [str(a[k]) for k in ("side", "position", "vertical", "depth", "pillar", "door", "seat_row")])
@@ -153,7 +170,7 @@ class RecognitionEngine:
             type=type_res, oem=oem_res, attributes=dict(a, status=attr_res["status"], reasons=attr_res["reasons"]),
             compatibility=compat, master=mapping, images=images,
             evidence=dict(tokens=toks, phrase_key=phrase_key(title), candidates=cands, negative=negative, rejected=rejected,
-                          collective=collective, catalogue=catalogue),
+                          collective=collective, catalogue=catalogue, registry=registry),
             versions=self.versions, version_key=self.version_key, processed_at=_now())
 
     # ------------------------------------------------------------------ dimensions
@@ -253,6 +270,65 @@ class RecognitionEngine:
                        reason=res["reason"] + "; catalogue link of the OEM names this function (title silent)")
         return res
 
+    def _registry(self, entries):
+        reg = self.sources.registry
+        if not reg or not entries:
+            return {}
+        return reg.lookup([e.key for e in entries if oemlib.usable(e)]) or {}
+
+    def _oem_first(self, res, registry):
+        """OEM First: what catalogues say about the number decides; the seller's title confirms or contradicts it.
+
+        registry CONFIRMED / CATALOGUE type  + title names the same function   -> VERIFIED
+                                             + title names another function    -> CONFLICT (a person decides)
+                                             + title silent / no Master type    -> HIGH_CONFIDENCE from the number
+        A registry conflict between catalogue sources blocks an automatic answer. The number never proves a fitment."""
+        if not registry:
+            return res
+        if registry["status"] == "CONFLICT":
+            if res["status"] in AUTOMATIC:
+                return dict(res, status="CONFLICT", reason=res["reason"] + "; OEM Registry: " + registry["reason"])
+            return res
+        rname = registry.get("type_name")
+        if not rname or registry["status"] not in ("CONFIRMED", "CATALOGUE") or rname not in self.by_name:
+            return res
+        canon = equivalents.canonical
+        basis = f"oem_registry:{registry['key']}"
+        if res.get("name") and canon(res["name"]) == canon(rname):
+            if res["status"] in ("HIGH_CONFIDENCE", "CANDIDATE", "VERIFIED", "AMBIGUOUS"):
+                return dict(res, status="VERIFIED", reason=res["reason"] + f"; the OEM Registry names the same function ({registry['reason']})")
+            return res
+        if res.get("name") and res["status"] in AUTOMATIC + ("CANDIDATE",):
+            return dict(res, status="CONFLICT", reason=f"OEM Registry names {rname} ({registry['reason']}), title names {res['name']}",
+                        registry_type=rname)
+        if res["status"] == "AMBIGUOUS":
+            names = {canon(c["name"]) for c in res.get("candidates", []) if not c.get("blocked")}
+            if canon(rname) in names:
+                return dict(res, status="VERIFIED", type_id=self.by_name[rname], name=rname, basis=basis,
+                            reason=res["reason"] + f"; the OEM Registry selects {rname} ({registry['reason']})")
+        if res["status"] == "CONFLICT":
+            return dict(res, reason=res["reason"] + f"; OEM Registry names {rname}", registry_type=rname)
+        # title silent (UNRESOLVED), function without a Master type, or only a weak candidate: the number decides
+        note = res["reason"]
+        return dict(res, status="HIGH_CONFIDENCE", type_id=self.by_name[rname], name=rname, basis=basis, proposed_type=None,
+                    reason=f"OEM First: {registry['reason']}; catalogue name {registry.get('catalog_name')!r}; title: {note}")
+
+    def _phrase_decision(self, res, title):
+        """Feedback on an exact folded title (key phrase:<phrase_key>): a person's verdict outranks every rule."""
+        kn = self.sources.knowledge
+        if not kn:
+            return res
+        d = kn.decisions.get("phrase:" + phrase_key(title))
+        if not d:
+            return res
+        if d["verdict"] == "confirmed" and d.get("type_name") in self.by_name:
+            return dict(res, status="VERIFIED", type_id=self.by_name[d["type_name"]], name=d["type_name"], basis=f"decision:{d['id']}",
+                        reason=f"confirmed by a person (decision {d['id']})")
+        if d["verdict"] == "rejected" and (not d.get("type_name") or (res.get("name") and equivalents.canonical(res["name"]) == equivalents.canonical(d["type_name"]))):
+            return dict(res, status="REJECTED" if not d.get("type_name") else "UNRESOLVED", type_id=None, name=None, basis=f"decision:{d['id']}",
+                        reason=f"rejected by a person (decision {d['id']})")
+        return res
+
     def _collective(self, entries, offer, exclude_self):
         idx = self.sources.collective
         if not idx or not entries:
@@ -287,18 +363,24 @@ class RecognitionEngine:
             return {}
         return idx.lookup([e for e in entries if oemlib.usable(e)], offer) or {}
 
-    def _oem_status(self, entries, collective, catalogue, type_res):
+    def _oem_status(self, entries, collective, catalogue, type_res, registry=None):
         if not entries:
             return dict(status="UNRESOLVED", entries=[], reason="no OEM in the offer")
         rows = []
         for e in entries:
             st, why = "CANDIDATE", "one listing states it"
-            if not oemlib.usable(e):
-                st, why = "REJECTED", ", ".join(e.flags)
-            elif e.format_ok is False:
-                st, why = "CONFLICT", "format of another make or unknown format: " + ", ".join(e.flags)
+            reg = self.sources.registry.get(e.key) if self.sources.registry else None
+            # catalogue links decide the make of a number; the number format is only a hint (checked last)
+            if reg is not None and reg.status in ("CONFIRMED", "CATALOGUE", "CANDIDATE"):
+                st, why = "VERIFIED", "known to the OEM Registry under this make: " + ", ".join(sorted({ev.source for ev in reg.evidence}))
+            elif reg is not None and reg.status == "REJECTED":
+                st, why = "REJECTED", "OEM Registry: " + reg.reason
             elif catalogue.get("oem_keys") and e.key in catalogue["oem_keys"]:
                 st, why = "VERIFIED", "present in a brand-scoped catalogue source: " + ", ".join(catalogue.get("sources", []))
+            elif not oemlib.usable(e):
+                st, why = "REJECTED", ", ".join(e.flags)
+            elif e.format_ok is False:
+                st, why = "CONFLICT", "no catalogue link under this make and the format is of another make or unknown: " + ", ".join(e.flags)
             elif collective and collective.get("independent_listings", 0) >= 2:
                 if self._dissent(collective, type_res.get("name") or ""):
                     st, why = "CONFLICT", "listings of this OEM name different functions"
@@ -324,7 +406,7 @@ class RecognitionEngine:
         return dict(status="HIGH_CONFIDENCE" if stated else "UNRESOLVED", reasons=["stated in title: " + ", ".join(stated)] if stated else [])
 
     @staticmethod
-    def _compatibility(offer, a, catalogue):
+    def _compatibility(offer, a, catalogue, registry=None):
         """What the offer proves about fitment. A listing on a generation page proves the generation at most."""
         level, status, notes = "none", "UNRESOLVED", []
         if offer.get("catalogue") or offer.get("model"):
@@ -340,10 +422,20 @@ class RecognitionEngine:
         title_toks = tokens(offer.get("title") or "")
         if model and model not in title_toks:
             notes.append("title does not name the catalogue model (cross-listing)")
-        if catalogue.get("modifications"):
-            level, status = "modification", "VERIFIED"
-            notes.append("the OEM is linked by a brand-scoped catalogue article to modification(s) " + ", ".join(map(str, catalogue["modifications"]))
-                         + "; the listing's own vehicle is still only its generation")
+        mods = [str(m) for m in catalogue.get("modifications") or ()]
+        if mods:
+            target = offer.get("modification_id")
+            notes.append("catalogue applications of the OEM: modification(s) " + ", ".join(mods))
+            if target is not None and str(target) in mods:
+                level, status = "modification", "VERIFIED"
+                notes.append(f"the target modification {target} is among them")
+            elif target is not None:
+                level, status = "modification", "CONFLICT"
+                notes.append(f"the target modification {target} is NOT among the catalogue applications")
+            else:
+                # the offer names no target modification: catalogue applications are candidates, never a verified fitment
+                status = "CANDIDATE" if status != "CONFLICT" else status
+                notes.append("no target modification on the offer: fitment not verified")
         return dict(level=level, status=status, notes=notes, engine_codes=a["engine_codes"], drive=a["drive"], fuel=a["fuel"])
 
     def _master_mapping(self, t):

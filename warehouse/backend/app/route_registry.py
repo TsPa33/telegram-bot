@@ -334,4 +334,14 @@ KNOWN_ROUTES = KNOWN_ROUTES.union({
     ('GET', '/api/v1/platform/recognition/versions'),
     ('GET', '/api/v1/platform/recognition/audit'),
     ('GET', '/api/v1/platform/recognition/export/results.csv'),
+
+    ('GET', '/api/v1/platform/recognition/oem-registry'),
+    ('GET', '/api/v1/platform/recognition/oem-registry/{key}'),
+    ('POST', '/api/v1/platform/recognition/oem-registry/{key}/decision'),
+    ('POST', '/api/v1/platform/recognition/oem-registry/{key}/requeue'),
+    ('GET', '/api/v1/platform/recognition/oem-queue'),
+    ('GET', '/api/v1/platform/recognition/oem-sources'),
+    ('POST', '/api/v1/platform/recognition/oem-sources/{source_id}/{action}'),
+    ('GET', '/api/v1/platform/recognition/oem-coverage'),
+    ('GET', '/api/v1/platform/recognition/oem-costs'),
 })

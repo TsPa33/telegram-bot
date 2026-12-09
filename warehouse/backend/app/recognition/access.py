@@ -9,14 +9,14 @@ from __future__ import annotations
 import os
 
 PERMISSIONS = ("analytics.view", "evidence.view", "audit.view", "dryrun.run", "jobs.run", "rules.manage", "dictionaries.manage",
-               "proposals.approve", "changes.apply", "changes.rollback", "reports.export")
+               "proposals.approve", "changes.apply", "changes.rollback", "reports.export", "sources.manage")
 ROLES = {
     "recognition_viewer": {"analytics.view", "evidence.view", "reports.export"},
     "recognition_auditor": {"analytics.view", "evidence.view", "audit.view", "reports.export"},
     "recognition_operator": {"analytics.view", "evidence.view", "dryrun.run", "jobs.run", "reports.export"},
     "recognition_editor": {"analytics.view", "evidence.view", "dryrun.run", "rules.manage", "dictionaries.manage", "reports.export"},
     "recognition_approver": {"analytics.view", "evidence.view", "audit.view", "proposals.approve", "changes.apply", "changes.rollback",
-                             "reports.export"},
+                             "reports.export", "sources.manage"},
 }
 
 

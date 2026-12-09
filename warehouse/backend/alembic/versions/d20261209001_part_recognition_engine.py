@@ -1,4 +1,5 @@
-"""Part Recognition Engine 2.0 (CP-01): jobs, results, proposals, change batches, overlay, rules, decisions, metrics, audit.
+"""Part Recognition Engine 2.0 (CP-01): jobs, results, proposals, change batches, overlay, rules, decisions, metrics, audit,
+and the OEM First tables (CP-01.7): OEM registry, its history, catalogue sources with their terms, lookup log (cost control).
 
 Global platform tables: no account column, no stock, no prices of a workspace. The audit table is append-only at the
 database layer (UPDATE/DELETE raise), as the Warehouse operations journal already is.
@@ -17,8 +18,8 @@ def _in(column, values):
 
 
 def upgrade():
-    from app.models.recognition import (ACTOR_TYPES, AUDIT_CATEGORIES, BATCH_STATES, JOB_MODES, JOB_STATES, PROPOSAL_KINDS,
-                                        PROPOSAL_STATES, RESULT_STATUSES)
+    from app.models.recognition import (ACTOR_TYPES, AUDIT_CATEGORIES, BATCH_STATES, JOB_MODES, JOB_STATES, OEM_LOOKUP_STATES,
+                                        OEM_REGISTRY_STATUSES, OEM_SOURCE_ACCESS, PROPOSAL_KINDS, PROPOSAL_STATES, RESULT_STATUSES)
     ts = lambda name, nullable=False: sa.Column(name, sa.DateTime(timezone=True), nullable=nullable)
     op.create_table(
         "recognition_jobs",
@@ -196,6 +197,80 @@ def upgrade():
     op.create_index("ix_recognition_audit_entity", "recognition_audit_events", ["entity_type", "entity_id"])
     op.create_index("ix_recognition_audit_events_job_id", "recognition_audit_events", ["job_id"])
     op.create_index("ix_recognition_audit_events_batch_id", "recognition_audit_events", ["batch_id"])
+    op.create_table(
+        "recognition_oem_registry",
+        sa.Column("id", BIG, primary_key=True, autoincrement=True),
+        sa.Column("key", sa.String(120), nullable=False, unique=True),
+        sa.Column("scope", sa.String(30), nullable=False),
+        sa.Column("code", sa.String(80), nullable=False),
+        sa.Column("raw", sa.JSON(), nullable=False),
+        sa.Column("catalog_name", sa.String(300), nullable=True),
+        sa.Column("uk_name", sa.String(300), nullable=True),
+        sa.Column("type_id", sa.String(36), nullable=True),
+        sa.Column("type_name", sa.String(200), nullable=True),
+        sa.Column("category", sa.String(120), nullable=True),
+        sa.Column("subcategory", sa.String(120), nullable=True),
+        sa.Column("attributes", sa.JSON(), nullable=False),
+        sa.Column("replacements", sa.JSON(), nullable=False),
+        sa.Column("applications", sa.JSON(), nullable=False),
+        sa.Column("images", sa.JSON(), nullable=False),
+        sa.Column("evidence", sa.JSON(), nullable=False),
+        sa.Column("status", sa.String(20), nullable=False),
+        sa.Column("reason", sa.Text(), nullable=False, server_default=""),
+        sa.Column("lookup_state", sa.String(20), nullable=False),
+        sa.Column("lookup_attempts", sa.Integer(), nullable=False, server_default="0"),
+        ts("last_lookup_at", True),
+        sa.Column("offers", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("revision", sa.Integer(), nullable=False, server_default="1"),
+        ts("created_at"),
+        ts("updated_at"),
+        sa.CheckConstraint(_in("status", OEM_REGISTRY_STATUSES), name="ck_recognition_oem_registry_status"),
+        sa.CheckConstraint(_in("lookup_state", OEM_LOOKUP_STATES), name="ck_recognition_oem_registry_lookup"),
+    )
+    op.create_index("ix_recognition_oem_registry_code", "recognition_oem_registry", ["code"])
+    op.create_index("ix_recognition_oem_registry_status", "recognition_oem_registry", ["status", "lookup_state"])
+    op.create_table(
+        "recognition_oem_registry_history",
+        sa.Column("id", BIG, primary_key=True, autoincrement=True),
+        sa.Column("key", sa.String(120), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
+        sa.Column("old_value", sa.JSON(), nullable=True),
+        sa.Column("new_value", sa.JSON(), nullable=False),
+        sa.Column("actor", sa.String(64), nullable=False),
+        sa.Column("reason", sa.Text(), nullable=False, server_default=""),
+        ts("created_at"),
+    )
+    op.create_index("ix_recognition_oem_registry_history_key", "recognition_oem_registry_history", ["key"])
+    op.create_table(
+        "recognition_oem_sources",
+        sa.Column("id", sa.String(40), primary_key=True),
+        sa.Column("name", sa.String(120), nullable=False),
+        sa.Column("access", sa.String(20), nullable=False),
+        sa.Column("paid", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("cost_per_request", sa.Float(), nullable=False, server_default="0"),
+        sa.Column("automated_allowed", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("reuse_allowed", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("rate_per_minute", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("terms", sa.Text(), nullable=False, server_default=""),
+        sa.Column("version", sa.String(80), nullable=False, server_default=""),
+        ts("updated_at"),
+        sa.CheckConstraint(_in("access", OEM_SOURCE_ACCESS), name="ck_recognition_oem_source_access"),
+    )
+    op.create_table(
+        "recognition_oem_lookups",
+        sa.Column("id", BIG, primary_key=True, autoincrement=True),
+        sa.Column("key", sa.String(120), nullable=False),
+        sa.Column("source_id", sa.String(40), nullable=False),
+        sa.Column("outcome", sa.String(20), nullable=False),
+        sa.Column("cost", sa.Float(), nullable=False, server_default="0"),
+        sa.Column("duration_ms", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("job_id", sa.String(36), nullable=True),
+        ts("created_at"),
+    )
+    op.create_index("ix_recognition_oem_lookups_key", "recognition_oem_lookups", ["key"])
+    op.create_index("ix_recognition_oem_lookups_source_id", "recognition_oem_lookups", ["source_id"])
+    op.create_index("ix_recognition_oem_lookups_time", "recognition_oem_lookups", ["created_at"])
     if op.get_bind().dialect.name == "postgresql":
         op.execute("""CREATE FUNCTION recognition_reject_audit_change() RETURNS trigger
         LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Recognition audit history is append-only'; END; $$""")
@@ -203,14 +278,18 @@ def upgrade():
                    "FOR EACH ROW EXECUTE FUNCTION recognition_reject_audit_change()")
         op.execute("CREATE TRIGGER immutable_recognition_audit_truncate BEFORE TRUNCATE ON recognition_audit_events "
                    "FOR EACH STATEMENT EXECUTE FUNCTION recognition_reject_audit_change()")
+        op.execute("CREATE TRIGGER immutable_recognition_oem_history BEFORE UPDATE OR DELETE ON recognition_oem_registry_history "
+                   "FOR EACH ROW EXECUTE FUNCTION recognition_reject_audit_change()")
 
 
 def downgrade():
     if op.get_bind().dialect.name == "postgresql":
+        op.execute("DROP TRIGGER IF EXISTS immutable_recognition_oem_history ON recognition_oem_registry_history")
         op.execute("DROP TRIGGER IF EXISTS immutable_recognition_audit_truncate ON recognition_audit_events")
         op.execute("DROP TRIGGER IF EXISTS immutable_recognition_audit ON recognition_audit_events")
         op.execute("DROP FUNCTION IF EXISTS recognition_reject_audit_change()")
-    for t in ("recognition_audit_events", "recognition_metrics", "recognition_decisions", "recognition_rule_versions",
+    for t in ("recognition_oem_lookups", "recognition_oem_sources", "recognition_oem_registry_history", "recognition_oem_registry",
+              "recognition_audit_events", "recognition_metrics", "recognition_decisions", "recognition_rule_versions",
               "recognition_catalogue_overlay", "recognition_change_batches", "recognition_proposals", "recognition_results",
               "recognition_jobs"):
         op.drop_table(t)

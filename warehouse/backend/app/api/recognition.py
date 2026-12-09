@@ -27,6 +27,13 @@ P = "/api/v1/platform/recognition"
 READ_ONLY_MODES = ("analyse", "sample", "compare_versions")
 
 
+def _current_vk(db):
+    """Version key of the newest job (it covers the sources the job ran with); the base engine's key when no job ran yet."""
+    vk = db.execute(select(Job.version_key).where(Job.state.in_(("completed", "running", "paused"))).order_by(Job.created_at.desc())
+                    .limit(1)).scalar_one_or_none()
+    return vk or jobs.engine().version_key
+
+
 def _uid(who):
     return str(getattr(who.user, "id", ""))
 
@@ -60,7 +67,7 @@ def my_access(who: Auth):
 @router.get(P + "/overview")
 def overview(db: DB, who: Auth, version_key: str | None = None):
     access.require(who, "analytics.view")
-    vk = version_key or jobs.engine().version_key
+    vk = version_key or _current_vk(db)
     counts = dict(db.execute(select(Result.type_status, func.count()).where(Result.version_key == vk).group_by(Result.type_status)).all())
     total = sum(counts.values())
     job_states = dict(db.execute(select(Job.state, func.count()).group_by(Job.state)).all())
@@ -156,12 +163,12 @@ class OfferIn(BaseModel):
 
 
 @router.post(P + "/recognise")
-def recognise(body: OfferIn, who: Auth):
+def recognise(body: OfferIn, db: DB, who: Auth):
     """Dry-run of one offer with the full explanation. Nothing is stored."""
     access.require(who, "dryrun.run")
     offer = dict(source="manual", article="dry-run", title=body.title, oem=body.oem, manufacturer=body.manufacturer, model=body.model,
                  paths=[[body.category, body.subcategory]] if body.category or body.subcategory else [])
-    return jobs.engine().recognise_offer(offer)
+    return jobs.engine_for(db).recognise_offer(offer)
 
 
 @router.get(P + "/results")
@@ -169,7 +176,7 @@ def list_results(db: DB, who: Auth, version_key: str | None = None, type_status:
                  manufacturer: str | None = None, model: str | None = None, catalogue: str | None = None, type_name: str | None = None,
                  q: str | None = None, oem: str | None = None, offset: int = 0, limit: int = Query(50, le=500)):
     access.require(who, "evidence.view")
-    vk = version_key or jobs.engine().version_key
+    vk = version_key or _current_vk(db)
     s = select(Result).where(Result.version_key == vk)
     for col, val in ((Result.type_status, type_status), (Result.oem_status, oem_status), (Result.manufacturer, manufacturer),
                      (Result.model, model), (Result.catalogue, catalogue), (Result.type_name, type_name)):
@@ -196,7 +203,7 @@ def get_result(result_id: int, db: DB, who: Auth):
 @router.get(P + "/conflicts")
 def conflicts(db: DB, who: Auth, version_key: str | None = None, offset: int = 0, limit: int = Query(50, le=500)):
     access.require(who, "evidence.view")
-    vk = version_key or jobs.engine().version_key
+    vk = version_key or _current_vk(db)
     s = select(Result).where(Result.version_key == vk, or_(Result.type_status.in_(("CONFLICT", "AMBIGUOUS")), Result.oem_status == "CONFLICT",
                                                             Result.attribute_status == "CONFLICT"))
     total = db.execute(select(func.count()).select_from(s.subquery())).scalar_one()
@@ -277,7 +284,7 @@ def list_proposals(db: DB, who: Auth, kind: str | None = None, state: str | None
 @router.post(P + "/proposals/generate")
 def generate_proposals(db: DB, who: Auth, version_key: str | None = None):
     access.require(who, "jobs.run")
-    out = changes.generate(db, version_key or jobs.engine().version_key, actor=_uid(who))
+    out = changes.generate(db, version_key or _current_vk(db), actor=_uid(who))
     db.commit()
     return dict(created=out)
 
@@ -378,7 +385,7 @@ def list_decisions(db: DB, who: Auth, limit: int = Query(100, le=500)):
 @router.get(P + "/quality")
 def quality(db: DB, who: Auth, version_key: str | None = None):
     access.require(who, "analytics.view")
-    vk = version_key or jobs.engine().version_key
+    vk = version_key or _current_vk(db)
     rows = db.execute(select(Result.type_status, Result.type_name, Result.oem_key, Result.oem_status, Result.attribute_status,
                              Result.compatibility_status, Result.master_status, Result.manufacturer, Result.model, Result.catalogue,
                              Result.source_id).where(Result.version_key == vk)).all()
@@ -422,7 +429,7 @@ def audit_log(db: DB, who: Auth, category: str | None = None, entity_type: str |
 @router.get(P + "/export/results.csv")
 def export_results(db: DB, who: Auth, version_key: str | None = None, type_status: str | None = None):
     access.require(who, "reports.export")
-    vk = version_key or jobs.engine().version_key
+    vk = version_key or _current_vk(db)
     s = select(Result).where(Result.version_key == vk).order_by(Result.id)
     if type_status:
         s = s.where(Result.type_status == type_status)
@@ -439,3 +446,159 @@ def export_results(db: DB, who: Auth, version_key: str | None = None, type_statu
                     r.oem_status, r.attribute_status, r.compatibility_status, r.master_status, r.side, r.position, r.engine_version])
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="recognition-{vk}.csv"'})
+
+
+# ------------------------------------------------------------------------------------------------ OEM First: OEM Registry
+from app.models.recognition import (RecognitionOemLookup as OemLookup, RecognitionOemRegistry as OemRow,  # noqa: E402
+                                    RecognitionOemRegistryHistory as OemHistory, RecognitionOemSource as OemSource)
+from app.recognition import oem as oemlib, oem_store  # noqa: E402
+
+
+def _oem_row(r: OemRow, full=False):
+    out = dict(key=r.key, scope=r.scope, code=r.code, raw=r.raw, catalog_name=r.catalog_name, uk_name=r.uk_name, type_id=r.type_id,
+               type_name=r.type_name, category=r.category, subcategory=r.subcategory, status=r.status, reason=r.reason,
+               lookup_state=r.lookup_state, lookup_attempts=r.lookup_attempts, last_lookup_at=r.last_lookup_at, offers=r.offers,
+               revision=r.revision, updated_at=r.updated_at, sources=sorted({e.get("source") for e in (r.evidence or [])}),
+               fitment_verified=False)
+    if full:
+        out.update(attributes=r.attributes, replacements=r.replacements, applications=r.applications, images=r.images, evidence=r.evidence)
+    return out
+
+
+@router.get(P + "/oem-registry")
+def oem_search(db: DB, who: Auth, q: str | None = None, status: str | None = None, scope: str | None = None,
+               offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
+    """Search by number (any spelling: formatting is removed), catalogue name or type."""
+    access.require(who, "evidence.view")
+    s = select(OemRow)
+    if q:
+        code = oemlib.code_of(q)
+        s = s.where(or_(OemRow.code == code, OemRow.code.like(code + "%"), OemRow.catalog_name.ilike(f"%{q}%"), OemRow.type_name.ilike(f"%{q}%")))
+    if status:
+        s = s.where(OemRow.status == status)
+    if scope:
+        s = s.where(OemRow.scope == scope.upper())
+    total = db.execute(select(func.count()).select_from(s.subquery())).scalar_one()
+    rows = db.execute(s.order_by(OemRow.offers.desc(), OemRow.key).offset(offset).limit(limit)).scalars()
+    return dict(total=total, items=[_oem_row(r) for r in rows])
+
+
+@router.get(P + "/oem-registry/{key}")
+def oem_entry(key: str, db: DB, who: Auth):
+    """One number: catalogue facts, every evidence with its source, history of changes, lookups made, results that use it."""
+    access.require(who, "evidence.view")
+    r = db.execute(select(OemRow).where(OemRow.key == key)).scalar_one_or_none()
+    if not r:
+        raise HTTPException(404, "OEM не знайдено в реєстрі")
+    hist = db.execute(select(OemHistory).where(OemHistory.key == key).order_by(OemHistory.revision.desc()).limit(100)).scalars()
+    looks = db.execute(select(OemLookup).where(OemLookup.key == key).order_by(OemLookup.id.desc()).limit(100)).scalars()
+    used = db.execute(select(func.count(Result.id)).where(Result.oem_key == key)).scalar_one()
+    return dict(_oem_row(r, full=True), results_using=used,
+                history=[dict(revision=h.revision, old=h.old_value, new=h.new_value, actor=h.actor, reason=h.reason, at=h.created_at) for h in hist],
+                lookups=[dict(source=x.source_id, outcome=x.outcome, cost=x.cost, duration_ms=x.duration_ms, at=x.created_at) for x in looks],
+                note="A registry type is a fact about the number; it is not a verified fitment for a VIN or a modification.")
+
+
+class OemDecisionIn(BaseModel):
+    verdict: str = Field(pattern="^(confirmed|rejected)$")
+    type_name: str | None = None
+    reason: str = Field(min_length=3, max_length=2000)
+
+
+@router.post(P + "/oem-registry/{key}/decision", status_code=201)
+def oem_decide(key: str, body: OemDecisionIn, db: DB, who: Auth):
+    """Confirm or reject the function of a number. The next run of the engine uses it (no code or rule change needed)."""
+    role = access.require(who, "proposals.approve")
+    if body.verdict == "confirmed" and (not body.type_name or body.type_name not in jobs.engine().by_name):
+        raise HTTPException(422, "Такого канонічного типу немає")
+    try:
+        d, row = oem_store.human_decision(db, key, body.verdict, body.type_name, actor=_uid(who), role=role, reason=body.reason)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return dict(decision=d.id, entry=_oem_row(row))
+
+
+@router.get(P + "/oem-queue")
+def oem_queue(db: DB, who: Auth, limit: int = Query(100, ge=1, le=500)):
+    """Numbers without a catalogue fact, most demanded first (listings carrying them)."""
+    access.require(who, "evidence.view")
+    s = select(OemRow).where(OemRow.status.in_(("UNRESOLVED", "CANDIDATE", "CONFLICT")))
+    total = db.execute(select(func.count()).select_from(s.subquery())).scalar_one()
+    rows = db.execute(s.order_by(OemRow.offers.desc(), OemRow.key).limit(limit)).scalars()
+    return dict(total=total, items=[_oem_row(r) for r in rows])
+
+
+@router.post(P + "/oem-registry/{key}/requeue")
+def oem_requeue(key: str, db: DB, who: Auth):
+    """Ask the enabled sources about this number again (explicit; a number is never re-fetched implicitly)."""
+    role = access.require(who, "jobs.run")
+    r = db.execute(select(OemRow).where(OemRow.key == key)).scalar_one_or_none()
+    if not r:
+        raise HTTPException(404, "OEM не знайдено в реєстрі")
+    old = r.lookup_state
+    r.lookup_state = "queued"
+    audit.record(db, category="admin_action", operation="oem_registry.requeue", entity_type="oem_registry", entity_id=key, actor_id=_uid(who),
+                 actor_role=role, old=dict(lookup_state=old), new=dict(lookup_state="queued"), algorithm_version=ENGINE_VERSION)
+    db.commit()
+    return _oem_row(r)
+
+
+@router.get(P + "/oem-sources")
+def oem_sources(db: DB, who: Auth):
+    access.require(who, "analytics.view")
+    oem_store.ensure_sources(db)
+    db.commit()
+    used = {s: (n, c) for s, n, c in db.execute(select(OemLookup.source_id, func.count(OemLookup.id), func.coalesce(func.sum(OemLookup.cost), 0))
+                                                .group_by(OemLookup.source_id)).all()}
+    return dict(items=[dict(id=s.id, name=s.name, access=s.access, paid=s.paid, cost_per_request=s.cost_per_request,
+                            automated_allowed=s.automated_allowed, reuse_allowed=s.reuse_allowed, enabled=s.enabled,
+                            rate_per_minute=s.rate_per_minute, terms=s.terms, version=s.version, lookups=used.get(s.id, (0, 0))[0],
+                            cost=float(used.get(s.id, (0, 0))[1])) for s in db.execute(select(OemSource).order_by(OemSource.id)).scalars()])
+
+
+@router.post(P + "/oem-sources/{source_id}/{action}")
+def oem_source_toggle(source_id: str, action: str, db: DB, who: Auth):
+    """Enable / disable a source. A source whose terms forbid automated access or that is paid cannot be enabled here."""
+    role = access.require(who, "sources.manage")
+    if action not in ("enable", "disable"):
+        raise HTTPException(404, "Невідома дія")
+    oem_store.ensure_sources(db)
+    s = db.get(OemSource, source_id)
+    if not s:
+        raise HTTPException(404, "Джерело не знайдено")
+    if action == "enable" and (not s.automated_allowed or s.paid):
+        raise HTTPException(409, "Умови джерела не дозволяють автоматизований доступ або воно платне: лише ручна довідка")
+    old = s.enabled
+    from datetime import datetime, timezone
+    s.enabled, s.updated_at = action == "enable", datetime.now(timezone.utc)
+    audit.record(db, category="admin_action", operation="oem_source." + action, entity_type="oem_source", entity_id=s.id, actor_id=_uid(who),
+                 actor_role=role, old=dict(enabled=old), new=dict(enabled=s.enabled), algorithm_version=ENGINE_VERSION)
+    db.commit()
+    return dict(id=s.id, enabled=s.enabled)
+
+
+@router.get(P + "/oem-coverage")
+def oem_coverage(db: DB, who: Auth):
+    """Registry coverage: numbers and listings by status and make (numerator / denominator stated)."""
+    access.require(who, "analytics.view")
+    rows = db.execute(select(OemRow.scope, OemRow.status, func.count(OemRow.id), func.coalesce(func.sum(OemRow.offers), 0))
+                      .group_by(OemRow.scope, OemRow.status)).all()
+    numbers = sum(r[2] for r in rows)
+    listings = sum(int(r[3]) for r in rows)
+    typed = [r for r in rows if r[1] in ("CONFIRMED", "CATALOGUE")]
+    return dict(numbers=numbers, listings=listings,
+                typed_numbers=dict(numerator=sum(r[2] for r in typed), denominator=numbers),
+                typed_listings=dict(numerator=sum(int(r[3]) for r in typed), denominator=listings),
+                by_scope_status=[dict(scope=r[0], status=r[1], numbers=r[2], listings=int(r[3])) for r in rows],
+                definition="typed = status CONFIRMED or CATALOGUE (a catalogue or a person names the function of the number)")
+
+
+@router.get(P + "/oem-costs")
+def oem_costs(db: DB, who: Auth):
+    """Lookups per source and outcome with their cost. Paid sources are disabled; cost stays 0 unless a source is paid."""
+    access.require(who, "analytics.view")
+    rows = db.execute(select(OemLookup.source_id, OemLookup.outcome, func.count(OemLookup.id), func.coalesce(func.sum(OemLookup.cost), 0),
+                             func.coalesce(func.avg(OemLookup.duration_ms), 0)).group_by(OemLookup.source_id, OemLookup.outcome)).all()
+    return dict(items=[dict(source=r[0], outcome=r[1], lookups=r[2], cost=float(r[3]), avg_ms=round(float(r[4]), 1)) for r in rows],
+                total_cost=float(sum(r[3] for r in rows)), paid_requests_made=sum(r[2] for r in rows if float(r[3]) > 0))
