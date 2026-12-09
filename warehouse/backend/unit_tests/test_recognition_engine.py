@@ -251,3 +251,22 @@ def test_workspace_roles_grant_nothing(monkeypatch):
     assert permissions_of("staff-2")[0] == set()
     assert permissions_of("staff-1")[0] == ROLES["recognition_viewer"]
     assert "changes.apply" in permissions_of("admin-1")[0]
+
+
+def test_fuzzy_candidates_are_never_automatic():
+    pytest.importorskip("rapidfuzz")
+    e = RecognitionEngine(Sources(), use_fuzzy=True)
+    r = e.recognise_offer(dict(source="t", article="t", title="Стартр генератрний Volvo", manufacturer="VOLVO", model="XC90", oem="", paths=[]))
+    assert r["type"]["status"] not in ("VERIFIED", "HIGH_CONFIDENCE")
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Модуль srs airbag комп'ютер подушок безпеки Audi A3 8V Б/В", "Блок керування подушками безпеки"),
+    ("Сидіння водійське Audi A3 з airbag, електричне, підігрів", "Сидіння"),
+    ("Торпедо передня панель без AIRBAG Audi A4 B9 чорна", "Торпедо"),
+    ("Турбіна Audi A5 F5 2.0T 85к з трубками Б/В", "Турбокомпресор"),
+    ("Подушка безпеки airbag у кермо водійська Audi A6", "Подушка безпеки керма"),
+])
+def test_regressions_found_in_mass_review(eng, title, expected):
+    r = rec(eng, title, make="AUDI", model="A4")
+    assert auto(r) and name(r) == equivalents.canonical(expected)

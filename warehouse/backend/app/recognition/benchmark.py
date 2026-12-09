@@ -111,6 +111,10 @@ def load_holdout():
     return load_gold(DATA / "cp01_holdout_inputs_v1.json", DATA / "cp01_holdout_labels_v1.tsv")
 
 
+def load_holdout2():
+    return load_gold(DATA / "cp01_holdout2_inputs_v1.json", DATA / "cp01_holdout2_labels_v1.tsv")
+
+
 def collective_index(path=None):
     """The collective OEM index of the full corpus (title-only first pass), if it was built; else None."""
     import os
@@ -120,7 +124,9 @@ def collective_index(path=None):
 
 
 def run(split="all", which=("old", "new"), engine=None):
-    if split.startswith("holdout"):
+    if split.startswith("holdout2"):
+        items = [i for i in load_holdout2() if split == "holdout2" or i["split"] == split]
+    elif split.startswith("holdout"):
         items = [i for i in load_holdout() if split == "holdout" or i["split"] == split]
     else:
         items = [i for i in load_gold() if split == "all" or i["split"] == split]
@@ -142,7 +148,7 @@ def run(split="all", which=("old", "new"), engine=None):
 
 def main(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument("--split", default="all", choices=("all", "dev", "test", "holdout", "holdout_A", "holdout_B"))
+    p.add_argument("--split", default="all", choices=("all", "dev", "test", "holdout", "holdout_A", "holdout_B", "holdout2", "holdout2_A", "holdout2_B"))
     p.add_argument("--which", default="old,new")
     p.add_argument("--errors", action="store_true")
     p.add_argument("--json", default="")

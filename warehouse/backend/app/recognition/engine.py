@@ -25,7 +25,7 @@ from app.recognition import attributes as attrs
 from app.recognition import equivalents, guards, lexicon as lex, oem as oemlib
 from app.recognition.normalize import fold, phrase_key, tokens
 
-ENGINE_VERSION = "carpot.recognition.engine.2.0.1"
+ENGINE_VERSION = "carpot.recognition.engine.2.0.2"
 STATUSES = ("VERIFIED", "HIGH_CONFIDENCE", "CANDIDATE", "AMBIGUOUS", "CONFLICT", "UNRESOLVED", "REJECTED")
 AUTOMATIC = ("VERIFIED", "HIGH_CONFIDENCE")
 # Thresholds fixed on the dev split (docs/recognition/CP01_BENCHMARK_REPORT.md); they are rule counts, not probabilities.
