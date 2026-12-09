@@ -303,5 +303,12 @@ def test_2_0_3_keeps_correct_decisions(eng, title, expected):
     ("Підлокітник обшивки дверей передній лівий Audi A6 C8 чорна шкіра", "Підлокітник обшивки дверей"),
 ])
 def test_2_0_3_seat_and_door_components_are_not_forced_into_one_type(eng, title, proposed):
-    r = rec(eng, title, make="AUDI", model="A4")
+    # without the CP-01.8 proposed types: no automatic type, a new-type proposal (the 2.0.3 contract)
+    base = RecognitionEngine(Sources(), use_proposed_types=False)
+    r = rec(base, title, make="AUDI", model="A4")
     assert not auto(r) and r["master"]["proposal"]["name"] == proposed
+    # with them: the function is named by its own proposed type, never forced into another type; Master stays a candidate
+    r2 = rec(eng, title, make="AUDI", model="A4")
+    if auto(r2):
+        assert r2["master"]["scope"] == "proposed_type" and r2["master"]["status"] == "CANDIDATE"
+        assert r2["type"]["name"] == {"Оббивка сидіння": None}.get(proposed, r2["type"]["name"])

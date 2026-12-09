@@ -149,3 +149,32 @@ def test_registry_builder_scopes_numbers_and_rejects_aftermarket_articles():
     by = {e.key: e for e in entries}
     assert nums["VOLVO:31432775"]["listings"] == 2 and by["VOLVO:31432775"].status == "UNRESOLVED"
     assert by["VOLVO:0986494000"].status == "REJECTED"
+
+
+# ------------------------------------------------------------------------------------------------------------ 2.1.1
+def test_compound_names_do_not_take_the_single_head_word():
+    n = CatalogueNames()
+    assert n.map("Lift Gate Bumper - Volkswagen (8X0-827-499)")["target"] != "Бампер"
+    assert n.map("Front Bumper Cover - Acura (1)")["target"] == "Облицювання бампера"     # multi-word phrase still decides
+    assert n.map("Caliper - Audi (1)")["target"] == "Гальмівний супорт"
+    assert n.map("Rear Caliper - Audi (1)")["target"] == "Гальмівний супорт"             # position words are neutral
+
+
+def test_reliable_catalogue_function_blocks_a_contradicting_title_type():
+    ev = Evidence(source="aleto_card", ref="366063", name="Parking Brake Control", function="∅Важіль стоянкового гальма")
+    reg = OemRegistry([entry("HONDA:47105TX6A82ZB", ev)])
+    eng = RecognitionEngine(Sources(registry=reg))
+    r = eng.recognise_offer(offer("Важіль стоянкового гальма Acura ILX 13-15 дорест Б/В", "47105TX6A82ZB", make="ACURA"))
+    base = RecognitionEngine(Sources()).recognise_offer(offer("Важіль стоянкового гальма Acura ILX 13-15 дорест Б/В", "47105TX6A82ZB",
+                                                              make="ACURA"))
+    if base["type"]["status"] in ("VERIFIED", "HIGH_CONFIDENCE"):
+        assert r["type"]["status"] == "CONFLICT" and r["type"]["registry_function"] == "∅Важіль стоянкового гальма"
+
+
+def test_generic_or_contested_catalogue_names_block_nothing():
+    reg = OemRegistry([entry("VOLVO:31480124", Evidence(source="aleto_card", ref="1", name="Switch")),
+                       entry("VOLVO:31480125", Evidence(source="a", ref="1", function="∅X"), Evidence(source="b", ref="2", function="∅Y"))])
+    eng = RecognitionEngine(Sources(registry=reg))
+    for code in ("31480124", "31480125"):
+        r = eng.recognise_offer(offer("Стартер Volvo XC60 18-21 T5, T6 Б/В", code))
+        assert r["type"]["status"] in ("VERIFIED", "HIGH_CONFIDENCE")

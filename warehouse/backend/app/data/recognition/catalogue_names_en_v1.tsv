@@ -2,7 +2,7 @@
 # target: canonical type | ∅<function without a Master type> (never automatic) | - (too generic to name a function)
 # Provenance: (1) phrases seen in the CP-01.7 DEVELOPMENT sample of Aleto cards (200 OEMs, disjoint from the benchmark; all 200 cards);
 # (2) multi-word or unambiguous Master slugs (canonical_rules.MASTER_TYPES), single words that are usually modifiers excluded.
-# Benchmark items contributed no phrase. Version carpot.catalogue_names.en.v1 (2026-12-09).
+# v1.1 (CP-01.8): + names of all 440 saved cards (CP-01.7 development + former benchmark, no longer independent); the CP-01.8 benchmark has no cards.
 center pillar reinforced	∅Центральна стійка кузова
 sunroof motor	∅Мотор люка даху
 weatherstrip	-
@@ -12,7 +12,6 @@ parking aid sensor housing	Тримач датчика парктроніка
 seal	-
 radiator assembly	Радіатор охолодження
 water deflector	∅Водовідбійник
-seat lumbar support cushion	∅Поперековий підпір сидіння
 compressor	-
 dome lamp assembly	Плафон салону
 evaporator core	Випарник кондиціонера
@@ -32,7 +31,7 @@ movable glass	Скло дверей
 knock sensor	Датчик детонації
 lashingeye	∅Гак кріплення вантажу
 bumper cover	Облицювання бампера
-inst panel speaker	∅Динамік передньої панелі
+inst panel speaker	∅Динамік салону (не дверний)
 keyless entry transmitter	Ключ автомобіля
 axle assembly	Привід колеса
 control module	-
@@ -47,7 +46,7 @@ rear body panel	∅Задня панель кузова
 insert panel	-
 windshield pillar trim	Обшивка стійки кузова
 wiring set	-
-keyless entry antenna	∅Антена безключового доступу
+keyless entry antenna	∅Антена
 sill trim	-
 side mount bracket	-
 trim	-
@@ -77,7 +76,6 @@ inter	-
 license bracket	Рамка номерного знака
 console panel	Накладка центральної консолі
 seat belt assembly	Ремінь безпеки
-door glass	Скло дверей
 cushion cover	∅Оббивка сидіння
 insert	-
 release fork	∅Вилка зчеплення
@@ -110,7 +108,6 @@ adjust motor	-
 starter	Стартер
 alternator	Генератор
 alternator clutch	Муфта генератора
-crankshaft	Колінчастий вал
 camshaft	Розподільний вал
 piston	Поршень
 intake valve	Впускний клапан
@@ -162,11 +159,9 @@ hub bearing	Підшипник маточини
 stabilizer	Стабілізатор
 stabilizer link	Стійка стабілізатора
 stabilizer bush	Втулка стабілізатора
-ball joint	Кульова опора
 steering gear	Кермовий механізм
 steering rod	Кермова тяга
 steering end	Кермовий наконечник
-steering wheel	Кермо
 brake disc	Гальмівний диск
 brake pad	Гальмівні колодки
 brake hose	Гальмівний шланг
@@ -195,10 +190,7 @@ seat motor	Мотор регулювання сидіння
 dashboard	Торпедо
 rearview mirror	Внутрішнє дзеркало
 airbag	Подушка безпеки
-clock spring	Шлейф подушки безпеки
 seatbelt	Ремінь безпеки
-window regulator	Склопідіймач
-window motor	Мотор склопідіймача
 door lock	Замок дверей
 door handle	Ручка дверей
 ac compressor	Компресор кондиціонера
@@ -228,7 +220,6 @@ dc dc	Перетворювач DC/DC
 door trim	Обшивка бокових дверей
 door hinge	Петля бокових дверей
 door seal	Ущільнювач бокових дверей
-door check	Обмежувач відкривання дверей
 door speaker	Динамік у дверях
 brake drum	Гальмівний барабан
 brake shoe	Комплект барабанних колодок
@@ -249,7 +240,6 @@ antenna	∅Антена
 radiator support air deflector	∅Повітропровід радіатора
 discharge hose	Трубка кондиціонера
 storage tray	-
-mass air flow sensor	Витратомір повітря
 horn	Звуковий сигнал
 luggage rack	Рейлінги
 bumper guide	∅Напрямна бампера
@@ -272,3 +262,74 @@ ignition immobilizer module	∅Блок блокування кермової к
 pillar trim	Обшивка стійки кузова
 rail end	∅Передня частина лонжерона
 center molding	-
+caliper support	Кронштейн гальмівного супорта
+valve body	Клапанний блок гідроблока автоматичної коробки передач
+awd coupling unit	Муфта підключення приводу
+splash guards	Бризковик
+engine harness	Джгут проводки двигуна
+fan and motor	Вентилятор охолодження двигуна
+transmission	Коробка передач
+wheel bearing and hub assembly	Маточина колеса
+side impact inflator module	Бічна подушка безпеки
+wheel alloy	Колісний диск
+parking aid system wiring harness	Комплект проводів парктроніка
+turn signal light assembly	Покажчик повороту
+tow eye cap	Заглушка буксирувального гака
+mirror assembly	Бокове дзеркало
+vvt solenoid	Клапан керування фазорегулятором розподільного вала
+roof rail	Рейлінги
+ac tube	Трубка кондиціонера
+door weather strip	Ущільнювач дверей
+inter cooler	Інтеркулер
+lap and shoulder belt	Ремінь безпеки
+license plate bracket	Рамка номерного знака
+accelerator pedal sensor	Педаль акселератора
+intermediate shaft	Проміжний вал кермового управління
+wear indicator	Датчик зносу гальмівних колодок
+cluster assembly	-
+tail light assembly	Задній ліхтар
+grip handle	Ручка стелі
+dr speaker	Динамік дверей
+seat track cover	∅Накладка полозка сидіння
+track cover	∅Накладка полозка сидіння
+child restraint anchor plate bezel	∅Накладка кріплення ISOFIX
+child restraint anchor plate cap	∅Накладка кріплення ISOFIX
+lift gate bumper	∅Відбійник кришки багажника
+deck lid hinge	∅Петля кришки багажника
+cup holder	∅Підсклянник
+sun visor holder	∅Тримач сонцезахисного козирка
+sun visor support	∅Тримач сонцезахисного козирка
+wheel bolt cap	∅Ковпачок колісного болта
+fuel filler housing	∅Корпус лючка паливного бака
+headlamp switch	∅Перемикач світла фар
+parking brake control	∅Важіль стоянкового гальма
+battery tray	∅Майданчик акумулятора
+oil pick up	∅Маслоприймач
+sunshade	∅Сонцезахисна шторка дверей
+handle base	∅Кронштейн ручки дверей
+lower column cover	∅Кожух кермової колонки
+engine cradle brace	∅Розпірка підрамника (поперечина/підсилювач)
+seat lumbar support cushion	∅Поперековий підпір сидіння
+temperature controlled seat blower motor	∅Вентилятор сидіння
+yaw rate sensor	∅Датчик курсової стійкості
+radiator shutter assembly	∅Жалюзі радіатора
+speaker grille	∅Сітка динаміка
+lift gate trim cover	∅Обшивка кришки багажника
+lift gate latch cover	∅Накладка замка багажника
+cowl cover seal	∅Ущільнювач капота
+hood insulation pad	∅Шумоізоляція капота
+window regulator	Склопідіймач
+window motor	Мотор склопідіймача
+steering wheel	Кермо
+door check	Обмежувач відкривання дверей
+door glass	Скло дверей
+clock spring	Шлейф подушки безпеки
+crankshaft	Колінчастий вал
+lower ball joint	Кульова опора
+ball joint	Кульова опора
+exhaust muffler	Глушник
+mass air flow sensor	Витратомір повітря
+release handle	-
+filler tube	-
+air duct	-
+duct	-

@@ -62,7 +62,8 @@ def evidence(article: str, card: dict, oem_code: str, *, names=None, retrieved_a
     repl = num if num and oemlib.code_of(num) != oem_code else None
     ev = Evidence(source="aleto_card", ref=str(article), name=card["catalog_name"], lang="en",
                   type_name=mapped["target"] if mapped["status"] == "type" else None, mapping=mapped.get("rule"),
-                  replacement=repl, retrieved_at=retrieved_at)
+                  replacement=repl, retrieved_at=retrieved_at,
+                  function=mapped["target"] if mapped["status"] in ("type", "no_master_type") else None)
     replacements = [dict(code=oemlib.code_of(repl), raw=repl, relation="catalogue_shows_number", source="aleto_card", ref=str(article),
                          note="the shop catalogue shows this number for the part; supersession direction not stated")] if repl else []
     apps = []

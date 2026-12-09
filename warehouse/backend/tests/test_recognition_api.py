@@ -306,3 +306,23 @@ def test_oem_sources_terms_block_forbidden_sources(client, recog, monkeypatch):
     costs = client.get(P + "/oem-costs").json()
     assert costs["total_cost"] == 0 and costs["paid_requests_made"] == 0
     assert client.get(P + "/oem-queue").status_code == 200
+
+
+def test_crm_job_uses_sources_and_a_decision_changes_the_next_job(client, recog, monkeypatch):
+    """Fixes of CP-01.7 checked end to end on PostgreSQL: the job engine has its sources (collective evidence present), an OEM
+    decision reaches the next job (new version key, stored result changed), nothing from the old state is reused."""
+    admin(client, monkeypatch)
+    first = run_job(client, dict(mode="full", filters=dict(catalogue=recog)))
+    assert first["report"].get("sources", {}).get("collective")            # sources were connected to the job engine
+    res = client.get(P + "/results", params=dict(version_key=first["version_key"], limit=50)).json()["items"]
+    unknown = next(r for r in res if r["source_id"] == "1004")              # «Петля дверей багажника» 31440000
+    detail = client.get(f"{P}/results/{unknown['id']}").json()
+    assert "collective" in detail["result"]["evidence"]
+    client.post(P + "/oem-registry/VOLVO:31440000/decision",
+                json=dict(verdict="confirmed", type_name="Петля дверей", reason="тест повного циклу"))
+    second = run_job(client, dict(mode="full", filters=dict(catalogue=recog), params=dict(run="after-decision")))
+    assert second["version_key"] != first["version_key"]
+    res2 = client.get(P + "/results", params=dict(version_key=second["version_key"], limit=50)).json()["items"]
+    after = next(r for r in res2 if r["source_id"] == "1004")
+    assert after["oem_status"] == "VERIFIED"
+    assert after["type_status"] in ("VERIFIED", "HIGH_CONFIDENCE", "CONFLICT") and after["version_key"] == second["version_key"]

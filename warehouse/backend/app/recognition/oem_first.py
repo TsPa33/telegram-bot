@@ -38,7 +38,7 @@ def unique_numbers(offers):
     return out
 
 
-def build(offers, *, cards_dir=None, catalogue=None, names=None, retrieved_at=None):
+def build(offers, *, cards_dir=None, catalogue=None, names=None, retrieved_at=None, oracle=None):
     """Registry entries for every number of `offers` from stored sources only (no network)."""
     names = names or CatalogueNames()
     from app.services.canonical_rules import PRD_TYPES, TYPES
@@ -65,6 +65,22 @@ def build(offers, *, cards_dir=None, catalogue=None, names=None, retrieved_at=No
                 tag, group, node, side = catalogue.epc[key][0]
                 e.evidence.append(Evidence(source="partsbond_epc", ref=tag, name=node, lang="en-mt", type_name=None,
                                            mapping="exists for the VIN of the EPC; label machine-translated, not a type"))
+        if oracle is not None:
+            fn = oracle.function(scope, code)
+            if fn:
+                f = fn["function"]
+                e.evidence.append(Evidence(
+                    source="oracle_tecdoc", ref=f"{fn['suppliers']} suppliers / {fn['articles']} articles" + (f" (base {fn['code_used']})" if fn["base_number"] else ""),
+                    name="; ".join(sorted({n for v in fn["prd_names"].values() for n in v}))[:300] or None, lang="ru",
+                    type_name=f if f and not f.startswith("∅") else None,
+                    # a TecDoc PRD without a CarPot type is kept as a name only: Russian PRD wording is not comparable with
+                    # the Ukrainian functions of titles, so it never contradicts a title
+                    function=f if f and not f.startswith("∅") else None,
+                    mapping=("PRD consensus" + (", base number without revision letters" if fn["base_number"] else "")) if f else
+                            f"no reliable function (top share {fn.get('share')})", support=fn["suppliers"],
+                    source_version=oracle.fingerprint()))
+                if not f:
+                    e.evidence[-1].name = e.evidence[-1].name or "articles without PRD"
         if cards_dir:
             for art in sorted(d["articles"]):
                 p = Path(cards_dir) / f"{art}.html.gz"

@@ -63,9 +63,17 @@ def new_result(item, engine):
                 result=r)
 
 
+def _proposed_names():
+    """Reference "∅<function>" (no Master type when labelled) == the CP-01.8 proposed type made for exactly that function."""
+    from app.recognition import proposed_types
+    fn, types, _ = proposed_types.load()
+    return {f: types[tid]["name"] for f, tid in fn.items()}
+
+
 def score(items, results):
     c = Counter()
     rows = []
+    proposed = _proposed_names()
     for item, res in zip(items, results):
         ref = item["ref"]
         if not ref["usable"]:
@@ -73,8 +81,10 @@ def score(items, results):
             continue
         c["items"] += 1
         c["with_master_type"] += bool(ref["types"])
-        outcome = ("correct" if res["type_name"] in ref["types"] else "false_accept") if res["accepted"] else (
-            "right_abstain" if ref["no_master_type"] else "missed")
+        accepted_types = list(ref["types"]) + ([proposed[ref["proposed"]]] if ref["proposed"] in proposed else [])
+        outcome = ("correct" if res["type_name"] in accepted_types else "false_accept") if res["accepted"] else (
+            "right_abstain" if ref["no_master_type"] and ref["proposed"] not in proposed else
+            "missed" if not ref["no_master_type"] else "missed_proposed")
         c[outcome] += 1
         side_truth, side = ref["side"], SIDE.get(res["side"], "?")
         if side_truth in ("L", "R"):
@@ -96,7 +106,7 @@ def score(items, results):
     n = c["items"] or 1
     acc = c["correct"] + c["false_accept"]
     m = dict(items=c["items"], excluded=c["excluded"], with_master_type=c["with_master_type"], accepted=acc,
-             correct=c["correct"], false_accept=c["false_accept"], right_abstain=c["right_abstain"], missed=c["missed"],
+             correct=c["correct"], false_accept=c["false_accept"], right_abstain=c["right_abstain"], missed=c["missed"], missed_proposed=c["missed_proposed"],
              precision=round(c["correct"] / acc, 4) if acc else None,
              recall=round(c["correct"] / c["with_master_type"], 4) if c["with_master_type"] else None,
              coverage=round(acc / n, 4), identified=round((c["correct"] + c["right_abstain"]) / n, 4),

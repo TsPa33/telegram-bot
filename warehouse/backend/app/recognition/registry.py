@@ -39,6 +39,9 @@ class Evidence:
     retrieved_at: str | None = None
     source_version: str | None = None
     reusable: bool = True
+    function: str | None = None     # what the part IS per this source: a canonical type, or "∅<function>" without a Master
+                                    # type; set only when the source names it reliably (never for generic names)
+    support: int = 1                # independent supporters inside the source (e.g. distinct Oracle suppliers)
 
 
 @dataclass
@@ -114,6 +117,15 @@ class OemRegistry:
     def get(self, key):
         return self.entries.get(key)
 
+    def function_of(self, entry):
+        """The function the catalogue sources name for the number (type or ∅<function>), or None when unclear/contested."""
+        funcs = {}
+        for ev in entry.evidence:
+            f = ev.function or ev.type_name
+            if f and ev.source != "human":
+                funcs.setdefault(_canon(f) if not f.startswith("∅") else f.lower(), f)
+        return next(iter(funcs.values())) if len(funcs) == 1 else None
+
     def lookup(self, keys):
         """The single entry that decides, or a conflict when several numbers of one offer name different functions."""
         found = [self.entries[k] for k in keys if k in self.entries]
@@ -124,10 +136,13 @@ class OemRegistry:
         if typed:
             best = sorted(typed, key=lambda e: TYPE_STATUSES.index(e.status))[0]
             return dict(status=best.status, key=best.key, type_name=best.type_name, catalog_name=best.catalog_name,
-                        replacements=best.replacements, sources=sorted({ev.source for ev in best.evidence}), reason=best.reason)
+                        function=best.type_name, replacements=best.replacements, sources=sorted({ev.source for ev in best.evidence}),
+                        reason=best.reason)
         if found:
+            funcs = {self.function_of(e) for e in found} - {None}
             e = found[0]
-            return dict(status=e.status, key=e.key, type_name=None, catalog_name=e.catalog_name, replacements=e.replacements,
+            return dict(status=e.status, key=e.key, type_name=None, catalog_name=e.catalog_name,
+                        function=next(iter(funcs)) if len(funcs) == 1 else None, replacements=e.replacements,
                         sources=sorted({ev.source for ev in e.evidence}), reason=e.reason)
         return {}
 

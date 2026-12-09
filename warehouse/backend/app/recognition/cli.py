@@ -181,12 +181,17 @@ def registry(args):
     if args.partsbond:
         cat.load_partsbond_epc(args.partsbond)
     names = CatalogueNames()
+    oracle = None
+    if args.oracle_index:
+        from app.recognition.oracle_index import OracleFunctions, OracleIndex
+        oracle = OracleFunctions(OracleIndex(args.oracle_index), args.article_prd)
     t = time.perf_counter()
-    entries, nums = oem_first.build(offers, cards_dir=args.cards, catalogue=cat, names=names)
+    entries, nums = oem_first.build(offers, cards_dir=args.cards, catalogue=cat, names=names, oracle=oracle)
     seconds = round(time.perf_counter() - t, 2)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    versions = dict(catalogue_names=names.fingerprint(), catalogue=cat.fingerprint(), cards=str(args.cards or ""))
+    versions = dict(catalogue_names=names.fingerprint(), catalogue=cat.fingerprint(), cards=str(args.cards or ""),
+                    oracle=oracle.fingerprint() if oracle else None)
     oem_first.dump(entries, out / "oem_registry.json", source_versions=versions)
     cov = dict(offers=len(offers), numbers=len(entries), by_status=oem_first.coverage(entries, nums), seconds=seconds,
                sources=versions, note="stored sources only; no network request was made")
@@ -215,6 +220,8 @@ def main(argv=None):
     g.add_argument("--cards", help="folder of already saved Aleto cards <article>.html.gz (never fetched here)")
     g.add_argument("--oracle-dir")
     g.add_argument("--partsbond")
+    g.add_argument("--oracle-index", help="oracle_oem_index_v1.sqlite3 built by oracle_index.build from the owner's full export")
+    g.add_argument("--article-prd", help="supplier article -> PRD rows fetched read-only for the matched articles")
     r.add_argument("--registry", help="oem_registry.json from the registry command (OEM First)")
     a = p.parse_args(argv)
     {"run": run, "perf": perf, "registry": registry}[a.cmd](a)

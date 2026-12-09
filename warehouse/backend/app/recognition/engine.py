@@ -26,7 +26,7 @@ from app.recognition import attributes as attrs
 from app.recognition import equivalents, guards, lexicon as lex, oem as oemlib
 from app.recognition.normalize import fold, phrase_key, tokens
 
-ENGINE_VERSION = "carpot.recognition.engine.2.1.0"
+ENGINE_VERSION = "carpot.recognition.engine.2.1.1"
 STATUSES = ("VERIFIED", "HIGH_CONFIDENCE", "CANDIDATE", "AMBIGUOUS", "CONFLICT", "UNRESOLVED", "REJECTED")
 AUTOMATIC = ("VERIFIED", "HIGH_CONFIDENCE")
 # Thresholds fixed on the dev split (docs/recognition/CP01_BENCHMARK_REPORT.md); they are rule counts, not probabilities.
@@ -59,12 +59,20 @@ class Sources:
 
 
 class RecognitionEngine:
-    def __init__(self, sources: Sources | None = None, *, use_market_classifier=True, use_fuzzy=False, lexicon=None):
+    def __init__(self, sources: Sources | None = None, *, use_market_classifier=True, use_fuzzy=False, lexicon=None,
+                 use_proposed_types=True):
         from app.services.canonical_rules import MASTER_TYPES, RULE_FINGERPRINT, TYPES
         from app.services import market_classifier
 
-        self.types = TYPES
-        self.by_name = {t["name"]: tid for tid, t in TYPES.items()}
+        self.types = dict(TYPES)
+        self.proposed_fn, self.proposed_ids, proposed_sha = {}, set(), None
+        if use_proposed_types:
+            from app.recognition import proposed_types
+            self.proposed_fn, extra, proposed_sha = proposed_types.load()
+            for tid, rec in extra.items():
+                self.types.setdefault(tid, rec)
+            self.proposed_ids = set(extra)
+        self.by_name = {t["name"]: tid for tid, t in self.types.items()}
         self.master_ids = set(MASTER_TYPES.values())
         self.lexicon = lexicon or lex.load()
         missing = lex.validate(self.lexicon, set(self.by_name)) + equivalents.validate(set(self.by_name))
@@ -79,7 +87,7 @@ class RecognitionEngine:
         self.versions = dict(engine=ENGINE_VERSION, lexicon=self.lexicon.version, lexicon_sha256=self.lexicon.sha256,
                              shared_rules=RULE_FINGERPRINT, market_classifier=market_classifier.VERSION, attributes=attrs.VERSION,
                              oem=oemlib.VERSION, guards=guards.VERSION, equivalents_sha256=equivalents.load()[2],
-                             sources=self.sources.fingerprints())
+                             sources=self.sources.fingerprints(), proposed_types=proposed_sha)
         self.disabled = set(getattr(self.sources.knowledge, "disabled_rules", ()) or ())
         self.version_key = hashlib.sha256(json.dumps(self.versions, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -121,6 +129,12 @@ class RecognitionEngine:
             for r in hits:
                 if r.specificity < top:
                     break
+                if r.no_type and r.target[1:] in self.proposed_fn:
+                    # a recognised function without a Master type that CP-01.8 proposes as a canonical type
+                    tid = self.proposed_fn[r.target[1:]]
+                    out.append(dict(source="lexicon", type_id=tid, name=self.types[tid]["name"], strength=2, rule=f"lexicon:{r.id}",
+                                    specificity=r.specificity, kind=r.kind, no_type=False, proposed=True))
+                    continue
                 out.append(dict(source="lexicon", type_id=None if r.no_type else self.by_name[r.target], name=r.target, strength=2,
                                 rule=f"lexicon:{r.id}", specificity=r.specificity, kind=r.kind, no_type=r.no_type))
         if self.fuzzy and not out:
@@ -143,8 +157,10 @@ class RecognitionEngine:
             if c.get("no_type"):
                 continue
             no_first = c["source"] == "lexicon" and not self._rule(c).first
+            # a proposed type is the lexicon's own function (its ∅ target): the head check does not apply to it, exactly as it
+            # never applied to the ∅ target; context guards (tailgate vs side door ...) still do
             reasons = guards.check(c["name"], toks, source=c["source"], skip=lex.LEAD_SKIP,
-                                   head_check=True if no_first else None)
+                                   head_check=False if c.get("proposed") else True if no_first else None)
             if reasons:
                 c["blocked"] = reasons
                 negative.append(dict(candidate=c["name"], source=c["source"], reasons=reasons))
@@ -290,6 +306,14 @@ class RecognitionEngine:
                 return dict(res, status="CONFLICT", reason=res["reason"] + "; OEM Registry: " + registry["reason"])
             return res
         rname = registry.get("type_name")
+        func = registry.get("function")
+        if (not rname or registry["status"] not in ("CONFIRMED", "CATALOGUE") or rname not in self.by_name) and func:
+            # 2.1.1: the catalogue names the function reliably but it has no (or another) Master type. A title type of a
+            # different function must not be confirmed automatically: the catalogue contradicts it.
+            if res["status"] in AUTOMATIC and res.get("name") and not self._same_function(res["name"], func):
+                return dict(res, status="CONFLICT", registry_function=func,
+                            reason=f"the catalogue names the number {func!r} ({registry.get('catalog_name')!r}); title names {res['name']}")
+            return res
         if not rname or registry["status"] not in ("CONFIRMED", "CATALOGUE") or rname not in self.by_name:
             return res
         canon = equivalents.canonical
@@ -312,6 +336,13 @@ class RecognitionEngine:
         note = res["reason"]
         return dict(res, status="HIGH_CONFIDENCE", type_id=self.by_name[rname], name=rname, basis=basis, proposed_type=None,
                     reason=f"OEM First: {registry['reason']}; catalogue name {registry.get('catalog_name')!r}; title: {note}")
+
+    def _same_function(self, type_name, func):
+        if func.startswith("∅"):
+            # a function without a Master type equals only the proposed type made for exactly that function
+            tid = self.proposed_fn.get(func[1:])
+            return bool(tid) and self.types[tid]["name"] == type_name
+        return equivalents.canonical(type_name) == equivalents.canonical(func)
 
     def _phrase_decision(self, res, title):
         """Feedback on an exact folded title (key phrase:<phrase_key>): a person's verdict outranks every rule."""
@@ -439,6 +470,10 @@ class RecognitionEngine:
         return dict(level=level, status=status, notes=notes, engine_codes=a["engine_codes"], drive=a["drive"], fuel=a["fuel"])
 
     def _master_mapping(self, t):
+        if t.get("type_id") in self.proposed_ids:
+            # the engine names the function; the type itself is not in Master until the owner approves it
+            return dict(status="CANDIDATE", canonical_type_id=t["type_id"], name=t["name"], scope="proposed_type",
+                        proposal=dict(kind="new_type", name=t["name"], reason="CP-01.8 proposed canonical type, awaiting approval"))
         if t.get("type_id"):
             in_seed = t["type_id"] in self.master_ids
             return dict(status=t["status"], canonical_type_id=t["type_id"], name=t["name"],

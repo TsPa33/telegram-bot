@@ -83,6 +83,9 @@ class CatalogueIndex:
                     sides.add(side)
         if not keys:
             return {}
+        # Stored exports carry no supplier consensus (a bushing article lists the OEM of its arm), so here only the 151 Master-seed
+        # PRDs type a number; the full PRD vocabulary (CATALOGUE_TYPES) is used by oracle_index.OracleFunctions, which requires
+        # >= 2 independent suppliers (CP-01.8 corpus check: CATALOGUE_TYPES here produced false conflicts).
         types = {TYPES[PRD_TYPES[p]]["name"] for p in prds if p in PRD_TYPES}
         return dict(oem_keys=sorted(keys), prds=sorted(prds), modifications=sorted(cars), epc_sides=sorted(sides),
                     type_name=next(iter(types)) if len(types) == 1 else None, sources=self.sources,
