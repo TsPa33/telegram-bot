@@ -120,3 +120,32 @@ def test_collective_fingerprint_handles_listings_without_a_decision():
     idx.add("VOLVO:1", source="aleto", article="1", phrase="a", type_name=None, side="unknown")
     idx.add("VOLVO:1", source="aleto", article="2", phrase="b", type_name="Стартер", side="left")
     assert len(idx.fingerprint()) == 16
+
+
+CARD = """<div class="textblock">Рейка паливна Volvo XC60 31432775<br />Артикул: 676785<br />
+Назва в каталозі: Fuel Rail - Volvo (31478556) <br />Опис в каталозі запчастин Volvo XC60: S90. XC90.<br />
+<script>{"@type": "PropertyValue", "name": "Оригінальний номер", "value": "31432775" },
+{"@type": "PropertyValue", "name": "Група", "value": "Паливна система" }</script>
+<h3>Сумісність</h3><table><thead><tr><th>Рік</th></tr></thead><tr><td>2021</td><td>Volvo</td><td>S60</td><td>T8</td><td>2.0L L4</td></tr>
+<tr><td>2019</td><td>Volvo</td><td>XC90</td><td>T6</td><td>2.0L L4</td></tr></table>"""
+
+
+def test_aleto_card_gives_name_replacement_and_listed_applications():
+    from app.recognition import aleto_card
+    card = aleto_card.parse(CARD)
+    assert card["catalog_name"] == "Fuel Rail" and card["catalog_number"] == "31478556" and card["group"] == "Паливна система"
+    assert card["original_numbers"] == ["31432775"] and len(card["applications"]) == 2
+    ev, repl, apps = aleto_card.evidence("676785", card, "31432775", names=CatalogueNames())
+    assert ev.type_name == "Паливна рампа" and ev.replacement == "31478556"
+    assert repl[0]["code"] == "31478556" and repl[0]["relation"] == "catalogue_shows_number"
+    assert apps[0]["models"] == ["S60", "XC90"] and "not a verified fitment" in apps[0]["note"]
+
+
+def test_registry_builder_scopes_numbers_and_rejects_aftermarket_articles():
+    from app.recognition import oem_first
+    offers = [dict(article="1", oem="31432775", manufacturer="VOLVO"), dict(article="2", oem="31432775", manufacturer="VOLVO"),
+              dict(article="3", oem="0986494000", manufacturer="VOLVO")]
+    entries, nums = oem_first.build(offers)
+    by = {e.key: e for e in entries}
+    assert nums["VOLVO:31432775"]["listings"] == 2 and by["VOLVO:31432775"].status == "UNRESOLVED"
+    assert by["VOLVO:0986494000"].status == "REJECTED"

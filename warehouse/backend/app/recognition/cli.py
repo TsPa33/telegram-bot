@@ -2,6 +2,9 @@
 
   python -m app.recognition.cli run --snapshot <aleto.sqlite3> --out <dir> [--oracle-dir D] [--partsbond ZIP] [--limit N]
   python -m app.recognition.cli perf --snapshot <aleto.sqlite3> --sizes 100,1000,10000,all --out <dir>
+  python -m app.recognition.cli registry --snapshot <aleto.sqlite3> --out <dir> [--cards DIR] [--oracle-dir D] [--partsbond ZIP]
+      OEM First: unique manufacturer-scoped OEMs -> OEM Registry from stored sources only (no network); writes
+      oem_registry.json + coverage.json. `run --registry <oem_registry.json>` then decides offers number-first.
 
 Two passes: (1) title-only decisions build the collective OEM index, (2) every offer is decided with the collective and
 catalogue evidence (each offer excluded from its own vote). The old production path is run on the same rows for the
@@ -88,7 +91,11 @@ def run(args):
             catalogue.load_oracle_graphs(args.oracle_dir)
         if args.partsbond:
             catalogue.load_partsbond_epc(args.partsbond)
-    eng = RecognitionEngine(Sources(collective=index, catalogue=catalogue))
+    reg = None
+    if getattr(args, "registry", None):
+        from app.recognition import oem_first
+        reg = oem_first.load(args.registry)
+    eng = RecognitionEngine(Sources(collective=index, catalogue=catalogue, registry=reg))
     t2 = time.perf_counter()
     lights, statuses = [], Counter()
     per_catalogue = defaultdict(lambda: dict(offers=0, old_typed=0, new_auto=0, new_types=set(), old_types=set(), oem_keys=set(),
@@ -163,6 +170,30 @@ def perf(args):
     (Path(args.out) / "perf.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
 
 
+def registry(args):
+    from app.recognition import oem_first
+    from app.recognition.catalogue_index import CatalogueIndex
+    from app.recognition.catalogue_names import CatalogueNames
+    offers = adapters.aleto_sqlite_offers(args.snapshot)
+    cat = CatalogueIndex()
+    if args.oracle_dir:
+        cat.load_oracle_graphs(args.oracle_dir)
+    if args.partsbond:
+        cat.load_partsbond_epc(args.partsbond)
+    names = CatalogueNames()
+    t = time.perf_counter()
+    entries, nums = oem_first.build(offers, cards_dir=args.cards, catalogue=cat, names=names)
+    seconds = round(time.perf_counter() - t, 2)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    versions = dict(catalogue_names=names.fingerprint(), catalogue=cat.fingerprint(), cards=str(args.cards or ""))
+    oem_first.dump(entries, out / "oem_registry.json", source_versions=versions)
+    cov = dict(offers=len(offers), numbers=len(entries), by_status=oem_first.coverage(entries, nums), seconds=seconds,
+               sources=versions, note="stored sources only; no network request was made")
+    (out / "coverage.json").write_text(json.dumps(cov, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(cov, ensure_ascii=False))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="carpot-recognition")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -178,8 +209,15 @@ def main(argv=None):
     q.add_argument("--snapshot", required=True)
     q.add_argument("--sizes", default="100,1000,10000,all")
     q.add_argument("--out", required=True)
+    g = sub.add_parser("registry")
+    g.add_argument("--snapshot", required=True)
+    g.add_argument("--out", required=True)
+    g.add_argument("--cards", help="folder of already saved Aleto cards <article>.html.gz (never fetched here)")
+    g.add_argument("--oracle-dir")
+    g.add_argument("--partsbond")
+    r.add_argument("--registry", help="oem_registry.json from the registry command (OEM First)")
     a = p.parse_args(argv)
-    run(a) if a.cmd == "run" else perf(a)
+    {"run": run, "perf": perf, "registry": registry}[a.cmd](a)
 
 
 if __name__ == "__main__":
