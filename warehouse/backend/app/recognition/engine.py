@@ -25,7 +25,7 @@ from app.recognition import attributes as attrs
 from app.recognition import equivalents, guards, lexicon as lex, oem as oemlib
 from app.recognition.normalize import fold, phrase_key, tokens
 
-ENGINE_VERSION = "carpot.recognition.engine.2.0.2"
+ENGINE_VERSION = "carpot.recognition.engine.2.0.3"
 STATUSES = ("VERIFIED", "HIGH_CONFIDENCE", "CANDIDATE", "AMBIGUOUS", "CONFLICT", "UNRESOLVED", "REJECTED")
 AUTOMATIC = ("VERIFIED", "HIGH_CONFIDENCE")
 # Thresholds fixed on the dev split (docs/recognition/CP01_BENCHMARK_REPORT.md); they are rule counts, not probabilities.
@@ -128,7 +128,9 @@ class RecognitionEngine:
         for c in cands:
             if c.get("no_type"):
                 continue
-            reasons = guards.check(c["name"], toks, source=c["source"], skip=lex.LEAD_SKIP)
+            no_first = c["source"] == "lexicon" and not self._rule(c).first
+            reasons = guards.check(c["name"], toks, source=c["source"], skip=lex.LEAD_SKIP,
+                                   head_check=True if no_first else None)
             if reasons:
                 c["blocked"] = reasons
                 negative.append(dict(candidate=c["name"], source=c["source"], reasons=reasons))

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from app.recognition.normalize import fold
 
-VERSION = "carpot.recognition.guards.v1"
+VERSION = "carpot.recognition.guards.v2"
 
 
 def _f(words):
@@ -42,9 +42,9 @@ HEADS = {
     "датчик": "датчик витратомір лямбда сенсор радар",
     "сенсор": "датчик сенсор",
     "проводка": "джгут кабель проводка комплект ремонтний",
-    "трубка": "трубка патрубок шланг труба паливний",
-    "трубки": "трубка патрубок шланг труба",
-    "шланг": "шланг патрубок трубка гальмівний паливний",
+    "трубка": "трубка патрубок шланг труба паливний маслопровід",
+    "трубки": "трубка патрубок шланг труба маслопровід",
+    "шланг": "шланг патрубок трубка гальмівний паливний маслопровід",
     "клапан": "клапан форсунка",
     "кнопка": "кнопка перемикач вимикач",
     "кнопки": "кнопка перемикач вимикач",
@@ -100,7 +100,7 @@ def first_word(toks, skip=frozenset()):
     return next((t for t in toks if t not in skip and not t.isdigit()), "")
 
 
-def check(type_name: str, toks: list[str], *, source: str, skip=frozenset()) -> list[str]:
+def check(type_name: str, toks: list[str], *, source: str, skip=frozenset(), head_check=None) -> list[str]:
     """Reasons why `type_name` must not be accepted for these title tokens (empty = no objection)."""
     reasons = []
     name = fold(type_name)
@@ -108,12 +108,17 @@ def check(type_name: str, toks: list[str], *, source: str, skip=frozenset()) -> 
         reasons.append("context:tailgate_title_vs_side_door_type")
     if type_name == "Двері" and _has(toks, TAILGATE):
         reasons.append("context:tailgate_is_not_a_side_door")
-    if source != "lexicon":
+    if head_check is None:
+        head_check = source != "lexicon"
+    if head_check:
+        # Also for lexicon rules without a first-word condition: such a rule can fire on the dependent word
+        # ("Кришка пневмоамортизатора", "Трубка клапана EGR"); the title's head must still agree with the type.
         head = first_word(toks, skip)
         allowed = next((v for k, v in HEADS.items() if head.startswith(k)), None)
         words = name.split()
         if allowed is not None and not any(w.startswith(a[:5]) for w in words for a in allowed):
             reasons.append(f"head:{head}->{words[0] if words else ''}")
+    if source != "lexicon":
         for stems, banned in FUNCTION_PAIRS:
             if type_name in banned and _has(toks, stems) and not (type_name == "Амортизатор" and _has(toks, _f("амортиз"))
                                                                      and not _has(toks, _f("шків шкив балансир гасител редуктор"))):

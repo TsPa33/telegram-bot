@@ -270,3 +270,38 @@ def test_fuzzy_candidates_are_never_automatic():
 def test_regressions_found_in_mass_review(eng, title, expected):
     r = rec(eng, title, make="AUDI", model="A4")
     assert auto(r) and name(r) == equivalents.canonical(expected)
+
+
+@pytest.mark.parametrize("title,forbidden", [
+    ("Трубка ЕГР Honda Accord 13-17 3.5 Б/В", "Клапан EGR"),
+    ("Кришка колінчастого вала задня Honda Civic X FC 1.5T Б/В", "Колінчастий вал"),
+    ("Датчик радіатора кондиціонера Audi A5 F5 17-25 Б/В", "Конденсатор кондиціонера"),
+    ("Блок керування роздавальною коробкою Audi A6 C8 19-25 Б/В", "Роздавальна коробка"),
+    ("Накладка обрамлення ПТФ ліва Audi Q3 8U 15-15 Б/В", "Протитуманна фара"),
+    ("Трубка пневмопідвіски блок клапанів-пневмоподушка задня права Audi Q5", "Пневмоподушка підвіски"),
+])
+def test_2_0_3_head_guard_for_rules_without_first_word(eng, title, forbidden):
+    """Found in the unlabelled corpus (holdout sets excluded): a rule without a first-word condition fired on the dependent word."""
+    r = rec(eng, title, make="AUDI", model="A4")
+    assert not (auto(r) and r["type"].get("name") == forbidden)
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Трубка подачі оливи турбіни Audi Q8 3.0T Б/В", "Маслопровід турбокомпресора"),
+    ("Обшивка дверей задня права Alfa Romeo Giulia 17-24 чорна, підлокітник чорна", "Обшивка дверей"),
+    ("Подушка радіатора кондиціонера верхня права Honda Clarity гума Б/В", "Кріплення радіатора"),
+])
+def test_2_0_3_keeps_correct_decisions(eng, title, expected):
+    r = rec(eng, title, make="AUDI", model="A4")
+    assert auto(r) and name(r) == equivalents.canonical(expected)
+
+
+@pytest.mark.parametrize("title,proposed", [
+    ("Обшивка спинки водійського сидіння Acura ILX шкіра чорна Б/В", "Оббивка сидіння"),
+    ("Заглушка полозка пасажирського сидіння передня ліва Alfa Romeo Giulia", "Накладка полозка сидіння"),
+    ("Заглушка Isofix заднього ряду сидінь Audi A5 F5 5D чорна Б/В", "Накладка кріплення ISOFIX"),
+    ("Підлокітник обшивки дверей передній лівий Audi A6 C8 чорна шкіра", "Підлокітник обшивки дверей"),
+])
+def test_2_0_3_seat_and_door_components_are_not_forced_into_one_type(eng, title, proposed):
+    r = rec(eng, title, make="AUDI", model="A4")
+    assert not auto(r) and r["master"]["proposal"]["name"] == proposed
