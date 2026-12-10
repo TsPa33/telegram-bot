@@ -11,7 +11,7 @@ Python 3.12). Прогнозів у метриках немає. Нових пл
 | `unit_tests` (наявні) — база `b5e917c4` vs гілка | без БД | 116 passed, 3 failed, 2 errors — **ідентично** на базі й гілці (Windows: `backup_tools`, `fcntl`) |
 | VIN-регресія PostgreSQL: stage13 resolution, PartsBond flow, без TecDoc, vehicle_source, quick_vehicle, Plan.Parts VIN cache, vin_europe, CarAPI, VINState, issue502, CRM intake | ізольована БД `*_test` | гілка **127 passed**; база **127 passed** |
 | `vin_management_tests` | ізольована БД | гілка **57 passed, 1 skipped**; база 57 passed, 1 skipped (перший прогін гілки падав лише через відсутній у venv `cryptography`) |
-| Ширша регресія (staging, unified catalogue, dismantling, warehouse, checklists, OEM, vehicle workspace, Plan.Parts cache) | ізольована БД | див. розділ 6 |
+| Ширша регресія (15 файлів: staging, catalogue, dismantling, warehouse, OEM, Plan.Parts…) | ізольована БД | 191 passed / 2 skipped / 4 failed — **ідентично базі** |
 | Фронтенд `tsc -b` + `vite build` | — | успішно |
 
 Повний `tests/` (145 файлів) на цій машині не завершено (≈ 4 % за 25 хв); авторитетним
@@ -114,4 +114,15 @@ p50 177 мс на декодування.
 
 ## 6. Ширша регресія
 
-Заповнюється нижче за фактичним прогоном (база `b5e917c4` проти гілки, однаковий набір файлів).
+15 файлів (staging, unified_catalogue, vehicle_profile_contract, vehicle_directory_r12, warehouse,
+dismantling, checklists, catalogue_contract_release, vehicle_workspace, dismantling_plan_v3,
+oem_diagnostics, vehicle_delete, plan_parts_cache, plan_parts_live_catalog,
+plan_parts_paid_response_recovery), ізольовані БД:
+
+| | passed | skipped | failed |
+|---|---:|---:|---:|
+| база `b5e917c4` | 191 | 2 | 4 |
+| гілка | 191 | 2 | 4 |
+
+Набір падінь **ідентичний** (усі 4 — `test_dismantling_plan_v3.py`: ambiguous_legacy, legacy_exact_mapping,
+legacy_stock_prices, real_A_xc90_plan) — наявні до змін, не пов'язані з VIN Intelligence.
