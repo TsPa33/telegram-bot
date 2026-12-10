@@ -146,3 +146,27 @@ def test_stored_factory_observations_are_exact_vin_evidence():
 def test_disabled_by_default(monkeypatch):
     monkeypatch.delenv("WAREHOUSE_VIN_INTELLIGENCE", raising=False)
     assert not warehouse.enabled()
+
+
+def test_remote_decoder_requires_private_or_tls_url_and_uses_proxy():
+    import httpx
+    from app.services.vin_intelligence.providers.remote import RemoteDecoder
+    with pytest.raises(ValueError):
+        RemoteDecoder("http://203.0.113.5:8640", "t" * 40)                  # public plain HTTP refused
+    seen = {}
+
+    def handler(request):
+        seen["auth"] = request.headers.get("authorization")
+        return httpx.Response(200, json={"status": "ok", "observations": [
+            {"field": "manufacturer", "value": "DAF", "source": "astra_tas_targa", "evidence_type": "pattern_consensus",
+             "reliability": 65, "group": "astra"}], "configurations": []})
+    r = RemoteDecoder("http://d13-srv.example.ts.net:8640", "t" * 40, transport=httpx.MockTransport(handler)).lookup(vinmod.validate(DAF))
+    assert r.status == "ok" and r.observations[0].value == "DAF" and seen["auth"] == "Bearer " + "t" * 40
+    assert RemoteDecoder("https://vin.example", "t" * 40, proxy="http://relay.railway.internal:1056").proxy
+
+
+def test_remote_outage_is_unavailable_not_no_data():
+    import httpx
+    from app.services.vin_intelligence.providers.remote import RemoteDecoder
+    down = RemoteDecoder("https://vin.example", "t" * 40, transport=httpx.MockTransport(lambda r: httpx.Response(401)))
+    assert down.lookup(vinmod.validate(DAF)).status == UNAVAILABLE

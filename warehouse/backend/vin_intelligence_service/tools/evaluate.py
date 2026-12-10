@@ -64,6 +64,33 @@ def one_answer_resolves(result, candidates_by_id):
     return all(len(apply_answer(q["field"], o["value"], pool)) <= 1 for o in q["options"] if o["value"] is not None)
 
 
+def simulate(pool, facts, depth):
+    """Remaining candidate counts after up to ``depth`` smart questions, assuming in turn that
+    each candidate is the true one (uniform prior) and the user answers its value."""
+    from app.services.vin_intelligence.questions import _values, next_question
+    out = []
+    for truth in pool:
+        remaining, answered = list(pool), set()
+        for _ in range(depth):
+            q = next_question(remaining, facts, answered)
+            if not q:
+                break
+            value = next((v for v in _values(q["field"], truth) if v is not None), None)
+            if value is None:
+                break                                    # the true car does not state it: «Не знаю»
+            remaining = apply_answer(q["field"], value, remaining)
+            answered.add(q["field"])
+        out.append(len(remaining))
+    return out
+
+
+BINS = (("0", 0, 0), ("1", 1, 1), ("2-3", 2, 3), ("4-9", 4, 9), ("10-20", 10, 20), (">20", 21, 10 ** 9))
+
+
+def bin_of(n):
+    return next(name for name, lo, hi in BINS if lo <= n <= hi)
+
+
 def run(args):
     engine = Engine([NhtsaLocal(args.vpic), Astra(args.astra), Rules(wmi_lookup=vpic_wmi_lookup(args.vpic))],
                     SnapshotCatalogue(args.snapshot), timeout=args.timeout)
@@ -85,6 +112,10 @@ def run(args):
             for c in result["candidates"] + result["other_candidates"]:
                 cands[c["source_modification_id"]] = {**c, "attributes": engine.catalogue.attributes(c["kind"], c["source_modification_id"]),
                                                       "model_interval": None}
+        facts_obj = engine.decode(vin)["facts"]
+        primary_pool = [cands[c["source_modification_id"]] for c in result["candidates"]]
+        sim1 = simulate(primary_pool, facts_obj, 1) if len(primary_pool) > 1 else [len(primary_pool)]
+        sim2 = simulate(primary_pool, facts_obj, 2) if len(primary_pool) > 1 else sim1
         ref_make, ref_model, ref_year = parse_reference(declared)
         models = sorted({c["model"] for c in result["candidates"]}) or sorted({c["model"] for c in result["other_candidates"]})
         row = {
@@ -105,6 +136,13 @@ def run(args):
             "providers": {k: v["status"] for k, v in result["providers"].items()},
             "astra_configurations": result["pattern_configurations"],
             "elapsed_ms": round(elapsed, 1), "paid_requests": result["paid_requests"],
+            "after1_expected": round(statistics.mean(sim1), 2) if result["candidates"] else 0,
+            "after1_worst": max(sim1) if result["candidates"] else 0,
+            "after2_expected": round(statistics.mean(sim2), 2) if result["candidates"] else 0,
+            "after2_worst": max(sim2) if result["candidates"] else 0,
+            "reduction_pct": round(100 * (1 - len(result["candidates"]) / result["catalogue"]["modifications_scanned"]), 1)
+            if result["catalogue"]["modifications_scanned"] and result["candidates"] else None,
+            "oracle_ids": [c["source_modification_id"] for c in result["candidates"]][:200],
         }
         row["make_ok"] = (maker_key(row["fact_make"]) == maker_key(ref_make)) if row["fact_make"] and ref_make else None
         row["model_ok"] = model_ok(ref_model, row)
@@ -125,6 +163,46 @@ def run(args):
     with open(out / "vin_eval_summary.json", "w", encoding="utf-8") as fh:
         json.dump(summary, fh, ensure_ascii=False, indent=1)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
+
+
+def reconciled(rows):
+    """Every VIN in exactly one category; totals add up to the denominator."""
+    def category(r):
+        if r["status"] == "not_found":
+            return "no_data"
+        if r["status"] == "unavailable":
+            return "unavailable"
+        if r["status"] == "partial":
+            return "make_only"
+        if r["status"] == "catalogue_gap":
+            return "catalogue_gap"
+        if not r["candidates"] and r["other_candidates"]:
+            return "only_unsupported_candidates"
+        return "candidates"
+    cats = Counter(category(r) for r in rows)
+    with_c = [r for r in rows if r["candidates"]]
+
+    def bins(key):
+        return {name: sum(1 for r in with_c if bin_of(int(r[key] + 0.5)) == name) for name, _, _ in BINS if name != "0"}
+    reductions = [r["reduction_pct"] for r in with_c if r["reduction_pct"] is not None]
+    med = lambda k: statistics.median(r[k] for r in with_c) if with_c else None
+    return {
+        "denominator": len(rows), "categories": dict(cats), "categories_sum": sum(cats.values()),
+        "vins_with_candidates": len(with_c),
+        "bins_before": bins("candidates"), "bins_after1_worst": bins("after1_worst"),
+        "bins_after1_expected": bins("after1_expected"), "bins_after2_worst": bins("after2_worst"),
+        "bins_after2_expected": bins("after2_expected"),
+        "median_initial_pool": statistics.median(r["scanned_modifications"] for r in with_c) if with_c else None,
+        "median_before": med("candidates"), "median_after1_expected": med("after1_expected"),
+        "median_after1_worst": med("after1_worst"), "median_after2_expected": med("after2_expected"),
+        "median_after2_worst": med("after2_worst"),
+        "median_reduction_pct": statistics.median(reductions) if reductions else None,
+        "mean_reduction_pct": round(statistics.mean(reductions), 1) if reductions else None,
+        "reduction_ge_75pct": sum(1 for x in reductions if x >= 75), "reduction_ge_90pct": sum(1 for x in reductions if x >= 90),
+        "le9_before": sum(1 for r in with_c if r["candidates"] <= 9),
+        "le9_after1_worst": sum(1 for r in with_c if r["after1_worst"] <= 9),
+        "le9_after2_worst": sum(1 for r in with_c if r["after2_worst"] <= 9),
+    }
 
 
 def summarize(rows):
@@ -165,7 +243,8 @@ def summarize(rows):
     by_make = defaultdict(list)
     for r in rows:
         by_make[parse_reference(r["declared"])[0] or "?"].append(r)
-    return {"all": block(rows), "by_declared_make": {k: block(v) for k, v in sorted(by_make.items())},
+    return {"reconciled": reconciled(rows), "reconciled_by_make": {k: reconciled(v) for k, v in sorted(by_make.items())},
+            "all": block(rows), "by_declared_make": {k: block(v) for k, v in sorted(by_make.items())},
             "by_group": {g: block([r for r in rows if r["group"] == g]) for g in sorted({r["group"] for r in rows})}}
 
 

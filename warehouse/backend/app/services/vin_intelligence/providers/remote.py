@@ -20,16 +20,20 @@ INFO = ProviderInfo(name="remote", version="vin-intelligence-api/1", kind="remot
 class RemoteDecoder:
     info = INFO
 
-    def __init__(self, base_url, token, timeout=3.5, transport=None):
+    def __init__(self, base_url, token, timeout=3.5, transport=None, proxy=None):
         if not base_url.startswith("https://") and "://127.0.0.1" not in base_url and "://localhost" not in base_url \
                 and ".ts.net" not in base_url and "://100." not in base_url:
             raise ValueError("VIN Intelligence API must be reached over TLS or a private network")
         self.base_url, self.token, self.timeout, self.transport = base_url.rstrip("/"), token, timeout, transport
+        # Optional private HTTP proxy into the tailnet, e.g. the existing Railway relay
+        # http://carpot-aleto-tailnet-proxy.railway.internal:1056 (same pattern as Aleto/Oracle).
+        self.proxy = proxy
 
     def lookup(self, vin):
         started = time.perf_counter()
         try:
-            with httpx.Client(timeout=self.timeout, transport=self.transport, follow_redirects=False) as client:
+            with httpx.Client(timeout=self.timeout, transport=self.transport, follow_redirects=False,
+                              **({"proxy": self.proxy} if self.proxy else {})) as client:
                 response = client.post(self.base_url + "/v1/decode", json={"vin": vin["vin"]},
                                        headers={"Authorization": "Bearer " + self.token})
             if response.status_code != 200:

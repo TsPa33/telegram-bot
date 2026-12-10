@@ -58,7 +58,8 @@ def get_engine():
             from app.services.vin_intelligence.providers.rules import Rules
             if mode() == "remote":
                 from app.services.vin_intelligence.providers.remote import RemoteDecoder
-                providers = [RemoteDecoder(os.environ["VIN_INTELLIGENCE_URL"], os.environ["VIN_INTELLIGENCE_TOKEN"])]
+                providers = [RemoteDecoder(os.environ["VIN_INTELLIGENCE_URL"], os.environ["VIN_INTELLIGENCE_TOKEN"],
+                                           proxy=os.getenv("VIN_INTELLIGENCE_PROXY") or None)]
             else:
                 from app.services.vin_intelligence.providers.astra import Astra
                 from app.services.vin_intelligence.providers.nhtsa_local import NhtsaLocal
