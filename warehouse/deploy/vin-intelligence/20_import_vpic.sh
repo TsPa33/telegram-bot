@@ -14,7 +14,10 @@ sha_check "$FILE_REL"
 [ "$(free_gb /srv)" -ge 5 ] || die "/srv: для імпорту vPIC потрібно ≥ 5 ГіБ"
 if [ -f "$RUNTIME" ] && grep -q "/$DB\$" "$RUNTIME"; then die "$DB — активна версія; імпортуйте нову версію або виконайте відкат"; fi
 
-exists=$(runuser -u postgres -- psql -X -Atq -p "$PGPORT" -c "SELECT 1 FROM pg_database WHERE datname='$DB'")
+exists=0
+if [ "$APPLY" = 1 ]; then   # у пробному прогоні кластера ще може не бути
+  exists=$(runuser -u postgres -- psql -X -Atq -p "$PGPORT" -c "SELECT 1 FROM pg_database WHERE datname='$DB'")
+fi
 if [ "$exists" = 1 ]; then
   [ "${FORCE:-0}" = 1 ] || die "$DB уже існує (неактивна). Повторний імпорт: FORCE=1"
   run runuser -u postgres -- dropdb -p "$PGPORT" "$DB"

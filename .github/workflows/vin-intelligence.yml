@@ -14,6 +14,7 @@ on:
       - "warehouse/frontend/src/VinCataloguePicker.tsx"
       - "warehouse/frontend/src/OracleVehiclePicker.tsx"
       - "warehouse/frontend/src/pages/Vehicles.tsx"
+      - "warehouse/deploy/vin-intelligence/**"
       - ".github/workflows/vin-intelligence.yml"
   push:
     branches: [feature/vin-intelligence-free-only]
@@ -96,3 +97,18 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+
+  deploy-scripts:
+    name: Debian deployment scripts (bash -n, shellcheck errors)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: warehouse/deploy/vin-intelligence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: for f in *.sh; do bash -n "$f"; done
+      - run: "! grep -n '|| true' *.sh"
+      - run: shellcheck -S error -x *.sh

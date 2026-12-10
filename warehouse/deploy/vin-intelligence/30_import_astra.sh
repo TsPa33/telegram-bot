@@ -9,7 +9,10 @@ require_apply "$@"
 for f in data/TAS_Automobil.csv data/TG-Automobil.txt; do [ -f "$PKG_ROOT/$f" ] || die "немає $f"; sha_check "$f"; done
 [ "$(free_gb /srv)" -ge 3 ] || die "/srv: для імпорту ASTRA потрібно ≥ 3 ГіБ"
 
-exists=$(runuser -u postgres -- psql -X -Atq -p "$PGPORT" -c "SELECT 1 FROM pg_database WHERE datname='vin_intelligence'")
+exists=0
+if [ "$APPLY" = 1 ]; then   # у пробному прогоні кластера ще може не бути
+  exists=$(runuser -u postgres -- psql -X -Atq -p "$PGPORT" -c "SELECT 1 FROM pg_database WHERE datname='vin_intelligence'")
+fi
 if [ "$exists" != 1 ]; then
   run runuser -u postgres -- createdb -p "$PGPORT" -O vin_owner vin_intelligence
   run runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -p "$PGPORT" -d vin_intelligence \
