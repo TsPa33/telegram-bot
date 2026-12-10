@@ -776,7 +776,11 @@ def vehicle_vin_decode_legacy(who: Auth, response: Response, db: DB, vin: str = 
     from app.services.vin_lookup import lookup
     from app.services.vin_resolution import issue_context
     from app.services.vin_management import local_only, local_decode
-    decoded = local_decode(db, who, value) if local_only() else lookup(value, public_only=True)
+    from app.services.vin_intelligence import warehouse as intelligence
+    if intelligence.enabled():
+        decoded = intelligence.decode(db, who, value)
+    else:
+        decoded = local_decode(db, who, value) if local_only() else lookup(value, public_only=True)
     response.headers["Cache-Control"] = "no-store"
     return {**decoded, "resolution_context": issue_context(decoded, who)}
 
@@ -795,6 +799,11 @@ def vehicle_vin_decode(who: Auth, response: Response, db: DB, vin: str = Query(m
     from app.services import plan_parts_vin
     require_permission(who, "vehicles.create", "catalog.view")
     from app.services.vin_management import local_only, local_decode
+    from app.services.vin_intelligence import warehouse as intelligence
+    if intelligence.enabled():                          # issue #634: stored data + free local sources only
+        decoded = intelligence.decode(db, who, value)
+        response.headers["Cache-Control"] = "no-store"
+        return {**decoded, "resolution_context": issue_context(decoded, who), "partsbond": partsbond_state(db, who, value)}
     if local_only():
         decoded = local_decode(db, who, value)
         response.headers["Cache-Control"] = "no-store"

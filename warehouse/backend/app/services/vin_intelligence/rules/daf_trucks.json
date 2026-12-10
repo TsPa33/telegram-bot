@@ -1,0 +1,16 @@
+{
+  "id": "daf-xlr-structure",
+  "title": "DAF trucks (WMI XLR): VDS positions 4, 5, 6-7, 8",
+  "status": "unverified",
+  "source": "Owner notes in issue #634. Checked 2026-12-10: the public DAF RMI pages (rmi.daf.com 3.1/3.2) do not document VIN positions; detailed data needs paid PACCAR.net access. Not used for filtering until a documented source is attached.",
+  "scope": {"wmi": ["XLR"]},
+  "positions": {
+    "4": {"T": {"body": "tractor"}},
+    "5": {"E": {"axle_configuration": "4x2"}},
+    "6-7": {"47": {"model_family": "xf"}},
+    "8": {"M": {"displacement_cc": 12900}}
+  },
+  "tests": [
+    {"vin": "XLRTE47MS0E774889", "expect": {"body": "tractor", "axle_configuration": "4x2"}}
+  ]
+}

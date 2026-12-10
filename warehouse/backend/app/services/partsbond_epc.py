@@ -72,6 +72,9 @@ def paid_allowed(who, db=None):
 
     if not is_staging():
         return False
+    from app.services.vin_intelligence.paid_guard import is_allowed
+    if not is_allowed("partsbond"):
+        return False                                    # issue #634: no paid button while new paid requests are denied
     pair = (str(who.actor_id), str(who.workspace_account_id))
     return pair in vm.env_accounts() or (db is not None and pair in vm.paid_pairs(db))
 

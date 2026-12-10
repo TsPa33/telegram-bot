@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, all, labels, money, when, type Row } from "../api";
 import { Empty, Modal, Pager, RecordForm, type Field } from "../components";
-import VehicleVinQuickAdd from '../VehicleVinQuickAdd';
+import VehicleVinQuickAdd,{type VinCatalogueCarry} from '../VehicleVinQuickAdd';
 import {CatalogueVehicleIntake} from '../OracleVehiclePicker';
 
 
@@ -83,6 +83,7 @@ export default function Vehicles({notify}:{notify:Notify}) {
   const owner=useOwner(),canPurge=can('vehicles.delete'),canDelete=owner||canPurge;
   const [deleting,setDeleting]=useState<Row|null>(null);
   const [intakeMode,setIntakeMode]=useState<"vin"|"catalogue"|"manual">("vin");
+  const [catalogueCarry,setCatalogueCarry]=useState<VinCatalogueCarry|null>(null);
   const [intakeSaving,setIntakeSaving]=useState(false);
   const [view,setView]=useState<'cards'|'table'>('cards'),[statusFilter,setStatusFilter]=useState(''),[brandFilter,setBrandFilter]=useState(''),[modelFilter,setModelFilter]=useState(''),[yearFilter,setYearFilter]=useState(''),[q,setQ]=useState(''),[page,setPage]=useState(0),[edit,setEdit]=useState<Row|null>(null),[created,setCreated]=useState<Row|null>(null),[detail,setDetail]=useState<Row|null>(null),[confirm,setConfirm]=useState<Row|null>(null),[showInfo,setShowInfo]=useState(false);
   // The workshop currently holds tens of donors. Fetch all account-scoped pages so every
@@ -117,7 +118,7 @@ export default function Vehicles({notify}:{notify:Notify}) {
 
   return <>
     {!detail&&<><Heading eyebrow="АВТОМОБІЛІ" title="Автомобілі" description="Керуйте автомобілями-донорами, їхніми характеристиками та процесом розбору.">
-      <Permit permission="vehicles.create"><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary" onClick={()=>{setIntakeMode("vin");setEdit({status:'dismantling'});}}><Plus size={17}/>Додати автомобіль</button></div></Permit>
+      <Permit permission="vehicles.create"><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary" onClick={()=>{setCatalogueCarry(null);setIntakeMode("vin");setEdit({status:'dismantling'});}}><Plus size={17}/>Додати автомобіль</button></div></Permit>
     </Heading>
     {created&&<p role="status">Додано: {created.manufacturer} {created.model} · {created.year??'рік не визначено'}. <button onClick={()=>openDetail(created)}>Відкрити картку</button></p>}
     <div className="r114-toolbar r1146-toolbar">
@@ -150,12 +151,14 @@ export default function Vehicles({notify}:{notify:Notify}) {
           {([['vin','За VIN',ScanLine],['catalogue','Із каталогу',BookOpen],['manual','Вручну',Pencil]] as const)
             .filter(([mode])=>mode!=='catalogue'||can('catalog.view'))
             .map(([mode,label,Icon])=><button key={mode} type="button" aria-pressed={intakeMode===mode} disabled={intakeSaving}
-              onClick={()=>setIntakeMode(mode)}><Icon size={17} aria-hidden="true"/>{label}</button>)}
+              onClick={()=>{setCatalogueCarry(null);setIntakeMode(mode);}}><Icon size={17} aria-hidden="true"/>{label}</button>)}
         </div>
         {intakeMode==='catalogue'?<CatalogueVehicleIntake saving={intakeSaving} onSavingChange={setIntakeSaving}
-          onBack={()=>setEdit(null)} onCreated={finishIntake}/>:<VehicleVinQuickAdd key={intakeMode} mode={intakeMode}
+          onBack={()=>setEdit(null)} onCreated={finishIntake} vin={catalogueCarry?.vin}
+          initialManufacturer={catalogueCarry?.manufacturer}/>:<VehicleVinQuickAdd key={intakeMode} mode={intakeMode}
           saving={intakeSaving} onSavingChange={setIntakeSaving} onBack={()=>setEdit(null)}
-          onCreated={finishIntake} onOpenExisting={openExisting}/>}
+          onCreated={finishIntake} onOpenExisting={openExisting}
+          onCatalogue={can('catalog.view')?carry=>{setCatalogueCarry(carry);setIntakeMode('catalogue');}:undefined}/>}
       </>}
     </Modal>}
     {detail&&<section className="ux1-workspace" aria-label="Автомобіль і запчастини"><button className="ux1-back" onClick={closeDetail}><ArrowLeft size={16}/>Автомобілі</button>

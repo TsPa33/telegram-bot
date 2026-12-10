@@ -419,6 +419,12 @@ class PlanPartsClient:
         key = os.getenv("PLAN_PARTS_API_KEY", "").strip()
         if raw_bytes is None and (not key or any(ord(c) < 33 or ord(c) > 126 for c in key)):
             raise PlanPartsError(503, "API-ключ Plan.Parts не налаштовано")
+        if raw_bytes is None:
+            from app.services.vin_intelligence.paid_guard import PaidProviderBlocked, require_allowed
+            try:
+                require_allowed("plan_parts", url=BASE_URL)
+            except PaidProviderBlocked:
+                raise PlanPartsError(503, "Нові платні запити Plan.Parts заборонено політикою CarPot") from None
         try:
             if raw_bytes is None:
                 gate.acquire(account_id, resource + str(sorted(params.items())) if params else resource)

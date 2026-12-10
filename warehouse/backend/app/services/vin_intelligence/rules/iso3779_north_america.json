@@ -1,0 +1,12 @@
+{
+  "id": "na-model-year-position-10",
+  "title": "Model year at position 10 for vehicles built for North America",
+  "status": "verified",
+  "source": "49 CFR 565.15(c) (eCFR) and ISO 3779:2009 year code table; position 7 letter selects 2010-2039 for passenger cars, MPVs and light trucks",
+  "scope": {"region": ["north_america"]},
+  "builtin": "north_america_model_year",
+  "tests": [
+    {"vin": "1FTFW1ET5DFC10312", "expect": {"year": 2013}},
+    {"vin": "YV4A22PK2G1092943", "expect": {}}
+  ]
+}

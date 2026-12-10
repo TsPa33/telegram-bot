@@ -44,6 +44,11 @@ def fetch_balance() -> dict:
         return {"status": "not_configured", "balances": {}}
     if os.getenv("WAREHOUSE_ENV", "").strip() != "staging":
         return {"status": "staging_only", "balances": {}}
+    from app.services.vin_intelligence.paid_guard import PaidProviderBlocked, require_allowed
+    try:
+        require_allowed("vincario", url="https://api.vincario.com/")
+    except PaidProviderBlocked:
+        return {"status": "paid_provider_blocked", "balances": {}}
     request = Request(
         _endpoint(key, secret),
         headers={"Accept": "application/json", "User-Agent": "CarPotWarehouse/1.0"},

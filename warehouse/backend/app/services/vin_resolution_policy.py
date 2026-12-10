@@ -53,6 +53,9 @@ ATTRIBUTE_NAMES = {
     "transmission_speeds": ("number of gears", "gears", "transmission speeds", "кількість передач"),
     "doors": ("doors", "number of doors", "кількість дверей"),
     "engine_cylinders": ("cylinders", "number of cylinders", "NumberOfCylinders", "кількість циліндрів"),
+    # VIN Intelligence answers (issue #634): commercial axle configuration and hybrid drive.
+    "axle_configuration": ("axle configuration", "AxleConfiguration", "колісна формула"),
+    "electrification": ("electrification", "гібрид"),
 }
 TECHNICAL = tuple(key for key in ATTRIBUTE_NAMES if key != "engine_power_hp")
 FIELDS = ("manufacturer", "model", "year", "vehicle_type", "engine", *TECHNICAL, "engine_power_hp")
@@ -248,8 +251,22 @@ def equivalent(field, left, right):
 
 
 def _displacement_precision(raw):
+    """Stated precision of a displacement in litres, kept from the source's own notation.
+
+    A volume in cubic centimetres is exact only to its last non-zero digit:
+    decoders publish nominal volumes ("2000" cc for a 1969 cc B4204T27), while
+    catalogues publish the technical volume ("1969 ccm"). "2000" is therefore
+    precise to 100 cc (0.1 l), "1990" to 10 cc and "1969" to 1 cc. A litre value
+    is precise to its decimals ("2.0" -> 0.1 l, "1.969" -> 0.001 l). This is not a
+    wider tolerance for every engine: two exact values (1969 vs 1984) still differ.
+    """
     amount, unit = number(raw)
     if unit in {"cc", "ccm", "cm3", "см3"} or not unit and amount and amount >= 100:
+        whole = int(round(amount)) if amount else 0
+        if whole and whole % 100 == 0:
+            return 0.1
+        if whole and whole % 10 == 0:
+            return 0.01
         return 0.001
     match = re.match(r"\d+[.,](\d+)", str(raw).strip())
     return 10 ** -len(match[1]) if match else 0.1

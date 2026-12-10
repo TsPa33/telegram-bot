@@ -132,6 +132,11 @@ def decode(vin: str) -> dict:
         raise ValueError("Invalid VIN")
     if not test_gate_enabled():
         raise RuntimeError("VINState diagnostic is disabled")
+    from app.services.vin_intelligence.paid_guard import PaidProviderBlocked, require_allowed
+    try:
+        require_allowed("vinstate", url=API_ORIGIN)
+    except PaidProviderBlocked:
+        raise RuntimeError("VINState is blocked by the CarPot paid-provider policy") from None
     token = os.environ["WAREHOUSE_VINSTATE_API_KEY"].strip()
     request = Request(API_ORIGIN + vin, headers={
         "Accept": "application/json",

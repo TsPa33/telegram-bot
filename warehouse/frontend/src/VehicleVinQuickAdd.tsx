@@ -13,15 +13,20 @@ export type VinDecode={
   field_sources?:Row;conflicts?:Row;consistency_issues?:Row;additional?:Row;
   provider_status?:Row;provider_contributions?:Record<string,string[]>;cached?:boolean;plan_parts_identities?:VinSourceIdentity[];
   live_data_received?:boolean;cache_source?:string;partsbond?:PartsBondState|null;
+  /** VIN Intelligence (issue #634): recognised | not_found | unavailable. Absent for the previous decoder. */
+  intelligence?:{status:'recognised'|'not_found'|'unavailable';message:string;prefill?:{manufacturer?:string|null;model?:string|null}};
 };
+export type VinCatalogueCarry={vin:string;manufacturer?:string|null;model?:string|null};
 type CatalogueStop={job:PartsBondJob|null;message:string;loaded:number};
 const emptyClarifications:Clarifications={answers:{},reviewed:false};
 const reviewable=new Set(Object.keys(fieldLabels).filter(field=>field!=='trim'));
 const manualFields=['manufacturer','model','year','generation','engine','engine_code','engine_displacement_l','fuel_type','transmission','drive_type'];
 
-export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting,saving,onSavingChange}:{
+export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting,saving,onSavingChange,onCatalogue}:{
   mode:'vin'|'manual';onBack:()=>void;onCreated:(row:Row)=>void;onOpenExisting:(row:Row)=>void;
   saving:boolean;onSavingChange:(saving:boolean)=>void;
+  /** «Перейти в каталог»: open the catalogue tab keeping the VIN and the safely known make/model. */
+  onCatalogue?:(carry:VinCatalogueCarry)=>void;
 }){
   const identity=useContext(TeamIdentity);
   const can=useCan();
@@ -318,7 +323,18 @@ export default function VehicleVinQuickAdd({mode,onBack,onCreated,onOpenExisting
       {!canUseMaster&&!manualSelection&&<label className="vin-confirm"><input type="checkbox" checked={acceptBase}
         disabled={saving} onChange={e=>setAcceptBase(e.target.checked)}/>Додати з базовим каталогом CarPot</label>}
     </>}
-    {result&&<>
+    {result?.intelligence&&result.intelligence.status!=='recognised'&&<IntakeFeedback kind={result.intelligence.status==='unavailable'?'error':undefined}>
+      <p>{result.intelligence.message}</p>
+      {result.intelligence.status==='unavailable'&&<button type="button" disabled={loading||saving} onClick={()=>void decode()}>Повторити</button>}
+      {onCatalogue&&can('catalog.view')&&<button type="button" disabled={saving} onClick={()=>onCatalogue({vin,
+        manufacturer:result.intelligence?.prefill?.manufacturer,model:result.intelligence?.prefill?.model})}>Перейти в каталог</button>}
+    </IntakeFeedback>}
+    {error&&!result&&!manual&&onCatalogue&&can('catalog.view')&&<IntakeFeedback kind="error">
+      <p>Не вдалося завершити пошук автомобіля. Спробуйте повторити або виберіть автомобіль із каталогу.</p>
+      <button type="button" disabled={loading||saving} onClick={()=>void decode()}>Повторити</button>
+      <button type="button" disabled={saving} onClick={()=>onCatalogue({vin})}>Перейти в каталог</button>
+    </IntakeFeedback>}
+    {result&&!(result.intelligence&&result.intelligence.status!=='recognised')&&<>
       {!Object.keys(result.vehicle).length&&<IntakeFeedback>{result.message}</IntakeFeedback>}
       {offerVin&&<div className="vin-partsbond">
         {catalogue?.budget?.blocked_reason&&<IntakeFeedback kind="error"><p>{catalogue.budget.blocked_reason}</p></IntakeFeedback>}

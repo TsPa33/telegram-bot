@@ -1,0 +1,42 @@
+[Unit]
+Description=CarPot VIN Intelligence API (private, free-only)
+After=network-online.target postgresql@17-vinintel.service
+Requires=postgresql@17-vinintel.service
+Wants=network-online.target
+ConditionPathExists=/etc/vin-intelligence/runtime.env
+
+[Service]
+Type=simple
+User=vinintel
+Group=vinintel
+WorkingDirectory=/srv/vin-intelligence/current
+EnvironmentFile=/etc/vin-intelligence/runtime.env
+EnvironmentFile=/etc/vin-intelligence/api_tokens.env
+Environment=PYTHONPATH=/srv/vin-intelligence/current
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Bind address comes from runtime.env (127.0.0.1 by default). Never 0.0.0.0 without the owner's approval.
+ExecStart=/srv/vin-intelligence/venv/bin/uvicorn vin_intelligence_service.app:app --host ${VIN_INTELLIGENCE_BIND} --port ${VIN_INTELLIGENCE_PORT} --workers 2 --no-server-header --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+MemoryMax=1536M
+CPUQuota=200%
+TasksMax=256
+Nice=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadOnlyPaths=/srv/vin-intelligence
+ReadWritePaths=/srv/vin-intelligence/logs
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
