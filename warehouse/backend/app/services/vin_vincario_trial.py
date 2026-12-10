@@ -117,6 +117,11 @@ def preview(vin: str, *, acknowledged: bool):
     secret = getenv("WAREHOUSE_VINCARIO_SECRET_KEY", "").strip()
     if not key or not secret:
         return {"status": "not_configured"}
+    from app.services.vin_intelligence.paid_guard import PaidProviderBlocked, require_allowed
+    try:
+        require_allowed("vincario", url="https://api.vincario.com/")
+    except PaidProviderBlocked:
+        return {"status": "paid_provider_blocked"}
     with _lock:
         if vin in _results:
             return dict(_results[vin], from_cache=True)

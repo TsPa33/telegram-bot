@@ -17,6 +17,11 @@ def europe_vin(vin):
     enabled=os.getenv("WAREHOUSE_VINCARIO_ENABLED","false").lower()=="true"
     if not (key and secret and enabled):
         return None
+    from app.services.vin_intelligence.paid_guard import PaidProviderBlocked, require_allowed
+    try:
+        require_allowed("vincario", url="https://api.vincario.com/")
+    except PaidProviderBlocked:
+        return None
     checksum=hashlib.sha1(f"{vin}|decode|{key}|{secret}".encode()).hexdigest()[:10]
     url=f"https://api.vincario.com/3.2/{key}/{checksum}/decode/{vin}.json"
     with urlopen(Request(url,headers={"Accept":"application/json","User-Agent":"CarPotWarehouse/1.0"}),timeout=8) as response:

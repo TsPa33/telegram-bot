@@ -61,6 +61,8 @@ def trimmed(data):
 def download(url, transport=None, resolve=socket.getaddrinfo):
     """One picture. Called by a person from the command line only."""
     check_url(url, resolve)
+    from app.partsbond.transport import _paid_guard
+    _paid_guard()                                       # images are part of the paid PartsBond service
     with httpx.Client(transport=transport, timeout=30, follow_redirects=False) as client, client.stream("GET", url) as response:
         if response.status_code != 200:
             raise PartsBondError(f"Зображення недоступне ({response.status_code})")

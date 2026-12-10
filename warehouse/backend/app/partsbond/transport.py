@@ -88,12 +88,22 @@ def validate(raw):
     return body
 
 
+def _paid_guard():
+    """Central default-deny (issue #634): no new paid PartsBond request without explicit owner approval."""
+    from app.services.vin_intelligence.paid_guard import PaidProviderBlocked, require_allowed
+    try:
+        require_allowed("partsbond", url=BASE)
+    except PaidProviderBlocked:
+        raise PartsBondError("Нові платні запити PartsBond заборонено політикою CarPot") from None
+
+
 class Client:
     """One request, one answer. Off unless PARTSBOND_LIVE=true, so a web process can never spend credits by accident."""
 
     def __init__(self, env=os.environ, transport=None):
         if env.get("PARTSBOND_LIVE", "").lower() != "true":
             raise PartsBondError("Звернення до PartsBond вимкнені (PARTSBOND_LIVE)")
+        _paid_guard()
         self.open_id, self.token = credentials(env)
         self.http = httpx.Client(base_url=BASE, transport=transport, timeout=httpx.Timeout(60, connect=10), follow_redirects=False,
                                  headers={"Accept": "application/json"})
@@ -103,6 +113,7 @@ class Client:
         logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     def get(self, method, params):
+        _paid_guard()                                   # checked again for every request: env may change
         query = {**request_params(method, params), "open_id": self.open_id, "token": self.token}
         try:
             with self.http.stream("GET", METHODS[method][0], params=query) as response:

@@ -248,8 +248,22 @@ def equivalent(field, left, right):
 
 
 def _displacement_precision(raw):
+    """Stated precision of a displacement in litres, kept from the source's own notation.
+
+    A volume in cubic centimetres is exact only to its last non-zero digit:
+    decoders publish nominal volumes ("2000" cc for a 1969 cc B4204T27), while
+    catalogues publish the technical volume ("1969 ccm"). "2000" is therefore
+    precise to 100 cc (0.1 l), "1990" to 10 cc and "1969" to 1 cc. A litre value
+    is precise to its decimals ("2.0" -> 0.1 l, "1.969" -> 0.001 l). This is not a
+    wider tolerance for every engine: two exact values (1969 vs 1984) still differ.
+    """
     amount, unit = number(raw)
     if unit in {"cc", "ccm", "cm3", "см3"} or not unit and amount and amount >= 100:
+        whole = int(round(amount)) if amount else 0
+        if whole and whole % 100 == 0:
+            return 0.1
+        if whole and whole % 10 == 0:
+            return 0.01
         return 0.001
     match = re.match(r"\d+[.,](\d+)", str(raw).strip())
     return 10 ** -len(match[1]) if match else 0.1
@@ -269,6 +283,14 @@ def _platform_relation(generation, identifiers):
     if code and identifiers and all(re.fullmatch(code[1] + r"\d+", item) for item in identifiers):
         return "mismatch"
     return "unknown"
+
+
+_ELECTRIFIED = re.compile(r"hybrid|hev\b|phev|plug-?in|гібрид|гибрид|\bt8\b|recharge|e-?tron|\bgte\b", re.I)
+
+
+def _electrified_candidate(candidate):
+    return ("hybrid" in candidate.get("specs", {}).get("fuel_type", {})
+            or bool(_ELECTRIFIED.search(str(candidate.get("modification") or ""))))
 
 
 def compare(evidence, candidate):
@@ -292,6 +314,12 @@ def compare(evidence, candidate):
                     value == "hybrid" or "hybrid" in possibilities) and value not in possibilities:
                 facts[field] = "unknown"
             elif field == "body_class" and value == "suv" and set(possibilities) == {"wagon"}:
+                facts[field] = "unknown"
+            elif field == "engine_power_kw" and possibilities and _electrified_candidate(candidate) and not any(
+                    _observations_match(field, value, observation.get("reported"), item, source)
+                    for item, source in possibilities.items()):
+                # Decoders report combustion-engine power, catalogues often the system power of a
+                # hybrid drive: a difference is not proof of another modification.
                 facts[field] = "unknown"
             elif possibilities:
                 matches = any(_observations_match(field, value, observation.get("reported"), item, source)

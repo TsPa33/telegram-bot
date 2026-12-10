@@ -32,6 +32,11 @@ def decode(vin):
     """Fetch once, bounded. None means no usable verified vehicle data."""
     if not is_enabled():
         return None
+    from app.services.vin_intelligence.paid_guard import PaidProviderBlocked, require_allowed
+    try:
+        require_allowed("carapi", url="https://api.carapi.dev/")
+    except PaidProviderBlocked:
+        return None
     token = os.environ["WAREHOUSE_CARAPI_TOKEN"].strip()
     url = ("https://api.carapi.dev/v1/vin-decode/" + vin
            + "?token=" + quote(token, safe=""))
