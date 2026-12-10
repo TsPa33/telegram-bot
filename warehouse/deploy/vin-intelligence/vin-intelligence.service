@@ -1,0 +1,23 @@
+[Unit]
+Description=CarPot VIN Intelligence API (private)
+After=network-online.target postgresql@17-vinintel.service
+Wants=network-online.target
+
+[Service]
+User=vinintel
+Group=vinintel
+WorkingDirectory=/srv/vin-intelligence/app/warehouse/backend
+EnvironmentFile=/etc/vin-intelligence.env
+# Bind to localhost; expose only through Tailscale (tailscale serve) / private relay. Never a public port.
+ExecStart=/srv/vin-intelligence/venv/bin/uvicorn vin_intelligence_service.app:app --host 127.0.0.1 --port 8640 --workers 2 --no-server-header
+Restart=on-failure
+MemoryMax=1536M
+CPUQuota=200%
+Nice=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/vin-intelligence/logs
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
