@@ -1,3 +1,8 @@
+# Issue #634: paid providers are denied by default. This module exercises paid flows only against
+# mocked transports (no credentials, no network), so it allows the guard in its own test process.
+import os as _os
+_os.environ.setdefault("CARPOT_PAID_PROVIDERS_ALLOWED", "partsbond,plan_parts,vincario,carapi,vinstate,tecalliance")
+_os.environ.setdefault("CARPOT_PAID_PROVIDERS_OWNER_APPROVED", "true")
 import httpx
 import pytest
 

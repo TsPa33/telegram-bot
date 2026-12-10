@@ -126,3 +126,14 @@ plan_parts_paid_response_recovery), ізольовані БД:
 
 Набір падінь **ідентичний** (усі 4 — `test_dismantling_plan_v3.py`: ambiguous_legacy, legacy_exact_mapping,
 legacy_stock_prices, real_A_xc90_plan) — наявні до змін, не пов'язані з VIN Intelligence.
+
+## 7. CI (GitHub Actions, Draft PR #635)
+
+Перший прогін (коміт `c016f0a1`): VIN Intelligence ✅, Warehouse ✅, Warehouse PartsBond intake ✅,
+CRM VIN management ✅, corporate UX browser QA ✅. **Billing Phase 2.1 gate ❌** — дві причини:
+1. `warehouse-full`: мій новий `unit_tests/conftest.py` затінював `tests/conftest.py` у спільному
+   прогоні `tests unit_tests` (`ImportError: cannot import name 'signup' from 'conftest'`). Виправлено:
+   нові `conftest.py` видалено, дозвіл захисту — лише в 5 модулях із мокованими платними транспортами.
+2. «Integrated dismantling → stock → checkout»: відомий нестабільний WebKit-тест
+   `mobile-search-v23` («dismantling-v3/market … access control checks»), не пов'язаний з VIN.
+Результат повторного прогону — в описі PR.

@@ -20,7 +20,7 @@
 | `app/services/vin_resolution_policy.py` | точність об'єму з запису; потужність гібридів; поля `axle_configuration`, `electrification` | регресійні тести додано |
 | `app/services/vin_resolution.py` | контекст несе блок `intelligence`; `search()` делегує лише для такого контексту | старі контексти — без змін |
 | `app/api/routes.py` | `POST/GET /vehicles/vin/decode`: гілка `if intelligence.enabled()` | вимкнено за замовчуванням |
-| `tests/conftest.py`, нові `unit_tests/conftest.py`, `vin_management_tests/conftest.py` | дозвіл захисту лише в тестовому процесі (моковані транспорти) | — |
+| `tests/conftest.py`; модулі `unit_tests/test_plan_parts*.py`, `test_vehicle_lookup.py`, `vin_management_tests/test_partsbond_epc.py`, `test_vin_management.py` | дозвіл захисту лише в їхньому тестовому процесі (моковані транспорти). Нових `conftest.py` немає: другий `conftest` ламав `from conftest import signup` у спільному прогоні (виявлено Billing CI, виправлено) | — |
 | `frontend/src/VehicleVinQuickAdd.tsx`, `VinCataloguePicker.tsx`, `OracleVehiclePicker.tsx`, `pages/Vehicles.tsx` | сценарії «не знайдено / недоступно / прогалина каталогу», «Повторити», «Перейти в каталог» з VIN та маркою | без нових стилів; лише існуючі компоненти |
 
 Перетинів файлів із `feature/carpot-catalogue-v2` (D:\CarPot_CATALOGUE_DEV), `hotfix/warehouse-partsbond-live`
