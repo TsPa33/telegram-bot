@@ -14,14 +14,14 @@ import MarketCheck from './MarketCheck';
 import PriceLookupButton from './PriceLookupButton';
 import {CataloguePrice,usePartReference} from './PartReference';
 import {StockOemField,oemOptions} from './OemField';
-export default function PartCard({part,onSaved,tools,actions,initialEdit,editVersion}:{part:Row;onSaved?:(row:Row)=>void;tools?:ReactNode;actions?:ReactNode;initialEdit?:'oem'|'color';editVersion?:number}){
+export default function PartCard({part,onSaved,tools,actions,initialEdit,editVersion,showPrices=true}:{part:Row;onSaved?:(row:Row)=>void;tools?:ReactNode;actions?:ReactNode;initialEdit?:'oem'|'color';editVersion?:number;showPrices?:boolean}){
  const localSaved=useRef(false);useEffect(()=>{localSaved.current=false;},[part.id]);
  const can=useCan(),[row,setRow]=useState(part),[editing,setEditing]=useState<'oem'|'color'|null>(initialEdit||null),[donorOverride,setDonor]=useState<Row|null>(null);
  useEffect(()=>setRow(part),[part]);useEffect(()=>setEditing(initialEdit||null),[initialEdit,editVersion]);
  const fresh=useLoad(()=>api('/parts/'+part.id),[part.id]);useEffect(()=>{if(fresh.data&&fresh.data.id===part.id&&!localSaved.current)setRow(fresh.data);},[fresh.data]);
  const donor=useLoad(()=>row.vehicle_id&&can('vehicles.view')?api('/vehicles/'+row.vehicle_id):Promise.resolve(null),[row.vehicle_id]),vehicle=donorOverride||donor.data;
- const reference=usePartReference(row);
- const market=useMarketPrices([row.id]),enabled=can('inventory.edit')&&!row.archived&&!fresh.error&&'color_name'in row;
+ const reference=usePartReference(showPrices?row:null);
+ const market=useMarketPrices(showPrices?[row.id]:[]),enabled=can('inventory.edit')&&!row.archived&&!fresh.error&&'color_name'in row;
  function saved(value:Row){localSaved.current=true;setRow(value);setEditing(null);onSaved?.(value);pricesChanged();}
  const time = (stamp:unknown) =>
    stamp && !Number.isNaN(Date.parse(String(stamp)))
@@ -34,7 +34,7 @@ export default function PartCard({part,onSaved,tools,actions,initialEdit,editVer
  <section className="r1-characteristics" aria-label="Характеристики деталі"><div className="r1-section-heading"><h3>Характеристики</h3>{enabled&&<div>{oemOptions(row).length===0&&<button onClick={()=>setEditing(editing==='oem'?null:'oem')}>Змінити OEM / код</button>}<button onClick={()=>setEditing(editing==='color'?null:'color')}>Колір деталі</button></div>}</div><dl>{[['OEM / код',row.oem_number],['Колір',row.color_name],['Код фарби',row.paint_code],['Стан',labels[row.condition]],['Перевірка наявності',labels[row.availability]],['Розташування',row.location||physicalLocation(row)]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{key==='OEM / код'?<StockOemField part={row} editable={enabled} onSaved={saved}/>:value||'Не вказано'}</dd></div>)}</dl>{editing&&enabled&&(editing!=='oem'||oemOptions(row).length===0)&&<PartCharacteristicsEditor key={editing} part={row} kind={editing} onSaved={saved} onClose={()=>setEditing(null)}/>}</section>
  <StockLocationFields key={row.id} part={row} onSaved={saved}/>
  <section className="r1-donor-data" aria-label="Двигун та КПП донора"><h3>Двигун та КПП донора</h3>{vehicle?<PowertrainEditor vehicle={vehicle} compact inline onSaved={v=>{setDonor(v);pricesChanged();}}/>:<p>Не вказано</p>}<small>Характеристики автомобіля, не підтвердження сумісності деталі. Оновлення переліку можливих деталей — окрема дія.</small></section>
- <section className="r1-card-prices" aria-label="Ціни деталі"><h3>Ціни</h3><PriceLookupButton part={row}/>{market.error?<p role="alert">{market.error}</p>:can('catalog.view')?<PriceSummary g={market.rows[row.id]} showRelated/>:<p>Ринкові дані недоступні</p>}<MarketCheck part={row} vehicle={vehicle}/>{reference?.price&&<div className="r1-own-price"><span>Нова, за каталогом</span><div><CataloguePrice reference={reference}/></div></div>}<div className="r1-own-price"><span>Моя ціна</span><SellerPriceEditor part={row} onSaved={saved}/></div></section>
+ {showPrices&&<section className="r1-card-prices" aria-label="Ціни деталі"><h3>Ціни</h3><PriceLookupButton part={row}/>{market.error?<p role="alert">{market.error}</p>:can('catalog.view')?<PriceSummary g={market.rows[row.id]} showRelated/>:<p>Ринкові дані недоступні</p>}<MarketCheck part={row} vehicle={vehicle}/>{reference?.price&&<div className="r1-own-price"><span>Нова, за каталогом</span><div><CataloguePrice reference={reference}/></div></div>}<div className="r1-own-price"><span>Моя ціна</span><SellerPriceEditor part={row} onSaved={saved}/></div></section>}
  {row.internal_notes&&<section><h3>Примітки</h3><p className="r1-note">{row.internal_notes}</p></section>}{tools&&<details className="r1-secondary"><summary>Додаткова інформація та інструменти</summary>{row.article_number&&<p>Внутрішній артикул: {row.article_number}</p>}{can('parts.view_cost')&&row.unit_cost!=null&&<p>Собівартість: {row.unit_cost}</p>}{tools}</details>}
  </section>;
 }
