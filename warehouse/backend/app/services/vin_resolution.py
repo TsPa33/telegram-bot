@@ -87,10 +87,13 @@ def issue_context(decoded, who):
                 "confidence": "conflict" if disputed else "reported",
                 **({"alternative": str(alternatives.get("secondary") or "")[:160]} if alternatives else {}),
             }
-    return _sign("decode", {"vin": decoded["vin"], "observations": observations,
-                            "details": {key: decoded[key] for key in (
-                                "vehicle", "field_sources", "diagnostics", "additional", "conflicts",
-                                "consistency_issues", "source", "observed_at", "plan_parts_identities") if key in decoded}}, who)
+    details = {key: decoded[key] for key in (
+        "vehicle", "field_sources", "diagnostics", "additional", "conflicts",
+        "consistency_issues", "source", "observed_at", "plan_parts_identities") if key in decoded}
+    if decoded.get("intelligence"):                     # VIN Intelligence (issue #634): resolved by its engine
+        from app.services.vin_intelligence.warehouse import context_payload
+        details["intelligence"] = context_payload(decoded)
+    return _sign("decode", {"vin": decoded["vin"], "observations": observations, "details": details}, who)
 
 
 def trusted_context(token, who, vin=None):
@@ -258,6 +261,9 @@ def _direct_eligible(evidence, candidate):
 
 
 def search(adapter, context, clarifications, who, *, selected_maker=None, selected_model=None, after=0, model_after=0):
+    if context["details"].get("intelligence") and not (selected_maker or selected_model or after or model_after):
+        from app.services.vin_intelligence import warehouse as intelligence
+        return intelligence.search(adapter, context, clarifications, who)
     evidence = effective_evidence(context, clarifications)
     review = [field for field, observation in evidence.items() if observation["confidence"] == "conflict"]
     direct = context["details"].get("plan_parts_identities", [])

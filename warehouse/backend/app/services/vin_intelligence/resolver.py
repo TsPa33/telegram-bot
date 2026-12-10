@@ -182,6 +182,7 @@ def resolve(facts, candidates, configurations=()):
         hard_mismatch = sorted(k for k, (r, hard) in relations.items() if r == "mismatch" and hard)
         item = {**{k: c[k] for k in ("kind", "manufacturer_id", "manufacturer", "model_id", "model",
                                      "source_modification_id", "modification", "construction_interval")},
+                "model_interval": c.get("model_interval"),
                 "relations": {k: r for k, (r, _) in relations.items()},
                 "soft_mismatches": sorted(k for k, (r, hard) in relations.items() if r == "mismatch" and not hard),
                 "spec": {"power_kw": spec["power_kw"], "engine_codes": sorted(spec["engine_codes"]),

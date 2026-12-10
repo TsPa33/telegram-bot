@@ -38,7 +38,9 @@ def answer_observations(answers):
         if field == "electrification":
             value = {"yes": "electrified", "no": "none"}.get(value, value)
         if field == "year":
-            continue                                   # a period choice filters, it is not a model year
+            if str(value).isdigit() and 1886 <= int(value) <= 2100:
+                out.append(ev.Observation("year", int(value), "user", ev.USER_CONFIRMED, 100, group="user"))
+            continue                                   # a period label is not a model year
         out.append(ev.Observation(field, _ANSWER_FIELDS[field](value), "user", ev.USER_CONFIRMED, 100, group="user"))
     return out
 
@@ -83,6 +85,12 @@ class Engine:
     def identify(self, raw_vin, *, answers=None, extra_observations=()):
         started = time.perf_counter()
         decoded = self.decode(raw_vin, extra_observations=[*extra_observations, *answer_observations(answers)])
+        return self.resolve(decoded, answers=answers, started=started)
+
+    def resolve(self, decoded, *, answers=None, catalogue=None, started=None):
+        """Stages F-H on an already decoded VIN (answers must already be in its facts)."""
+        started = started or time.perf_counter()
+        catalogue = catalogue or self.catalogue
         if decoded.get("status") == INVALID:
             return self._result(decoded, INVALID, [], [], [], None, {}, started)
         facts = decoded["facts"]
@@ -108,7 +116,7 @@ class Engine:
         year = facts.get("year")
         scope = {}
         try:
-            candidates, scope = cat.gather(self.catalogue, makers_hint=[make.value], families=families, kind=kind,
+            candidates, scope = cat.gather(catalogue, makers_hint=[make.value], families=families, kind=kind,
                                            year=year.value if year else None, year_hard=bool(year and year.hard))
         except cat.CatalogueUnavailable as error:
             return self._result(decoded, UNAVAILABLE_STATUS, [], [], [], None, {"error": str(error)}, started)
@@ -118,7 +126,7 @@ class Engine:
         primary, other, excluded = resolver.resolve(facts, candidates, configurations)
         by_id = {c["source_modification_id"]: c for c in candidates}
         for field, value in (answers or {}).items():
-            if field in qs.QUESTIONS and value not in (None, ""):
+            if field in qs.QUESTIONS and field != "year" and value not in (None, ""):
                 keep = {c["source_modification_id"] for c in qs.apply_answer(field, value, [by_id[i["source_modification_id"]] for i in primary])}
                 primary = [i for i in primary if i["source_modification_id"] in keep]
         pool = primary or other

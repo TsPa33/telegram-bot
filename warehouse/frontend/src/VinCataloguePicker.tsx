@@ -16,7 +16,8 @@ type ModelCursor={maker:string;after:number;kind:string};
 type ResolutionPage={
   items:Candidate[]; models:SourceModel[]; next_after:number|null; search_complete:boolean;
   model_cursors?:ModelCursor[];
-  questions:{field:string;options:string[]}[]; review:string[]; status:string; automatic:string|null; reported_modification?:string;
+  questions:{field:string;options:string[];question?:string}[]; review:string[]; status:string; automatic:string|null; reported_modification?:string;
+  intelligence?:{status:string;message:string;candidates:number;catalogue_gap:boolean};
 };
 type Readiness={status:string;source_snapshot_sha:string|null;counts?:{categories:number;positions:number}};
 export type VinChoice={candidate:Candidate;graph:Readiness};
@@ -27,6 +28,7 @@ export const fieldLabels:Record<string,string>={
   engine_power_kw:'Потужність, кВт',engine_power_hp:'Потужність, к.с.',
   transmission:'КПП',drive_type:'Привід',transmission_speeds:'Кількість передач',
   doors:'Кількість дверей',engine_cylinders:'Кількість циліндрів',trim:'Комплектація',
+  axle_configuration:'Колісна формула',electrification:'Гібрид',
 };
 const readinessLabels:Record<string,string>={
   exact:'Доступні запчастини для цієї модифікації.',
@@ -157,7 +159,10 @@ export default function VinCataloguePicker({
     {inexact&&choice&&<IntakeFeedback>Ви вибрали схожу модифікацію, а не визначену за VIN. Перевіряйте OEM перед продажем.</IntakeFeedback>}
     {page&&page.status!=='unavailable'&&!choice&&!inexact&&
       <IntakeFeedback>Для точного підбору запчастин доповніть характеристики автомобіля</IntakeFeedback>}
-    {page?.search_complete&&!items.length&&!inexact&&<p role="status">Сумісних модифікацій не знайдено.</p>}
+    {page?.search_complete&&!items.length&&!inexact&&<p role="status">{page.intelligence?.catalogue_gap
+      ?'Автомобіль розпізнано, але точну модифікацію не знайдено в каталозі. Оберіть автомобіль у вкладці «Із каталогу» або додайте вручну.'
+      :'Сумісних модифікацій не знайдено.'}</p>}
+    {page?.intelligence&&items.length>1&&<p role="status">Знайдено сумісних модифікацій: {items.length}.</p>}
     {!inexact&&models.length>1&&(scope||multipleModels||!page?.search_complete||!items.length)&&<label>Модель із довідника
       <select value={scope?modelKey(scope):''} disabled={disabled||busy} onChange={e=>{
         resetChoice();
@@ -174,7 +179,7 @@ export default function VinCataloguePicker({
       disabled={disabled||busy} onClick={()=>{resetChoice();setModelPage(cursor)}}>
       Наступні моделі · {cursor.kind==='passenger'?'легкові':'комерційні'}
     </button>)}
-    {page?.questions.map(question=><label key={question.field}>{fieldLabels[question.field]||question.field}
+    {page?.questions.map(question=><label key={question.field}>{question.question||fieldLabels[question.field]||question.field}
       <select disabled={disabled||busy} value="" onChange={e=>answer(question.field,e.target.value||null)}>
         {question.field==='year'&&!question.options.length?<ModelYearOptions/>:<option value="">Уточніть характеристику</option>}
         <option value="unknown">Невідомо</option>

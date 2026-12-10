@@ -287,9 +287,11 @@ export default function OracleVehiclePicker({year, onYearChange, initialManufact
   </>;
 }
 
-export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChange}: {
+export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChange, vin, initialManufacturer}: {
   onCreated: (row: Row) => void; onBack: () => void;
   saving: boolean; onSavingChange: (saving: boolean) => void;
+  /** Kept from «За VIN» → «Перейти в каталог» (issue #634). Saved only with a chosen modification. */
+  vin?: string; initialManufacturer?: string | null;
 }) {
   const who = useContext(TeamIdentity), can = useCan();
   const useMaster = who?.construction_intake === true && can('dismantling.manage');
@@ -320,6 +322,7 @@ export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChang
       const row = await api('/vehicles', 'POST', {
         intake_request_key: request.current, vin_intake_mode: 'catalogue',
         manufacturer: identity.manufacturer, model: identity.model, year: validYear ? Number(year) : null, status: 'planned',
+        ...(vin && selected ? {vin} : {}),
         ...(selected ? {source_identity: selected.identity, catalogue_graph_sha: selected.graph.source_snapshot_sha} :
           model ? {catalogue_model: {kind: model.kind, manufacturer_id: model.manufacturer_id, model_id: model.model_id},
             ...(Object.values(construction).some(Boolean) ? {construction} : {})} : {}),
@@ -333,7 +336,9 @@ export function CatalogueVehicleIntake({onCreated, onBack, saving, onSavingChang
     }
   }}>
     <div className="vin-content">
+      {vin && <p className="vin-carry" role="status">VIN {vin} збережено{selected ? '' : ' — оберіть модифікацію, щоб зберегти його з автомобілем'}.</p>}
       <OracleVehiclePicker year={year} onYearChange={setYear} disabled={saving} onChange={setSelected}
+        initialManufacturer={initialManufacturer || ''}
         construction={useMaster} onModelChange={useMaster ? setModel : undefined}/>
       {useMaster && model && validYear && <IntakeDisclosure label="Уточнити кузов">
         <ConstructionFields key={model.kind + ':' + model.model_id} value={construction} onChange={setConstruction}

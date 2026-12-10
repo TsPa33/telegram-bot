@@ -53,6 +53,9 @@ ATTRIBUTE_NAMES = {
     "transmission_speeds": ("number of gears", "gears", "transmission speeds", "кількість передач"),
     "doors": ("doors", "number of doors", "кількість дверей"),
     "engine_cylinders": ("cylinders", "number of cylinders", "NumberOfCylinders", "кількість циліндрів"),
+    # VIN Intelligence answers (issue #634): commercial axle configuration and hybrid drive.
+    "axle_configuration": ("axle configuration", "AxleConfiguration", "колісна формула"),
+    "electrification": ("electrification", "гібрид"),
 }
 TECHNICAL = tuple(key for key in ATTRIBUTE_NAMES if key != "engine_power_hp")
 FIELDS = ("manufacturer", "model", "year", "vehicle_type", "engine", *TECHNICAL, "engine_power_hp")
