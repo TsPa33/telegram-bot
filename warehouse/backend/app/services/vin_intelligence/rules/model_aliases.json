@@ -1,0 +1,14 @@
+{
+  "id": "model-family-aliases",
+  "title": "Generation designations used by type approvals vs catalogue model names",
+  "status": "verified",
+  "source": "Catalogue (Oracle td1q2018) model names and ASTRA commercial names of the same approvals; only scoping, never a filter",
+  "scope": {},
+  "aliases": {
+    "VOLKSWAGEN": {"t4": ["transporter", "caravelle", "multivan", "california"],
+                   "t5": ["transporter", "caravelle", "multivan", "california"],
+                   "t6": ["transporter", "caravelle", "multivan", "california"],
+                   "passatcc": ["cc"], "id": ["id3", "id4", "id5", "id6", "id7", "idbuzz"]}
+  },
+  "tests": []
+}
