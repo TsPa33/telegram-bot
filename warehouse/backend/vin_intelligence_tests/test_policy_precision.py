@@ -70,12 +70,12 @@ def test_power_mismatch_still_excludes_non_hybrid():
     assert policy.compare(ev, candidate())["engine_power_kw"] == "mismatch"
 
 
-def test_hybrid_system_power_is_not_proof_of_another_modification():
-    hybrid = [a for a in ORACLE_107555 if a[0] not in ("Power",)] + [("Power", "300 kW")]
+def test_legacy_power_comparison_is_unchanged_for_hybrids():
+    """The legacy contract excludes T8 (300 kW system) for a 235 kW VIN (test_release_stabilization).
+    Hybrid levels are handled by the VIN Intelligence resolver, not by this legacy policy."""
+    hybrid = [a for a in ORACLE_107555 if a[0] != "Power"] + [("Power", "300 kW")]
     ev = evidence(engine_power_kw="235 kW")
-    assert policy.compare(ev, candidate(hybrid, modification="2.0 T8 Twin Engine AWD"))["engine_power_kw"] == "unknown"
-    # ...but for a non-hybrid the same difference excludes.
-    assert policy.compare(ev, candidate(hybrid, modification="2.0 T6 AWD"))["engine_power_kw"] == "mismatch"
+    assert policy.compare(ev, candidate(hybrid, modification="2.0 T8 Twin Engine AWD"))["engine_power_kw"] == "mismatch"
 
 
 def test_drive_and_year():

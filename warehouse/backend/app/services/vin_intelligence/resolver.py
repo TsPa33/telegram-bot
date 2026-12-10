@@ -27,6 +27,23 @@ def platform(raw):
     return next((v for stem, v in _PLATFORM_STEMS if nz.key(stem) in k), None)
 
 
+_PLUGIN = re.compile(r"plug-?in|phev|\bt8\b|twin engine|recharge|e-?hybrid|\bgte\b|e-?tron", re.I)
+_MILD = re.compile(r"mild|mhev|\b48\s?v\b|\bb[3-6]\b", re.I)
+
+
+def hybrid_level(spec, candidate):
+    """'phev', 'mhev', 'hybrid' (level not stated) or None for a non-electrified modification."""
+    if not spec["electrified"]:
+        return None
+    text = " ".join([candidate.get("modification") or ""]
+                    + [str(r.get("display_value") or "") for r in candidate.get("attributes") or []])
+    if _PLUGIN.search(text):
+        return "phev"
+    if _MILD.search(text):
+        return "mhev"
+    return "hybrid"
+
+
 def parse(candidate):
     """Specs stated by the catalogue for one modification."""
     s = {"power_kw": set(), "engine_codes": set(), "fuel": None, "electrified": False, "drive": None,
@@ -107,12 +124,15 @@ def compare(facts, candidate, spec=None):
     if v and spec["fuel"]:
         out["fuel"] = ("compatible" if v == spec["fuel"] else "mismatch", hard)
     v, hard = fact("electrification")
+    level = hybrid_level(spec, candidate)
     if v:
         hybrid_vin = v in ("mhev", "hev", "hev_or_mhev", "phev", "electrified")
         if hybrid_vin and not spec["electrified"]:
             out["electrification"] = ("mismatch", hard)
         elif v == "none" and spec["electrified"]:
             out["electrification"] = ("mismatch", hard)
+        elif (v in ("mhev", "hev", "hev_or_mhev") and level == "phev") or (v == "phev" and level == "mhev"):
+            out["electrification"] = ("mismatch", hard)          # a B5 mild hybrid is not a T8 plug-in
         elif hybrid_vin and spec["electrified"]:
             out["electrification"] = ("compatible", hard)
     f = facts.get("displacement_cc")
@@ -123,10 +143,12 @@ def compare(facts, candidate, spec=None):
         out["displacement_cc"] = ("compatible" if nz.displacement_compatible(f.value, cc, stated, precision) else "mismatch", f.hard)
     v, hard = fact("power_kw")
     if v and spec["power_kw"]:
-        electrified = spec["electrified"] or (facts.get("electrification") and facts["electrification"].value
-                                              not in (None, "none"))
+        # A full/plug-in hybrid row may state system power while a decoder states the combustion
+        # engine: not comparable. A mild hybrid's power is its engine power: compared as usual.
+        vin_level = facts["electrification"].value if facts.get("electrification") else None
+        not_comparable = level in ("phev", "hybrid") and vin_level not in ("none", "mhev")
         ok = any(nz.power_compatible(v, p) for p in spec["power_kw"])
-        out["power_kw"] = ("compatible" if ok else ("unknown" if electrified else "mismatch"), hard)
+        out["power_kw"] = ("compatible" if ok else ("unknown" if not_comparable else "mismatch"), hard)
     v, hard = fact("drive")
     if v and spec["drive"]:
         out["drive"] = ("compatible" if nz.drive_compatible(v, spec["drive"]) else "mismatch", hard)

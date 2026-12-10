@@ -288,14 +288,6 @@ def _platform_relation(generation, identifiers):
     return "unknown"
 
 
-_ELECTRIFIED = re.compile(r"hybrid|hev\b|phev|plug-?in|гібрид|гибрид|\bt8\b|recharge|e-?tron|\bgte\b", re.I)
-
-
-def _electrified_candidate(candidate):
-    return ("hybrid" in candidate.get("specs", {}).get("fuel_type", {})
-            or bool(_ELECTRIFIED.search(str(candidate.get("modification") or ""))))
-
-
 def compare(evidence, candidate):
     facts = {}
     for field, observation in evidence.items():
@@ -317,12 +309,6 @@ def compare(evidence, candidate):
                     value == "hybrid" or "hybrid" in possibilities) and value not in possibilities:
                 facts[field] = "unknown"
             elif field == "body_class" and value == "suv" and set(possibilities) == {"wagon"}:
-                facts[field] = "unknown"
-            elif field == "engine_power_kw" and possibilities and _electrified_candidate(candidate) and not any(
-                    _observations_match(field, value, observation.get("reported"), item, source)
-                    for item, source in possibilities.items()):
-                # Decoders report combustion-engine power, catalogues often the system power of a
-                # hybrid drive: a difference is not proof of another modification.
                 facts[field] = "unknown"
             elif possibilities:
                 matches = any(_observations_match(field, value, observation.get("reported"), item, source)

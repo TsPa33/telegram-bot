@@ -240,3 +240,44 @@ def test_repeat_request_is_identical():
     e = daf_engine()
     a, b = e.identify(DAF), e.identify(DAF)
     assert [c["source_modification_id"] for c in a["candidates"]] == [c["source_modification_id"] for c in b["candidates"]]
+
+
+# --- hybrid levels (B5 MHEV vs T8 plug-in; CI regression of 1.0) ---------------------
+def _xc60(mid, name, kw, engine="Бензиновый двигатель", fuel="бензин"):
+    from fixtures import attrs
+    return {"kind": "passenger", "manufacturer_id": 120, "manufacturer": "VOLVO", "model_id": 37773,
+            "model": "XC60 II (246)", "model_interval": "03.2017 - ", "source_modification_id": mid,
+            "modification": name, "construction_interval": "03.2017 - ",
+            "attributes": attrs(power_kw=f"{kw} kW", cc="1969 ccm", fuel=engine, fueltype=fuel,
+                                drive="Привод на все колеса")}
+
+
+XC60 = [_xc60(1, "2.0 T5 AWD", 184), _xc60(2, "2.0 T8 Hybrid AWD", 300, "Бензиновый двигатель/электродвигатель",
+                                         "Бензин/электричество"),
+        _xc60(3, "2.0 B5 Mild-Hybrid AWD", 184, "Бензиновый двигатель/электродвигатель", "Бензин/электричество")]
+
+
+def test_mild_hybrid_vin_excludes_plugin_t8_and_t5():
+    facts = ev.merge([obs("electrification", "mhev", reliability=70), obs("power_kw", 184.0, reliability=60)])
+    primary, _, excluded = resolver.resolve(facts, XC60)
+    assert [c["source_modification_id"] for c in primary] == [3]
+    reasons = {c["source_modification_id"]: c["excluded_by"] for c in excluded}
+    assert "electrification" in reasons[2] and "electrification" in reasons[1]
+
+
+def test_mild_hybrid_power_is_compared_as_engine_power():
+    facts = ev.merge([obs("electrification", "mhev", reliability=70), obs("power_kw", 145.0, reliability=60)])
+    primary, _, excluded = resolver.resolve(facts, XC60)
+    assert not primary and "power_kw" in {f for c in excluded for f in c["excluded_by"]}
+
+
+def test_plugin_system_power_is_not_compared_with_engine_power():
+    facts = ev.merge([obs("electrification", "phev", reliability=70), obs("power_kw", 235.0, reliability=60)])
+    primary, _, _ = resolver.resolve(facts, XC60)
+    assert [c["source_modification_id"] for c in primary] == [2]
+
+
+def test_non_hybrid_vin_power_excludes_t8():
+    facts = ev.merge([obs("electrification", "none", reliability=70), obs("power_kw", 184.0, reliability=60)])
+    primary, _, _ = resolver.resolve(facts, XC60)
+    assert [c["source_modification_id"] for c in primary] == [1]
