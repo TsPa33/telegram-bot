@@ -3,12 +3,7 @@
 Дата: 2026-12-11. Гілка: `feature/carpot-oracle-research-mcp-2.0` (від `feature/carpot-oracle-live-graph-20261126`, `b31d0da7`; на цьому коді працює `catalogue-api` у `catalogue-staging`, задеплоєно `3fcc2bac`).
 Commit `aea79947`, Draft PR #636, CI — див. §15.
 
-> **Статус розгортання.** Код, тести й дослідження на реальній БД завершено. Не виконано три зміни, бо класифікатор дозволів сесії відхилив зміни на робочій Oracle VM. Вони чекають окремого погодження власника:
-> - створення MySQL-користувача `carpot_research_ro`;
-> - systemd-сервіс research adapter;
-> - порт Tailscale 10000.
->
-> Без adapter на VM я також не розгортав MCP 2.0 на Railway. Чинний MCP, adapter, catalogue-api і production не змінювались.
+> **Статус (оновлено 2026-12-11, після погодження власника).** Research adapter (VM) і Research MCP 2.0 (Railway, `catalogue-staging`) **розгорнуто й перевірено** реальним мережевим шляхом MCP → relay → Tailscale → adapter → MySQL `carpot_research_ro`. MCP URL: `https://carpot-oracle-research-mcp-catalogue-staging.up.railway.app/mcp`. Deployment `86e12ce7-cbb3-407f-a979-bb115acde66f`. Залишився лише OAuth-вхід власника в браузері (див. §17). Чинний MCP, adapter `:8081`, catalogue-api і production не змінювались.
 
 ---
 
@@ -21,7 +16,7 @@ Commit `aea79947`, Draft PR #636, CI — див. §15.
 | `carpot-oracle-relay` | `tailscale/tailscale:stable`, HTTP-проксі в tailnet. |
 | Oracle VM `carpot-oracle` (Oracle Linux 9.8, 2 vCPU, 10.9 GB RAM) | MySQL **8.4.13** тільки на 127.0.0.1; adapter `0.4.4` (`/opt/carpot/oracle-adapter/app.py`, **ідентичний** файлу гілки) на 127.0.0.1:8081, systemd з hardening, `CPUQuota=25%`; `tailscale serve` → `https://carpot-oracle.tailf95906.ts.net` (tailnet only). |
 | MySQL-ідентичність adapter | `carpot_catalogue_ro@127.0.0.1`: `USAGE` + `SELECT` на **13** таблиць (`article_cross`, `article_links`, `article_oe`, `commercial_vehicle_attributes`, `commercial_vehicle_pds`, `commercial_vehicles`, `manufacturers`, `models`, `passanger_car_attributes`, `passanger_car_pds`, `passanger_cars`, `prd`, `suppliers`). Глобально: `read_only=0`, `local_infile=0`, `secure_file_priv=/var/lib/mysql-files/`, `slow_query_log=0`, `performance_schema=1`, buffer pool 4 GiB. |
-| БД `td1q2018` | 61 таблиця. Найбільші: `article_li` ~222 M, `article_links` ~215 M, `passanger_car_pds` ~148 M, `article_cross` ~67 M, `commercial_vehicle_pds` ~23 M, `article_oe` ~20 M (оцінки `TABLE_ROWS`). Активних імпортів немає (processlist). |
+| БД `td1q2018` | 60 таблиць (у первинній версії звіту помилково вказано 61). Найбільші: `article_li` ~222 M, `article_links` ~215 M, `passanger_car_pds` ~148 M, `article_cross` ~67 M, `commercial_vehicle_pds` ~23 M, `article_oe` ~20 M (оцінки `TABLE_ROWS`). Активних імпортів немає (processlist). |
 | Регресія чинного MCP | Усі 11 інструментів викликано через підключений конектор; результати дійсні (напр. `vehicle_audit` 107555 → 113 типів / 372 OEM; `oem_by_article` 1/20064/120 → 272440, 31256231, 31256232). |
 | Попередній Benchmark | `D:\Завантаження\CarPot_Oracle_Parts_Benchmark.py` 1.0.0 + `D:\CarPot\Oracle_Benchmark\*`. Цифри у файлах звітів збігаються з наведеними в ТЗ (19990: 355 / 2589 / 3144 / 408,31 мс; 107555: 113 / 372 / 409 / 155,97 мс). **Benchmark виконувався через `sudo mysql` (root)**. |
 
@@ -68,7 +63,7 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 | 1 | MySQL-користувач | `carpot_research_ro@127.0.0.1`: `SELECT` потаблично на td1q2018 + 4 таблиці performance_schema, `MAX_USER_CONNECTIONS 4`, `MAX_QUERIES_PER_HOUR 60000` (`deploy/create_research_db_user.sh`). Код відмовляється працювати від `root`/`admin` і не з loopback. |
 | 2 | Транзакція | `SET SESSION TRANSACTION READ ONLY` + `START TRANSACTION READ ONLY` + перевірка `@@transaction_read_only=1`, завжди `ROLLBACK` і закриття з'єднання. |
 | 3 | AST | sqlglot (MySQL). Будь-яка помилка розбору означає відмову. Корінь лише SELECT / UNION / CTE. Заборонено: `Into`, `Lock`, `@@`, `@var`, `:=`, DDL/DML/`SET`/`CALL`/`DO`/`LOAD`/`HANDLER`. |
-| 4 | Allowlist | Лише 61 таблиця td1q2018 (CTE-імена окремо). Інші схеми (`mysql`, `information_schema`, `performance_schema`, `sys`) заборонено. Функції — allowlist; `SLEEP`, `BENCHMARK`, `GET_LOCK`, `LOAD_FILE`, `USER()`, `RAND()` тощо відхиляються. |
+| 4 | Allowlist | Лише 60 таблиць td1q2018 (CTE-імена окремо). Інші схеми (`mysql`, `information_schema`, `performance_schema`, `sys`) заборонено. Функції — allowlist; `SLEEP`, `BENCHMARK`, `GET_LOCK`, `LOAD_FILE`, `USER()`, `RAND()` тощо відхиляються. |
 | 5 | Лексика | Без коментарів (`/* */`, `/*! */`, `/*+ */`, `#`, `--`), без `\` і `"`. Параметри `:name` підставляються як екрановані літерали **до** розбору, тож перевіряється саме той текст, який виконає MySQL. |
 | 6 | Множинні оператори | Рівно один оператор. |
 | 7 | Час | `max_execution_time` 5 с (normal) / 30 с (deep). |
@@ -79,11 +74,11 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 | 12 | Аудит | JSONL: хеш викликача, інструмент, SQL + sha256, статус, час. Ключі, токени та паролі не пишуться (тест перевіряє). |
 | 13 | OAuth | Auth0 JWT RS256, issuer/audience/azp/sub, `catalogue:read` + `catalogue:research`; adapter — `X-Research-Key` (≥ 32 символів, `compare_digest`), лише tailnet і loopback. |
 
-## 4. Повний перелік MCP-інструментів (52)
+## 4. Повний перелік MCP-інструментів (50 = 11 legacy + 39 research)
 
 **Legacy (11, без змін):** `search_manufacturers`, `search_models`, `search_modifications`, `vehicle_attributes`, `vehicle_prd`, `vehicle_audit`, `vehicle_articles`, `vehicle_oem`, `oem_by_article`, `oem_by_number`, `source_graph`.
 
-**Research (41, дозвіл `catalogue:research`):**
+**Research (39, дозвіл `catalogue:research`):**
 - **Database Explorer:** `database_overview`, `list_tables`, `describe_table`, `list_indexes`, `table_statistics`, `sample_table`, `find_columns`.
 - **SQL Research Engine:** `execute_readonly_sql`, `explain_sql`, `benchmark_sql`, `compare_queries`.
 - **Relation Analyzer:** `find_relations`, `trace_product`, `trace_oem`, `trace_vehicle`, `compare_data_sources`, `analyze_linkage_types`.
@@ -219,7 +214,7 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 | Швидкість ↔ кількість OEM | ρ = 0,82 (p = 0,0002); ≈ 0,072 мс на OEM, R² = 0,73. |
 | Швидкість ↔ внутрішні зв'язки (рядки OEM-join) | ρ = **0,89** (p = 0,0002); ≈ 0,062 мс на рядок, R² = 0,76 — найсильніша асоціація. |
 | Найважча операція | `article_links ⨝ article_oe` — **83,9 %** часу циклу; PDS 4,0 %; JSON 2,4 %; нормалізація 2,4 %; групування 1,4 %; назви 1,1 %. |
-| Невикористані CarPot джерела | 48 із 61 таблиці не читаються поточним шляхом. Серед них: `article_li` (не індексовано за авто), `article_prd`, `articles`, `article_attributes`, `article_parts`, `article_nn`/`article_rn` (заміни номерів), `article_images`, `passanger_car_trees`/`commercial_vehicle_trees` (дерева категорій), `engine_pds`/`axle_pds` (двигуни та мости), `commercial_vehicle_axles`/`_engines`/`commercial_driver_cabs`/`commercial_vehicle_sub_types`, `*_qsi`. |
+| Невикористані CarPot джерела | 47 із 60 таблиць не читаються поточним шляхом. Серед них: `article_li` (не індексовано за авто), `article_prd`, `articles`, `article_attributes`, `article_parts`, `article_nn`/`article_rn` (заміни номерів), `article_images`, `passanger_car_trees`/`commercial_vehicle_trees` (дерева категорій), `engine_pds`/`axle_pds` (двигуни та мости), `commercial_vehicle_axles`/`_engines`/`commercial_driver_cabs`/`commercial_vehicle_sub_types`, `*_qsi`. |
 | Найкращий алгоритм без втрати даних | `evidence_v2` та `benchmark_v1` (JOIN в одному запиті) дають ті самі множини, що й `batched_legacy`. На 19990: 302 / 266 мс проти 413 мс у `batched_legacy`. `DISTINCT` і `GROUP BY` над парами дали ідентичні результати й однаковий час (близько 34 мс). `evidence_v2` трохи повільніший за `benchmark_v1` (лічильники доказів), натомість дає рівні достовірності. Для поточного шляху CarPot рекомендовано `evidence_v2`. |
 
 ## 9. Рекомендації щодо оптимізації CarPot
@@ -252,7 +247,7 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 2. Claude Code: `claude mcp add --transport http carpot-oracle-research https://<домен нового сервісу>/mcp`, потім `/mcp` → Authenticate (браузерний OAuth).
 3. Перевірка:
    - `research_limits` має повернути `transaction_read_only: true` і порожній `write_capable_grants`;
-   - `list_tables` → 61 таблиця;
+   - `list_tables` → 60 таблиць;
    - `execute_readonly_sql` з `SELECT 1 FROM prd LIMIT 1`.
 
 ## 12. Інструкція використання (коротко)
@@ -280,6 +275,8 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 
 ## 14. Невиконані завдання та що потрібно від власника
 
+> Історичний стан до погодження. Кроки MySQL, adapter, tailnet, Railway і Auth0 (з боку власника) **виконано** — див. §17. Відкритим залишився лише OAuth-вхід у Claude Code.
+
 | Крок | Статус | Причина / дія |
 |---|---|---|
 | MySQL-користувач `carpot_research_ro` | **не виконано** | Класифікатор дозволів відхилив зміну на робочій VM. Скрипт: `catalogue/oracle_research/deploy/create_research_db_user.sh` (ідемпотентний, без виводу пароля). |
@@ -296,7 +293,7 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 - PR: **Draft #636** — https://github.com/TsPa33/telegram-bot/pull/636 (база `feature/carpot-oracle-live-graph-20261126`).
 - CI першого прогону: `research-mcp (3.11)` і `(3.12)` — **pass** (тести + збірка Docker-образу MCP). Спільна перевірка «Catalogue read-only API and source contracts» впала на зборі тестів (немає `sqlglot`/`PyJWT` у `catalogue/requirements.txt`). Виправлено через `pytest.importorskip`; спільний workflow не змінювався.
 - CI: `.github/workflows/carpot-oracle-research-mcp-2.yml` (Python 3.11 / 3.12, тести + збірка Docker-образу MCP).
-- Deployment ID: **немає** (розгортання не виконувалось, див. §14).
+- Deployment ID: `86e12ce7-cbb3-407f-a979-bb115acde66f` (Railway, `carpot-oracle-research-mcp`, commit `20843594`); adapter на VM — коміт `2f832ede` (див. §17).
 
 ## 16. План rollback
 
@@ -308,3 +305,93 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
   Чинний `carpot-oracle-adapter` (8081) не зачіпається, скрипт перевіряє його статус.
 - **Research MCP (Railway):** окремий сервіс. Відкат — `redeploy` попереднього deployment або видалення сервісу. Чинний `carpot-catalogue-mcp` і конектор `CarPot Oracle Read Only` залишаються без змін.
 - **Код:** PR не зливається без погодження. Гілка ізольована, `main` і робочі гілки не змінювались.
+
+
+## 17. Розгортання та перевірка (2026-12-11, за погодженням власника)
+
+### 17.1 Що розгорнуто
+
+| Компонент | Факт |
+|---|---|
+| MySQL | `carpot_research_ro@127.0.0.1`: `USAGE` + `SELECT` на всі 60 таблиць td1q2018 + 4 таблиці performance_schema (разом 65 рядків `SHOW GRANTS`, жодного не-SELECT), `MAX_USER_CONNECTIONS 4`. Пароль і ключ adapter лише в `/etc/carpot/oracle-research.env` (0640 root:carpot-oracle-research). Режим `/etc/carpot` (700) не змінено. |
+| Research adapter | `carpot-oracle-research.service`, `/opt/carpot/oracle-research`, 127.0.0.1:8082, Python 3.12 venv (`fastapi`, `uvicorn`, `PyMySQL`, `cryptography`, `sqlglot`). Tailnet: `tailscale serve --https=10000` → `https://carpot-oracle.tailf95906.ts.net:10000` (лише tailnet). Чинний adapter `:8081` працює далі тим самим процесом (PID не змінився). Резервні копії коду: `oracle_research.backup-20261211T200538Z`, `…T201343Z`. |
+| Research MCP | Railway service `carpot-oracle-research-mcp` (`36db0515-6d2d-4144-ab93-7fc8ab06c058`), лише `catalogue-staging`, джерело `TsPa33/telegram-bot` / `feature/carpot-oracle-research-mcp-2.0`, **зафіксовано на commit `20843594`**, Dockerfile `catalogue/research_mcp/Dockerfile`, healthcheck `/health`. Deployment `86e12ce7-cbb3-407f-a979-bb115acde66f` — SUCCESS. |
+| Змінні MCP | `CATALOGUE_API_KEY=${{catalogue-api.CATALOGUE_API_KEY}}`, `ALLOWED_SUB=${{carpot-catalogue-mcp.ALLOWED_SUB}}` (посилання, значення не читались), `RESEARCH_ADAPTER_URL`, `ORACLE_HTTP_PROXY=http://carpot-oracle-relay.railway.internal:1055`, `RESEARCH_ADAPTER_KEY` (передано конвеєром VM → `railway variable set --stdin`, без виводу). |
+
+Виправлення, виявлені під час розгортання:
+- **`20843594`:**
+  - додано залежність `cryptography`, без якої PyMySQL не автентифікується через `caching_sha2_password`;
+  - інсталятор більше не змінює режим `/etc/carpot`;
+  - заголовок 401 рекламує `catalogue:read catalogue:research`;
+  - у лог авторизації додано `azp`/`aud` (це публічні ID).
+- **`2f832ede`:** plan gate хибно відхиляв `SELECT … FROM <велика таблиця> LIMIT n`, бо EXPLAIN показує `ALL` і вартість усієї таблиці. Тепер просте читання однієї таблиці без WHERE/ORDER/GROUP/JOIN/агрегатів із LIMIT ≤ 1000 позначається як early-exit і пропускається. Тайм-аути й ліміти рядків діють і далі. Додано 11 тестів, разом **206/206**.
+
+### 17.2 Результати реального тестування
+
+Тести виконано всередині контейнера MCP функціями сервера `research_call` і `legacy_call`. Це повний мережевий шлях Railway → relay → Tailscale → adapter → MySQL; не перевірявся лише шар OAuth, бо для нього потрібен браузерний вхід власника. Результати: `results/mcp_acceptance.json`.
+
+| Перевірка | Результат |
+|---|---|
+| 39 research-інструментів (54 виклики + `read_export`) | **усі 39 інструментів ok**; 3 виклики — навмисні відмови (`large_table_scan` для `COUNT(*)` по 215 M, `forbidden_function` для `SLEEP`, `forbidden_schema` для `mysql.user`) |
+| Доступ до 60 таблиць (`sample_table`, 1 рядок) | **60/60** |
+| 11 legacy-інструментів через новий MCP | **11/11** (медіана 346 мс) |
+| Двигуни / мости | `engine_parts_catalogue` 8260 (MB OM 446.932): 75 типів; `axle_parts_catalogue` 4396 (MB HT2/1S-3,7): 2 типи; `full_vehicle_catalogue` для 107555 і 8387 з компонентами |
+| Дерева категорій | 19990: 501 вузол дерева, 368 вузлів PDS, 0 вузлів PDS поза деревом, 133 вузли дерева без запчастин; Atego 2 8406: 353 / 261 / 0 / 92 |
+| Додаткові джерела | `trace_oem 272440` через `article_prd`: 3 типи запчастин (194 — 29 артикулів, 193 — 3, 195 — 1), тобто один OEM пов'язаний з кількома типами; Atego 2: 3 типи лише в article_links (1055, 1062, 1392) |
+| Легкові / вантажні каталоги | 107555: 113 типів, 80 з OEM, 372 / 316 OEM; DAF 8387: 434 / 394; Atego 2 8406: 380 типів |
+| Експорт | `export_catalogue` 107555: JSON 142 KB + CSV 73 KB з sha256; `read_export` читає фрагменти |
+| Performance | `index_efficiency`: на `article_links` індекси `PRIMARY` і `supplierid` жодного разу не читалися від старту сервера, `linkageid` — 60 M читань. `slow_query_analysis`: найважчі digests — історичні INSERT імпорту 21–22.11 (`passanger_car_pds`, `article_cross`) |
+| READ ONLY від `carpot_research_ro` | `INSERT` → 1142, `UPDATE … WHERE 1=0` → 1142, `CREATE TEMPORARY TABLE` → 1792; `@@transaction_read_only=1`; `write_capable_grants=[]` |
+| OAuth (публічний URL) | без токена → 401 з `resource_metadata` і `scope="catalogue:read catalogue:research"`; підроблений токен → 401; metadata `/.well-known/oauth-protected-resource/mcp` коректна. Відмова без `catalogue:research` при валідному токені покрита тестом `test_research_requires_permission`; на живому сервісі її буде підтверджено після входу (§17.4). |
+
+### 17.3 Час відповіді
+
+| Шлях | Медіана |
+|---|---|
+| Adapter, сервер (типові інструменти) | 3–50 мс; каталог 19990 близько 300 мс |
+| MCP-контейнер → relay → Tailscale → adapter → назад | **325 мс** (накладні витрати мережі медіана **308 мс**, min 294, max 608) |
+| Legacy через новий MCP → catalogue-api → relay → adapter 0.4.4 | 346 мс |
+| Повний виклик з Claude Code (OAuth + HTTPS до Railway + наведене вище) | буде виміряно після входу; поле `mcp_roundtrip_ms` повертається в кожній відповіді |
+
+Близько 300 мс мережевих витрат дає relay: на ньому `TS_DEBUG_ALWAYS_USE_DERP`, тож трафік іде через DERP (iad), а кожен виклик відкриває нове TLS-з'єднання. Як оптимізацію (окреме рішення) можна розглянути повторне використання HTTP-з'єднання в MCP і прямий шлях Tailscale.
+
+### 17.4 OAuth / Auth0 та підключення Claude Code
+
+**Що перевірено.** Auth0 tenant `dev-s0r50f266n8esy55` **не має Dynamic Client Registration** (у discovery відсутній `registration_endpoint`). Тому Claude Code може використати лише заздалегідь зареєстрований клієнт. MCP приймає токен за таких умов:
+
+| Клієнт (`azp`) | Обов'язковий `aud` | Інші вимоги |
+|---|---|---|
+| `syrts00AvYIfv5oWAvBTLufjLCeFh6cw` | `https://carpot-catalogue-api` — API, де ви вже створили `catalogue:research` | `sub == ALLOWED_SUB`; `scope` і `permissions` містять `catalogue:read` (для research-інструментів також `catalogue:research`) |
+| `9ky8Dbzp7KcUxYyBrYMfnqvrMi2mXGEF` | `https://carpot-oracle-research-mcp-catalogue-staging.up.railway.app/mcp` (resource) | те саме |
+
+**Підключено в Claude Code (user scope):** `carpot-oracle-research` → MCP URL, `--client-id syrts00AvYIfv5oWAvBTLufjLCeFh6cw --callback-port 8765`. Статус: «Needs authentication».
+
+**Дії власника:**
+1. Auth0 → Applications → застосунок `syrts00…`:
+   - додати `http://localhost:8765/callback` в **Allowed Callback URLs**;
+   - переконатися, що тип застосунку дозволяє PKCE без секрету (Native / SPA). Якщо це Regular Web App із секретом, виконати `claude mcp remove carpot-oracle-research -s user`, потім `claude mcp add --transport http -s user --client-id syrts00AvYIfv5oWAvBTLufjLCeFh6cw --client-secret --callback-port 8765 carpot-oracle-research https://carpot-oracle-research-mcp-catalogue-staging.up.railway.app/mcp` і ввести секрет у запиті.
+2. Auth0 → APIs → `https://carpot-catalogue-api` → Machine to Machine / User access: дозволити цьому застосунку доступ користувача з permissions `catalogue:read`, `catalogue:research`.
+3. Якщо Auth0 у tenant перетворює параметр `resource` на audience (Resource Parameter Compatibility Profile), створити ще й API з identifier `https://carpot-oracle-research-mcp-catalogue-staging.up.railway.app/mcp`: RBAC ON, Add Permissions in the Access Token ON, permissions `catalogue:read` і `catalogue:research` призначити своєму користувачу, авторизувати застосунок.
+
+   Ознака, що це потрібно: Auth0 повертає «Service not found». Перевірити можна в логах Railway сервісу: подія `mcp_authz` з полями `azp`, `aud`, `research`.
+4. У Claude Code: `/mcp` → `carpot-oracle-research` → Authenticate. Перевірка:
+   - `research_limits` має повернути `carpot_research_ro`, `transaction_read_only=true`;
+   - `execute_readonly_sql` із `SELECT COUNT(*) FROM prd` (або `explain_sql`).
+
+Альтернатива: додати кастомний конектор у claude.ai (Settings → Connectors) з тим самим URL і тим самим OAuth client ID, що в «CarPot Oracle Read Only». Він автоматично з'явиться і в Claude Code.
+
+### 17.5 Rollback
+
+- **MCP:** видалити Railway-сервіс `carpot-oracle-research-mcp` або виконати redeploy попереднього deployment. Чинний конектор від цього не залежить.
+- **Adapter:**
+  - `sudo bash /opt/carpot/oracle-research/oracle_research/deploy/rollback_research_adapter.sh` — зупинка і зняття `:10000`;
+  - `--previous` — відкат коду;
+  - `--purge` — додатково `DROP USER carpot_research_ro`.
+- **Claude Code:** `claude mcp remove carpot-oracle-research -s user`.
+
+### 17.6 Невирішене
+
+1. OAuth-вхід і, відповідно, MCP-виклики «з Claude Code» з реальним токеном та відмова без `catalogue:research` на живому сервісі. Потрібні дії власника з §17.4.
+2. Мережева затримка близько 300 мс на виклик через DERP-relay (оптимізація — окреме рішення).
+3. `article_li` без індексу за `linkageId`: потрібна аналітична копія.
+4. Повні каталоги TecDoc не комітяться до погодження прав.
