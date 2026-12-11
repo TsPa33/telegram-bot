@@ -15,7 +15,7 @@ SERVICE_USER=carpot-oracle-research
 ENV_FILE=/etc/carpot/oracle-research.env
 
 id "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin "$SERVICE_USER"
-install -d -m 0755 -o root -g root /etc/carpot
+[ -d /etc/carpot ] || install -d -m 0700 -o root -g root /etc/carpot   # never change an existing dir
 
 exists=$(mysql -N -e "SELECT COUNT(*) FROM mysql.user WHERE user='$DB_USER' AND host='127.0.0.1'")
 if [ "$exists" = "0" ]; then

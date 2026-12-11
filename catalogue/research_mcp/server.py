@@ -144,7 +144,7 @@ def jsonr(value, status=200, headers=None):
 def unauthorized():
     return jsonr({"error": "unauthorized"}, 401, {
         "WWW-Authenticate": 'Bearer resource_metadata="https://' + env("RAILWAY_PUBLIC_DOMAIN") +
-                            '/.well-known/oauth-protected-resource/mcp", scope="catalogue:read"'})
+                            '/.well-known/oauth-protected-resource/mcp", scope="catalogue:read catalogue:research"'})
 
 
 def configured():
@@ -185,7 +185,9 @@ def authorize(request):
                   permission=isinstance(perms, list) and READ_SCOPE in perms,
                   permission_claim_present=isinstance(perms, list),
                   research=RESEARCH_PERMISSION in scopes and isinstance(perms, list) and RESEARCH_PERMISSION in perms)
-    logger.info(json.dumps({"event": "mcp_authz", **checks}))
+    aud = payload.get("aud")
+    print(json.dumps({"event": "mcp_authz", **checks, "azp": payload.get("azp"),
+                      "aud": aud if isinstance(aud, (str, list)) else None}), flush=True)
     if not (checks["subject"] and checks["client"] and checks["scope"] and checks["permission"]):
         return None, jsonr({"error": "forbidden"}, 403)
     return dict(payload=payload, research=checks["research"]), None
