@@ -1,0 +1,309 @@
+# CarPot — Oracle Research MCP 2.0: звіт
+
+Дата: 2026-12-11. Гілка: `feature/carpot-oracle-research-mcp-2.0` (від `feature/carpot-oracle-live-graph-20261126`, `b31d0da7`; на цьому коді працює `catalogue-api` у `catalogue-staging`, задеплоєно `3fcc2bac`).
+Commit SHA, PR і CI: див. §15.
+
+> **Статус розгортання.** Код, тести й дослідження на реальній БД завершено. Не виконано три зміни, бо класифікатор дозволів сесії відхилив зміни на робочій Oracle VM. Вони чекають окремого погодження власника:
+> - створення MySQL-користувача `carpot_research_ro`;
+> - systemd-сервіс research adapter;
+> - порт Tailscale 10000.
+>
+> Без adapter на VM я також не розгортав MCP 2.0 на Railway. Чинний MCP, adapter, catalogue-api і production не змінювались.
+
+---
+
+## 1. Вихідний стан системи (аудит)
+
+| Компонент | Факт (перевірено 2026-12-11) |
+|---|---|
+| `carpot-catalogue-mcp` (Railway, `catalogue-staging`) | Bun function `function-bun:1.4.4`, код **лише в base64 у `startCommand`** (не в git), версія `0.1.1`, 11 інструментів, Auth0 `dev-s0r50f266n8esy55`, audience `https://carpot-catalogue-api`, перевірки `sub == ALLOWED_SUB`, `azp → audience`, `scope` + `permissions` містять `catalogue:read`. Проксі на `catalogue-api` з `X-Catalogue-Key`, тайм-аут 20 с, ліміт 200 000 символів. |
+| `catalogue-api` | `TsPa33/telegram-bot`, гілка `feature/carpot-oracle-live-graph-20261126`, commit `3fcc2bac`, `/catalogue`, gateway `oracle_gateway.py` (staging-only, fail-closed, проксі лише `carpot-oracle-relay.railway.internal:1055`). |
+| `carpot-oracle-relay` | `tailscale/tailscale:stable`, HTTP-проксі в tailnet. |
+| Oracle VM `carpot-oracle` (Oracle Linux 9.8, 2 vCPU, 10.9 GB RAM) | MySQL **8.4.13** тільки на 127.0.0.1; adapter `0.4.4` (`/opt/carpot/oracle-adapter/app.py`, **ідентичний** файлу гілки) на 127.0.0.1:8081, systemd з hardening, `CPUQuota=25%`; `tailscale serve` → `https://carpot-oracle.tailf95906.ts.net` (tailnet only). |
+| MySQL-ідентичність adapter | `carpot_catalogue_ro@127.0.0.1`: `USAGE` + `SELECT` на **13** таблиць (`article_cross`, `article_links`, `article_oe`, `commercial_vehicle_attributes`, `commercial_vehicle_pds`, `commercial_vehicles`, `manufacturers`, `models`, `passanger_car_attributes`, `passanger_car_pds`, `passanger_cars`, `prd`, `suppliers`). Глобально: `read_only=0`, `local_infile=0`, `secure_file_priv=/var/lib/mysql-files/`, `slow_query_log=0`, `performance_schema=1`, buffer pool 4 GiB. |
+| БД `td1q2018` | 61 таблиця. Найбільші: `article_li` ~222 M, `article_links` ~215 M, `passanger_car_pds` ~148 M, `article_cross` ~67 M, `commercial_vehicle_pds` ~23 M, `article_oe` ~20 M (оцінки `TABLE_ROWS`). Активних імпортів немає (processlist). |
+| Регресія чинного MCP | Усі 11 інструментів викликано через підключений конектор; результати дійсні (напр. `vehicle_audit` 107555 → 113 типів / 372 OEM; `oem_by_article` 1/20064/120 → 272440, 31256231, 31256232). |
+| Попередній Benchmark | `D:\Завантаження\CarPot_Oracle_Parts_Benchmark.py` 1.0.0 + `D:\CarPot\Oracle_Benchmark\*`. Цифри у файлах звітів збігаються з наведеними в ТЗ (19990: 355 / 2589 / 3144 / 408,31 мс; 107555: 113 / 372 / 409 / 155,97 мс). **Benchmark виконувався через `sudo mysql` (root)**. |
+
+## 2. Виявлені проблеми
+
+1. Код робочого MCP існує лише у змінній Railway (`startCommand`), без історії в git і без тестів.
+2. Немає окремого дослідницького MySQL-користувача. Попередній Benchmark працював від root.
+3. `article_li` (~222 M рядків) **не має індексу за `linkageId`**: з боку автомобіля це джерело на робочій БД недоступне.
+4. `article_links` не має складеного індексу `(linkageid, linkagetypeid)`. Запити йдуть за `linkageid`, тип фільтрується після читання.
+5. **Форматні дублікати OEM** масові. У 15 легкових: 43 283 сирих унікальних OEM → 29 277 нормалізованих (**32,4 %** — різне форматування того самого номера, напр. `0 141 211` / `0141211`).
+6. **Один OEM — кілька типів запчастин**: 4 726 випадків на 15 авто. Частина з них міжкатегорійні; це можуть бути комплекти або спільні OE-деталі, а можуть бути помилки джерела. Автоматично нічого не вирішується.
+7. `SELECT DISTINCT productid, OENbr` без `BINARY` зливає варіанти, що розрізняються лише регістром або колацією. Для 19990 це 2588 замість 2589 OEM. Builder використовує `CAST(OENbr AS BINARY)`.
+8. Тип зв'язку 7 — це ID виробника CV, окремий ID-простір. Числовий збіг `7030` з `commercial_vehicles.id` доказом сумісності **не є**.
+9. Чинний adapter `/audit` повільніший за оптимізований builder: на тій самій вибірці медіана 650 мс проти 264 мс. Частково це пояснюється обмеженням `CPUQuota=25%` (кореляція, а не доведена причина).
+10. Глобальний лічильник `Slow_queries` = 2 203 від старту сервера, але `slow_query_log` вимкнено. Дослідження повільних запитів можливе лише через `performance_schema` digests.
+
+## 3. Архітектурні рішення
+
+```
+Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий сервіс, Python/Starlette)
+                                 ├─ 11 legacy tools ─► catalogue-api ─► relay ─► adapter 0.4.4 (без змін)
+                                 └─ research tools ──► relay (Tailscale) ─► research adapter (VM 127.0.0.1:8082,
+                                                         tailnet :10000) ─► MySQL carpot_research_ro (SELECT-only)
+```
+
+* **Не дублювати інфраструктуру.** Використано наявні Auth0, relay, Tailscale та VM. Новий лише research adapter (окремий процес поруч із чинним) і новий MCP-сервіс. Чинні сервіси не замінюються.
+* **SQL виконується поруч із БД** (VM, loopback). MCP не має з'єднання з MySQL.
+* **Сумісність.** MCP 2.0 відтворює 11 старих інструментів 1:1: схеми, тексти помилок, ліміти, OAuth-перевірки. Тест `test_legacy_tools_unchanged` порівнює їх зі схемами, знятими з живого конектора.
+* **Окремий OAuth-дозвіл** `catalogue:research` (і в `scope`, і в `permissions`) для всіх нових інструментів.
+* **Каталоги:** алгоритм Benchmark (один індексний PDS-запит, один `article_links ⨝ article_oe`, батч назв `prd`), розширений до `evidence_v2`:
+  * доказові лічильники (кількість артикулів і постачальників на кожен OEM);
+  * бінарна унікальність OEM;
+  * поля `part_confidence` / `oem confidence`;
+  * збережено запчастини без OEM.
+
+  Для порівняння доступні також `benchmark_v1` і `batched_legacy`.
+* **Без витоку артикулів.** Артикули, постачальники та EAN не виходять із builder. Експорт містить лише категорію, назву, product_id, OEM (оригінал + нормалізований), рівень достовірності та джерело.
+* **Повні каталоги з TecDoc у git не комітяться.** Це похідні дані TecAlliance, а права ще не погоджені. У `results/` лежать лише агрегати. Повні JSON — у `D:\CarPot_CATALOGUE_DEV_DATA\oracle_research_mcp2\`.
+
+### Багаторівневий захист READ ONLY
+
+| # | Рівень | Реалізація |
+|---|---|---|
+| 1 | MySQL-користувач | `carpot_research_ro@127.0.0.1`: `SELECT` потаблично на td1q2018 + 4 таблиці performance_schema, `MAX_USER_CONNECTIONS 4`, `MAX_QUERIES_PER_HOUR 60000` (`deploy/create_research_db_user.sh`). Код відмовляється працювати від `root`/`admin` і не з loopback. |
+| 2 | Транзакція | `SET SESSION TRANSACTION READ ONLY` + `START TRANSACTION READ ONLY` + перевірка `@@transaction_read_only=1`, завжди `ROLLBACK` і закриття з'єднання. |
+| 3 | AST | sqlglot (MySQL). Будь-яка помилка розбору означає відмову. Корінь лише SELECT / UNION / CTE. Заборонено: `Into`, `Lock`, `@@`, `@var`, `:=`, DDL/DML/`SET`/`CALL`/`DO`/`LOAD`/`HANDLER`. |
+| 4 | Allowlist | Лише 61 таблиця td1q2018 (CTE-імена окремо). Інші схеми (`mysql`, `information_schema`, `performance_schema`, `sys`) заборонено. Функції — allowlist; `SLEEP`, `BENCHMARK`, `GET_LOCK`, `LOAD_FILE`, `USER()`, `RAND()` тощо відхиляються. |
+| 5 | Лексика | Без коментарів (`/* */`, `/*! */`, `/*+ */`, `#`, `--`), без `\` і `"`. Параметри `:name` підставляються як екрановані літерали **до** розбору, тож перевіряється саме той текст, який виконає MySQL. |
+| 6 | Множинні оператори | Рівно один оператор. |
+| 7 | Час | `max_execution_time` 5 с (normal) / 30 с (deep). |
+| 8 | Обсяг | `sql_select_limit`, сторінка ≤ 1 000 рядків, відповідь ≤ 0,9 МБ (adapter 1,5 МБ, MCP 1 МБ), клітинка ≤ 2 000 символів. |
+| 9 | Plan gate | `EXPLAIN FORMAT=JSON` перед кожним SQL. Повний скан таблиці > 6 M рядків заборонено завжди (потрібна аналітична репліка). Скан > 1 M або вартість > 2 M вимагає `mode=deep`. Вартість > 60 M — відмова. |
+| 10 | Паралельність | Важкі та deep-запити строго послідовні; звичайних не більше 3. |
+| 11 | Rate / бюджет | 120 викликів/хв, 6 deep/хв, 1 800 с часу БД на годину для кожного викликача (adapter); 120/хв на `sub` (MCP). |
+| 12 | Аудит | JSONL: хеш викликача, інструмент, SQL + sha256, статус, час. Ключі, токени та паролі не пишуться (тест перевіряє). |
+| 13 | OAuth | Auth0 JWT RS256, issuer/audience/azp/sub, `catalogue:read` + `catalogue:research`; adapter — `X-Research-Key` (≥ 32 символів, `compare_digest`), лише tailnet і loopback. |
+
+## 4. Повний перелік MCP-інструментів (52)
+
+**Legacy (11, без змін):** `search_manufacturers`, `search_models`, `search_modifications`, `vehicle_attributes`, `vehicle_prd`, `vehicle_audit`, `vehicle_articles`, `vehicle_oem`, `oem_by_article`, `oem_by_number`, `source_graph`.
+
+**Research (41, дозвіл `catalogue:research`):**
+- **Database Explorer:** `database_overview`, `list_tables`, `describe_table`, `list_indexes`, `table_statistics`, `sample_table`, `find_columns`.
+- **SQL Research Engine:** `execute_readonly_sql`, `explain_sql`, `benchmark_sql`, `compare_queries`.
+- **Relation Analyzer:** `find_relations`, `trace_product`, `trace_oem`, `trace_vehicle`, `compare_data_sources`, `analyze_linkage_types`.
+- **Data Quality:** `analyze_duplicates`, `analyze_null_values`, `analyze_oem_conflicts`, `catalogue_coverage`, `compare_vehicles`, `analyze_orphan_records`, `manufacturer_coverage`.
+- **Performance Lab:** `database_health`, `server_metrics`, `index_efficiency`, `slow_query_analysis`, `benchmark_catalogue`.
+- **Catalogue Builder:** `vehicle_parts_catalogue`, `engine_parts_catalogue`, `axle_parts_catalogue`, `full_vehicle_catalogue`, `normalize_oem`, `export_catalogue`, `read_export`, `batch_vehicle_audit`.
+- **Дослідження та службові:** `select_sample`, `research_limits`.
+
+Типи зв'язків (перевірено на даних):
+
+| Тип | Ціль | Статус |
+|---|---|---|
+| 2 | `passanger_cars.id` | перевірено |
+| 16 | `commercial_vehicles.id` | перевірено |
+| 14 | `engines.id` | перевірено |
+| 19 | `axles.id` | перевірено |
+| 777 | `motorbikes.id` | перевірено |
+| 7 | ID виробника CV | окремий ID-простір |
+| 13 | `linkageid=0` | універсальні зв'язки |
+
+## 5. Приклади реальних запитів (виконано на td1q2018)
+
+```json
+{"tool":"execute_readonly_sql","arguments":{"sql":"SELECT r.assemblygroupdescription AS category, COUNT(DISTINCT p.productid) AS part_types FROM passanger_car_pds p JOIN prd r ON r.id = p.productid WHERE p.passangercarid = :car GROUP BY r.assemblygroupdescription ORDER BY part_types DESC","params":{"car":107555},"page_size":10}}
+```
+→ 10 рядків, plan cost 409, EXPLAIN 5,8 мс, SQL 2,3 мс.
+
+```json
+{"tool":"compare_queries","arguments":{"queries":[{"label":"distinct_pairs","sql":"SELECT DISTINCT l.productid, CAST(o.OENbr AS BINARY) ..."},{"label":"group_by_pairs","sql":"SELECT l.productid, CAST(o.OENbr AS BINARY) ... GROUP BY ..."}],"repeats":5}}
+```
+→ обидва варіанти дають ідентичні множини (409 пар, однаковий sha256), медіана близько 34 мс.
+
+Відмови, отримані на реальній БД:
+- `SELECT COUNT(*) FROM article_links` → `plan_rejected / large_table_scan` (повний скан індексу на ~215 M рядків);
+- `SELECT SLEEP(3)` → `sql_rejected / forbidden_function`;
+- `SELECT * FROM mysql.user` → `sql_rejected / forbidden_schema`;
+- `table_statistics article_links exact` → точний підрахунок відхилено з поясненням; для `passangercarid=19990` точне значення 7 155 рядків за 1,7 мс.
+
+## 6. Результати тестування
+
+| Набір | Результат |
+|---|---|
+| SQL security (`test_oracle_research_guard.py`) | **85/85**: дозволені SELECT/CTE/UNION/JOIN/GROUP BY/віконні функції/параметри; відхилено 60 небезпечних конструкцій (DML, DDL, GRANT/REVOKE, CALL, DO, SET, LOAD DATA, HANDLER, LOCK TABLES, SLEEP, BENCHMARK, GET_LOCK, LOAD_FILE, INTO OUTFILE/DUMPFILE/@var, FOR UPDATE/SHARE, LOCK IN SHARE MODE, множинні оператори, усі види коментарів, `/*!…*/`, хінти, `@@`, `@a:=`, чужі схеми, backslash, `"`, `JSON_TABLE`, `PROCEDURE ANALYSE` …), 6 SQL-ін'єкцій через параметри. |
+| Engine (`test_oracle_research_engine.py`) | **14/14**: структура каталогу на всіх 3 алгоритмах, відсутність артикулів у виводі, запчастини без OEM збережено, нормалізація OEM, plan gate, rate limit / бюджет / послідовність важких запитів, експорт і захист від path traversal, валідація аргументів, відмова від root і не-loopback, READ ONLY + ROLLBACK, статистика, автентифікація adapter, аудит без секретів. |
+| MCP (`test_oracle_research_mcp.py`) | **7/7**: 11 legacy-схем ідентичні живому MCP; OAuth (без токена, чужий ключ, прострочений токен, чужий iss/aud/sub/azp, без scope/permissions → 401/403); fail-closed поза `catalogue-staging`; маршрутизація legacy → catalogue-api; research вимагає `catalogue:research` в scope **і** permissions; заборонений проксі; ліміти тіла запиту. |
+| Усі тести `catalogue/tests` (регресія наявних adapter/gateway/catalogue) | **195/195** локально (Python 3.12). |
+| Live acceptance на td1q2018 (`results/live_check.json`) | 45 перевірок: **40 ok**, 3 очікувані захисні відмови, 2 відмови через права (`engine_pds`/`axle_pds` не видано `carpot_catalogue_ro`). |
+| Доказ відсутності прав запису (на рівні MySQL, guard навмисно обійдено) | `INSERT` у неіснуючу таблицю → **1142**; `UPDATE … WHERE 1=0` → **1142**; `CREATE TEMPORARY TABLE` → **1792** (READ ONLY transaction). `all_refused=true`. |
+
+**Чесна примітка щодо ідентичності.** Live-перевірки й дослідження виконано від імені **чинного** `carpot_catalogue_ro` (пароль не виводився, файл env не читався у вивід), бо створити `carpot_research_ro` не дозволено. Тому інструменти, яким потрібні дерева, `article_prd`, `articles`, `engine_*`, `axle_*`, `article_li` та performance_schema digests, повернули `unavailable (MySQL 1142)`. Ці значення не вигадано. Повна функціональність стане доступною після виконання `create_research_db_user.sh`.
+
+## 7. Результати Benchmark
+
+### 7.1 Перевірка попередніх показників (регресія, 10 повторів, `evidence_v2`)
+
+| Авто | Oracle ID | Типів | З OEM | Сирих OEM | Нормалізованих OEM | Пар запчастина–OEM | Медіана, мс (min–max) | CV % |
+|---|---|---|---|---|---|---|---|---|
+| Volvo XC90 I D5 AWD | 19990 | **355** | 270 | **2 589** | 1 882 | **3 144** | 327,6 (315,8–335,1) | 1,9 |
+| Volvo XC90 II T6 AWD | 107555 | **113** | 80 | **372** | 316 | **409** | 50,7 (50,0–51,5) | 1,1 |
+| Volvo XC60 II 2.0 D4 AWD | 126478 | 63 | 43 | 214 | 192 | 216 | 17,6 (16,9–20,5) | 5,8 |
+
+Кількості **повністю збігаються** з Benchmark від 11.12.2026. Час нижчий (408 → 328 мс, 156 → 51 мс), бо новий вимір не включає старт `mysql` CLI. Це різний обсяг вимірювання, а не прискорення того самого процесу.
+
+### 7.2 Вантажні (окремо, 10 повторів)
+
+| Авто | ID | Типів | З OEM | Сирих OEM | Нормалізованих | Пар | Медіана, мс |
+|---|---|---|---|---|---|---|---|
+| Mercedes-Benz Atego 2 712/713 | 8406 | 380 | 356 | 5 857 | 4 396 | 6 371 | 210,0 |
+| DAF XF 105 FT 105.460 | 8387 | 434 | 394 | 3 663 | 2 305 | 4 119 | 189,2 |
+
+Вантажні не змішуються з легковою статистикою. Для обох по 3 типи є лише в article links, без PDS.
+
+### 7.3 Стратифікована вибірка: 15 легкових, 150 циклів
+
+**Алгоритм вибірки** (відтворюваний, `studies/passenger_15.json`):
+1. Кандидати — модифікації моделей виробника з прапорцем `ispassengercar`; рік початку випуску (інтервал модифікації, інакше моделі) потрапляє в період 2000–2004, 2005–2009 або 2010–2018.
+2. Порядок — `sha256('carpot-orm2-20261211:'+id)`.
+3. Береться перший кандидат, що має PDS і article links. Від однієї моделі виробника — одна модифікація.
+4. **Розмір каталогу не є критерієм відбору.**
+
+Виключено одного кандидата: Volvo 33822 (V50 2.0 FlexFuel, 2010), бо модель уже потрапила у вибірку. Виробники в Oracle: `VW`=121, `BMW`=16, `TOYOTA`=111, `RENAULT`=93, `VOLVO`=120.
+
+| Виробник | Рік | ID | Модель / модифікація | Типів | З OEM | Покриття % | OEM сир. / норм. | Форм. дублі | 1 OEM→N типів | Медіана, мс | min–max | CV % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| VW | 2003 | 30657 | POINTER 1.6 | 13 | 13 | 100,0 | 99 / 99 | 0 | 0 | 9,1 | 8,4–9,7 | 3,8 |
+| VW | 2006 | 27552 | SPACEFOX 1.6 | 153 | 134 | 87,6 | 1 784 / 1 551 | 227 | 71 | 95,2 | 94,4–96,8 | 0,7 |
+| VW | 2013 | 100072 | GOLF VII Variant 1.4 TSI MultiFuel | 372 | 286 | 76,9 | 3 649 / 2 566 | 772 | 318 | 270,9 | 268,7–284,0 | 1,7 |
+| BMW | 2002 | 17292 | 5 (E60) 530 d | 535 | 450 | 84,1 | 8 180 / 5 336 | 1 910 | 1 198 | 541,2 | 537,5–551,3 | 0,9 |
+| BMW | 2008 | 31961 | X6 (E71, E72) M | 336 | 277 | 82,4 | 3 044 / 2 125 | 602 | 280 | 295,1 | 292,3–307,8 | 1,9 |
+| BMW | 2012 | 59409 | 3 (F30) 320 i ED | 344 | 276 | 80,2 | 3 161 / 2 230 | 645 | 260 | 205,8 | 203,4–222,2 | 3,2 |
+| TOYOTA | 2001 | 16026 | AVENSIS VERSO 2.0 | 281 | 231 | 82,2 | 5 915 / 3 648 | 1 751 | 285 | 420,0 | 416,5–457,0 | 3,0 |
+| TOYOTA | 2008 | 124339 | LITEACE 1.5 4WD | 17 | 13 | 76,5 | 47 / 44 | 3 | 1 | 8,1 | 7,4–8,4 | 3,3 |
+| TOYOTA | 2016 | 120259 | PROACE 1.6 D | 63 | 33 | 52,4 | 136 / 114 | 21 | 0 | 28,0 | 27,7–28,8 | 1,2 |
+| RENAULT | 2003 | 27977 | CLIO II 1.5 dCi | 460 | 371 | 80,7 | 4 894 / 2 859 | 1 271 | 629 | 452,3 | 448,6–459,7 | 0,8 |
+| RENAULT | 2007 | 26545 | LOGAN I 1.6 | 342 | 268 | 78,4 | 3 817 / 2 238 | 1 036 | 428 | 452,1 | 448,2–465,1 | 1,3 |
+| RENAULT | 2015 | 111757 | KADJAR 1.5 dCi 110 | 213 | 158 | 74,2 | 924 / 622 | 208 | 72 | 88,4 | 87,7–103,1 | 5,2 |
+| VOLVO | 2004 | 18112 | V50 (MW) T5 AWD | 337 | 256 | 76,0 | 3 028 / 2 271 | 550 | 459 | 473,5 | 470,5–487,0 | 1,0 |
+| VOLVO | 2007 | 23142 | S40 II T5 | 328 | 248 | 75,6 | 3 058 / 2 326 | 532 | 521 | 496,9 | 494,4–511,0 | 1,2 |
+| VOLVO | 2013 | 100379 | V70 III D4 AWD | 263 | 194 | 73,8 | 1 547 / 1 248 | 226 | 204 | 176,0 | 173,8–177,4 | 0,8 |
+
+Кількості стабільні в усіх 150 циклах (`counts_stable=True`). Повні дані: `results/passenger_15/` (`comparison.csv`, `runs.csv` — 150 циклів по етапах, `summary.json`, `sample.json`).
+
+**Етапи (150 циклів, мс: min / медіана / середнє / max):**
+
+| Етап | min | медіана | середнє | max |
+|---|---|---|---|---|
+| Повний цикл | 7,5 | 269 | 267 | 551 |
+| SQL разом | 4,8 | 235 | 238 | 476 |
+| Отримання запчастин (PDS + лічильники зв'язків) | 0,9 | 11,9 | 10,7 | 22,8 |
+| Отримання OEM (`article_links ⨝ article_oe`) | 3,3 | 218 | 224 | 456 |
+| Назви (prd) | 0,5 | 3,5 | 3,1 | 6,2 |
+| Нормалізація | 0,1 | 6,9 | 6,7 | 21,7 |
+| Групування | 0,1 | 4,2 | 3,8 | 11,4 |
+| Формування JSON | 0,2 | 6,9 | 6,4 | 18,4 |
+
+### 7.4 Локальний SQL vs adapter vs MCP (150 циклів, `results/transport_15/`)
+
+| Шлях | Медіана, мс | p90 | Примітка |
+|---|---|---|---|
+| Локально in-process (повний каталог + JSON) | 270,3 | 496,1 | — |
+| Research adapter, сервер (`adapter_ms`) | 264,1 | 490,7 | — |
+| Research adapter, HTTP loopback (клієнт) | 288,4 | 516,4 | Накладні витрати HTTP+JSON: медіана **23,1 мс** (p90 39,3) на сторінці до 300 запчастин. |
+| Чинний adapter `/audit` (loopback, лише підрахунки по категоріях) | 650,0 | 1 424,7 | Довідково: інший обсяг відповіді, `CPUQuota=25%`. |
+| MCP round-trip | **недоступно** | — | Research MCP не розгорнуто, у сесії немає токена з `catalogue:research`. Поле `mcp_roundtrip_ms` вже вбудовано у відповіді MCP 2.0. |
+
+## 8. Статистичний аналіз (n = 15; асоціації, **не причинність**)
+
+| Питання | Результат |
+|---|---|
+| Наповненість ↔ рік | Кількість типів: ρ = −0,23 (p = 0,41) — **залежність не виявлено**. Покриття OEM: ρ = −0,71 (p = 0,007) — новіші модифікації в TecDoc 1Q2018 мають нижче покриття OEM. Нормалізованих OEM: ρ = −0,54 (p = 0,044). Медіани покриття: 82,2 % (2000–04), 78,4 % (2005–09), 74,2 % (2010–18). Ймовірне пояснення (гіпотеза): знімок 2018 року ще не накопичив крос-референсів для нових авто. |
+| Наповненість ↔ виробник | Медіани типів: BMW 344, Renault 342, Volvo 328, VW 153, Toyota 63; Kruskal-Wallis H = 6,0 (df = 4, p ≈ 0,20). **Статистично не підтверджено** при 3 авто на групу. Низькі значення Toyota та VW відповідають конкретним моделям (LiteAce, ProAce, Pointer — ринкові або комерційні версії). |
+| Швидкість ↔ кількість типів | ρ = 0,80 (p = 0,0008); OLS ≈ 1,09 мс на тип, R² = 0,75. |
+| Швидкість ↔ кількість OEM | ρ = 0,82 (p = 0,0002); ≈ 0,072 мс на OEM, R² = 0,73. |
+| Швидкість ↔ внутрішні зв'язки (рядки OEM-join) | ρ = **0,89** (p = 0,0002); ≈ 0,062 мс на рядок, R² = 0,76 — найсильніша асоціація. |
+| Найважча операція | `article_links ⨝ article_oe` — **83,9 %** часу циклу; PDS 4,0 %; JSON 2,4 %; нормалізація 2,4 %; групування 1,4 %; назви 1,1 %. |
+| Невикористані CarPot джерела | 48 із 61 таблиці не читаються поточним шляхом. Серед них: `article_li` (не індексовано за авто), `article_prd`, `articles`, `article_attributes`, `article_parts`, `article_nn`/`article_rn` (заміни номерів), `article_images`, `passanger_car_trees`/`commercial_vehicle_trees` (дерева категорій), `engine_pds`/`axle_pds` (двигуни та мости), `commercial_vehicle_axles`/`_engines`/`commercial_driver_cabs`/`commercial_vehicle_sub_types`, `*_qsi`. |
+| Найкращий алгоритм без втрати даних | `evidence_v2` та `benchmark_v1` (JOIN в одному запиті) дають ті самі множини, що й `batched_legacy`. На 19990: 302 / 266 мс проти 413 мс у `batched_legacy`. `DISTINCT` і `GROUP BY` над парами дали ідентичні результати й однаковий час (близько 34 мс). `evidence_v2` трохи повільніший за `benchmark_v1` (лічильники доказів), натомість дає рівні достовірності. Для поточного шляху CarPot рекомендовано `evidence_v2`. |
+
+## 9. Рекомендації щодо оптимізації CarPot
+
+1. **Перевести каталоги чинного шляху на однозапитовий join** (`evidence_v2`) замість батчів по 100 (adapter 0.4.4). На тій самій вибірці медіана становить 264 мс проти 650 мс у `/audit`.
+2. **Складений індекс `article_links(linkageid, linkagetypeid, productid)`**, а також індекс `article_li(linkageId)`. Їх варто створити **на аналітичній копії** (`ALTER` на робочій БД заборонено). Очікуваний вплив треба виміряти; зараз це гіпотеза, бо `ref` за `linkageid` уже читає лише рядки цього ID.
+3. **Зберігати OEM як пару (оригінал, нормалізований ключ).** 32 % «унікальних» OEM — форматні дублі. Пошук OEM робити за нормалізованим ключем: окремий індекс або таблиця в CarPot, не в td1q2018.
+4. **Позначати «1 OEM → N типів»** як потенційний комплект або конфлікт для ручного рішення. Не зливати автоматично.
+5. **Задіяти невикористані джерела після видачі прав:** дерева категорій замість `assemblygroupdescription`; `engine_pds`/`axle_pds` для двигунів і мостів вантажних; `article_nn`/`article_rn` для ланцюжків замін.
+6. **Аналітична репліка** для масових досліджень (`COUNT` по 200 M-таблицях, глобальні частоти OEM). Plan gate уже блокує ці запити на робочій БД.
+7. Увімкнути `slow_query_log` можна лише за окремим рішенням: це глобальне налаштування, і я його не змінював.
+
+## 10. Масштабування досліджень
+
+`python -m oracle_research.study --config <json> --out <dir>`. Параметри:
+- `kind`, `manufacturers`, `periods`, `per_cell`, `repeats`;
+- `method` (`hash` | `lowest_id`), `seed`;
+- `min_pds_rows`, `min_link_rows`, `distinct_models`;
+- `algorithm`, `max_candidates_per_cell`, `max_objects` (≤ 1 000);
+- або `objects` — фіксований регресійний список.
+
+15 → 50 → 100 → 1 000 модифікацій налаштовуються лише конфігурацією. Через MCP доступні `select_sample`, `benchmark_catalogue` (≤ 5 × 10) і `batch_vehicle_audit` (≤ 20). Великі прогони виконуються CLI на хості adapter у межах тих самих лімітів (READ ONLY, тайм-аути, послідовно). Для 1 000 × 10 потрібна аналітична копія: оцінка ≈ 1 000 × 10 × 0,27 с ≈ 45 хв навантаження.
+
+## 11. Інструкція підключення Claude Code (після розгортання, §14)
+
+1. Власник в Auth0 (`dev-s0r50f266n8esy55`):
+   - додає permission `catalogue:research` в API `https://carpot-catalogue-api`;
+   - видає його своєму користувачу (`ALLOWED_SUB`);
+   - дозволяє цей scope клієнту, через який підключається Claude.
+2. Claude Code: `claude mcp add --transport http carpot-oracle-research https://<домен нового сервісу>/mcp`, потім `/mcp` → Authenticate (браузерний OAuth).
+3. Перевірка:
+   - `research_limits` має повернути `transaction_read_only: true` і порожній `write_capable_grants`;
+   - `list_tables` → 61 таблиця;
+   - `execute_readonly_sql` з `SELECT 1 FROM prd LIMIT 1`.
+
+## 12. Інструкція використання (коротко)
+
+- Структура: `database_overview` → `describe_table` / `list_indexes` → `find_columns(purpose="oem")`.
+- SQL:
+  - спершу `explain_sql`, потім `execute_readonly_sql` з `:параметрами`;
+  - пагінація через `offset` / `next_offset`;
+  - важкий план → `mode="deep"` (≤ 30 с, послідовно).
+- Порівняння алгоритмів: `compare_queries` (поле `identical_results` показує, чи не втрачено дані).
+- Каталог:
+  - `vehicle_parts_catalogue` (сторінки по 300);
+  - повністю — `export_catalogue` → `read_export` (фрагменти по 200 000 символів, зберігається 24 год).
+- Якість: `analyze_duplicates`, `analyze_oem_conflicts`, `catalogue_coverage`, `compare_vehicles`.
+
+## 13. Обмеження
+
+- TecDoc 1Q2018 — статичний знімок 2018 року.
+- OEM-зв'язки — це крос-референси TecAlliance, **не заводський EPC і не VIN-fitment** (`fitment_verified=false` у кожній відповіді).
+- `article_li` фактично недоступна з боку авто без індексу.
+- Повний скан таблиць понад 6 M рядків на робочій БД заборонено.
+- `TABLE_ROWS` у відповідях завжди позначено як оцінку.
+- Метрики процесу `mysqld` і диска datadir недоступні дослідницькому користувачу; позначаються `unavailable`.
+- Статистика n = 15 має низьку потужність; p-значення пермутаційні (5 000 перестановок) або χ²-наближення.
+
+## 14. Невиконані завдання та що потрібно від власника
+
+| Крок | Статус | Причина / дія |
+|---|---|---|
+| MySQL-користувач `carpot_research_ro` | **не виконано** | Класифікатор дозволів відхилив зміну на робочій VM. Скрипт: `catalogue/oracle_research/deploy/create_research_db_user.sh` (ідемпотентний, без виводу пароля). |
+| Research adapter на VM (systemd, `:8082`, tailnet `:10000`) | **не виконано** | Потрібне погодження. `deploy/install_research_adapter.sh` + `carpot-oracle-research.service`. Чинний adapter `:8081` не зачіпається. |
+| Новий Railway-сервіс `carpot-oracle-research-mcp` (`catalogue-staging`) | **не виконано** | Залежить від adapter. Конфігурація: repo `TsPa33/telegram-bot`, гілка цієї PR, `rootDirectory=/catalogue`, `dockerfilePath=research_mcp/Dockerfile`; змінні `CATALOGUE_API_KEY=${{catalogue-api.CATALOGUE_API_KEY}}`, `ALLOWED_SUB=${{carpot-catalogue-mcp.ALLOWED_SUB}}`, `RESEARCH_ADAPTER_URL=https://carpot-oracle.tailf95906.ts.net:10000`, `RESEARCH_ADAPTER_KEY` (= `ORACLE_RESEARCH_KEY` з VM), `ORACLE_HTTP_PROXY=http://carpot-oracle-relay.railway.internal:1055`. |
+| Auth0 permission `catalogue:research` | **не виконано** | Немає доступу до Auth0. |
+| Перевірка OAuth / MCP у Claude Code, реальний SQL «через MCP», MCP-час | **не виконано** | Залежить від трьох кроків вище. Перевірено еквівалентний шлях без MCP-шару: guard → plan → READ ONLY на живій БД + HTTP adapter (loopback). MCP-шар покрито тестами з підписаними RS256-токенами. |
+| Ізольована тестова БД для доказу відсутності запису | **частково** | Ізольованої MySQL на цій машині немає. Доказ отримано на робочій БД безпечними спробами запису (неіснуюча таблиця, no-op UPDATE, тимчасова таблиця) — усі відхилено самим MySQL. |
+| Інструменти engine/axle/trees/article_prd на живій БД | **частково** | Код перевірено, але чинний RO-користувач не має прав на ці таблиці (1142). Запрацюють із `carpot_research_ro`. |
+
+## 15. Commit, PR, CI, розгортання
+
+- Commit: див. опис PR та `git log feature/carpot-oracle-research-mcp-2.0`.
+- PR: Draft, база `feature/carpot-oracle-live-graph-20261126`.
+- CI: `.github/workflows/carpot-oracle-research-mcp-2.yml` (Python 3.11 / 3.12, тести + збірка Docker-образу MCP).
+- Deployment ID: **немає** (розгортання не виконувалось, див. §14).
+
+## 16. План rollback
+
+- **Research adapter (VM):**
+  - `sudo bash rollback_research_adapter.sh` — зупинка сервісу і зняття tailnet-порту 10000;
+  - `--previous` — повернення попередньої версії коду з резервної копії, створеної інсталятором;
+  - `--purge` — додатково `DROP USER carpot_research_ro` і видалення env.
+
+  Чинний `carpot-oracle-adapter` (8081) не зачіпається, скрипт перевіряє його статус.
+- **Research MCP (Railway):** окремий сервіс. Відкат — `redeploy` попереднього deployment або видалення сервісу. Чинний `carpot-catalogue-mcp` і конектор `CarPot Oracle Read Only` залишаються без змін.
+- **Код:** PR не зливається без погодження. Гілка ізольована, `main` і робочі гілки не змінювались.

@@ -1,0 +1,148 @@
+{
+ "config": {
+  "kind": "passenger",
+  "periods": [
+   [
+    2000,
+    2004
+   ],
+   [
+    2005,
+    2009
+   ],
+   [
+    2010,
+    2018
+   ]
+  ],
+  "per_cell": 1,
+  "repeats": 10,
+  "method": "hash",
+  "seed": "carpot-orm2-20261211",
+  "min_pds_rows": 1,
+  "min_link_rows": 1,
+  "distinct_models": true,
+  "algorithm": "evidence_v2",
+  "max_candidates_per_cell": 400,
+  "max_objects": 1000,
+  "objects": [
+   {
+    "kind": "passenger",
+    "id": 19990,
+    "label": "Volvo XC90 I D5 AWD"
+   },
+   {
+    "kind": "passenger",
+    "id": 107555,
+    "label": "Volvo XC90 II T6 AWD"
+   },
+   {
+    "kind": "passenger",
+    "id": 126478,
+    "label": "Volvo XC60 II 2.0 D4 AWD (lowest id of model 37773)"
+   }
+  ]
+ },
+ "objects": 3,
+ "cycles": 30,
+ "duration_s": 4.9,
+ "analysis": {
+  "n": 3,
+  "fill_vs_year": {
+   "part_types": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 3
+   },
+   "coverage": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 3
+   },
+   "oem_normalized": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 3
+   }
+  },
+  "fill_by_manufacturer": {
+   "part_types_medians": {
+    "VOLVO": 113
+   },
+   "part_types_kruskal": {
+    "H": null,
+    "df": 0,
+    "p": null
+   },
+   "coverage_medians": {
+    "VOLVO": 70.8
+   },
+   "coverage_kruskal": {
+    "H": null,
+    "df": 0,
+    "p": null
+   }
+  },
+  "fill_by_period": {
+   "part_types_medians": {
+    "0-0": 113
+   },
+   "part_types_kruskal": {
+    "H": null,
+    "df": 0,
+    "p": null
+   },
+   "coverage_medians": {
+    "0-0": 70.8
+   }
+  },
+  "speed_vs_part_types": {
+   "spearman": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 3
+   },
+   "ols_ms_per_type": {
+    "slope": 1.087827,
+    "intercept": -60.617,
+    "r2": 0.996
+   }
+  },
+  "speed_vs_oem": {
+   "spearman": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 3
+   },
+   "ols_ms_per_oem": {
+    "slope": 0.128093,
+    "intercept": -3.637,
+    "r2": 0.9986
+   }
+  },
+  "speed_vs_internal_links": {
+   "spearman": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 3
+   },
+   "ols_ms_per_row": {
+    "slope": 0.103869,
+    "intercept": 1.434,
+    "r2": 0.9985
+   }
+  },
+  "stage_share_of_wall_percent": {
+   "parts_sql_median_ms": 5.22,
+   "oem_sql_median_ms": 83.37,
+   "names_sql_median_ms": 1.9,
+   "normalize_median_ms": 1.71,
+   "group_median_ms": 1.26,
+   "json_median_ms": 2.01
+  },
+  "caution": "n is small; Spearman p-values are permutation-based; associations are not causal"
+ },
+ "read_only": true,
+ "cache_policy": "MySQL caches were not flushed",
+ "scope": "in-process research engine timing (SQL + Python) on the Oracle host"
+}

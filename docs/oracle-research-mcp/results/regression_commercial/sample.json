@@ -1,0 +1,76 @@
+{
+ "config": {
+  "kind": "passenger",
+  "periods": [
+   [
+    2000,
+    2004
+   ],
+   [
+    2005,
+    2009
+   ],
+   [
+    2010,
+    2018
+   ]
+  ],
+  "per_cell": 1,
+  "repeats": 10,
+  "method": "hash",
+  "seed": "carpot-orm2-20261211",
+  "min_pds_rows": 1,
+  "min_link_rows": 1,
+  "distinct_models": true,
+  "algorithm": "evidence_v2",
+  "max_candidates_per_cell": 400,
+  "max_objects": 1000,
+  "objects": [
+   {
+    "kind": "commercial",
+    "id": 8406,
+    "label": "Mercedes-Benz Atego 2 712/713 (lowest id of model 5545)"
+   },
+   {
+    "kind": "commercial",
+    "id": 8387,
+    "label": "DAF XF 105 FT 105.460 (lowest id of model 5539)"
+   }
+  ]
+ },
+ "selected": [
+  {
+   "id": 8406,
+   "kind": "commercial",
+   "label": "Mercedes-Benz Atego 2 712/713 (lowest id of model 5545)",
+   "manufacturer": "MERCEDES-BENZ",
+   "model_id": 5545,
+   "model": "ATEGO 2",
+   "description": "712, 713",
+   "interval": "10.2004 - ",
+   "year": 2004,
+   "period": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 8387,
+   "kind": "commercial",
+   "label": "DAF XF 105 FT 105.460 (lowest id of model 5539)",
+   "manufacturer": "DAF",
+   "model_id": 5539,
+   "model": "XF 105",
+   "description": "FT 105.460",
+   "interval": "10.2005 - ",
+   "year": 2005,
+   "period": [
+    0,
+    0
+   ]
+  }
+ ],
+ "cells": [],
+ "exclusions": [],
+ "algorithm": "explicit regression list (no sampling)"
+}

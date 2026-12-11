@@ -1,0 +1,443 @@
+{
+ "config": {
+  "kind": "passenger",
+  "periods": [
+   [
+    2000,
+    2004
+   ],
+   [
+    2005,
+    2009
+   ],
+   [
+    2010,
+    2018
+   ]
+  ],
+  "per_cell": 1,
+  "repeats": 10,
+  "method": "hash",
+  "seed": "carpot-orm2-20261211",
+  "min_pds_rows": 1,
+  "min_link_rows": 1,
+  "distinct_models": true,
+  "algorithm": "evidence_v2",
+  "max_candidates_per_cell": 400,
+  "max_objects": 1000,
+  "manufacturers": [
+   "VW",
+   "BMW",
+   "TOYOTA",
+   "RENAULT",
+   "VOLVO"
+  ]
+ },
+ "selected": [
+  {
+   "id": 30657,
+   "manufacturer": "VW",
+   "model_id": 6897,
+   "model": "POINTER",
+   "description": "1.6",
+   "interval": "02.2003 - 08.2005",
+   "year": 2003,
+   "period": [
+    2000,
+    2004
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 27552,
+   "manufacturer": "VW",
+   "model_id": 7531,
+   "model": "SPACEFOX / SPACE CROSS (5Z6, 5Z7)",
+   "description": "1.6",
+   "interval": "03.2006 - ",
+   "year": 2006,
+   "period": [
+    2005,
+    2009
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 100072,
+   "manufacturer": "VW",
+   "model_id": 11221,
+   "model": "GOLF VII Variant (BA5, BV5)",
+   "description": "1.4 TSI MultiFuel",
+   "interval": "04.2013 - ",
+   "year": 2013,
+   "period": [
+    2010,
+    2018
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 17292,
+   "manufacturer": "BMW",
+   "model_id": 4993,
+   "model": "5 (E60)",
+   "description": "530 d",
+   "interval": "02.2002 - 09.2005",
+   "year": 2002,
+   "period": [
+    2000,
+    2004
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 31961,
+   "manufacturer": "BMW",
+   "model_id": 7378,
+   "model": "X6 (E71, E72)",
+   "description": "M",
+   "interval": "07.2008 - 06.2014",
+   "year": 2008,
+   "period": [
+    2005,
+    2009
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 59409,
+   "manufacturer": "BMW",
+   "model_id": 9831,
+   "model": "3 (F30, F80)",
+   "description": "320 i Efficient Dynamics",
+   "interval": "04.2012 - 06.2016",
+   "year": 2012,
+   "period": [
+    2010,
+    2018
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 16026,
+   "manufacturer": "TOYOTA",
+   "model_id": 4791,
+   "model": "AVENSIS VERSO (_M2_)",
+   "description": "2.0 (ACM20_)",
+   "interval": "08.2001 - 11.2009",
+   "year": 2001,
+   "period": [
+    2000,
+    2004
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 124339,
+   "manufacturer": "TOYOTA",
+   "model_id": 37368,
+   "model": "LITEACE c бортовой платформой/ходовая часть (S4_U)",
+   "description": "1.5 4WD (S412U)",
+   "interval": "01.2008 - ",
+   "year": 2008,
+   "period": [
+    2005,
+    2009
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 120259,
+   "manufacturer": "TOYOTA",
+   "model_id": 36673,
+   "model": "PROACE Фургон (MDZ_)",
+   "description": "1.6 D (MDZ9_)",
+   "interval": "02.2016 - ",
+   "year": 2016,
+   "period": [
+    2010,
+    2018
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 27977,
+   "manufacturer": "RENAULT",
+   "model_id": 4790,
+   "model": "CLIO II Фургон (SB0/1/2_)",
+   "description": "1.5 dCi",
+   "interval": "11.2003 - ",
+   "year": 2003,
+   "period": [
+    2000,
+    2004
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 26545,
+   "manufacturer": "RENAULT",
+   "model_id": 7364,
+   "model": "LOGAN I универсал (KS_)",
+   "description": "1.6",
+   "interval": "04.2007 - ",
+   "year": 2007,
+   "period": [
+    2005,
+    2009
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 111757,
+   "manufacturer": "RENAULT",
+   "model_id": 13881,
+   "model": "KADJAR (HA_, HL_)",
+   "description": "1.5 dCi 110",
+   "interval": "06.2015 - ",
+   "year": 2015,
+   "period": [
+    2010,
+    2018
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 18112,
+   "manufacturer": "VOLVO",
+   "model_id": 5090,
+   "model": "V50 (MW)",
+   "description": "T5 AWD",
+   "interval": "04.2004 - 12.2007",
+   "year": 2004,
+   "period": [
+    2000,
+    2004
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 23142,
+   "manufacturer": "VOLVO",
+   "model_id": 5089,
+   "model": "S40 II (MS)",
+   "description": "T5",
+   "interval": "03.2007 - 12.2012",
+   "year": 2007,
+   "period": [
+    2005,
+    2009
+   ],
+   "kind": "passenger"
+  },
+  {
+   "id": 100379,
+   "manufacturer": "VOLVO",
+   "model_id": 6390,
+   "model": "V70 III (BW)",
+   "description": "D4 AWD",
+   "interval": "10.2013 - ",
+   "year": 2013,
+   "period": [
+    2010,
+    2018
+   ],
+   "kind": "passenger"
+  }
+ ],
+ "cells": [
+  {
+   "manufacturer": "VW",
+   "manufacturer_id": 121,
+   "period": [
+    2000,
+    2004
+   ],
+   "candidates": 341,
+   "picked": [
+    30657
+   ]
+  },
+  {
+   "manufacturer": "VW",
+   "manufacturer_id": 121,
+   "period": [
+    2005,
+    2009
+   ],
+   "candidates": 410,
+   "picked": [
+    27552
+   ]
+  },
+  {
+   "manufacturer": "VW",
+   "manufacturer_id": 121,
+   "period": [
+    2010,
+    2018
+   ],
+   "candidates": 685,
+   "picked": [
+    100072
+   ]
+  },
+  {
+   "manufacturer": "BMW",
+   "manufacturer_id": 16,
+   "period": [
+    2000,
+    2004
+   ],
+   "candidates": 193,
+   "picked": [
+    17292
+   ]
+  },
+  {
+   "manufacturer": "BMW",
+   "manufacturer_id": 16,
+   "period": [
+    2005,
+    2009
+   ],
+   "candidates": 478,
+   "picked": [
+    31961
+   ]
+  },
+  {
+   "manufacturer": "BMW",
+   "manufacturer_id": 16,
+   "period": [
+    2010,
+    2018
+   ],
+   "candidates": 812,
+   "picked": [
+    59409
+   ]
+  },
+  {
+   "manufacturer": "TOYOTA",
+   "manufacturer_id": 111,
+   "period": [
+    2000,
+    2004
+   ],
+   "candidates": 482,
+   "picked": [
+    16026
+   ]
+  },
+  {
+   "manufacturer": "TOYOTA",
+   "manufacturer_id": 111,
+   "period": [
+    2005,
+    2009
+   ],
+   "candidates": 411,
+   "picked": [
+    124339
+   ]
+  },
+  {
+   "manufacturer": "TOYOTA",
+   "manufacturer_id": 111,
+   "period": [
+    2010,
+    2018
+   ],
+   "candidates": 386,
+   "picked": [
+    120259
+   ]
+  },
+  {
+   "manufacturer": "RENAULT",
+   "manufacturer_id": 93,
+   "period": [
+    2000,
+    2004
+   ],
+   "candidates": 278,
+   "picked": [
+    27977
+   ]
+  },
+  {
+   "manufacturer": "RENAULT",
+   "manufacturer_id": 93,
+   "period": [
+    2005,
+    2009
+   ],
+   "candidates": 370,
+   "picked": [
+    26545
+   ]
+  },
+  {
+   "manufacturer": "RENAULT",
+   "manufacturer_id": 93,
+   "period": [
+    2010,
+    2018
+   ],
+   "candidates": 386,
+   "picked": [
+    111757
+   ]
+  },
+  {
+   "manufacturer": "VOLVO",
+   "manufacturer_id": 120,
+   "period": [
+    2000,
+    2004
+   ],
+   "candidates": 101,
+   "picked": [
+    18112
+   ]
+  },
+  {
+   "manufacturer": "VOLVO",
+   "manufacturer_id": 120,
+   "period": [
+    2005,
+    2009
+   ],
+   "candidates": 112,
+   "picked": [
+    23142
+   ]
+  },
+  {
+   "manufacturer": "VOLVO",
+   "manufacturer_id": 120,
+   "period": [
+    2010,
+    2018
+   ],
+   "candidates": 248,
+   "picked": [
+    100379
+   ]
+  }
+ ],
+ "exclusions": [
+  {
+   "id": 33822,
+   "manufacturer": "VOLVO",
+   "model_id": 5090,
+   "model": "V50 (MW)",
+   "description": "2.0 FlexFuel",
+   "interval": "01.2010 - 12.2012",
+   "year": 2010,
+   "reason": "model_already_sampled_for_manufacturer"
+  }
+ ],
+ "algorithm": "candidates = modifications of the manufacturer's models (kind flag) whose construction start year (modification interval, else model interval) is inside the period; order = hash with seed 'carpot-orm2-20261211'; take the first candidates that have PDS rows and article links; one modification per model per manufacturer; catalogue size is NOT a selection criterion"
+}

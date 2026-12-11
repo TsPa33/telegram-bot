@@ -1,0 +1,96 @@
+{
+ "config": {
+  "kind": "passenger",
+  "periods": [
+   [
+    2000,
+    2004
+   ],
+   [
+    2005,
+    2009
+   ],
+   [
+    2010,
+    2018
+   ]
+  ],
+  "per_cell": 1,
+  "repeats": 10,
+  "method": "hash",
+  "seed": "carpot-orm2-20261211",
+  "min_pds_rows": 1,
+  "min_link_rows": 1,
+  "distinct_models": true,
+  "algorithm": "evidence_v2",
+  "max_candidates_per_cell": 400,
+  "max_objects": 1000,
+  "objects": [
+   {
+    "kind": "passenger",
+    "id": 19990,
+    "label": "Volvo XC90 I D5 AWD"
+   },
+   {
+    "kind": "passenger",
+    "id": 107555,
+    "label": "Volvo XC90 II T6 AWD"
+   },
+   {
+    "kind": "passenger",
+    "id": 126478,
+    "label": "Volvo XC60 II 2.0 D4 AWD (lowest id of model 37773)"
+   }
+  ]
+ },
+ "selected": [
+  {
+   "id": 19990,
+   "kind": "passenger",
+   "label": "Volvo XC90 I D5 AWD",
+   "manufacturer": "VOLVO",
+   "model_id": 4879,
+   "model": "XC90 I",
+   "description": "D5 AWD",
+   "interval": "04.2005 - 12.2010",
+   "year": 2005,
+   "period": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 107555,
+   "kind": "passenger",
+   "label": "Volvo XC90 II T6 AWD",
+   "manufacturer": "VOLVO",
+   "model_id": 13084,
+   "model": "XC90 II",
+   "description": "T6 AWD",
+   "interval": "09.2014 - ",
+   "year": 2014,
+   "period": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 126478,
+   "kind": "passenger",
+   "label": "Volvo XC60 II 2.0 D4 AWD (lowest id of model 37773)",
+   "manufacturer": "VOLVO",
+   "model_id": 37773,
+   "model": "XC60 II (246)",
+   "description": "2.0 D4 AWD",
+   "interval": "03.2017 - ",
+   "year": 2017,
+   "period": [
+    0,
+    0
+   ]
+  }
+ ],
+ "cells": [],
+ "exclusions": [],
+ "algorithm": "explicit regression list (no sampling)"
+}
