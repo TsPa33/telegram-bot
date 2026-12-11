@@ -165,3 +165,19 @@ def test_cte_names_are_not_tables():
 def test_cte_cannot_shadow_forbidden_schema():
     with pytest.raises(GuardError):
         validate("WITH prd AS (SELECT 1) SELECT * FROM mysql.prd")
+
+
+@pytest.mark.parametrize("sql,expected", [
+    ("SELECT * FROM article_links LIMIT 1", 1),
+    ("SELECT id, description FROM prd LIMIT 100", 100),
+    ("SELECT * FROM article_links WHERE datasupplierarticlenumber = 'x' LIMIT 1", None),
+    ("SELECT * FROM article_links ORDER BY linkageid LIMIT 1", None),
+    ("SELECT DISTINCT linkageid FROM article_links LIMIT 1", None),
+    ("SELECT COUNT(*) FROM article_links LIMIT 1", None),
+    ("SELECT * FROM article_links LIMIT 5000", None),
+    ("SELECT * FROM article_links LIMIT 10, 1", None),
+    ("SELECT * FROM article_links l JOIN prd p ON p.id = l.productid LIMIT 1", None),
+    ("SELECT * FROM article_links", None),
+])
+def test_early_exit_limit(sql, expected):
+    assert validate(sql).early_exit_limit == expected

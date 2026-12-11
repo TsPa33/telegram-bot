@@ -299,3 +299,10 @@ def test_service_auth_and_tools(client):
     assert any(e["status"] == "sql_rejected" and e["sql_sha256"] for e in log)
     assert all("k" * 40 not in json.dumps(e) for e in log)
     assert all(e["caller"] != "tester" for e in log)  # caller is hashed
+
+
+def test_plan_gate_allows_bounded_early_exit_only():
+    rows = {"article_links": 215_000_000}
+    assert plan.gate(plan.summarize(PLAN_SCAN, rows), deep=False, early_exit_limit=1)["gate"] == "passed"
+    with pytest.raises(plan.PlanRejected):
+        plan.gate(plan.summarize(PLAN_SCAN, rows), deep=False, early_exit_limit=None)

@@ -102,6 +102,7 @@ class GuardResult:
     tables: list[str] = field(default_factory=list)
     functions: list[str] = field(default_factory=list)
     statement: str = "select"
+    early_exit_limit: int | None = None
 
 
 def _literal(value, name: str) -> str:
@@ -253,7 +254,30 @@ def validate(sql: str, params: dict | None = None, *, allowed_tables=CATALOGUE_T
         if re.search(r"\b" + word.replace(" ", r"\s+") + r"\b", _strip_strings(upper)):
             raise GuardError("forbidden_keyword", f"Keyword {word} is not allowed")
     return GuardResult(sql=final, tables=sorted(set(tables)), functions=sorted(set(functions)),
-                       statement=type(tree).__name__.lower())
+                       statement=type(tree).__name__.lower(), early_exit_limit=_early_exit_limit(tree))
+
+
+def _early_exit_limit(tree) -> int | None:
+    """LIMIT n of a plain single-table read that MySQL stops after n rows.
+
+    Only: one table, no WHERE/JOIN/GROUP/HAVING/ORDER/DISTINCT, no aggregates,
+    windows, subqueries or CTEs, literal LIMIT <= 1000 and no OFFSET.
+    """
+    if not isinstance(tree, exp.Select):
+        return None
+    if any(tree.args.get(k) for k in ("where", "joins", "group", "having", "order", "distinct", "with",
+                                      "offset", "qualify", "windows")):
+        return None
+    if len(list(tree.find_all(exp.Table))) != 1 or tree.find(exp.Subquery) or tree.find(exp.AggFunc)             or tree.find(exp.Window):
+        return None
+    limit = tree.args.get("limit")
+    if limit is None or limit.args.get("offset"):
+        return None
+    value = limit.expression if limit.expression is not None else limit.this
+    if not isinstance(value, exp.Literal) or not value.is_int:
+        return None
+    n = int(value.this)
+    return n if 0 < n <= 1000 else None
 
 
 def _strip_strings(sql: str) -> str:

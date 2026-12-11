@@ -54,7 +54,7 @@ def checked(session: Session, sql: str, params=None, *, mode: str = "normal") ->
                             timeout_ms=NORMAL_TIMEOUT_MS)
     raw_plan = explain.rows[0][0]
     summary = plan_gate.summarize(raw_plan, table_row_estimates(session))
-    gated = plan_gate.gate(summary, deep=(mode == "deep"))
+    gated = plan_gate.gate(summary, deep=(mode == "deep"), early_exit_limit=guard.early_exit_limit)
     gated["explain_ms"] = explain.total_ms
     return guard, gated
 
@@ -102,7 +102,7 @@ def explain(session: Session, sql: str, params=None, *, mode="normal", analyze=F
     summary = plan_gate.summarize(raw, table_row_estimates(session))
     verdict = dict(gate="passed", mode=mode)
     try:
-        plan_gate.gate(summary, deep=(mode == "deep"))
+        plan_gate.gate(summary, deep=(mode == "deep"), early_exit_limit=guard.early_exit_limit)
     except plan_gate.PlanRejected as rejected:
         verdict = dict(gate="rejected", code=rejected.code, reason=rejected.message, mode=mode)
     out = dict(sql=guard.sql, tables=guard.tables, summary=summary, verdict=verdict,

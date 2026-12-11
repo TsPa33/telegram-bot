@@ -67,7 +67,13 @@ def summarize(plan_json: str | dict, table_rows: dict[str, int] | None = None) -
                 tables=accesses, cost_is_estimate=True)
 
 
-def gate(summary: dict, *, deep: bool) -> dict:
+def gate(summary: dict, *, deep: bool, early_exit_limit: int | None = None) -> dict:
+    if early_exit_limit:
+        # Plain single-table read with LIMIT n: MySQL stops after n rows, the optimiser
+        # cost (whole table) does not apply. Timeouts and row caps still apply.
+        return dict(summary, gate="passed", mode="deep" if deep else "normal",
+                    early_exit_limit=early_exit_limit,
+                    note="bounded early-exit read (LIMIT without WHERE/ORDER/GROUP/JOIN)")
     cost = summary.get("total_block_cost") or 0.0
     problems = []
     for access in summary["tables"]:
