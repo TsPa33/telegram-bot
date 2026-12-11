@@ -1,6 +1,10 @@
 """SQL security tests for the research SQL guard (offline, no database)."""
 import pytest
 
+pytest.importorskip("sqlglot")  # full coverage runs in carpot-oracle-research-mcp-2.yml
+
+import pytest
+
 from oracle_research.sql_guard import GuardError, substitute, validate
 
 ALLOWED = [

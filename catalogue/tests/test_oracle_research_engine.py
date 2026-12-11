@@ -1,4 +1,8 @@
 """Unit/integration tests of the research engine with a fake read-only session."""
+import pytest
+
+pytest.importorskip("sqlglot")  # full coverage runs in carpot-oracle-research-mcp-2.yml
+
 import json
 import os
 import re

@@ -1,4 +1,9 @@
 """Authentication, compatibility and routing tests for the Research MCP 2.0."""
+import pytest
+
+pytest.importorskip("sqlglot")  # full coverage runs in carpot-oracle-research-mcp-2.yml
+pytest.importorskip("jwt")  # full coverage runs in carpot-oracle-research-mcp-2.yml
+
 import json
 import time
 

@@ -1,7 +1,7 @@
 # CarPot — Oracle Research MCP 2.0: звіт
 
 Дата: 2026-12-11. Гілка: `feature/carpot-oracle-research-mcp-2.0` (від `feature/carpot-oracle-live-graph-20261126`, `b31d0da7`; на цьому коді працює `catalogue-api` у `catalogue-staging`, задеплоєно `3fcc2bac`).
-Commit SHA, PR і CI: див. §15.
+Commit `aea79947`, Draft PR #636, CI — див. §15.
 
 > **Статус розгортання.** Код, тести й дослідження на реальній БД завершено. Не виконано три зміни, бо класифікатор дозволів сесії відхилив зміни на робочій Oracle VM. Вони чекають окремого погодження власника:
 > - створення MySQL-користувача `carpot_research_ro`;
@@ -292,8 +292,9 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 
 ## 15. Commit, PR, CI, розгортання
 
-- Commit: див. опис PR та `git log feature/carpot-oracle-research-mcp-2.0`.
-- PR: Draft, база `feature/carpot-oracle-live-graph-20261126`.
+- Commits: `aea79947` (реалізація), наступний коміт гілки — сумісність тестів зі спільним CI та цей розділ.
+- PR: **Draft #636** — https://github.com/TsPa33/telegram-bot/pull/636 (база `feature/carpot-oracle-live-graph-20261126`).
+- CI першого прогону: `research-mcp (3.11)` і `(3.12)` — **pass** (тести + збірка Docker-образу MCP). Спільна перевірка «Catalogue read-only API and source contracts» впала на зборі тестів (немає `sqlglot`/`PyJWT` у `catalogue/requirements.txt`). Виправлено через `pytest.importorskip`; спільний workflow не змінювався.
 - CI: `.github/workflows/carpot-oracle-research-mcp-2.yml` (Python 3.11 / 3.12, тести + збірка Docker-образу MCP).
 - Deployment ID: **немає** (розгортання не виконувалось, див. §14).
 
