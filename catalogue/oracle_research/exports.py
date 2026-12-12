@@ -112,7 +112,7 @@ def read(export_id: str, part: str = "json", offset: int = 0, length: int = MAX_
         raise ExportError("not_found", "Export not found or expired")
     length = max(1, min(int(length), MAX_CHUNK))
     offset = max(0, int(offset))
-    with open(full, encoding="utf-8") as handle:
+    with open(full, encoding="utf-8", newline="") as handle:  # keep CRLF: content must match the manifest sha256
         text = handle.read()
     chunk = text[offset:offset + length]
     end = offset + len(chunk)

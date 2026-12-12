@@ -3,6 +3,7 @@ import pytest
 
 pytest.importorskip("sqlglot")  # full coverage runs in carpot-oracle-research-mcp-2.yml
 
+import hashlib
 import json
 import os
 import re
@@ -155,6 +156,10 @@ def test_exports_roundtrip(tmp_path, monkeypatch):
     full = exports.read(man["export_id"], "json", 0, 200000)
     assert json.loads(full["content"])["catalogue"]["counts"]["unique_part_types"] == 4
     assert "A1" not in exports.read(man["export_id"], "csv", 0, 200000)["content"]
+    for part in ("json", "csv"):  # reassembled chunks must be byte-identical to the manifest (CRLF kept)
+        got = exports.read(man["export_id"], part, 0, 200000)
+        assert got["total_characters"] == man["parts"][part]["characters"]
+        assert hashlib.sha256(got["content"].encode("utf-8")).hexdigest() == man["parts"][part]["sha256"]
     with pytest.raises(exports.ExportError):
         exports.read("../../etc/passwd")
     with pytest.raises(exports.ExportError):
