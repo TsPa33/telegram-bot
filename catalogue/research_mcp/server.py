@@ -26,6 +26,7 @@ from urllib.parse import urlencode, urlsplit
 import httpx
 import jwt
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
@@ -265,7 +266,9 @@ async def mcp(request: Request):
         return jsonr({"error": "not configured"}, 503)
     if not configured():
         return jsonr({"error": "not configured"}, 503)
-    auth, failure = authorize(request)
+    # Blocking work (JWKS fetch, httpx upstream calls) runs in the threadpool so one slow
+    # call does not serialise every other MCP request on the event loop.
+    auth, failure = await run_in_threadpool(authorize, request)
     if failure:
         return failure
     if request.method != "POST":
@@ -304,7 +307,7 @@ async def mcp(request: Request):
     if name in LEGACY:
         if len(raw) > LEGACY_BODY_LIMIT:
             return jsonr({"error": "too large"}, 413)
-        result, error = legacy_call(name, args)
+        result, error = await run_in_threadpool(legacy_call, name, args)
         return err(*error) if error else reply(result)
     if name in RESEARCH_TOOLS:
         if not auth["research"]:
@@ -312,7 +315,7 @@ async def mcp(request: Request):
                          "Forbidden: the research tools require the OAuth permission " + RESEARCH_PERMISSION)]))
         if not isinstance(args, dict):
             return err(-32602, "Invalid arguments")
-        return reply(research_call(name, args, subject))
+        return reply(await run_in_threadpool(research_call, name, args, subject))
     return err(-32602, "Unknown tool")
 
 

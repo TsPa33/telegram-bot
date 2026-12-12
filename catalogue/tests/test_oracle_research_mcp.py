@@ -204,3 +204,25 @@ def test_body_limits(mcp):
     assert r.status_code == 413
     huge = dict(big, pad="x" * 70000)
     assert c.post("/mcp", json=huge, headers={"Authorization": "Bearer " + token()}).status_code == 413
+
+
+def test_concurrent_calls_do_not_serialise(mcp, monkeypatch):
+    """Found in live acceptance: blocking upstream calls ran on the event loop, so N
+    parallel MCP calls took N x 310 ms. They must now overlap (adapter still bounds load)."""
+    import asyncio
+    monkeypatch.setattr(server, "research_call",
+                        lambda name, args, subject: (time.sleep(0.3), dict(content=[], isError=False))[1])
+    tok = token(scope="catalogue:read catalogue:research", permissions=("catalogue:read", "catalogue:research"))
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "research_limits", "arguments": {}}}
+
+    async def run():
+        transport = httpx.ASGITransport(app=server.app)
+        async with httpx.AsyncClient(transport=transport, base_url="https://" + DOMAIN) as client:
+            started = time.perf_counter()
+            replies = await asyncio.gather(*[client.post("/mcp", json=body, headers={"Authorization": "Bearer " + tok})
+                                             for _ in range(4)])
+            return time.perf_counter() - started, replies
+    elapsed, replies = asyncio.run(run())
+    assert all(r.status_code == 200 and not r.json()["result"]["isError"] for r in replies)
+    assert elapsed < 0.9, f"4 x 0.3 s calls took {elapsed:.2f} s: requests are serialised"
