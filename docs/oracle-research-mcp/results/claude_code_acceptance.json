@@ -1,0 +1,59 @@
+{
+  "run": "Final acceptance through the real Claude Code MCP connection (OAuth, no SSH / MySQL / adapter substitution)",
+  "date_utc": "2026-12-12",
+  "client": "claude-code 2.1.332, server entry carpot-oracle-research (user scope)",
+  "mcp_url": "https://carpot-oracle-research-mcp-catalogue-staging.up.railway.app/mcp",
+  "deployments": {
+    "acceptance_run": {"railway_deployment": "86e12ce7-cbb3-407f-a979-bb115acde66f", "mcp_commit": "20843594", "adapter_commit": "2f832ede"},
+    "after_fixes": {"railway_deployment": "5efab379-a653-400f-94d3-21b34ffba20b", "mcp_commit": "de989164", "adapter_commit": "dbc160ea", "adapter_backup": "oracle_research.backup-20261212T112926Z"}
+  },
+  "oauth": {
+    "client_azp": "9ky8Dbzp7KcUxYyBrYMfnqvrMi2mXGEF (public, PKCE)",
+    "aud": "https://carpot-oracle-research-mcp-catalogue-staging.up.railway.app/mcp",
+    "server_authz_log": {"subject": true, "client": true, "scope": true, "permission": true, "permission_claim_present": true, "research": true},
+    "no_token": 401,
+    "invalid_token": 401,
+    "root_cause_of_first_failed_login": "client syrts00... is confidential: token exchange without a secret returns access_denied (Unauthorized); Claude Code stored an empty token"
+  },
+  "tests": {
+    "1_tools_available": {"listed": 50, "legacy": 11, "research": 39, "invoked_successfully": 50},
+    "2_tables": {"sample_table_1_row": "60/60"},
+    "3_research_limits": {"identity": "carpot_research_ro@127.0.0.1", "transaction_read_only": true, "select_grants": 64, "write_capable_grants": 0},
+    "4_select": {"join_group_by": "XC90 I 19990 = 355, XC90 II 107555 = 113, XC60 II 126478 = 63 part types", "sql_execute_ms": 20.16},
+    "4_refusals": {
+      "SELECT SLEEP(10)": "forbidden_function",
+      "SELECT ... FROM mysql.user": "forbidden_schema",
+      "GROUP BY over article_links (215 M, deep)": "plan_rejected large_table_scan",
+      "SELECT ... FOR UPDATE": "forbidden_construct Lock",
+      "SELECT ... INTO OUTFILE": "parse_failed",
+      "DELETE FROM prd": "not sent: blocked client-side by the Claude Code permission classifier before reaching the MCP; server-side rejection is covered by guard tests and the 2026-12-11 write proof (1142/1792)"
+    },
+    "5_explain_benchmark": {
+      "explain_analyze": "covering index lookup passangercarid=19990, 7155 rows, 4.48 ms",
+      "benchmark_sql_10": {"median_ms": 4.979, "cv_percent": 4.57, "stable": true},
+      "compare_queries": {"distinct_vs_group_by": "identical results, speedup 1.004"}
+    },
+    "6_categories_parts_oem": {
+      "19990": {"types": 355, "with_oem": 270, "oem_raw": 2589, "oem_normalized": 1882, "pairs": 3144, "categories": 45},
+      "trace_oem_30681216": "VOLVO, product 4113, 2 articles",
+      "legacy_vehicle_oem_vehicle_prd": "ok"
+    },
+    "7_relations": ["find_relations article_links", "trace_vehicle DAF 8387 (engine 18903, axles 5777/5774/5789, cabs)", "compare_data_sources 107555 jaccard 1.0", "analyze_linkage_types (7 types)", "trace_product 82 on axle 4396"],
+    "8_engines_axles": {"engine_8260_OM_446_932": {"types": 75, "with_oem": 71}, "axle_4396_HT2_1S": {"types": 2, "oem": 23}, "atego_8406_components": "OM 900/904 engines 66-79 types, axles 5-6 types"},
+    "9_export": {"export_107555": "JSON 167294 B + CSV 73241 B", "export_8387": "JSON 1104541 B (6 chunks) + CSV 688777 B (3 chunks)", "defect_found": "read_export returned 55012 chars for a 55455-char CSV (CRLF translated); fixed in dbc160ea, re-verified 55455 with \\r\\n kept"},
+    "11_oauth": "see oauth block",
+    "12_refusal_without_research": {
+      "live_token_without_permission": "not executed: requires the owner to remove catalogue:research from the user temporarily in Auth0",
+      "evidence": ["server checks research flag per request (authz log field 'research')", "test_research_requires_permission: read-only token and scope-without-permission token are refused, adapter not called"]
+    }
+  },
+  "timing_ms": {
+    "single_call_server_side_railway_http": "321-409 (first call of each batch)",
+    "mcp_roundtrip_field_typical": "297-335",
+    "adapter_typical": "2.6-5",
+    "catalogue_19990_mcp_roundtrip": 617,
+    "parallel_before_fix_20_calls": "330, 640, 950 ... 6200 (serialised on the event loop)",
+    "parallel_after_fix_8_calls_warm": "363-457",
+    "parallel_after_fix_8_calls_cold_after_deploy": "1802-2528"
+  }
+}

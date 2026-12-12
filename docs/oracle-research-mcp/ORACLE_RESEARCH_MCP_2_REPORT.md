@@ -294,6 +294,7 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 - CI першого прогону: `research-mcp (3.11)` і `(3.12)` — **pass** (тести + збірка Docker-образу MCP). Спільна перевірка «Catalogue read-only API and source contracts» впала на зборі тестів (немає `sqlglot`/`PyJWT` у `catalogue/requirements.txt`). Виправлено через `pytest.importorskip`; спільний workflow не змінювався.
 - CI: `.github/workflows/carpot-oracle-research-mcp-2.yml` (Python 3.11 / 3.12, тести + збірка Docker-образу MCP).
 - Deployment ID: `86e12ce7-cbb3-407f-a979-bb115acde66f` (Railway, `carpot-oracle-research-mcp`, commit `20843594`); adapter на VM — коміт `2f832ede` (див. §17).
+- **Поточний стан (2026-12-12):** deployment `5efab379-a653-400f-94d3-21b34ffba20b` (MCP, commit `de989164`), adapter на VM — коміт `dbc160ea` (див. §18).
 
 ## 16. План rollback
 
@@ -364,7 +365,9 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 | `syrts00AvYIfv5oWAvBTLufjLCeFh6cw` | `https://carpot-catalogue-api` — API, де ви вже створили `catalogue:research` | `sub == ALLOWED_SUB`; `scope` і `permissions` містять `catalogue:read` (для research-інструментів також `catalogue:research`) |
 | `9ky8Dbzp7KcUxYyBrYMfnqvrMi2mXGEF` | `https://carpot-oracle-research-mcp-catalogue-staging.up.railway.app/mcp` (resource) | те саме |
 
-**Підключено в Claude Code (user scope):** `carpot-oracle-research` → MCP URL, `--client-id syrts00AvYIfv5oWAvBTLufjLCeFh6cw --callback-port 8765`. Статус: «Needs authentication».
+**Підключено в Claude Code (user scope):** `carpot-oracle-research` → MCP URL.
+- Спершу використовувався клієнт `syrts00…`: вхід «успішний», але токен порожній, бо цей клієнт конфіденційний.
+- **Фактична робоча конфігурація (2026-12-12):** `--client-id 9ky8Dbzp7KcUxYyBrYMfnqvrMi2mXGEF --callback-port 8765`, підключено. Див. §18.
 
 **Дії власника:**
 1. Auth0 → Applications → застосунок `syrts00…`:
@@ -391,7 +394,70 @@ Claude Code ──OAuth (Auth0)──► research MCP 2.0 (Railway, новий �
 
 ### 17.6 Невирішене
 
-1. OAuth-вхід і, відповідно, MCP-виклики «з Claude Code» з реальним токеном та відмова без `catalogue:research` на живому сервісі. Потрібні дії власника з §17.4.
+1. ~~OAuth-вхід і MCP-виклики з Claude Code~~ — виконано 2026-12-12 (§18). Відкритою лишилася жива перевірка відмови з токеном без `catalogue:research` (§18.4).
 2. Мережева затримка близько 300 мс на виклик через DERP-relay (оптимізація — окреме рішення).
 3. `article_li` без індексу за `linkageId`: потрібна аналітична копія.
 4. Повні каталоги TecDoc не комітяться до погодження прав.
+
+
+## 18. Фінальне приймальне тестування через MCP-підключення Claude Code (2026-12-12)
+
+Усі виклики йшли через інструменти `mcp__carpot-oracle-research__*` у Claude Code з OAuth-токеном. SSH, прямий MySQL і HTTP adapter як заміну MCP не використовували; SSH застосовувався лише для встановлення виправлення adapter (§18.3). Сирі результати: `results/claude_code_acceptance.json`.
+
+### 18.1 Підключення OAuth
+
+| Крок | Факт |
+|---|---|
+| Причина першого невдалого входу | Клієнт `syrts00…` конфіденційний: обмін коду на токен без секрету → `access_denied: Unauthorized`; Claude Code зберіг порожній токен. Перевірено запитом до `/oauth/token` з недійсним кодом (`9ky8…` → `invalid_grant`, тобто публічний PKCE-клієнт). |
+| Що змінено | Лише локальний запис Claude Code: клієнт `9ky8…` (callback 8765). Власник в Auth0 додав `http://localhost:8765/callback` і User-delegated Access з обома дозволами для API нового MCP. Сервер MCP не змінювався, перевірки не послаблено. |
+| Токен на сервері (лог `mcp_authz`) | `azp=9ky8Dbzp7KcUxYyBrYMfnqvrMi2mXGEF`, `aud=https://carpot-oracle-research-mcp-catalogue-staging.up.railway.app/mcp`; `subject`, `client`, `scope`, `permission`, `permission_claim_present`, `research` — усі `true` |
+| Без токена / з недійсним токеном | 401 / 401 |
+
+### 18.2 Результати 12 перевірок
+
+| # | Перевірка | Результат |
+|---|---|---|
+| 1 | Доступність інструментів | **50/50** (11 legacy + 39 research) у списку Claude Code; **кожен із 50 викликано**, усі повернули дані |
+| 2 | 60 таблиць | **60/60** (`sample_table`, 1 рядок кожна) |
+| 3 | `research_limits`, READ ONLY | `carpot_research_ro@127.0.0.1`, `transaction_read_only=true`, 64 SELECT-гранти + USAGE, `write_capable_grants=[]`; ліміти 5 с / 30 с, 1000 рядків, 120 викл./хв |
+| 4 | Реальні SELECT | JOIN `passanger_cars`×`models`×`passanger_car_pds` + GROUP BY: 19990 = 355, 107555 = 113, 126478 = 63 типи (SQL 20 мс). Відмови сервера: `SLEEP` → `forbidden_function`; `mysql.user` → `forbidden_schema`; GROUP BY по `article_links` (215 M, deep) → `large_table_scan`; `FOR UPDATE` → `forbidden_construct`; `INTO OUTFILE` → `parse_failed`. `DELETE` до сервера не дійшов: його заблокував класифікатор дозволів Claude Code на боці клієнта. Обхід не застосовувався; серверна відмова доведена тестами guard і доказом запису від 11.12 (1142/1792) |
+| 5 | EXPLAIN / Benchmark | `explain_sql analyze`: covering index lookup `passangercarid`, 7 155 рядків, 4,5 мс. `benchmark_sql` ×10: медіана 4,98 мс, CV 4,6 %, результат стабільний. `compare_queries` DISTINCT vs GROUP BY: результати ідентичні, різниця 0,4 % |
+| 6 | Категорії, запчастини, OEM | XC90 I 19990: 45 категорій, 355 типів, 270 з OEM, 2 589 / 1 882 OEM, 3 144 пари (збігається з бенчмарком). `trace_oem 30681216` → VOLVO, тип 4113. Legacy `vehicle_oem`, `vehicle_prd`, `oem_by_number`, `oem_by_article` працюють |
+| 7 | Зв'язки таблиць | `find_relations`, `trace_vehicle` (DAF 8387: двигун 18903, мости 5777/5774/5789, кабіни 1693/1694), `compare_data_sources` 107555 (PDS = links, Jaccard 1,0), `analyze_linkage_types` (7 типів), `trace_product 82` на мосту 4396 |
+| 8 | Двигуни та мости | Двигун 8260 (MB OM 446.932): 75 типів, 71 з OEM. Міст 4396 (HT2/1S-3,7): 2 типи, 23 OEM. `full_vehicle_catalogue` Atego 2: двигуни OM 900/904 (66–79 типів), мости (5–6 типів) |
+| 9 | Експорт JSON/CSV | 107555: JSON 167 KB + CSV 73 KB; DAF 8387 з компонентами: JSON 1,1 MB (6 фрагментів) + CSV 689 KB (3 фрагменти). **Знайдено дефект**, див. §18.3 |
+| 10 | Повний час MCP | §18.3 |
+| 11 | OAuth audience / scopes / permissions | §18.1: усі перевірки `true` |
+| 12 | Відмова без `catalogue:research` | **Наживо не виконано**: для цього потрібен токен без дозволу. Сервер перевіряє прапорець `research` на кожному запиті (поле в лозі), а `test_research_requires_permission` доводить відмову для токена лише з `catalogue:read` і для токена зі scope без permission; adapter при цьому не викликається. Процедура для власника — §18.4 |
+
+### 18.3 Знайдені дефекти та виправлення
+
+| Дефект | Причина | Виправлення | Перевірка |
+|---|---|---|---|
+| `read_export` CSV: маніфест 55 455 символів, отримано 55 012 | файл читався з перетворенням нових рядків, `\r\n` → `\n`; вміст не збігався з sha256 маніфесту | `dbc160ea`: `open(..., newline="")`; тест звіряє кількість символів і sha256 для JSON та CSV | adapter перевстановлено (резервна копія `backup-20261212T112926Z`, 8081 той самий PID 314450, `/etc/carpot` 700); через MCP повернуто 55 455 символів, `\r\n` збережено |
+| Паралельні MCP-виклики виконувались послідовно: тривалість на сервері 330, 640, 950 … 6 200 мс для ~20 викликів | `authorize`, `legacy_call`, `research_call` (httpx, JWKS) — блокувальні виклики в async-обробнику, тож цикл подій чекав на кожен | `de989164`: `run_in_threadpool`; adapter і далі обмежує навантаження (3 звичайні, важкі послідовно). Тест на 4 паралельні виклики падає на старому коді й проходить на новому | Railway deployment `5efab379` SUCCESS; 8 паралельних викликів: **363–457 мс** кожен (прогрітий сервіс), 1,8–2,5 с для першого пакета після розгортання (JWKS + нові з'єднання) |
+
+Тести: **207/207**.
+
+**Повний час відповіді MCP (тест 10):**
+
+| Шлях | Значення |
+|---|---|
+| Одиночний виклик, на сервері Railway (`/mcp`, повна обробка) | 321–409 мс |
+| `mcp_roundtrip_ms` (MCP → relay → adapter → MCP), типові інструменти | 297–335 мс |
+| Робота adapter + MySQL, типові інструменти | 2,6–5 мс |
+| Каталог XC90 I 19990 (`vehicle_parts_catalogue`) | adapter 313 мс, MCP 617 мс |
+| `batch_vehicle_audit` (5 авто) | 1,08 с |
+
+Понад 95 % часу простого виклику припадає на мережевий шлях через DERP-relay, а не на БД.
+
+### 18.4 Що лишилось
+
+1. **Жива відмова без `catalogue:research`.** Процедура для власника:
+   1. Auth0 → User Management → свій користувач → Permissions → тимчасово прибрати `catalogue:research` для API нового MCP.
+   2. У Claude Code: `/mcp` → `carpot-oracle-research` → Re-authenticate.
+   3. Викликати `research_limits`: очікується `Forbidden: the research tools require the OAuth permission catalogue:research`. Legacy-інструменти (наприклад, `search_manufacturers`) мають працювати.
+   4. Повернути дозвіл і повторно увійти.
+2. Затримка близько 300 мс на виклик через DERP-relay (окреме рішення).
+3. `article_li` без індексу за `linkageId`.
+4. Права на повні каталоги TecDoc.
