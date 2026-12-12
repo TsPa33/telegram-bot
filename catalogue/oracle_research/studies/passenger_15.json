@@ -1,0 +1,13 @@
+{
+  "kind": "passenger",
+  "manufacturers": ["VW", "BMW", "TOYOTA", "RENAULT", "VOLVO"],
+  "periods": [[2000, 2004], [2005, 2009], [2010, 2018]],
+  "per_cell": 1,
+  "repeats": 10,
+  "method": "hash",
+  "seed": "carpot-orm2-20261211",
+  "min_pds_rows": 1,
+  "min_link_rows": 1,
+  "distinct_models": true,
+  "algorithm": "evidence_v2"
+}

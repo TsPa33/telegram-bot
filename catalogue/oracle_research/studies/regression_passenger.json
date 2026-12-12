@@ -1,0 +1,4 @@
+{"objects": [{"kind": "passenger", "id": 19990, "label": "Volvo XC90 I D5 AWD"},
+             {"kind": "passenger", "id": 107555, "label": "Volvo XC90 II T6 AWD"},
+             {"kind": "passenger", "id": 126478, "label": "Volvo XC60 II 2.0 D4 AWD (lowest id of model 37773)"}],
+ "repeats": 10, "algorithm": "evidence_v2"}

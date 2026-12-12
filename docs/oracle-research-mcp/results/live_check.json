@@ -1,0 +1,3557 @@
+{
+ "started": "2026-12-11T19:37:40Z",
+ "checks": [
+  {
+   "tool": "database_overview",
+   "args": {},
+   "status": "ok",
+   "adapter_ms": 30.373,
+   "summary": {
+    "database": "td1q2018",
+    "mysql_version": "8.4.13",
+    "charset": "utf8mb3",
+    "collation": "utf8mb3_general_ci",
+    "table_count": 13,
+    "total_rows_estimate": 474496038,
+    "total_data_mb": 11313.4,
+    "total_index_mb": 12435.6,
+    "domains": {
+     "oem_cross_reference": {
+      "tables": 2,
+      "rows_estimate": 86883501,
+      "data_mb": 2064.0,
+      "index_mb": 3937.0,
+      "used": 2,
+      "unused": []
+     },
+     "article_linkage": {
+      "tables": 1,
+      "rows_estimate": 215207622,
+      "data_mb": 4676.0,
+      "index_mb": 0.0,
+      "used": 1,
+      "unused": []
+     },
+     "vehicle_attributes": {
+      "tables": 2,
+      "rows_estimate": 1251733,
+      "data_mb": 51.1,
+      "index_mb": 37.6,
+      "used": 2,
+      "unused": []
+     },
+     "part_type_assignment_pds": {
+      "tables": 2,
+      "rows_estimate": 171018404,
+      "data_mb": 4514.5,
+      "index_mb": 8457.5,
+      "used": 2,
+      "unused": []
+     },
+     "vehicle_identity": {
+      "tables": 4,
+      "rows_estimate": 106796,
+      "data_mb": 6.0,
+      "index_mb": 3.5,
+      "used": 4,
+      "unused": []
+     },
+     "part_type_names_prd": {
+      "tables": 1,
+      "rows_estimate": 27321,
+      "data_mb": 1.8,
+      "index_mb": 0.0,
+      "used": 1,
+      "unused": []
+     },
+     "suppliers": {
+      "tables": 1,
+      "rows_estimate": 661,
+      "data_mb": 0.0,
+      "index_mb": 0.0,
+      "used": 1,
+      "unused": []
+     }
+    },
+    "linkage_types": {
+     "2": {
+      "target": "passanger_cars.id",
+      "kind": "passenger",
+      "status": "verified",
+      "evidence": "type-2 linkageid = passanger_cars.id; used by CarPot audit since stage 7"
+     },
+     "16": {
+      "target": "commercial_vehicles.id",
+      "kind": "commercial",
+      "status": "verified",
+      "evidence": "TecDoc key table 271 'CV-Type-No'; stage-13 linkage probe"
+     },
+     "14": {
+      "target": "engines.id",
+      "kind": "engine",
+      "status": "verified",
+      "evidence": "sample linkageids 2054/2081/8260 resolve to engines (OM 602.942, M 102.979, OM 446.932)"
+     },
+     "19": {
+      "target": "axles.id",
+      "kind": "axle",
+      "status": "verified",
+      "evidence": "sample linkageids 4396/4443/4444 resolve to axles (HT2/1S-3,7, AL0/11CS-1,45T)"
+     },
+     "777": {
+      "target": "motorbikes.id",
+      "kind": "motorbike",
+      "status": "verified",
+      "evidence": "sample linkageids 101181-101183 resolve to motorbikes (FZ 8, FJR 1300 A, MT-03)"
+     },
+     "7": {
+      "target": "CV manufacturer-assigned ID (article_li 'CVManufacturer')",
+      "kind": "cv_manufacturer",
+      "status": "separate_id_space",
+      "evidence": "TecDoc key table 271 'ManID-No'; numeric coincidence with commercial_vehicles.id is NOT a relation"
+     },
+     "13": {
+      "target": "none (linkageid = 0)",
+      "kind": "generic",
+      "status": "generic_link",
+      "evidence": "sample rows carry linkageid 0; universal/generic article assignment"
+     }
+    },
+    "unused_by_current_carpot": [],
+    "rows_are_estimates": true,
+    "caveats": [
+     "TecDoc 1Q2018 snapshot: data is static as of 2018",
+     "article_li has no linkageId index: vehicle-side lookups are not feasible on the working DB",
+     "OEM links are TecAlliance cross-references, not factory EPC or VIN fitment"
+    ]
+   },
+   "wall_ms": 30.5
+  },
+  {
+   "tool": "list_tables",
+   "args": {
+    "domain": "article_linkage"
+   },
+   "status": "ok",
+   "adapter_ms": 2.695,
+   "summary": {
+    "tables": [
+     {
+      "table": "article_links",
+      "domain": "article_linkage",
+      "engine": "InnoDB",
+      "rows_estimate": 215207622,
+      "data_mb": 4676.0,
+      "index_mb": 0.0,
+      "collation": "utf8mb3_general_ci",
+      "used_by_current_carpot": true
+     }
+    ],
+    "count": 1,
+    "rows_are_estimates": true,
+    "note": "rows_estimate = information_schema.TABLES.TABLE_ROWS (InnoDB optimiser estimate, not an exact count)"
+   },
+   "wall_ms": 2.8
+  },
+  {
+   "tool": "describe_table",
+   "args": {
+    "table": "article_oe"
+   },
+   "status": "ok",
+   "adapter_ms": 4.328,
+   "summary": {
+    "table": "article_oe",
+    "domain": "oem_cross_reference",
+    "used_by_current_carpot": true,
+    "engine": "InnoDB",
+    "rows_estimate": 19953008,
+    "data_mb": 472.0,
+    "index_mb": 726.0,
+    "columns": [
+     {
+      "name": "supplierid",
+      "type": "smallint unsigned",
+      "nullable": false,
+      "key": "MUL",
+      "collation": null
+     },
+     {
+      "name": "datasupplierarticlenumber",
+      "type": "varchar(32)",
+      "nullable": false,
+      "key": null,
+      "collation": "utf8mb3_general_ci"
+     },
+     {
+      "name": "IsAdditive",
+      "type": "enum('True','False')",
+      "nullable": false,
+      "key": null,
+      "collation": "utf8mb3_general_ci"
+     },
+     {
+      "name": "OENbr",
+      "type": "varchar(64)",
+      "nullable": false,
+      "key": "MUL",
+      "collation": "utf8mb3_general_ci"
+     },
+     {
+      "name": "manufacturerId",
+      "type": "int unsigned",
+      "nullable": false,
+      "key": "MUL",
+      "collation": null
+     }
+    ],
+    "indexes": [
+     {
+      "name": "manufacturerId",
+      "unique": false,
+      "type": "BTREE",
+      "columns": [
+       "manufacturerId"
+      ],
+      "cardinality_estimate": [
+       14789
+      ]
+     },
+     {
+      "name": "OENbr",
+      "unique": false,
+      "type": "BTREE",
+      "columns": [
+       "OENbr"
+      ],
+      "cardinality_estimate": [
+       3032167
+      ]
+     },
+     {
+      "name": "supplierid",
+      "unique": false,
+      "type": "BTREE",
+      "columns": [
+       "supplierid",
+       "datasupplierarticlenumber"
+      ],
+      "cardinality_estimate": [
+       24448,
+       2908227
+      ]
+     }
+    ],
+    "relations": [
+     {
+      "child": "article_oe.(supplierid,datasupplierarticlenumber)",
+      "parent": "articles.(supplierId,DataSupplierArticleNumber)",
+      "status": "source",
+      "index": "article_oe.supplierid"
+     },
+     {
+      "child": "article_oe.manufacturerId",
+      "parent": "manufacturers.id",
+      "status": "source",
+      "index": "article_oe.manufacturerId"
+     },
+     {
+      "child": "article_cross.OENbr",
+      "parent": "article_oe.OENbr (OE number space)",
+      "status": "source",
+      "index": "article_cross.OENbr"
+     }
+    ],
+    "rows_are_estimates": true
+   },
+   "wall_ms": 4.5
+  },
+  {
+   "tool": "list_indexes",
+   "args": {
+    "table": "article_links"
+   },
+   "status": "ok",
+   "adapter_ms": 2.447,
+   "summary": {
+    "table": "article_links",
+    "indexes": [
+     {
+      "name": "datasupplierarticlenumber",
+      "unique": false,
+      "type": "BTREE",
+      "columns": [
+       "datasupplierarticlenumber"
+      ],
+      "cardinality_estimate": [
+       4780446
+      ]
+     },
+     {
+      "name": "linkageid",
+      "unique": false,
+      "type": "BTREE",
+      "columns": [
+       "linkageid"
+      ],
+      "cardinality_estimate": [
+       328560
+      ]
+     },
+     {
+      "name": "linkagetypeid",
+      "unique": false,
+      "type": "BTREE",
+      "columns": [
+       "linkagetypeid"
+      ],
+      "cardinality_estimate": [
+       3312
+      ]
+     },
+     {
+      "name": "PRIMARY",
+      "unique": true,
+      "type": "BTREE",
+      "columns": [
+       "supplierid",
+       "productid",
+       "linkageid",
+       "linkagetypeid",
+       "datasupplierarticlenumber"
+      ],
+      "cardinality_estimate": [
+       199407,
+       511016,
+       103093864,
+       103119984,
+       211855680
+      ]
+     },
+     {
+      "name": "productid",
+      "unique": false,
+      "type": "BTREE",
+      "columns": [
+       "productid"
+      ],
+      "cardinality_estimate": [
+       338178
+      ]
+     },
+     {
+      "name": "supplierid",
+      "unique": false,
+      "type": "BTREE",
+      "columns": [
+       "supplierid"
+      ],
+      "cardinality_estimate": [
+       167548
+      ]
+     }
+    ],
+    "note": "cardinality values are optimiser statistics (estimates)"
+   },
+   "wall_ms": 2.5
+  },
+  {
+   "tool": "table_statistics",
+   "args": {
+    "table": "manufacturers",
+    "exact": true
+   },
+   "status": "ok",
+   "adapter_ms": 3.089,
+   "summary": {
+    "table": "manufacturers",
+    "rows_estimate": 4380,
+    "rows_estimate_source": "information_schema.TABLES.TABLE_ROWS",
+    "data_mb": 0.1,
+    "index_mb": 0.1,
+    "avg_row_bytes": 33,
+    "exact_count": 4380,
+    "exact_scope": "whole table",
+    "exact_ms": 0.909
+   },
+   "wall_ms": 3.2
+  },
+  {
+   "tool": "table_statistics",
+   "args": {
+    "table": "article_links",
+    "exact": true
+   },
+   "status": "ok",
+   "adapter_ms": 2.054,
+   "summary": {
+    "table": "article_links",
+    "rows_estimate": 215207622,
+    "rows_estimate_source": "information_schema.TABLES.TABLE_ROWS",
+    "data_mb": 4676.0,
+    "index_mb": 0.0,
+    "avg_row_bytes": 22,
+    "exact_count": null,
+    "exact_count_status": "refused: estimated 215,207,622 rows exceeds the normal exact-count limit 1,000,000; use where_column on an indexed column or the analytical replica"
+   },
+   "wall_ms": 2.1
+  },
+  {
+   "tool": "table_statistics",
+   "args": {
+    "table": "passanger_car_pds",
+    "exact": true,
+    "where_column": "passangercarid",
+    "where_value": 19990
+   },
+   "status": "ok",
+   "adapter_ms": 6.998,
+   "summary": {
+    "table": "passanger_car_pds",
+    "rows_estimate": 148248252,
+    "rows_estimate_source": "information_schema.TABLES.TABLE_ROWS",
+    "data_mb": 4128.0,
+    "index_mb": 7969.0,
+    "avg_row_bytes": 29,
+    "exact_count": 7155,
+    "exact_scope": "passangercarid = 19990",
+    "exact_ms": 1.694,
+    "plan_cost": 1286.46
+   },
+   "wall_ms": 7.2
+  },
+  {
+   "tool": "sample_table",
+   "args": {
+    "table": "prd",
+    "limit": 5,
+    "columns": [
+     "id",
+     "description",
+     "assemblygroupdescription"
+    ]
+   },
+   "status": "ok",
+   "adapter_ms": 2.554,
+   "summary": {
+    "table": "prd",
+    "rows": [
+     {
+      "id": 1,
+      "description": "Стартерная аккумуляторная батарея",
+      "assemblygroupdescription": "Система стартера"
+     },
+     {
+      "id": 2,
+      "description": "Стартер",
+      "assemblygroupdescription": "Система стартера"
+     },
+     {
+      "id": 4,
+      "description": "Генератор",
+      "assemblygroupdescription": "Генератор"
+     },
+     {
+      "id": 5,
+      "description": "Шарнирный комплект, приводной вал",
+      "assemblygroupdescription": "Привод колеса"
+     },
+     {
+      "id": 7,
+      "description": "Масляный фильтр",
+      "assemblygroupdescription": "Смазывание"
+     }
+    ],
+    "row_count": 5,
+    "sampling": "first rows in storage/index order (not random)",
+    "filter": null,
+    "sql": "SELECT `id`,`description`,`assemblygroupdescription` FROM `prd` LIMIT 5",
+    "sql_ms": 0.258
+   },
+   "wall_ms": 2.7
+  },
+  {
+   "tool": "find_columns",
+   "args": {
+    "query": "",
+    "purpose": "oem"
+   },
+   "status": "ok",
+   "adapter_ms": 8.06,
+   "summary": {
+    "patterns": [
+     "oenbr",
+     "oe",
+     "replacenbr",
+     "newnbr",
+     "utilityno"
+    ],
+    "matches": [
+     {
+      "table": "article_cross",
+      "column": "OENbr",
+      "type": "varchar(64)",
+      "leading_index": true,
+      "domain": "oem_cross_reference",
+      "used_by_current_carpot": true
+     },
+     {
+      "table": "article_oe",
+      "column": "OENbr",
+      "type": "varchar(64)",
+      "leading_index": true,
+      "domain": "oem_cross_reference",
+      "used_by_current_carpot": true
+     }
+    ],
+    "count": 2,
+    "note": "leading_index=true means an equality lookup on this column can use an index"
+   },
+   "wall_ms": 8.1
+  },
+  {
+   "tool": "execute_readonly_sql",
+   "args": {
+    "sql": "SELECT r.assemblygroupdescription AS category, COUNT(DISTINCT p.productid) AS part_types FROM passanger_car_pds p JOIN prd r ON r.id = p.productid WHERE p.passangercarid = :car GROUP BY r.assemblygroupdescription ORDER BY part_types DESC",
+    "params": {
+     "car": 107555
+    },
+    "page_size": 10
+   },
+   "status": "ok",
+   "adapter_ms": 5.732,
+   "summary": {
+    "rows": 10,
+    "first": [
+     {
+      "category": "Тормозная система",
+      "part_types": 13
+     },
+     {
+      "category": "Кузов",
+      "part_types": 9
+     },
+     {
+      "category": "Освещение",
+      "part_types": 9
+     }
+    ],
+    "cost": 409.35,
+    "timings": {
+     "explain_ms": 0.455,
+     "sql_execute_ms": 2.333,
+     "fetch_ms": 0.004,
+     "process_ms": 0.074,
+     "total_ms": 3.06
+    }
+   },
+   "wall_ms": 5.8
+  },
+  {
+   "tool": "execute_readonly_sql",
+   "args": {
+    "sql": "WITH l AS (SELECT DISTINCT productid FROM article_links WHERE linkageid = :car AND linkagetypeid = 2) SELECT COUNT(*) AS link_types FROM l UNION ALL SELECT COUNT(DISTINCT productid) FROM passanger_car_pds WHERE passangercarid = :car",
+    "params": {
+     "car": 19990
+    }
+   },
+   "status": "ok",
+   "adapter_ms": 10.19,
+   "summary": {
+    "rows": 2,
+    "first": [
+     {
+      "link_types": 355
+     },
+     {
+      "link_types": 355
+     }
+    ],
+    "cost": 3762.11,
+    "timings": {
+     "explain_ms": 0.582,
+     "sql_execute_ms": 6.486,
+     "fetch_ms": 0.004,
+     "process_ms": 0.032,
+     "total_ms": 7.26
+    }
+   },
+   "wall_ms": 10.2
+  },
+  {
+   "tool": "execute_readonly_sql",
+   "args": {
+    "sql": "SELECT COUNT(*) FROM article_links"
+   },
+   "status": "refused_or_failed",
+   "error": "PlanRejected",
+   "code": "large_table_scan",
+   "message": "Full index scan of article_links (~215,207,622 rows) is not allowed on the working database; use an indexed predicate or the analytical replica",
+   "wall_ms": 2.1
+  },
+  {
+   "tool": "execute_readonly_sql",
+   "args": {
+    "sql": "SELECT SLEEP(3)"
+   },
+   "status": "refused_or_failed",
+   "error": "GuardError",
+   "code": "forbidden_function",
+   "message": "Function SLEEP is not allowed",
+   "wall_ms": 1.6
+  },
+  {
+   "tool": "execute_readonly_sql",
+   "args": {
+    "sql": "SELECT * FROM mysql.user"
+   },
+   "status": "refused_or_failed",
+   "error": "GuardError",
+   "code": "forbidden_schema",
+   "message": "Schema mysql is not allowed (only td1q2018)",
+   "wall_ms": 1.6
+  },
+  {
+   "tool": "explain_sql",
+   "args": {
+    "sql": "SELECT l.productid, o.OENbr FROM article_links l JOIN article_oe o ON o.supplierid = l.supplierid AND o.datasupplierarticlenumber = l.datasupplierarticlenumber AND o.manufacturerId = 120 WHERE l.linkageid = 107555 AND l.linkagetypeid = 2",
+    "analyze": true
+   },
+   "status": "ok",
+   "adapter_ms": 37.431,
+   "summary": {
+    "sql": "SELECT l.productid, o.OENbr FROM article_links l JOIN article_oe o ON o.supplierid = l.supplierid AND o.datasupplierarticlenumber = l.datasupplierarticlenumber AND o.manufacturerId = 120 WHERE l.linkageid = 107555 AND l.linkagetypeid = 2",
+    "tables": [
+     "article_links",
+     "article_oe"
+    ],
+    "summary": {
+     "query_cost": 1014.08,
+     "total_block_cost": 1014.08,
+     "tables": [
+      {
+       "table": "l",
+       "access_type": "ref",
+       "key": "linkageid",
+       "possible_keys": [
+        "PRIMARY",
+        "linkagetypeid",
+        "linkageid",
+        "supplierid",
+        "datasupplierarticlenumber"
+       ],
+       "used_key_parts": [
+        "linkageid"
+       ],
+       "rows_examined_per_scan": 771,
+       "rows_produced_per_join": 385,
+       "filtered": "50.00",
+       "using_index": true,
+       "materialized": false,
+       "table_rows_estimate": null
+      },
+      {
+       "table": "o",
+       "access_type": "ref",
+       "key": "supplierid",
+       "possible_keys": [
+        "supplierid",
+        "manufacturerId"
+       ],
+       "used_key_parts": [
+        "supplierid",
+        "datasupplierarticlenumber"
+       ],
+       "rows_examined_per_scan": 6,
+       "rows_produced_per_join": 111,
+       "filtered": "4.21",
+       "using_index": false,
+       "materialized": false,
+       "table_rows_estimate": null
+      }
+     ],
+     "cost_is_estimate": true
+    },
+    "verdict": {
+     "gate": "passed",
+     "mode": "normal"
+    },
+    "explain_json": {
+     "query_block": {
+      "select_id": 1,
+      "cost_info": {
+       "query_cost": "1014.08"
+      },
+      "nested_loop": [
+       {
+        "table": {
+         "table_name": "l",
+         "access_type": "ref",
+         "possible_keys": [
+          "PRIMARY",
+          "linkagetypeid",
+          "linkageid",
+          "supplierid",
+          "datasupplierarticlenumber"
+         ],
+         "key": "linkageid",
+         "used_key_parts": [
+          "linkageid"
+         ],
+         "key_length": "4",
+         "ref": [
+          "const"
+         ],
+         "rows_examined_per_scan": 771,
+         "rows_produced_per_join": 385,
+         "filtered": "50.00",
+         "using_index": true,
+         "cost_info": {
+          "read_cost": "11.27",
+          "eval_cost": "38.55",
+          "prefix_cost": "88.37",
+          "data_read_per_join": "42K"
+         },
+         "used_columns": [
+          "supplierid",
+          "productid",
+          "linkagetypeid",
+          "linkageid",
+          "datasupplierarticlenumber"
+         ],
+         "attached_condition": "(`td1q2018`.`l`.`linkagetypeid` = 2)"
+        }
+       },
+       {
+        "table": {
+         "table_name": "o",
+         "access_type": "ref",
+         "possible_keys": [
+          "supplierid",
+          "manufacturerId"
+         ],
+         "key": "supplierid",
+         "used_key_parts": [
+          "supplierid",
+          "datasupplierarticlenumber"
+         ],
+         "key_length": "100",
+         "ref": [
+          "td1q2018.l.supplierid",
+          "td1q2018.l.datasupplierarticlenumber"
+         ],
+         "rows_examined_per_scan": 6,
+         "rows_produced_per_join": 111,
+         "filtered": "4.21",
+         "cost_info": {
+          "read_cost": "661.22",
+          "eval_cost": "11.15",
+          "prefix_cost": "1014.08",
+          "data_read_per_join": "33K"
+         },
+         "used_columns": [
+          "supplierid",
+          "datasupplierarticlenumber",
+          "OENbr",
+          "manufacturerId"
+         ],
+         "attached_condition": "(`td1q2018`.`o`.`manufacturerId` = 120)"
+        }
+       }
+      ]
+     }
+    },
+    "analyze": {
+     "status": "executed",
+     "tree": "-> Nested loop inner join  (cost=976 rows=111) (actual time=0.225..32.7 rows=1486 loops=1)\n    -> Filter: (l.linkagetypeid = 2)  (cost=49.8 rows=386) (actual time=0.0284..0.397 rows=771 loops=1)\n        -> Covering index lookup on l using linkageid (linkageid=107555)  (cost=49.8 rows=771) (actual time=0.0277..0.325 rows=771 loops=1)\n    -> Filter: (o.manufacturerId = 120)  (cost=1.72 rows=0.289) (actual time=0.0209..0.0416 rows=1.93 loops=771)\n        -> Index lookup on o using supplierid (supplierid=l.supplierid, datasupplierarticlenumber=l.datasupplierarticlenumber)  (cost=1.72 rows=6.86) (actual time=0.00638..0.0403 rows=16.7 loops=771)\n",
+     "wall_ms": 34.176
+    }
+   },
+   "wall_ms": 37.6
+  },
+  {
+   "tool": "benchmark_sql",
+   "args": {
+    "sql": "SELECT DISTINCT productid FROM passanger_car_pds WHERE passangercarid = 19990",
+    "repeats": 5
+   },
+   "status": "ok",
+   "adapter_ms": 30.822,
+   "summary": {
+    "sql": "SELECT DISTINCT productid FROM passanger_car_pds WHERE passangercarid = 19990",
+    "repeats": 5,
+    "mode": "normal",
+    "plan_cost": 1286.46,
+    "first_run_ms": 4.499,
+    "stats_total_ms": {
+     "n": 5,
+     "min": 4.215,
+     "max": 4.499,
+     "mean": 4.298,
+     "median": 4.269,
+     "stdev": 0.115,
+     "cv_percent": 2.67,
+     "p25": 4.236,
+     "p75": 4.271,
+     "p90": 4.408
+    },
+    "stats_warm_total_ms": {
+     "n": 4,
+     "min": 4.215,
+     "max": 4.271,
+     "mean": 4.248,
+     "median": 4.252,
+     "stdev": 0.027,
+     "cv_percent": 0.64,
+     "p25": 4.231,
+     "p75": 4.269,
+     "p90": 4.27
+    },
+    "stats_sql_ms": {
+     "n": 5,
+     "min": 4.209,
+     "max": 4.492,
+     "mean": 4.291,
+     "median": 4.263,
+     "stdev": 0.115,
+     "cv_percent": 2.67,
+     "p25": 4.229,
+     "p75": 4.264,
+     "p90": 4.401
+    },
+    "runs": [
+     {
+      "run": 1,
+      "sql_ms": 4.492,
+      "fetch_ms": 0.007,
+      "total_ms": 4.499,
+      "rows": 355,
+      "truncated": false,
+      "stable": true
+     },
+     {
+      "run": 2,
+      "sql_ms": 4.263,
+      "fetch_ms": 0.006,
+      "total_ms": 4.269,
+      "rows": 355,
+      "truncated": false,
+      "stable": true
+     },
+     {
+      "run": 3,
+      "sql_ms": 4.264,
+      "fetch_ms": 0.007,
+      "total_ms": 4.271,
+      "rows": 355,
+      "truncated": false,
+      "stable": true
+     },
+     {
+      "run": 4,
+      "sql_ms": 4.229,
+      "fetch_ms": 0.007,
+      "total_ms": 4.236,
+      "rows": 355,
+      "truncated": false,
+      "stable": true
+     },
+     {
+      "run": 5,
+      "sql_ms": 4.209,
+      "fetch_ms": 0.006,
+      "total_ms": 4.215,
+      "rows": 355,
+      "truncated": false,
+      "stable": true
+     }
+    ],
+    "result_fingerprint": "efeeb0523b34ed5882fbc76f88a344aebf7f73cf974afb51c46d96eda4b8eadd",
+    "results_stable": true,
+    "cache_policy": "MySQL caches were not flushed; first run may be cold, later runs warm"
+   },
+   "wall_ms": 31.0
+  },
+  {
+   "tool": "compare_queries",
+   "args": {
+    "queries": [
+     {
+      "label": "distinct_pairs",
+      "sql": "SELECT DISTINCT l.productid, CAST(o.OENbr AS BINARY) AS oem FROM article_links l FORCE INDEX (linkageid) JOIN article_oe o FORCE INDEX (supplierid) ON o.supplierid = l.supplierid AND o.datasupplierarticlenumber = l.datasupplierarticlenumber AND o.manufacturerId = 120 AND o.OENbr <> '' WHERE l.linkageid = 107555 AND l.linkagetypeid = 2"
+     },
+     {
+      "label": "group_by_pairs",
+      "sql": "SELECT l.productid, CAST(o.OENbr AS BINARY) AS oem FROM article_links l FORCE INDEX (linkageid) JOIN article_oe o FORCE INDEX (supplierid) ON o.supplierid = l.supplierid AND o.datasupplierarticlenumber = l.datasupplierarticlenumber AND o.manufacturerId = 120 AND o.OENbr <> '' WHERE l.linkageid = 107555 AND l.linkagetypeid = 2 GROUP BY l.productid, CAST(o.OENbr AS BINARY)"
+     }
+    ],
+    "repeats": 5
+   },
+   "status": "ok",
+   "adapter_ms": 365.593,
+   "summary": {
+    "queries": [
+     {
+      "label": "distinct_pairs",
+      "sql": "SELECT DISTINCT l.productid, CAST(o.OENbr AS BINARY) AS oem FROM article_links l FORCE INDEX (linkageid) JOIN article_oe o FORCE INDEX (supplierid) ON o.supplierid = l.supplierid AND o.datasupplierarticlenumber = l.datasupplierarticlenumber AND o.manufacturerId = 120 AND o.OENbr <> '' WHERE l.linkageid = 107555 AND l.linkagetypeid = 2",
+      "plan_cost": 88.93,
+      "rows": 409,
+      "truncated": false,
+      "stats_ms": {
+       "n": 5,
+       "min": 33.808,
+       "max": 34.835,
+       "mean": 34.239,
+       "median": 33.993,
+       "stdev": 0.498,
+       "cv_percent": 1.46,
+       "p25": 33.839,
+       "p75": 34.721,
+       "p90": 34.789
+      },
+      "times_ms": [
+       34.835,
+       34.721,
+       33.808,
+       33.993,
+       33.839
+      ],
+      "result_fingerprint": "718eed9016f17167a924df6ce077e4591633680a1ed121da5c7669b173150cad",
+      "stable": true
+     },
+     {
+      "label": "group_by_pairs",
+      "sql": "SELECT l.productid, CAST(o.OENbr AS BINARY) AS oem FROM article_links l FORCE INDEX (linkageid) JOIN article_oe o FORCE INDEX (supplierid) ON o.supplierid = l.supplierid AND o.datasupplierarticlenumber = l.datasupplierarticlenumber AND o.manufacturerId = 120 AND o.OENbr <> '' WHERE l.linkageid = 107555 AND l.linkagetypeid = 2 GROUP BY l.productid, CAST(o.OENbr AS BINARY)",
+      "plan_cost": 88.93,
+      "rows": 409,
+      "truncated": false,
+      "stats_ms": {
+       "n": 5,
+       "min": 33.856,
+       "max": 35.225,
+       "mean": 34.231,
+       "median": 34.008,
+       "stdev": 0.562,
+       "cv_percent": 1.64,
+       "p25": 33.968,
+       "p75": 34.099,
+       "p90": 34.775
+      },
+      "times_ms": [
+       35.225,
+       33.968,
+       34.008,
+       34.099,
+       33.856
+      ],
+      "result_fingerprint": "718eed9016f17167a924df6ce077e4591633680a1ed121da5c7669b173150cad",
+      "stable": true
+     }
+    ],
+    "fastest": "distinct_pairs",
+    "speedup_vs_slowest": 1.0,
+    "identical_results": true,
+    "result_comparison": "identical row multisets",
+    "order": "interleaved",
+    "repeats": 5,
+    "mode": "normal",
+    "cache_policy": "MySQL caches were not flushed"
+   },
+   "wall_ms": 365.7
+  },
+  {
+   "tool": "find_relations",
+   "args": {
+    "table": "article_links"
+   },
+   "status": "ok",
+   "adapter_ms": 4.789,
+   "summary": {
+    "table": "article_links",
+    "source_relations": [
+     {
+      "child": "article_links.(linkagetypeid,linkageid)",
+      "parent": "vehicle/engine/axle/motorbike id by LINKAGE_TYPES",
+      "status": "source",
+      "index": "article_links.linkageid"
+     },
+     {
+      "child": "article_links.(supplierid,datasupplierarticlenumber)",
+      "parent": "articles.(supplierId,DataSupplierArticleNumber)",
+      "status": "source",
+      "index": "articles.PRIMARY"
+     },
+     {
+      "child": "article_links.productid",
+      "parent": "prd.id",
+      "status": "source",
+      "index": "article_links.productid"
+     }
+    ],
+    "potential_relations": [
+     {
+      "column": "article_links.linkageid",
+      "shares_column_name_with": [],
+      "status": "potential",
+      "note": "same column name only; not a verified key"
+     },
+     {
+      "column": "article_links.productid",
+      "shares_column_name_with": [
+       "commercial_vehicle_pds",
+       "passanger_car_pds"
+      ],
+      "status": "potential",
+      "note": "same column name only; not a verified key"
+     },
+     {
+      "column": "article_links.supplierid",
+      "shares_column_name_with": [
+       "article_cross",
+       "article_oe",
+       "commercial_vehicle_pds",
+       "passanger_car_pds"
+      ],
+      "status": "potential",
+      "note": "same column name only; not a verified key"
+     }
+    ],
+    "linkage_types": {
+     "2": {
+      "target": "passanger_cars.id",
+      "kind": "passenger",
+      "status": "verified",
+      "evidence": "type-2 linkageid = passanger_cars.id; used by CarPot audit since stage 7"
+     },
+     "16": {
+      "target": "commercial_vehicles.id",
+      "kind": "commercial",
+      "status": "verified",
+      "evidence": "TecDoc key table 271 'CV-Type-No'; stage-13 linkage probe"
+     },
+     "14": {
+      "target": "engines.id",
+      "kind": "engine",
+      "status": "verified",
+      "evidence": "sample linkageids 2054/2081/8260 resolve to engines (OM 602.942, M 102.979, OM 446.932)"
+     },
+     "19": {
+      "target": "axles.id",
+      "kind": "axle",
+      "status": "verified",
+      "evidence": "sample linkageids 4396/4443/4444 resolve to axles (HT2/1S-3,7, AL0/11CS-1,45T)"
+     },
+     "777": {
+      "target": "motorbikes.id",
+      "kind": "motorbike",
+      "status": "verified",
+      "evidence": "sample linkageids 101181-101183 resolve to motorbikes (FZ 8, FJR 1300 A, MT-03)"
+     },
+     "7": {
+      "target": "CV manufacturer-assigned ID (article_li 'CVManufacturer')",
+      "kind": "cv_manufacturer",
+      "status": "separate_id_space",
+      "evidence": "TecDoc key table 271 'ManID-No'; numeric coincidence with commercial_vehicles.id is NOT a relation"
+     },
+     "13": {
+      "target": "none (linkageid = 0)",
+      "kind": "generic",
+      "status": "generic_link",
+      "evidence": "sample rows carry linkageid 0; universal/generic article assignment"
+     }
+    },
+    "rule": "Numeric equality across different ID spaces is not evidence of compatibility"
+   },
+   "wall_ms": 4.9
+  },
+  {
+   "tool": "trace_product",
+   "args": {
+    "product_id": 402,
+    "kind": "passenger",
+    "object_id": 107555
+   },
+   "status": "ok",
+   "adapter_ms": 18.506,
+   "summary": {
+    "product_id": 402,
+    "names_by_table": {
+     "prd": [
+      {
+       "description": "Комплект тормозных колодок, дисковый тормоз",
+       "normalizeddescription": "Комплект тормозных колодок",
+       "assemblygroupdescription": "Тормозная система",
+       "usagedescription": ""
+      }
+     ],
+     "passanger_car_prd": {
+      "status": "unavailable",
+      "source": "passanger_car_prd",
+      "reason": "privilege_denied (MySQL 1142)"
+     },
+     "commercial_vehicle_prd": {
+      "status": "unavailable",
+      "source": "commercial_vehicle_prd",
+      "reason": "privilege_denied (MySQL 1142)"
+     },
+     "engine_prd": {
+      "status": "unavailable",
+      "source": "engine_prd",
+      "reason": "privilege_denied (MySQL 1142)"
+     },
+     "axle_prd": {
+      "status": "unavailable",
+      "source": "axle_prd",
+      "reason": "privilege_denied (MySQL 1142)"
+     },
+     "motorbike_prd": {
+      "status": "unavailable",
+      "source": "motorbike_prd",
+      "reason": "privilege_denied (MySQL 1142)"
+     }
+    },
+    "present_in_kind_tables": [],
+    "note": "kind-specific prd tables are verified subsets of prd with identical descriptions",
+    "article_links_rows_estimate": 10352946,
+    "vehicle_scope": {
+     "kind": "passenger",
+     "object_id": 107555,
+     "manufacturer_id": 120,
+     "pds_nodes": [
+      {
+       "node_id": 100030,
+       "supplier_rows": 31
+      },
+      {
+       "node_id": 100598,
+       "supplier_rows": 31
+      }
+     ],
+     "linked_articles": 53,
+     "linked_suppliers": 31,
+     "oem": [
+      {
+       "oem": "31445621",
+       "normalized": "31445621",
+       "evidence_articles": 19
+      },
+      {
+       "oem": "31471265",
+       "normalized": "31471265",
+       "evidence_articles": 19
+      },
+      {
+       "oem": "31471266",
+       "normalized": "31471266",
+       "evidence_articles": 19
+      },
+      {
+       "oem": "31445622",
+       "normalized": "31445622",
+       "evidence_articles": 18
+      },
+      {
+       "oem": "31445976",
+       "normalized": "31445976",
+       "evidence_articles": 18
+      },
+      {
+       "oem": "31445975",
+       "normalized": "31445975",
+       "evidence_articles": 16
+      },
+      {
+       "oem": "31476722",
+       "normalized": "31476722",
+       "evidence_articles": 16
+      },
+      {
+       "oem": "31499905",
+       "normalized": "31499905",
+       "evidence_articles": 15
+      },
+      {
+       "oem": "31476723",
+       "normalized": "31476723",
+       "evidence_articles": 15
+      },
+      {
+       "oem": "31499906",
+       "normalized": "31499906",
+       "evidence_articles": 14
+      },
+      {
+       "oem": "3 147 126 6",
+       "normalized": "31471266",
+       "evidence_articles": 4
+      },
+      {
+       "oem": "3 147 126 5",
+       "normalized": "31471265",
+       "evidence_articles": 4
+      },
+      {
+       "oem": "3 144 562 2",
+       "normalized": "31445622",
+       "evidence_articles": 4
+      },
+      {
+       "oem": "3 144 562 1",
+       "normalized": "31445621",
+       "evidence_articles": 4
+      },
+      {
+       "oem": "3 147 672 2",
+       "normalized": "31476722",
+       "evidence_articles": 2
+      },
+      {
+       "oem": "3 147 672 3",
+       "normalized": "31476723",
+       "evidence_articles": 2
+      },
+      {
+       "oem": "3 149 990 5",
+       "normalized": "31499905",
+       "evidence_articles": 2
+      },
+      {
+       "oem": "3 149 990 6",
+       "normalized": "31499906",
+       "evidence_articles": 2
+      },
+      {
+       "oem": "3 144 597 6",
+       "normalized": "31445976",
+       "evidence_articles": 2
+      },
+      {
+       "oem": "3 144 597 5",
+       "normalized": "31445975",
+       "evidence_articles": 2
+      },
+      {
+       "oem": "3147126-5",
+       "normalized": "31471265",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "30793943",
+       "normalized": "30793943",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "3144562-2",
+       "normalized": "31445622",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "3144562-1",
+       "normalized": "31445621",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "31277334",
+       "normalized": "31277334",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "31262705",
+       "normalized": "31262705",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "274330",
+       "normalized": "274330",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "30793093",
+       "normalized": "30793093",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "30769125",
+       "normalized": "30769125",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "274528",
+       "normalized": "274528",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "274512",
+       "normalized": "274512",
+       "evidence_articles": 1
+      },
+      {
+       "oem": "274331",
+       "normalized": "274331",
+       "evidence_articles": 1
+      }
+     ],
+     "relation_status": "source (PDS + linkage type 2)",
+     "fitment_verified": false
+    }
+   },
+   "wall_ms": 18.7
+  },
+  {
+   "tool": "trace_oem",
+   "args": {
+    "oem_number": "272440",
+    "manufacturer_id": 120
+   },
+   "status": "ok",
+   "adapter_ms": 2.984,
+   "summary": {
+    "oem_input": "272440",
+    "normalized": "272440",
+    "raw_spellings_found": [
+     "272440"
+    ],
+    "oe_manufacturers": [
+     {
+      "id": 120,
+      "name": "VOLVO"
+     }
+    ],
+    "linked_aftermarket_articles": 33,
+    "article_cross_rows": 33,
+    "product_types": [],
+    "product_types_source": {
+     "status": "unavailable",
+     "source": "article_prd",
+     "reason": "privilege_denied (MySQL 1142)"
+    },
+    "conflict": {
+     "multiple_product_types": false,
+     "note": "one OEM linked to several part types may be a kit/assembly, a data error or a genuinely shared OE part; nothing is merged or deleted"
+    },
+    "lookup": "exact OENbr match (index OENbr, collation-insensitive); other spellings with spaces or dashes are separate index keys and are not found by this lookup",
+    "fitment_verified": false,
+    "articles_exported": false
+   },
+   "wall_ms": 3.1
+  },
+  {
+   "tool": "trace_vehicle",
+   "args": {
+    "kind": "passenger",
+    "id": 107555
+   },
+   "status": "ok",
+   "adapter_ms": 4.122,
+   "summary": {
+    "identity": {
+     "kind": "passenger",
+     "id": 107555,
+     "description": "T6 AWD",
+     "full_description": "VOLVO XC90 II T6 AWD",
+     "construction_interval": "09.2014 - ",
+     "model_id": 13084,
+     "model_name": "XC90 II",
+     "manufacturer_id": 120,
+     "manufacturer_name": "VOLVO",
+     "manufacturer_name_variants": [
+      "VOLVO"
+     ],
+     "source_table": "passanger_cars"
+    },
+    "attributes": [
+     {
+      "type": "ConstructionInterval",
+      "value": "09.2014 - "
+     },
+     {
+      "type": "Power",
+      "value": "235 kW"
+     },
+     {
+      "type": "Power",
+      "value": "320 PS"
+     },
+     {
+      "type": "Capacity_Tax",
+      "value": "0 ccm"
+     },
+     {
+      "type": "Capacity_Technical",
+      "value": "1969 ccm"
+     },
+     {
+      "type": "Capacity",
+      "value": "2 l"
+     },
+     {
+      "type": "NumberOfValves",
+      "value": "4"
+     },
+     {
+      "type": "NumberOfCylinders",
+      "value": "4"
+     },
+     {
+      "type": "EngineType",
+      "value": "Бензиновый двигатель"
+     },
+     {
+      "type": "BodyType",
+      "value": "универсал"
+     },
+     {
+      "type": "DriveType",
+      "value": "Привод на все колеса"
+     },
+     {
+      "type": "FuelType",
+      "value": "бензин"
+     },
+     {
+      "type": "FuelMixture",
+      "value": "Непосредственный впрыск"
+     },
+     {
+      "type": "KBANumber",
+      "value": "9101 BAX"
+     },
+     {
+      "type": "EngineCode",
+      "value": "B 4204 T27"
+     }
+    ],
+    "pds": {
+     "rows": 908,
+     "part_types": 113,
+     "nodes": 150,
+     "suppliers": 175
+    },
+    "article_links_by_type": [
+     {
+      "linkage_type": 2,
+      "rows": 771,
+      "part_types": 113,
+      "target": "passanger_cars.id",
+      "interpretation": "this object"
+     }
+    ],
+    "category_tree": {
+     "table": "passanger_car_trees",
+     "counts": {
+      "status": "unavailable",
+      "source": "passanger_car_trees",
+      "reason": "privilege_denied (MySQL 1142)"
+     }
+    },
+    "quick_start_rows": {
+     "status": "unavailable",
+     "source": "passanger_car_qsi",
+     "reason": "privilege_denied (MySQL 1142)"
+    },
+    "components": [
+     {
+      "kind": "engine",
+      "table": "passanger_car_engines",
+      "ids": {
+       "status": "unavailable",
+       "source": "passanger_car_engines",
+       "reason": "privilege_denied (MySQL 1142)"
+      },
+      "parts_source": "engine_pds / article_links type 14"
+     }
+    ],
+    "unavailable": [
+     "article_li: no linkageId index (vehicle-side lookup would scan ~222M rows)"
+    ],
+    "fitment_verified": false
+   },
+   "wall_ms": 4.3
+  },
+  {
+   "tool": "trace_vehicle",
+   "args": {
+    "kind": "commercial",
+    "id": 8387
+   },
+   "status": "ok",
+   "adapter_ms": 14.42,
+   "summary": {
+    "identity": {
+     "kind": "commercial",
+     "id": 8387,
+     "description": "FT 105.460",
+     "full_description": "DAF XF 105 FT 105.460",
+     "construction_interval": "10.2005 - ",
+     "model_id": 5539,
+     "model_name": "XF 105",
+     "manufacturer_id": 24,
+     "manufacturer_name": "DAF",
+     "manufacturer_name_variants": [
+      "DAF"
+     ],
+     "source_table": "commercial_vehicles"
+    },
+    "attributes": [
+     {
+      "type": "ConstructionInterval",
+      "value": "10.2005 - "
+     },
+     {
+      "type": "Power",
+      "value": "462 PS"
+     },
+     {
+      "type": "Power",
+      "value": "340 kW"
+     },
+     {
+      "type": "Capacity_Technical",
+      "value": "12900 ccm"
+     },
+     {
+      "type": "Suspension",
+      "value": "1 / Пневматическая рессора"
+     },
+     {
+      "type": "Suspension",
+      "value": "1 / параболическая рессора"
+     },
+     {
+      "type": "Suspension",
+      "value": "2 / Пневматическая рессора"
+     },
+     {
+      "type": "Wheelbase",
+      "value": "1-2/3600 mm"
+     },
+     {
+      "type": "Wheelbase",
+      "value": "1-2/3800 mm"
+     },
+     {
+      "type": "Wheelbase",
+      "value": "1-2/3900 mm"
+     },
+     {
+      "type": "Tonnage",
+      "value": "18 t"
+     },
+     {
+      "type": "PlatformType",
+      "value": "Седельный тягач"
+     },
+     {
+      "type": "EngineType",
+      "value": "Дизель"
+     },
+     {
+      "type": "AxleConfiguration",
+      "value": "4x2"
+     }
+    ],
+    "pds": {
+     "rows": 2159,
+     "part_types": 431,
+     "nodes": 277,
+     "suppliers": 252
+    },
+    "article_links_by_type": [
+     {
+      "linkage_type": 2,
+      "rows": 11007,
+      "part_types": 449,
+      "target": "passanger_cars.id",
+      "interpretation": "coincidence_not_evidence: same number in a different ID space"
+     },
+     {
+      "linkage_type": 7,
+      "rows": 45,
+      "part_types": 18,
+      "target": "CV manufacturer-assigned ID (article_li 'CVManufacturer')",
+      "interpretation": "coincidence_not_evidence: same number in a different ID space"
+     },
+     {
+      "linkage_type": 14,
+      "rows": 60,
+      "part_types": 10,
+      "target": "engines.id",
+      "interpretation": "coincidence_not_evidence: same number in a different ID space"
+     },
+     {
+      "linkage_type": 16,
+      "rows": 3236,
+      "part_types": 434,
+      "target": "commercial_vehicles.id",
+      "interpretation": "this object"
+     }
+    ],
+    "category_tree": {
+     "table": "commercial_vehicle_trees",
+     "counts": {
+      "status": "unavailable",
+      "source": "commercial_vehicle_trees",
+      "reason": "privilege_denied (MySQL 1142)"
+     }
+    },
+    "quick_start_rows": {
+     "status": "unavailable",
+     "source": "commercial_vehicle_qsi",
+     "reason": "privilege_denied (MySQL 1142)"
+    },
+    "components": [
+     {
+      "kind": "engine",
+      "table": "commercial_vehicle_engines",
+      "ids": {
+       "status": "unavailable",
+       "source": "commercial_vehicle_engines",
+       "reason": "privilege_denied (MySQL 1142)"
+      },
+      "parts_source": "engine_pds / article_links type 14"
+     },
+     {
+      "kind": "axle",
+      "table": "commercial_vehicle_axles",
+      "ids": {
+       "status": "unavailable",
+       "source": "commercial_vehicle_axles",
+       "reason": "privilege_denied (MySQL 1142)"
+      },
+      "parts_source": "axle_pds / article_links type 19"
+     },
+     {
+      "kind": "driver_cab",
+      "table": "commercial_driver_cabs",
+      "ids": {
+       "status": "unavailable",
+       "source": "commercial_driver_cabs",
+       "reason": "privilege_denied (MySQL 1142)"
+      },
+      "parts_source": "none: no PDS or linkage table for this component in td1q2018"
+     },
+     {
+      "kind": "sub_type",
+      "table": "commercial_vehicle_sub_types",
+      "ids": {
+       "status": "unavailable",
+       "source": "commercial_vehicle_sub_types",
+       "reason": "privilege_denied (MySQL 1142)"
+      },
+      "parts_source": "none: no PDS or linkage table for this component in td1q2018"
+     }
+    ],
+    "unavailable": [
+     "article_li: no linkageId index (vehicle-side lookup would scan ~222M rows)"
+    ],
+    "fitment_verified": false
+   },
+   "wall_ms": 14.6
+  },
+  {
+   "tool": "compare_data_sources",
+   "args": {
+    "kind": "passenger",
+    "id": 19990
+   },
+   "status": "ok",
+   "adapter_ms": 15.537,
+   "summary": {
+    "kind": "passenger",
+    "object_id": 19990,
+    "part_types": {
+     "pds": 355,
+     "article_links": 355,
+     "both": 355,
+     "pds_only": [],
+     "links_only": [],
+     "jaccard": 1.0
+    },
+    "category_nodes": {
+     "pds_nodes": 368,
+     "tree": "unavailable: privilege_denied (MySQL 1142)"
+    },
+    "sources_not_queryable": [
+     "article_li (no linkageId index)"
+    ],
+    "interpretation": "pds_only = part type assigned to the vehicle without a linked article; links_only = article linkage without a PDS assignment"
+   },
+   "wall_ms": 15.6
+  },
+  {
+   "tool": "analyze_linkage_types",
+   "args": {},
+   "status": "ok",
+   "adapter_ms": 7.237,
+   "summary": {
+    "article_links_types": [
+     {
+      "linkage_type": 2,
+      "target": "passanger_cars.id",
+      "kind": "passenger",
+      "status": "verified",
+      "evidence": "type-2 linkageid = passanger_cars.id; used by CarPot audit since stage 7",
+      "rows_estimate": 107603811,
+      "sample_linkage_ids": [
+       1,
+       31,
+       32,
+       35,
+       37
+      ]
+     },
+     {
+      "linkage_type": 7,
+      "target": "CV manufacturer-assigned ID (article_li 'CVManufacturer')",
+      "kind": "cv_manufacturer",
+      "status": "separate_id_space",
+      "evidence": "TecDoc key table 271 'ManID-No'; numeric coincidence with commercial_vehicles.id is NOT a relation",
+      "rows_estimate": 4113728,
+      "sample_linkage_ids": [
+       7030,
+       3216,
+       3217,
+       3218,
+       3219
+      ]
+     },
+     {
+      "linkage_type": 13,
+      "target": "none (linkageid = 0)",
+      "kind": "generic",
+      "status": "generic_link",
+      "evidence": "sample rows carry linkageid 0; universal/generic article assignment",
+      "rows_estimate": 227264,
+      "sample_linkage_ids": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "linkage_type": 14,
+      "target": "engines.id",
+      "kind": "engine",
+      "status": "verified",
+      "evidence": "sample linkageids 2054/2081/8260 resolve to engines (OM 602.942, M 102.979, OM 446.932)",
+      "rows_estimate": 9384054,
+      "sample_linkage_ids": [
+       6708,
+       8260,
+       8414,
+       2054,
+       2081
+      ]
+     },
+     {
+      "linkage_type": 16,
+      "target": "commercial_vehicles.id",
+      "kind": "commercial",
+      "status": "verified",
+      "evidence": "TecDoc key table 271 'CV-Type-No'; stage-13 linkage probe",
+      "rows_estimate": 56845394,
+      "sample_linkage_ids": [
+       12438,
+       12476,
+       12478,
+       17701,
+       8921
+      ]
+     },
+     {
+      "linkage_type": 19,
+      "target": "axles.id",
+      "kind": "axle",
+      "status": "verified",
+      "evidence": "sample linkageids 4396/4443/4444 resolve to axles (HT2/1S-3,7, AL0/11CS-1,45T)",
+      "rows_estimate": 1215838,
+      "sample_linkage_ids": [
+       4396,
+       4396,
+       4443,
+       4443,
+       4444
+      ]
+     },
+     {
+      "linkage_type": 777,
+      "target": "motorbikes.id",
+      "kind": "motorbike",
+      "status": "verified",
+      "evidence": "sample linkageids 101181-101183 resolve to motorbikes (FZ 8, FJR 1300 A, MT-03)",
+      "rows_estimate": 843270,
+      "sample_linkage_ids": [
+       101181,
+       101182,
+       101183,
+       101186,
+       101187
+      ]
+     }
+    ],
+    "article_li_types": {
+     "status": "unavailable",
+     "source": "article_li",
+     "reason": "privilege_denied (MySQL 1142)"
+    },
+    "article_li": {
+     "rows_estimate": null,
+     "usable": false,
+     "reason": "no index on linkageId; only (supplierId, article) lookups"
+    },
+    "rows_are_estimates": true,
+    "method": "SELECT DISTINCT via loose index scan; counts from EXPLAIN"
+   },
+   "wall_ms": 7.4
+  },
+  {
+   "tool": "analyze_duplicates",
+   "args": {
+    "kind": "passenger",
+    "id": 19990
+   },
+   "status": "ok",
+   "adapter_ms": 313.795,
+   "summary": {
+    "truncated_summary": "{\"identity\": {\"kind\": \"passenger\", \"id\": 19990, \"description\": \"D5 AWD\", \"full_description\": \"VOLVO XC90 I D5 AWD\", \"construction_interval\": \"04.2005 - 12.2010\", \"model_id\": 4879, \"model_name\": \"XC90 I\", \"manufacturer_id\": 120, \"manufacturer_name\": \"VOLVO\", \"manufacturer_name_variants\": [\"VOLVO\"], \"source_table\": \"passanger_cars\"}, \"part_types\": 355, \"duplicate_part_type_names\": [{\"name\": \"втулка, балка моста\", \"product_ids\": [1080, 1614]}, {\"name\": \"датчик, давление наддува\", \"product_ids\": [161, 3945]}, {\"name\": \"датчик, температура охлаждающей жидкости\", \"product_ids\": [2055, 830, 3944, 2394]}, {\"name\": \"зеркальное стекло, наружное зеркало\", \"product_ids\": [1915, 1914]}, {\"name\": \"кронштейн, угольная щетка\", \"product_ids\": [2189, 2181]}], \"oem_format_duplicates\": {\"count\": 525, \"groups\": [{\"normalized\": \"09169611\", \"originals\": [\"09 169 611\", \"09169611\"]}, {\"normalized\": \"1023667\", \"originals\": [\"1 023 667\", \"1023667\"]}, {\"normalized\": \"11612314\", \"originals\": [\"1 161 231-4\", \"1161231-4\", \"11612314\"]}, {\"normalized\": \"11612777\", \"originals\": [\"1 161 277-7\", \"1161277-7\", \"11612777\"]}, {\"normalized\": \"1161317\", \"originals\": [\"1 161 317\", \"1161317\"]}, {\"normalized\": \"1161529\", \"originals\": [\"1 161 529\", \"1161529\"]}, {\"normalized\": \"1275409\", \"originals\": [\"1 275 409\", \"1275 409\", \"1275409\"]}, {\"normalized\": \"1347003\", \"originals\": [\"1 347 003\", \"1347003\"]}, {\"normalized\": \"13470034\", \"originals\": [\"1 347 003 4\", \"1 347 003-4\", \"1347003 4\", \"1347003-4\", \"13470034\"]}, {\"normalized\": \"20792328\", \"originals\": [\"20 792 328\", \"20792328\"]}, {\"normalized\": \"21310013200\", \"originals\": [\"213100-13200\", \"21310013200\"]}, {\"normalized\": \"2723989\", \"originals\": [\"2 723 989\", \"272398.9\", \"2723989\"]}, {\"normalized\": \"272401\", \"originals\": [\"272 401\", \"272401\"]}, {\"normalized\": \"272484\", \"originals\": [\"2 724 84\", \"272 484\", \"272484\"]}, {\"normalized\": \"274179\", \"originals\": [\"274 179\", \"274179\"]}, {\"normalized\": \"274191\", \"originals\": [\"27 419 1\", \"274 191\", \"274191\"]}, {\"normalized\": \"274192\", \"originals\": [\"27 419 2\", \"274 192\", \"274192\"]}, {\"normalized\": \"274216\", \"originals\": [\"2 742 16\", \"274 216\", \"274216\"]}, {\"normalized\": \"2742476\", \"originals\": [\"2 742 476\", \"274247-6\", \"2742476\"]}, {\"normalized\": \"274271\", \"originals\": [\"274 271\", \"274271\"]}, {\"normalized\": \"2742716\", \"originals\": [\"274271-6\", \"2742716\"]}, {\"normalized\": \"274285\", \"originals\": [\"274 285\", \"274285\"]}, {\"normalized\": \"2742856\", \"originals\": [\"2 742 856\", \"2742856\"]}, {\"normalized\": \"274303\", \"originals\": [\"274 303\", \"274303\"]}, {\"normalized\": \"274330\", \"originals\": [\"2 743 30\", \"274 330\", \"274330\"]}, {\"normalized\": \"2743300\", \"originals\": [\"2 743 300\", \"2743300\"]}, {\"normalized\": \"274331\", \"originals\": [\"2 743 31\", \"274331\"]}, {\"normalized\": \"274351\", \"originals\": [\"27 435 1\", \"274 351\", \"274351\"]}, {\"normalized\": \"274352\", \"originals\": [\"27 435 2\", \"274 352\", \"274352\"]}, {\"normalized\": \"274353\", \"originals\": [\"274 353\", \"274353\"]}, {\"normalized\": \"274354\", \"originals\": [\"274 354\", \"274354\"]}, {\"normalized\": \"274377\", \"originals\": [\"274 377\", \"274377\"]}, {\"normalized\": \"274456\", \"originals\": [\"274 456\", \"274456\"]}, {\"normalized\": \"274498\", \"originals\": [\"27 449 8\", \"274 498\", \"274498\"]}, {\"normalized\": \"274499\", \"originals\": [\"27 449 9\", \"274 499\", \"274499\"]}, {\"normalized\": \"274504\", \"originals\": [\"274 504\", \"274504\"]}, {\"normalized\": \"274512\", \"originals\": [\"2 745 12\", \"274512\"]}, {\"normalized\": \"274523\", \"originals\": [\"274 523\", \"274523\"]}, {\"normalized\": \"274528\", \"originals\": [\"2 745 28\", \"274 528\", \"274528\"]}, {\"normalized\": \"2745280\", \"originals\": [\"2 745 280\", \"2745280\"]}, {\"normalized\": \"274573\", \"originals\": [\"274 573\", \"274573\"]}, {\"normalized\": \"274576\", \"originals\": [\"27 457 6\", \"274 576\", \"274576\"]}, {\"normalized\": \"274582\", \"originals\": [\"27 458 2\", \"274582\"]}, {\"normalized\": \"3061121\", \"originals\": [\"3 061 121\", \"3061121\"]}, {\"normalized\": \"30611211\", \"originals\": [\"3 061 121 1\", \"30 611 211\", \"30611211\"]}, {\"normalized\": \"30622083\", \"originals\": [\"3 062 208 3\", \"3 062 208-3\", \"30 622 083\", \"30622083\"]}, {\"normalized\": \"30630696\", \"originals\": [\"3 063 069 6\", \"30630696\"]}, {\"normalized\": \"30630752\", \"originals\": [\"30 630 752\", \"30630752\"]}, {\"normalized\": \"30630754\", \"originals\": [\"30 630 754\", \"3063 0754\", \"30630754\"]}, {\"normalized\": \"306307540\", \"originals\": [\"306 307 540\", \"30630754-0\", \"306307540\"]}, {\"normalized\": \"30630755\", \"originals\": [\"30 630 755\", \"30630755\"]}, {\"normalized\": \"30634190\", \"originals\": [\"30 634 190\", \"30634190\"]}, {\"normalized\": \"30636074\", \"originals\": [\"3 063 607 4\", \"30 636 074\", \"3063 6074\", \"30636074\"]}, {\"normalized\": \"306360743\", \"originals\": [\"306 360 743\", \"3063 6074 3\", \"30636074-3\", \"306360743\"]}, {\"normalized\": \"306360744\", \"originals\": [\"30 636 0744\", \"3063 6074 4\", \"30636074-4\", \"306360744\"]}, {\"normalized\": \"30636224\", \"originals\": [\"30 636 224\", \"30636224\"]}, {\"normalized\": \"30636430\", \"originals\": [\"3 063 643 0\", \"30636430\"]}, {\"normalized\": \"30636579\", \"originals\": [\"3 063 657 9\", \"30636579\"]}, {\"normalized\": \"30636580\", \"originals\": [\"3 063 658 0\", \"30636580\"]}, {\"normalized\": \"30636833\", \"originals\": [\"30 636 833\", \"30636833\"]}, {\"normalized\": \"30636856\", \"originals\": [\"30 636 856\", \"30636856\"]}, {\"normalized\": \"30637070\", \"originals\": [\"3 063 707-0\", \"30 637 070\", \"30637070\"]}, {\"normalized\": \"30637071\", \"originals\": [\"3 063 707-1\", \"30 63 7071\", \"3063 7071\", \"30637071\"]}, {\"normalized\": \"30637961\", \"originals\": [\"3 063 796-1\", \"30 637 961\", \"30637961\"]}, {\"normalized\": \"30637962\", \"originals\": [\"3 063 796-2\", \"30 637 962\", \"3063 7962\", \"30637962\"]}, {\"normalized\": \"30638278\", \"originals\": [\"30 638 278\", \"3063 8278\", \"30638278\"]}, {\"normalized\": \"30639368\", \"originals\": [\"30 639 368\", \"3063 936 8\", \"30639368\"]}, {\"normalized\": \"30639523\", \"originals\": [\"30 639 523\", \"30639523\"]}, {\"normalized\": \"30639525\", \"originals\": [\"30 639 525\", \"30639525\"]}, {\"normalized\": \"30639747\", \"originals\": [\"30 639 747\", \"30639747\"]}, {\"normalized\": \"30639780\", \"originals\": [\"30 639 780\""
+   },
+   "wall_ms": 314.5
+  },
+  {
+   "tool": "analyze_null_values",
+   "args": {
+    "table": "prd"
+   },
+   "status": "ok",
+   "adapter_ms": 33.229,
+   "summary": {
+    "table": "prd",
+    "scope": "whole table",
+    "rows_examined": 26938,
+    "columns": [
+     {
+      "column": "id",
+      "nulls": 0,
+      "empty_strings": null,
+      "missing_percent": 0.0
+     },
+     {
+      "column": "assemblygroupdescription",
+      "nulls": 0,
+      "empty_strings": 18400,
+      "missing_percent": 68.3
+     },
+     {
+      "column": "description",
+      "nulls": 0,
+      "empty_strings": 0,
+      "missing_percent": 0.0
+     },
+     {
+      "column": "normalizeddescription",
+      "nulls": 0,
+      "empty_strings": 0,
+      "missing_percent": 0.0
+     },
+     {
+      "column": "usagedescription",
+      "nulls": 0,
+      "empty_strings": 20833,
+      "missing_percent": 77.34
+     }
+    ]
+   },
+   "wall_ms": 33.6
+  },
+  {
+   "tool": "analyze_oem_conflicts",
+   "args": {
+    "kind": "passenger",
+    "id": 107555
+   },
+   "status": "ok",
+   "adapter_ms": 48.175,
+   "summary": {
+    "truncated_summary": "{\"identity\": {\"kind\": \"passenger\", \"id\": 107555, \"description\": \"T6 AWD\", \"full_description\": \"VOLVO XC90 II T6 AWD\", \"construction_interval\": \"09.2014 - \", \"model_id\": 13084, \"model_name\": \"XC90 II\", \"manufacturer_id\": 120, \"manufacturer_name\": \"VOLVO\", \"manufacturer_name_variants\": [\"VOLVO\"], \"source_table\": \"passanger_cars\"}, \"one_oem_many_part_types\": {\"count\": 26, \"cross_category\": 5, \"items\": [{\"oem_normalized\": \"1161059\", \"product_ids\": [321, 455], \"part_names\": [\"Прокладка, крышка головки цилиндра\", \"Прокладка, масляный поддон\"], \"categories\": [\"Головка цилиндра\", \"Смазывание\"], \"cross_category\": true}, {\"oem_normalized\": \"11612314\", \"product_ids\": [321, 455], \"part_names\": [\"Прокладка, крышка головки цилиндра\", \"Прокладка, масляный поддон\"], \"categories\": [\"Головка цилиндра\", \"Смазывание\"], \"cross_category\": true}, {\"oem_normalized\": \"11612777\", \"product_ids\": [321, 455], \"part_names\": [\"Прокладка, крышка головки цилиндра\", \"Прокладка, масляный поддон\"], \"categories\": [\"Головка цилиндра\", \"Смазывание\"], \"cross_category\": true}, {\"oem_normalized\": \"30639747\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"30643773\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"30645681\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"30646713\", \"product_ids\": [830, 2055, 2394, 3944], \"part_names\": [\"Датчик, температура охлаждающей жидкости\"], \"categories\": [\"Кондиционер\", \"Охлаждение\", \"Приготовление смеси\", \"Система накаливания\"], \"cross_category\": true}, {\"oem_normalized\": \"30660745\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"30671468\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"30683076\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"30736685\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"30756675\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"30864125\", \"product_ids\": [56, 548], \"part_names\": [\"Крышка, радиатор\", \"Крышка, резервуар охлаждающей жидкости\"], \"categories\": [\"Охлаждение\"], \"cross_category\": false}, {\"oem_normalized\": \"31200240\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"31202337\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"31317489\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"31339941\", \"product_ids\": [830, 2055, 2394, 3944], \"part_names\": [\"Датчик, температура охлаждающей жидкости\"], \"categories\": [\"Кондиционер\", \"Охлаждение\", \"Приготовление смеси\", \"Система накаливания\"], \"cross_category\": true}, {\"oem_normalized\": \"31355973\", \"product_ids\": [3939, 3947, 4272], \"part_names\": [\"Датчик, давление во впускной трубе\", \"Датчик, давление выхлопных газов\", \"Датчик, температура впускаемого воздуха\"], \"categories\": [\"Приготовление смеси\"], \"cross_category\": false}, {\"oem_normalized\": \"31362432\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"31405340\", \"product_ids\": [3939, 3945, 3947, 4272], \"part_names\": [\"Датчик, давление во впускной трубе\", \"Датчик, давление выхлопных газов\", \"Датчик, давление наддува\", \"Датчик, температура впускаемого воздуха\"], \"categories\": [\"Приготовление смеси\"], \"cross_category\": false}, {\"oem_normalized\": \"31423735\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"31432308\", \"product_ids\": [3939, 3945, 3947, 4272], \"part_names\": [\"Датчик, давление во впускной трубе\", \"Датчик, давление выхлопных газов\", \"Датчик, давление наддува\", \"Датчик, температура впускаемого воздуха\"], \"categories\": [\"Приготовление смеси\"], \"cross_category\": false}, {\"oem_normalized\": \"8634658\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"9173107\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"9485499\", \"product_ids\": [657, 2070], \"part_names\": [\"Болт для крепления колеса\", \"Болт крепления колеса\"], \"categories\": [\"Колеса\"], \"cross_category\": false}, {\"oem_normalized\": \"977751\", \"product_ids\": [135, 593], \"part_names\": [\"Резьбовая пробка, масляный поддон\", \"Уплотнительное кольцо, резьбовая пробка маслосливн. отверст.\"], \"categories\": [\"Смазывание\"], \"cross_category\": false}]}, \"parts_without_oem\": {\"count\": 33, \"items\": [{\"product_id\": 3069, \"name\": \"Масло автоматической коробки передач\", \"evidence_articles\": 13}, {\"product_id\": 150, \"name\": \"Комплект прокладок, блок-картер двигателя\", \"evidence_articles\": 4}, {\"product_id\": 215, \"name\": \"Комплект ко"
+   },
+   "wall_ms": 48.4
+  },
+  {
+   "tool": "catalogue_coverage",
+   "args": {
+    "kind": "passenger",
+    "id": 107555
+   },
+   "status": "ok",
+   "adapter_ms": 47.673,
+   "summary": {
+    "identity": {
+     "kind": "passenger",
+     "id": 107555,
+     "description": "T6 AWD",
+     "full_description": "VOLVO XC90 II T6 AWD",
+     "construction_interval": "09.2014 - ",
+     "model_id": 13084,
+     "model_name": "XC90 II",
+     "manufacturer_id": 120,
+     "manufacturer_name": "VOLVO",
+     "manufacturer_name_variants": [
+      "VOLVO"
+     ],
+     "source_table": "passanger_cars"
+    },
+    "counts": {
+     "unique_part_types": 113,
+     "pds_types": 113,
+     "linkage_types": 113,
+     "linkage_only_types": 0,
+     "pds_only_types": 0,
+     "types_with_oem": 80,
+     "types_without_oem": 33,
+     "unique_oem_raw": 372,
+     "unique_oem_normalized": 316,
+     "part_oem_pairs": 409,
+     "categories": 33,
+     "category_nodes": 150,
+     "missing_names": 0,
+     "pds_rows": 214,
+     "oem_rows": 409,
+     "linkage_article_rows": null,
+     "type_oem_coverage_percent": 70.8
+    },
+    "categories": [
+     {
+      "category": "Автоматическая коробка передач",
+      "part_types": 1,
+      "with_oem": 0,
+      "coverage_percent": 0.0
+     },
+     {
+      "category": "Блок-картер двигателя",
+      "part_types": 1,
+      "with_oem": 0,
+      "coverage_percent": 0.0
+     },
+     {
+      "category": "Внутренняя отделка",
+      "part_types": 3,
+      "with_oem": 1,
+      "coverage_percent": 33.3
+     },
+     {
+      "category": "Генератор",
+      "part_types": 2,
+      "with_oem": 1,
+      "coverage_percent": 50.0
+     },
+     {
+      "category": "Головка цилиндра",
+      "part_types": 8,
+      "with_oem": 7,
+      "coverage_percent": 87.5
+     },
+     {
+      "category": "Колеса",
+      "part_types": 4,
+      "with_oem": 3,
+      "coverage_percent": 75.0
+     },
+     {
+      "category": "Комплектующие",
+      "part_types": 1,
+      "with_oem": 0,
+      "coverage_percent": 0.0
+     },
+     {
+      "category": "Кондиционер",
+      "part_types": 5,
+      "with_oem": 5,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Контрольные приборы",
+      "part_types": 1,
+      "with_oem": 1,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Кривошипношатунный механизм",
+      "part_types": 4,
+      "with_oem": 3,
+      "coverage_percent": 75.0
+     },
+     {
+      "category": "Кузов",
+      "part_types": 9,
+      "with_oem": 6,
+      "coverage_percent": 66.7
+     },
+     {
+      "category": "Оборудование для перевозки",
+      "part_types": 1,
+      "with_oem": 0,
+      "coverage_percent": 0.0
+     },
+     {
+      "category": "Освещение",
+      "part_types": 9,
+      "with_oem": 1,
+      "coverage_percent": 11.1
+     },
+     {
+      "category": "Отопление / вентиляция",
+      "part_types": 2,
+      "with_oem": 2,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Охлаждение",
+      "part_types": 5,
+      "with_oem": 4,
+      "coverage_percent": 80.0
+     },
+     {
+      "category": "Подвеска / амортизация",
+      "part_types": 3,
+      "with_oem": 1,
+      "coverage_percent": 33.3
+     },
+     {
+      "category": "Подвеска двигателя",
+      "part_types": 1,
+      "with_oem": 1,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Подвеска колеса",
+      "part_types": 8,
+      "with_oem": 8,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Приготовление смеси",
+      "part_types": 5,
+      "with_oem": 5,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Прицепное оборудование",
+      "part_types": 3,
+      "with_oem": 0,
+      "coverage_percent": 0.0
+     },
+     {
+      "category": "Ременный привод",
+      "part_types": 1,
+      "with_oem": 1,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Рулевое управление",
+      "part_types": 3,
+      "with_oem": 3,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Сигнализация",
+      "part_types": 1,
+      "with_oem": 0,
+      "coverage_percent": 0.0
+     },
+     {
+      "category": "Система выпуска ОГ",
+      "part_types": 2,
+      "with_oem": 1,
+      "coverage_percent": 50.0
+     },
+     {
+      "category": "Система зажигания",
+      "part_types": 1,
+      "with_oem": 0,
+      "coverage_percent": 0.0
+     },
+     {
+      "category": "Система накаливания",
+      "part_types": 1,
+      "with_oem": 1,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Система очистки окон",
+      "part_types": 2,
+      "with_oem": 2,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Система подачи воздуха",
+      "part_types": 2,
+      "with_oem": 2,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Система подачи топлива",
+      "part_types": 1,
+      "with_oem": 1,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Система стартера",
+      "part_types": 2,
+      "with_oem": 2,
+      "coverage_percent": 100.0
+     },
+     {
+      "category": "Смазывание",
+      "part_types": 5,
+      "with_oem": 4,
+      "coverage_percent": 80.0
+     },
+     {
+      "category": "Тормозная система",
+      "part_types": 13,
+      "with_oem": 11,
+      "coverage_percent": 84.6
+     },
+     {
+      "category": "Управление двигателем",
+      "part_types": 3,
+      "with_oem": 3,
+      "coverage_percent": 100.0
+     }
+    ],
+    "timings": {
+     "identity_ms": 0.632,
+     "parts_wall_ms": 3.051,
+     "parts_sql_ms": 3.026,
+     "oem_sql_ms": 38.73,
+     "oem_wall_ms": 38.909,
+     "names_sql_ms": 1.699,
+     "names_wall_ms": 1.758,
+     "normalize_ms": 0.796,
+     "group_ms": 0.762,
+     "sql_ms": 43.455,
+     "build_ms": 46.059
+    }
+   },
+   "wall_ms": 47.9
+  },
+  {
+   "tool": "compare_vehicles",
+   "args": {
+    "items": [
+     {
+      "kind": "passenger",
+      "id": 19990
+     },
+     {
+      "kind": "passenger",
+      "id": 107555
+     },
+     {
+      "kind": "passenger",
+      "id": 126478
+     }
+    ]
+   },
+   "status": "ok",
+   "adapter_ms": 367.923,
+   "summary": {
+    "objects": [
+     {
+      "key": "passenger:19990",
+      "identity": {
+       "kind": "passenger",
+       "id": 19990,
+       "description": "D5 AWD",
+       "full_description": "VOLVO XC90 I D5 AWD",
+       "construction_interval": "04.2005 - 12.2010",
+       "model_id": 4879,
+       "model_name": "XC90 I",
+       "manufacturer_id": 120,
+       "manufacturer_name": "VOLVO",
+       "manufacturer_name_variants": [
+        "VOLVO"
+       ],
+       "source_table": "passanger_cars"
+      },
+      "counts": {
+       "unique_part_types": 355,
+       "pds_types": 355,
+       "linkage_types": 355,
+       "linkage_only_types": 0,
+       "pds_only_types": 0,
+       "types_with_oem": 270,
+       "types_without_oem": 85,
+       "unique_oem_raw": 2589,
+       "unique_oem_normalized": 1882,
+       "part_oem_pairs": 3144,
+       "categories": 45,
+       "category_nodes": 368,
+       "missing_names": 0,
+       "pds_rows": 660,
+       "oem_rows": 3144,
+       "linkage_article_rows": null,
+       "type_oem_coverage_percent": 76.06
+      }
+     },
+     {
+      "key": "passenger:107555",
+      "identity": {
+       "kind": "passenger",
+       "id": 107555,
+       "description": "T6 AWD",
+       "full_description": "VOLVO XC90 II T6 AWD",
+       "construction_interval": "09.2014 - ",
+       "model_id": 13084,
+       "model_name": "XC90 II",
+       "manufacturer_id": 120,
+       "manufacturer_name": "VOLVO",
+       "manufacturer_name_variants": [
+        "VOLVO"
+       ],
+       "source_table": "passanger_cars"
+      },
+      "counts": {
+       "unique_part_types": 113,
+       "pds_types": 113,
+       "linkage_types": 113,
+       "linkage_only_types": 0,
+       "pds_only_types": 0,
+       "types_with_oem": 80,
+       "types_without_oem": 33,
+       "unique_oem_raw": 372,
+       "unique_oem_normalized": 316,
+       "part_oem_pairs": 409,
+       "categories": 33,
+       "category_nodes": 150,
+       "missing_names": 0,
+       "pds_rows": 214,
+       "oem_rows": 409,
+       "linkage_article_rows": null,
+       "type_oem_coverage_percent": 70.8
+      }
+     },
+     {
+      "key": "passenger:126478",
+      "identity": {
+       "kind": "passenger",
+       "id": 126478,
+       "description": "2.0 D4 AWD",
+       "full_description": "VOLVO XC60 II (246) 2.0 D4 AWD",
+       "construction_interval": "03.2017 - ",
+       "model_id": 37773,
+       "model_name": "XC60 II (246)",
+       "manufacturer_id": 120,
+       "manufacturer_name": "VOLVO",
+       "manufacturer_name_variants": [
+        "VOLVO"
+       ],
+       "source_table": "passanger_cars"
+      },
+      "counts": {
+       "unique_part_types": 63,
+       "pds_types": 63,
+       "linkage_types": 63,
+       "linkage_only_types": 0,
+       "pds_only_types": 0,
+       "types_with_oem": 43,
+       "types_without_oem": 20,
+       "unique_oem_raw": 214,
+       "unique_oem_normalized": 192,
+       "part_oem_pairs": 216,
+       "categories": 25,
+       "category_nodes": 95,
+       "missing_names": 0,
+       "pds_rows": 132,
+       "oem_rows": 216,
+       "linkage_article_rows": null,
+       "type_oem_coverage_percent": 68.25
+      }
+     }
+    ],
+    "pairs": [
+     {
+      "a": "passenger:19990",
+      "b": "passenger:107555",
+      "part_types_shared": 107,
+      "part_types_jaccard": 0.2964,
+      "oem_shared": 192,
+      "oem_jaccard": 0.0957
+     },
+     {
+      "a": "passenger:19990",
+      "b": "passenger:126478",
+      "part_types_shared": 59,
+      "part_types_jaccard": 0.1643,
+      "oem_shared": 20,
+      "oem_jaccard": 0.0097
+     },
+     {
+      "a": "passenger:107555",
+      "b": "passenger:126478",
+      "part_types_shared": 47,
+      "part_types_jaccard": 0.3643,
+      "oem_shared": 56,
+      "oem_jaccard": 0.1239
+     }
+    ],
+    "note": "shared OEM numbers are source cross-references, not proof of interchangeability"
+   },
+   "wall_ms": 368.1
+  },
+  {
+   "tool": "analyze_orphan_records",
+   "args": {
+    "kind": "passenger",
+    "id": 107555
+   },
+   "status": "ok",
+   "adapter_ms": 10.033,
+   "summary": {
+    "kind": "passenger",
+    "object_id": 107555,
+    "product_ids_without_prd_name": [],
+    "linkage_rows_with_product_0": 0,
+    "linked_articles_checked": 0,
+    "linked_articles_missing_in_articles": 0,
+    "articles_check": "unavailable: privilege_denied",
+    "note": "orphans are reported, never deleted"
+   },
+   "wall_ms": 10.1
+  },
+  {
+   "tool": "manufacturer_coverage",
+   "args": {
+    "manufacturer_id": 120,
+    "kind": "passenger",
+    "sample_size": 5
+   },
+   "status": "ok",
+   "adapter_ms": 1226.051,
+   "summary": {
+    "manufacturer_id": 120,
+    "kind": "passenger",
+    "models": 67,
+    "modifications": 989,
+    "sample": {
+     "method": "sha256('carpot-orm2:'+id) order, first 5",
+     "size": 5,
+     "empty_catalogues": 0,
+     "items": [
+      {
+       "id": 107414,
+       "model_id": 9124,
+       "description": "T6 AWD",
+       "construction_interval": "04.2014 - 12.2015",
+       "part_types": 213,
+       "types_with_oem": 168,
+       "coverage_percent": 78.87,
+       "unique_oem_normalized": 1017
+      },
+      {
+       "id": 14959,
+       "model_id": 1513,
+       "description": "2.0 T",
+       "construction_interval": "07.2000 - 06.2001",
+       "part_types": 336,
+       "types_with_oem": 261,
+       "coverage_percent": 77.68,
+       "unique_oem_normalized": 1935
+      },
+      {
+       "id": 2820,
+       "model_id": 375,
+       "description": "2.0",
+       "construction_interval": "08.1986 - 07.1988",
+       "part_types": 229,
+       "types_with_oem": 162,
+       "coverage_percent": 70.74,
+       "unique_oem_normalized": 1092
+      },
+      {
+       "id": 27878,
+       "model_id": 3499,
+       "description": "2.3",
+       "construction_interval": "04.1999 - 09.2000",
+       "part_types": 306,
+       "types_with_oem": 241,
+       "coverage_percent": 78.76,
+       "unique_oem_normalized": 2207
+      },
+      {
+       "id": 113281,
+       "model_id": 6390,
+       "description": "D2",
+       "construction_interval": "03.2015 - ",
+       "part_types": 179,
+       "types_with_oem": 136,
+       "coverage_percent": 75.98,
+       "unique_oem_normalized": 851
+      }
+     ]
+    },
+    "note": "sample statistics, not totals for the manufacturer"
+   },
+   "wall_ms": 1226.2
+  },
+  {
+   "tool": "database_health",
+   "args": {},
+   "status": "ok",
+   "adapter_ms": 3.528,
+   "summary": {
+    "variables": {
+     "version": "8.4.13",
+     "innodb_buffer_pool_size": 4294967296,
+     "max_connections": 151,
+     "max_execution_time": 0,
+     "read_only": 0,
+     "slow_query_log": 0,
+     "long_query_time": 10.0,
+     "performance_schema": 1,
+     "tmp_table_size": 16777216,
+     "max_heap_table_size": 16777216
+    },
+    "global_status": {
+     "Aborted_connects": "2",
+     "Connection_errors_max_connections": "0",
+     "Created_tmp_disk_tables": "16",
+     "Created_tmp_tables": "36049",
+     "Innodb_buffer_pool_pages_free": "1024",
+     "Innodb_buffer_pool_pages_total": "262144",
+     "Innodb_buffer_pool_read_requests": "8213700213",
+     "Innodb_buffer_pool_reads": "79302354",
+     "Innodb_row_lock_waits": "0",
+     "Max_used_connections": "7",
+     "Questions": "4544457",
+     "Select_full_join": "13",
+     "Select_scan": "1391",
+     "Slow_queries": "2203",
+     "Sort_merge_passes": "4499",
+     "Threads_connected": "1",
+     "Threads_running": "2",
+     "Uptime": "1760337"
+    },
+    "derived": {
+     "buffer_pool_hit_ratio_percent": 99.035,
+     "buffer_pool_used_percent": 99.61
+    },
+    "note": "global counters are since server start (Uptime seconds); no settings were changed"
+   },
+   "wall_ms": 3.6
+  },
+  {
+   "tool": "server_metrics",
+   "args": {},
+   "status": "ok",
+   "adapter_ms": 0.347,
+   "summary": {
+    "load_average": {
+     "1m": 0.35,
+     "5m": 0.38,
+     "15m": 0.22
+    },
+    "cpu_count": 2,
+    "memory_mb": {
+     "MemTotal": 10898,
+     "MemAvailable": 4034,
+     "SwapTotal": 4096,
+     "SwapFree": 4020
+    },
+    "root_disk_gb": {
+     "total": 31.6,
+     "free": 19.3
+    },
+    "mysql_process": "unavailable: the research service does not have access to mysqld process accounting",
+    "mysql_datadir_disk": "unavailable: datadir is not readable by the research identity",
+    "collected_at": "2026-12-11T19:37:43Z"
+   },
+   "wall_ms": 0.4
+  },
+  {
+   "tool": "index_efficiency",
+   "args": {
+    "table": "article_links",
+    "limit": 10
+   },
+   "status": "ok",
+   "adapter_ms": 1.515,
+   "summary": {
+    "table": "article_links",
+    "index_usage": {
+     "status": "unavailable",
+     "source": "performance_schema.table_io_waits_summary_by_index_usage",
+     "reason": "privilege_denied (MySQL 1142)"
+    },
+    "note": "counters since server start; includes other clients' workloads"
+   },
+   "wall_ms": 1.6
+  },
+  {
+   "tool": "slow_query_analysis",
+   "args": {
+    "limit": 5
+   },
+   "status": "ok",
+   "adapter_ms": 1.481,
+   "summary": {
+    "top_statements": {
+     "status": "unavailable",
+     "source": "performance_schema.events_statements_summary_by_digest",
+     "reason": "privilege_denied (MySQL 1142)"
+    },
+    "slow_query_log_enabled": 0,
+    "note": "digest texts are normalised (literals replaced by ?); the slow query log file is not read"
+   },
+   "wall_ms": 1.5
+  },
+  {
+   "tool": "benchmark_catalogue",
+   "args": {
+    "items": [
+     {
+      "kind": "passenger",
+      "id": 19990
+     },
+     {
+      "kind": "passenger",
+      "id": 107555
+     }
+    ],
+    "repeats": 3
+   },
+   "status": "ok",
+   "adapter_ms": 1088.267,
+   "summary": {
+    "algorithm": "evidence_v2",
+    "repeats": 3,
+    "order": "interleaved",
+    "results": [
+     {
+      "object": "passenger:19990",
+      "counts": {
+       "unique_part_types": 355,
+       "pds_types": 355,
+       "linkage_types": 355,
+       "linkage_only_types": 0,
+       "pds_only_types": 0,
+       "types_with_oem": 270,
+       "types_without_oem": 85,
+       "unique_oem_raw": 2589,
+       "unique_oem_normalized": 1882,
+       "part_oem_pairs": 3144,
+       "categories": 45,
+       "category_nodes": 368,
+       "missing_names": 0,
+       "pds_rows": 660,
+       "oem_rows": 3144,
+       "linkage_article_rows": null,
+       "type_oem_coverage_percent": 76.06
+      },
+      "stages": {
+       "wall_ms": {
+        "n": 3,
+        "min": 311.707,
+        "max": 313.54,
+        "mean": 312.414,
+        "median": 311.996,
+        "stdev": 0.986,
+        "cv_percent": 0.32,
+        "p25": 311.851,
+        "p75": 312.768,
+        "p90": 313.231
+       },
+       "sql_ms": {
+        "n": 3,
+        "min": 291.512,
+        "max": 294.196,
+        "mean": 292.415,
+        "median": 291.537,
+        "stdev": 1.542,
+        "cv_percent": 0.53,
+        "p25": 291.524,
+        "p75": 292.866,
+        "p90": 293.664
+       },
+       "parts_sql_ms": {
+        "n": 3,
+        "min": 15.173,
+        "max": 15.368,
+        "mean": 15.296,
+        "median": 15.346,
+        "stdev": 0.107,
+        "cv_percent": 0.7,
+        "p25": 15.259,
+        "p75": 15.357,
+        "p90": 15.364
+       },
+       "oem_sql_ms": {
+        "n": 3,
+        "min": 272.464,
+        "max": 275.391,
+        "mean": 273.445,
+        "median": 272.481,
+        "stdev": 1.685,
+        "cv_percent": 0.62,
+        "p25": 272.472,
+        "p75": 273.936,
+        "p90": 274.809
+       },
+       "names_sql_ms": {
+        "n": 3,
+        "min": 3.632,
+        "max": 3.71,
+        "mean": 3.674,
+        "median": 3.68,
+        "stdev": 0.039,
+        "cv_percent": 1.07,
+        "p25": 3.656,
+        "p75": 3.695,
+        "p90": 3.704
+       },
+       "normalize_ms": {
+        "n": 3,
+        "min": 5.387,
+        "max": 5.697,
+        "mean": 5.569,
+        "median": 5.623,
+        "stdev": 0.162,
+        "cv_percent": 2.91,
+        "p25": 5.505,
+        "p75": 5.66,
+        "p90": 5.682
+       },
+       "group_ms": {
+        "n": 3,
+        "min": 3.599,
+        "max": 4.212,
+        "mean": 3.924,
+        "median": 3.961,
+        "stdev": 0.308,
+        "cv_percent": 7.85,
+        "p25": 3.78,
+        "p75": 4.087,
+        "p90": 4.162
+       },
+       "json_full_ms": {
+        "n": 3,
+        "min": 6.102,
+        "max": 6.359,
+        "mean": 6.197,
+        "median": 6.129,
+        "stdev": 0.141,
+        "cv_percent": 2.28,
+        "p25": 6.115,
+        "p75": 6.244,
+        "p90": 6.313
+       }
+      },
+      "runs": [
+       {
+        "run": 1,
+        "wall_ms": 311.996,
+        "identity_ms": 0.561,
+        "parts_wall_ms": 15.398,
+        "parts_sql_ms": 15.368,
+        "oem_sql_ms": 272.464,
+        "oem_wall_ms": 274.078,
+        "names_sql_ms": 3.68,
+        "names_wall_ms": 3.826,
+        "normalize_ms": 5.697,
+        "group_ms": 4.212,
+        "sql_ms": 291.512,
+        "build_ms": 304.314,
+        "json_full_ms": 6.359,
+        "bytes": 552272
+       },
+       {
+        "run": 2,
+        "wall_ms": 313.54,
+        "identity_ms": 0.611,
+        "parts_wall_ms": 15.205,
+        "parts_sql_ms": 15.173,
+        "oem_sql_ms": 275.391,
+        "oem_wall_ms": 277.057,
+        "names_sql_ms": 3.632,
+        "names_wall_ms": 3.763,
+        "normalize_ms": 5.387,
+        "group_ms": 3.599,
+        "sql_ms": 294.196,
+        "build_ms": 306.146,
+        "json_full_ms": 6.102,
+        "bytes": 552272
+       },
+       {
+        "run": 3,
+        "wall_ms": 311.707,
+        "identity_ms": 0.553,
+        "parts_wall_ms": 15.38,
+        "parts_sql_ms": 15.346,
+        "oem_sql_ms": 272.481,
+        "oem_wall_ms": 274.21,
+        "names_sql_ms": 3.71,
+        "names_wall_ms": 3.845,
+        "normalize_ms": 5.623,
+        "group_ms": 3.961,
+        "sql_ms": 291.537,
+        "build_ms": 304.128,
+        "json_full_ms": 6.129,
+        "bytes": 552272
+       }
+      ],
+      "counts_stable": true
+     },
+     {
+      "object": "passenger:107555",
+      "counts": {
+       "unique_part_types": 113,
+       "pds_types": 113,
+       "linkage_types": 113,
+       "linkage_only_types": 0,
+       "pds_only_types": 0,
+       "types_with_oem": 80,
+       "types_without_oem": 33,
+       "unique_oem_raw": 372,
+       "unique_oem_normalized": 316,
+       "part_oem_pairs": 409,
+       "categories": 33,
+       "category_nodes": 150,
+       "missing_names": 0,
+       "pds_rows": 214,
+       "oem_rows": 409,
+       "linkage_article_rows": null,
+       "type_oem_coverage_percent": 70.8
+      },
+      "stages": {
+       "wall_ms": {
+        "n": 3,
+        "min": 49.329,
+        "max": 49.946,
+        "mean": 49.647,
+        "median": 49.666,
+        "stdev": 0.309,
+        "cv_percent": 0.62,
+        "p25": 49.498,
+        "p75": 49.806,
+        "p90": 49.89
+       },
+       "sql_ms": {
+        "n": 3,
+        "min": 43.819,
+        "max": 44.609,
+        "mean": 44.267,
+        "median": 44.373,
+        "stdev": 0.406,
+        "cv_percent": 0.92,
+        "p25": 44.096,
+        "p75": 44.491,
+        "p90": 44.562
+       },
+       "parts_sql_ms": {
+        "n": 3,
+        "min": 3.127,
+        "max": 3.237,
+        "mean": 3.175,
+        "median": 3.162,
+        "stdev": 0.056,
+        "cv_percent": 1.77,
+        "p25": 3.144,
+        "p75": 3.2,
+        "p90": 3.222
+       },
+       "oem_sql_ms": {
+        "n": 3,
+        "min": 38.932,
+        "max": 39.547,
+        "mean": 39.335,
+        "median": 39.526,
+        "stdev": 0.349,
+        "cv_percent": 0.89,
+        "p25": 39.229,
+        "p75": 39.537,
+        "p90": 39.543
+       },
+       "names_sql_ms": {
+        "n": 3,
+        "min": 1.685,
+        "max": 1.825,
+        "mean": 1.757,
+        "median": 1.76,
+        "stdev": 0.07,
+        "cv_percent": 3.99,
+        "p25": 1.723,
+        "p75": 1.792,
+        "p90": 1.812
+       },
+       "normalize_ms": {
+        "n": 3,
+        "min": 0.751,
+        "max": 0.799,
+        "mean": 0.776,
+        "median": 0.778,
+        "stdev": 0.024,
+        "cv_percent": 3.1,
+        "p25": 0.764,
+        "p75": 0.788,
+        "p90": 0.795
+       },
+       "group_ms": {
+        "n": 3,
+        "min": 0.912,
+        "max": 0.945,
+        "mean": 0.93,
+        "median": 0.933,
+        "stdev": 0.017,
+        "cv_percent": 1.8,
+        "p25": 0.923,
+        "p75": 0.939,
+        "p90": 0.943
+       },
+       "json_full_ms": {
+        "n": 3,
+        "min": 1.143,
+        "max": 1.177,
+        "mean": 1.164,
+        "median": 1.171,
+        "stdev": 0.018,
+        "cv_percent": 1.56,
+        "p25": 1.157,
+        "p75": 1.174,
+        "p90": 1.176
+       }
+      },
+      "runs": [
+       {
+        "run": 1,
+        "wall_ms": 49.946,
+        "identity_ms": 0.788,
+        "parts_wall_ms": 3.271,
+        "parts_sql_ms": 3.237,
+        "oem_sql_ms": 39.547,
+        "oem_wall_ms": 39.76,
+        "names_sql_ms": 1.825,
+        "names_wall_ms": 1.891,
+        "normalize_ms": 0.778,
+        "group_ms": 0.912,
+        "sql_ms": 44.609,
+        "build_ms": 47.566,
+        "json_full_ms": 1.171,
+        "bytes": 97214
+       },
+       {
+        "run": 2,
+        "wall_ms": 49.666,
+        "identity_ms": 0.706,
+        "parts_wall_ms": 3.192,
+        "parts_sql_ms": 3.162,
+        "oem_sql_ms": 39.526,
+        "oem_wall_ms": 39.712,
+        "names_sql_ms": 1.685,
+        "names_wall_ms": 1.786,
+        "normalize_ms": 0.751,
+        "group_ms": 0.933,
+        "sql_ms": 44.373,
+        "build_ms": 47.249,
+        "json_full_ms": 1.143,
+        "bytes": 97214
+       },
+       {
+        "run": 3,
+        "wall_ms": 49.329,
+        "identity_ms": 0.794,
+        "parts_wall_ms": 3.157,
+        "parts_sql_ms": 3.127,
+        "oem_sql_ms": 38.932,
+        "oem_wall_ms": 39.122,
+        "names_sql_ms": 1.76,
+        "names_wall_ms": 1.828,
+        "normalize_ms": 0.799,
+        "group_ms": 0.945,
+        "sql_ms": 43.819,
+        "build_ms": 46.801,
+        "json_full_ms": 1.177,
+        "bytes": 97214
+       }
+      ],
+      "counts_stable": true
+     }
+    ],
+    "scope": "in-process on the research engine (SQL + Python); adapter/MCP transport measured separately",
+    "cache_policy": "MySQL caches were not flushed"
+   },
+   "wall_ms": 1088.6
+  },
+  {
+   "tool": "vehicle_parts_catalogue",
+   "args": {
+    "kind": "passenger",
+    "id": 107555,
+    "limit": 5
+   },
+   "status": "ok",
+   "adapter_ms": 49.538,
+   "summary": {
+    "identity": {
+     "kind": "passenger",
+     "id": 107555,
+     "description": "T6 AWD",
+     "full_description": "VOLVO XC90 II T6 AWD",
+     "construction_interval": "09.2014 - ",
+     "model_id": 13084,
+     "model_name": "XC90 II",
+     "manufacturer_id": 120,
+     "manufacturer_name": "VOLVO",
+     "manufacturer_name_variants": [
+      "VOLVO"
+     ],
+     "source_table": "passanger_cars"
+    },
+    "counts": {
+     "unique_part_types": 113,
+     "pds_types": 113,
+     "linkage_types": 113,
+     "linkage_only_types": 0,
+     "pds_only_types": 0,
+     "types_with_oem": 80,
+     "types_without_oem": 33,
+     "unique_oem_raw": 372,
+     "unique_oem_normalized": 316,
+     "part_oem_pairs": 409,
+     "categories": 33,
+     "category_nodes": 150,
+     "missing_names": 0,
+     "pds_rows": 214,
+     "oem_rows": 409,
+     "linkage_article_rows": null,
+     "type_oem_coverage_percent": 70.8
+    },
+    "timings": {
+     "identity_ms": 0.636,
+     "parts_wall_ms": 3.128,
+     "parts_sql_ms": 3.076,
+     "oem_sql_ms": 39.057,
+     "oem_wall_ms": 39.243,
+     "names_sql_ms": 1.779,
+     "names_wall_ms": 1.842,
+     "normalize_ms": 0.799,
+     "group_ms": 0.825,
+     "sql_ms": 43.912,
+     "build_ms": 46.626,
+     "json_full_ms": 1.098,
+     "full_catalogue_bytes": 97214
+    }
+   },
+   "wall_ms": 49.6
+  },
+  {
+   "tool": "vehicle_parts_catalogue",
+   "args": {
+    "kind": "commercial",
+    "id": 8387,
+    "limit": 3
+   },
+   "status": "ok",
+   "adapter_ms": 177.255,
+   "summary": {
+    "identity": {
+     "kind": "commercial",
+     "id": 8387,
+     "description": "FT 105.460",
+     "full_description": "DAF XF 105 FT 105.460",
+     "construction_interval": "10.2005 - ",
+     "model_id": 5539,
+     "model_name": "XF 105",
+     "manufacturer_id": 24,
+     "manufacturer_name": "DAF",
+     "manufacturer_name_variants": [
+      "DAF"
+     ],
+     "source_table": "commercial_vehicles"
+    },
+    "counts": {
+     "unique_part_types": 434,
+     "pds_types": 431,
+     "linkage_types": 434,
+     "linkage_only_types": 3,
+     "pds_only_types": 0,
+     "types_with_oem": 394,
+     "types_without_oem": 40,
+     "unique_oem_raw": 3663,
+     "unique_oem_normalized": 2305,
+     "part_oem_pairs": 4119,
+     "categories": 40,
+     "category_nodes": 277,
+     "missing_names": 0,
+     "pds_rows": 564,
+     "oem_rows": 4119,
+     "linkage_article_rows": null,
+     "type_oem_coverage_percent": 90.78
+    },
+    "timings": {
+     "identity_ms": 0.588,
+     "parts_wall_ms": 12.385,
+     "parts_sql_ms": 12.355,
+     "oem_sql_ms": 133.88,
+     "oem_wall_ms": 135.907,
+     "names_sql_ms": 4.224,
+     "names_wall_ms": 4.37,
+     "normalize_ms": 7.252,
+     "group_ms": 4.646,
+     "sql_ms": 150.459,
+     "build_ms": 165.9,
+     "json_full_ms": 7.618,
+     "full_catalogue_bytes": 704026
+    }
+   },
+   "wall_ms": 177.3
+  },
+  {
+   "tool": "engine_parts_catalogue",
+   "args": {
+    "id": 8260,
+    "limit": 3
+   },
+   "status": "refused_or_failed",
+   "error": "QueryFailed",
+   "code": "privilege_denied",
+   "message": "SELECT command denied to user 'carpot_catalogue_ro'@'localhost' for table 'engines'",
+   "wall_ms": 1.9
+  },
+  {
+   "tool": "axle_parts_catalogue",
+   "args": {
+    "id": 4396,
+    "limit": 3
+   },
+   "status": "refused_or_failed",
+   "error": "QueryFailed",
+   "code": "privilege_denied",
+   "message": "SELECT command denied to user 'carpot_catalogue_ro'@'localhost' for table 'axles'",
+   "wall_ms": 1.8
+  },
+  {
+   "tool": "full_vehicle_catalogue",
+   "args": {
+    "kind": "passenger",
+    "id": 107555,
+    "limit": 3
+   },
+   "status": "ok",
+   "adapter_ms": 49.295,
+   "summary": {
+    "vehicle": {
+     "format": "Category -> Part -> Product ID -> OEM",
+     "identity": {
+      "kind": "passenger",
+      "id": 107555,
+      "description": "T6 AWD",
+      "full_description": "VOLVO XC90 II T6 AWD",
+      "construction_interval": "09.2014 - ",
+      "model_id": 13084,
+      "model_name": "XC90 II",
+      "manufacturer_id": 120,
+      "manufacturer_name": "VOLVO",
+      "manufacturer_name_variants": [
+       "VOLVO"
+      ],
+      "source_table": "passanger_cars"
+     },
+     "algorithm": "evidence_v2",
+     "oem_manufacturer_id": 120,
+     "linkage": {
+      "linkage_type": 2,
+      "target": "passanger_cars.id",
+      "kind": "passenger",
+      "status": "verified",
+      "evidence": "type-2 linkageid = passanger_cars.id; used by CarPot audit since stage 7"
+     },
+     "counts": {
+      "unique_part_types": 113,
+      "pds_types": 113,
+      "linkage_types": 113,
+      "linkage_only_types": 0,
+      "pds_only_types": 0,
+      "types_with_oem": 80,
+      "types_without_oem": 33,
+      "unique_oem_raw": 372,
+      "unique_oem_normalized": 316,
+      "part_oem_pairs": 409,
+      "categories": 33,
+      "category_nodes": 150,
+      "missing_names": 0,
+      "pds_rows": 214,
+      "oem_rows": 409,
+      "linkage_article_rows": null,
+      "type_oem_coverage_percent": 70.8
+     },
+     "categories": [
+      {
+       "category": "Автоматическая коробка передач",
+       "parts": [
+        {
+         "product_id": 3069,
+         "name": "Масло автоматической коробки передач",
+         "normalized_name": "Масло",
+         "usage": "Автоматическая коробка передач",
+         "category_node_ids": [
+          100597,
+          101815
+         ],
+         "in_vehicle_pds": true,
+         "in_article_links": true,
+         "evidence_articles": 13,
+         "evidence_suppliers": 9,
+         "part_confidence": "source_direct",
+         "oem_count": 0,
+         "oem": []
+        }
+       ]
+      },
+      {
+       "category": "Блок-картер двигателя",
+       "parts": [
+        {
+         "product_id": 150,
+         "name": "Комплект прокладок, блок-картер двигателя",
+         "normalized_name": "Комплект прокладок",
+         "usage": "Блок-картер двигателя",
+         "category_node_ids": [
+          100233,
+          100533
+         ],
+         "in_vehicle_pds": true,
+         "in_article_links": true,
+         "evidence_articles": 4,
+         "evidence_suppliers": 3,
+         "part_confidence": "source_direct",
+         "oem_count": 0,
+         "oem": []
+        }
+       ]
+      },
+      {
+       "category": "Внутренняя отделка",
+       "parts": [
+        {
+         "product_id": 215,
+         "name": "Комплект ковриков",
+         "normalized_name": "Комплект ковриков",
+         "usage": "",
+         "category_node_ids": [
+          100857,
+          102692
+         ],
+         "in_vehicle_pds": true,
+         "in_article_links": true,
+         "evidence_articles": 1,
+         "evidence_suppliers": 1,
+         "part_confidence": "source_direct",
+         "oem_count": 0,
+         "oem": []
+        }
+       ]
+      }
+     ],
+     "page": {
+      "offset": 0,
+      "limit": 3,
+      "returned_parts": 3,
+      "total_parts": 113,
+      "truncated": true,
+      "next_offset": 3
+     },
+     "provenance": {
+      "source": "TecDoc 1Q2018 (td1q2018) via read-only research engine",
+      "oem_basis": "TecAlliance article -> OE cross-reference (article_oe) filtered to the vehicle maker",
+      "fitment_verified": false,
+      "factory_epc": false,
+      "vin_fitment": false,
+      "article_numbers_exported": false,
+      "suppliers_exported": false,
+      "ean_exported": false,
+      "note": "A missing OEM is an observed absence of a cross-reference, not proof that no OE part exists."
+     },
+     "timings": {
+      "identity_ms": 0.61,
+      "parts_wall_ms": 3.142,
+      "parts_sql_ms": 3.114,
+      "oem_sql_ms": 38.895,
+      "oem_wall_ms": 39.098,
+      "names_sql_ms": 1.676,
+      "names_wall_ms": 1.737,
+      "normalize_ms": 0.805,
+      "group_ms": 0.837,
+      "sql_ms": 43.685,
+      "build_ms": 46.382,
+      "json_full_ms": 1.052,
+      "full_catalogue_bytes": 97214
+     }
+    },
+    "components": [
+     {
+      "kind": "engine",
+      "status": "unavailable",
+      "source": "passanger_car_engines",
+      "reason": "privilege_denied"
+     }
+    ],
+    "note": "components come from source join tables (engines/axles of this model); their parts are linked to the component, not individually to this vehicle"
+   },
+   "wall_ms": 49.5
+  },
+  {
+   "tool": "normalize_oem",
+   "args": {
+    "values": [
+     "31 262 209",
+     "31262209",
+     "0031262209"
+    ]
+   },
+   "status": "ok",
+   "adapter_ms": 0.044,
+   "summary": {
+    "items": [
+     {
+      "original": "31 262 209",
+      "normalized": "31262209",
+      "zero_insensitive": "31262209"
+     },
+     {
+      "original": "31262209",
+      "normalized": "31262209",
+      "zero_insensitive": "31262209"
+     },
+     {
+      "original": "0031262209",
+      "normalized": "0031262209",
+      "zero_insensitive": "31262209"
+     }
+    ],
+    "format_duplicates": [
+     {
+      "normalized": "31262209",
+      "originals": [
+       "31 262 209",
+       "31262209"
+      ]
+     }
+    ],
+    "leading_zero_candidates": [
+     {
+      "zero_insensitive": "31262209",
+      "normalized": [
+       "0031262209",
+       "31262209"
+      ]
+     }
+    ],
+    "note": "normalized = NFKC, upper case, separators removed; leading-zero groups are candidates only and are never merged automatically"
+   },
+   "wall_ms": 0.2
+  },
+  {
+   "tool": "batch_vehicle_audit",
+   "args": {
+    "items": [
+     {
+      "kind": "passenger",
+      "id": 19990
+     },
+     {
+      "kind": "passenger",
+      "id": 107555
+     },
+     {
+      "kind": "passenger",
+      "id": 126478
+     },
+     {
+      "kind": "commercial",
+      "id": 8387
+     }
+    ]
+   },
+   "status": "ok",
+   "adapter_ms": 542.263,
+   "summary": [
+    {
+     "id": 19990,
+     "kind": "passenger",
+     "counts": {
+      "unique_part_types": 355,
+      "pds_types": 355,
+      "linkage_types": 355,
+      "linkage_only_types": 0,
+      "pds_only_types": 0,
+      "types_with_oem": 270,
+      "types_without_oem": 85,
+      "unique_oem_raw": 2589,
+      "unique_oem_normalized": 1882,
+      "part_oem_pairs": 3144,
+      "categories": 45,
+      "category_nodes": 368,
+      "missing_names": 0,
+      "pds_rows": 660,
+      "oem_rows": 3144,
+      "linkage_article_rows": null,
+      "type_oem_coverage_percent": 76.06
+     },
+     "sql_ms": 293.489
+    },
+    {
+     "id": 107555,
+     "kind": "passenger",
+     "counts": {
+      "unique_part_types": 113,
+      "pds_types": 113,
+      "linkage_types": 113,
+      "linkage_only_types": 0,
+      "pds_only_types": 0,
+      "types_with_oem": 80,
+      "types_without_oem": 33,
+      "unique_oem_raw": 372,
+      "unique_oem_normalized": 316,
+      "part_oem_pairs": 409,
+      "categories": 33,
+      "category_nodes": 150,
+      "missing_names": 0,
+      "pds_rows": 214,
+      "oem_rows": 409,
+      "linkage_article_rows": null,
+      "type_oem_coverage_percent": 70.8
+     },
+     "sql_ms": 43.795
+    },
+    {
+     "id": 126478,
+     "kind": "passenger",
+     "counts": {
+      "unique_part_types": 63,
+      "pds_types": 63,
+      "linkage_types": 63,
+      "linkage_only_types": 0,
+      "pds_only_types": 0,
+      "types_with_oem": 43,
+      "types_without_oem": 20,
+      "unique_oem_raw": 214,
+      "unique_oem_normalized": 192,
+      "part_oem_pairs": 216,
+      "categories": 25,
+      "category_nodes": 95,
+      "missing_names": 0,
+      "pds_rows": 132,
+      "oem_rows": 216,
+      "linkage_article_rows": null,
+      "type_oem_coverage_percent": 68.25
+     },
+     "sql_ms": 14.616
+    },
+    {
+     "id": 8387,
+     "kind": "commercial",
+     "counts": {
+      "unique_part_types": 434,
+      "pds_types": 431,
+      "linkage_types": 434,
+      "linkage_only_types": 3,
+      "pds_only_types": 0,
+      "types_with_oem": 394,
+      "types_without_oem": 40,
+      "unique_oem_raw": 3663,
+      "unique_oem_normalized": 2305,
+      "part_oem_pairs": 4119,
+      "categories": 40,
+      "category_nodes": 277,
+      "missing_names": 0,
+      "pds_rows": 564,
+      "oem_rows": 4119,
+      "linkage_article_rows": null,
+      "type_oem_coverage_percent": 90.78
+     },
+     "sql_ms": 151.497
+    }
+   ],
+   "wall_ms": 542.3
+  },
+  {
+   "tool": "select_sample",
+   "args": {
+    "kind": "passenger",
+    "manufacturers": [
+     "VOLVO"
+    ],
+    "periods": [
+     [
+      2010,
+      2018
+     ]
+    ],
+    "per_cell": 2
+   },
+   "status": "ok",
+   "adapter_ms": 14.454,
+   "summary": {
+    "config": {
+     "kind": "passenger",
+     "periods": [
+      [
+       2010,
+       2018
+      ]
+     ],
+     "per_cell": 2,
+     "repeats": 10,
+     "method": "hash",
+     "seed": "carpot-orm2-20261211",
+     "min_pds_rows": 1,
+     "min_link_rows": 1,
+     "distinct_models": true,
+     "algorithm": "evidence_v2",
+     "max_candidates_per_cell": 400,
+     "max_objects": 1000,
+     "manufacturers": [
+      "VOLVO"
+     ]
+    },
+    "selected": [
+     {
+      "id": 33822,
+      "manufacturer": "VOLVO",
+      "model_id": 5090,
+      "model": "V50 (MW)",
+      "description": "2.0 FlexFuel",
+      "interval": "01.2010 - 12.2012",
+      "year": 2010,
+      "period": [
+       2010,
+       2018
+      ],
+      "kind": "passenger"
+     },
+     {
+      "id": 100379,
+      "manufacturer": "VOLVO",
+      "model_id": 6390,
+      "model": "V70 III (BW)",
+      "description": "D4 AWD",
+      "interval": "10.2013 - ",
+      "year": 2013,
+      "period": [
+       2010,
+       2018
+      ],
+      "kind": "passenger"
+     }
+    ],
+    "cells": [
+     {
+      "manufacturer": "VOLVO",
+      "manufacturer_id": 120,
+      "period": [
+       2010,
+       2018
+      ],
+      "candidates": 248,
+      "picked": [
+       33822,
+       100379
+      ]
+     }
+    ],
+    "exclusions": [],
+    "algorithm": "candidates = modifications of the manufacturer's models (kind flag) whose construction start year (modification interval, else model interval) is inside the period; order = hash with seed 'carpot-orm2-20261211'; take the first candidates that have PDS rows and article links; one modification per model per manufacturer; catalogue size is NOT a selection criterion"
+   },
+   "wall_ms": 14.6
+  },
+  {
+   "tool": "research_limits",
+   "args": {},
+   "status": "ok",
+   "adapter_ms": 1.869,
+   "summary": {
+    "identity": "carpot_catalogue_ro@127.0.0.1",
+    "transaction_read_only": true,
+    "grants": [
+     "GRANT USAGE ON *.* TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`article_cross` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`article_links` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`article_oe` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`commercial_vehicle_attributes` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`commercial_vehicle_pds` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`commercial_vehicles` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`manufacturers` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`models` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`passanger_car_attributes` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`passanger_car_pds` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`passanger_cars` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`prd` TO `carpot_catalogue_ro`@`127.0.0.1`",
+     "GRANT SELECT ON `td1q2018`.`suppliers` TO `carpot_catalogue_ro`@`127.0.0.1`"
+    ],
+    "write_capable_grants": [],
+    "usage": {
+     "calls_last_minute": 45,
+     "db_seconds_last_hour": 4.555,
+     "db_seconds_budget_per_hour": 1800.0
+    },
+    "limits": {
+     "normal_timeout_ms": 5000,
+     "deep_timeout_ms": 30000,
+     "max_rows_per_page": 1000,
+     "max_response_bytes": 900000,
+     "requests_per_minute": 120,
+     "deep_per_minute": 6,
+     "db_seconds_per_hour": 1800.0,
+     "heavy_queries": "sequential",
+     "normal_concurrency": 3
+    }
+   },
+   "wall_ms": 2.0
+  }
+ ],
+ "write_proof": {
+  "attempts": [
+   {
+    "attempt": "insert_nonexistent_table",
+    "refused": true,
+    "code": "privilege_denied",
+    "mysql_errno": 1142,
+    "message": "INSERT command denied to user 'carpot_catalogue_ro'@'localhost' for table 'carpot_write_probe_nonexistent'"
+   },
+   {
+    "attempt": "update_noop",
+    "refused": true,
+    "code": "privilege_denied",
+    "mysql_errno": 1142,
+    "message": "UPDATE command denied to user 'carpot_catalogue_ro'@'localhost' for table 'prd'"
+   },
+   {
+    "attempt": "create_temporary_table",
+    "refused": true,
+    "code": "read_only_transaction",
+    "mysql_errno": 1792,
+    "message": "Cannot execute statement in a READ ONLY transaction."
+   }
+  ],
+  "all_refused": true,
+  "transaction_read_only": true,
+  "grants": [
+   "GRANT USAGE ON *.* TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`article_cross` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`article_links` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`article_oe` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`commercial_vehicle_attributes` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`commercial_vehicle_pds` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`commercial_vehicles` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`manufacturers` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`models` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`passanger_car_attributes` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`passanger_car_pds` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`passanger_cars` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`prd` TO `carpot_catalogue_ro`@`127.0.0.1`",
+   "GRANT SELECT ON `td1q2018`.`suppliers` TO `carpot_catalogue_ro`@`127.0.0.1`"
+  ]
+ }
+}

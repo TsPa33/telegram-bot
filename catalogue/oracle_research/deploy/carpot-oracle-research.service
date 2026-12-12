@@ -1,0 +1,37 @@
+# CarPot Oracle Research adapter 2.0 — loopback only, separate from carpot-oracle-adapter (8081).
+# Exposed to the tailnet only via: tailscale serve --bg --https=10000 http://127.0.0.1:8082
+[Unit]
+Description=CarPot Oracle Research Adapter (read-only, MCP 2.0)
+Wants=network-online.target mysqld.service
+After=network-online.target mysqld.service
+
+[Service]
+Type=simple
+User=carpot-oracle-research
+Group=carpot-oracle-research
+WorkingDirectory=/opt/carpot/oracle-research
+EnvironmentFile=/etc/carpot/oracle-research.env
+ExecStart=/opt/carpot/oracle-research/.venv/bin/python -I -B -m uvicorn oracle_research.service:app --app-dir /opt/carpot/oracle-research --host 127.0.0.1 --port 8082 --workers 1 --limit-concurrency 8 --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+StateDirectory=carpot-oracle-research
+StateDirectoryMode=0750
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/carpot-oracle-research
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryMax=512M
+CPUQuota=50%
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

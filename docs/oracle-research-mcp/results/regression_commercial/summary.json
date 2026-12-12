@@ -1,0 +1,145 @@
+{
+ "config": {
+  "kind": "passenger",
+  "periods": [
+   [
+    2000,
+    2004
+   ],
+   [
+    2005,
+    2009
+   ],
+   [
+    2010,
+    2018
+   ]
+  ],
+  "per_cell": 1,
+  "repeats": 10,
+  "method": "hash",
+  "seed": "carpot-orm2-20261211",
+  "min_pds_rows": 1,
+  "min_link_rows": 1,
+  "distinct_models": true,
+  "algorithm": "evidence_v2",
+  "max_candidates_per_cell": 400,
+  "max_objects": 1000,
+  "objects": [
+   {
+    "kind": "commercial",
+    "id": 8406,
+    "label": "Mercedes-Benz Atego 2 712/713 (lowest id of model 5545)"
+   },
+   {
+    "kind": "commercial",
+    "id": 8387,
+    "label": "DAF XF 105 FT 105.460 (lowest id of model 5539)"
+   }
+  ]
+ },
+ "objects": 2,
+ "cycles": 20,
+ "duration_s": 5.1,
+ "analysis": {
+  "n": 2,
+  "fill_vs_year": {
+   "part_types": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 2
+   },
+   "coverage": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 2
+   },
+   "oem_normalized": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 2
+   }
+  },
+  "fill_by_manufacturer": {
+   "part_types_medians": {
+    "MERCEDES-BENZ": 380,
+    "DAF": 434
+   },
+   "part_types_kruskal": {
+    "H": null,
+    "df": 1,
+    "p": null
+   },
+   "coverage_medians": {
+    "MERCEDES-BENZ": 93.68,
+    "DAF": 90.78
+   },
+   "coverage_kruskal": {
+    "H": null,
+    "df": 1,
+    "p": null
+   }
+  },
+  "fill_by_period": {
+   "part_types_medians": {
+    "0-0": 407.0
+   },
+   "part_types_kruskal": {
+    "H": null,
+    "df": 0,
+    "p": null
+   },
+   "coverage_medians": {
+    "0-0": 92.23
+   }
+  },
+  "speed_vs_part_types": {
+   "spearman": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 2
+   },
+   "ols_ms_per_type": {
+    "slope": -0.385852,
+    "intercept": 356.666,
+    "r2": 1.0
+   }
+  },
+  "speed_vs_oem": {
+   "spearman": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 2
+   },
+   "ols_ms_per_oem": {
+    "slope": 0.009497,
+    "intercept": 154.419,
+    "r2": 1.0
+   }
+  },
+  "speed_vs_internal_links": {
+   "spearman": {
+    "rho": null,
+    "p_permutation": null,
+    "n": 2
+   },
+   "ols_ms_per_row": {
+    "slope": 0.009252,
+    "intercept": 151.096,
+    "r2": 1.0
+   }
+  },
+  "stage_share_of_wall_percent": {
+   "parts_sql_median_ms": 5.32,
+   "oem_sql_median_ms": 69.74,
+   "names_sql_median_ms": 2.08,
+   "normalize_median_ms": 5.15,
+   "group_median_ms": 3.12,
+   "json_median_ms": 4.88
+  },
+  "caution": "n is small; Spearman p-values are permutation-based; associations are not causal"
+ },
+ "read_only": true,
+ "cache_policy": "MySQL caches were not flushed",
+ "scope": "in-process research engine timing (SQL + Python) on the Oracle host"
+}
